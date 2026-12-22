@@ -118,3 +118,4 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 ## Remove a clip
 
 Open the `clip-drop` folder in Google Drive and move the clip to the trash. It leaves your page. The old link can still work until you also delete it forever from Drive's trash.
+# clip-drop
