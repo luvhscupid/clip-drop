@@ -1,4 +1,4 @@
-// Plays the original clip. A connection that can't keep up with it gets the whole clip first, so it never stops halfway.
+// Plays the original clip. It is fetched in pieces and starts once the rest will arrive in time, so it never stops halfway.
 import { videoUrl } from "./clips.mjs";
 
 const PIECE = 4 * 1024 * 1024;
@@ -31,74 +31,124 @@ export async function hev1Offset(read, size) {
   return -1;
 }
 
-// Fetches the clip in pieces with get(start, end), which gives a Blob. Once the first pieces show how fast the
-// connection is, it stops and returns null if the clip can simply be streamed: half as fast again as it plays.
-export async function download(get, size, seconds, onProgress, now = () => performance.now()) {
-  const pieces = new Array(Math.ceil(size / PIECE));
+// Fetches the clip in pieces with get(start, end), which gives a Blob. The last piece comes first: OBS puts the
+// file's index there. onReady is called once, when the rest will arrive before playback needs it.
+export function download(get, size, seconds, { onProgress, onReady }, now = () => performance.now()) {
+  const pieces = Array.from({ length: Math.ceil(size / PIECE) }, () => {
+    const piece = {};
+    piece.promise = new Promise((resolve, reject) => Object.assign(piece, { resolve, reject }));
+    return piece;
+  });
+  const queue = [pieces.length - 1, ...pieces.keys()].slice(0, pieces.length);
   const began = now();
-  let next = 0;
   let done = 0;
-  let fast = false;
-  let judged = false;
+  let ready = false;
   const lane = async () => {
-    while (next < pieces.length && !fast) {
-      const i = next++;
-      pieces[i] = await get(i * PIECE, Math.min(size, (i + 1) * PIECE));
-      done += pieces[i].size;
-      if (!judged && done >= LANES * PIECE && done < size) {
-        judged = true;
-        const speed = done / (now() - began); // bytes per millisecond
-        fast = speed >= (1.5 * size) / (seconds * 1000);
+    while (queue.length) {
+      const i = queue.shift();
+      const piece = await get(i * PIECE, Math.min(size, (i + 1) * PIECE));
+      pieces[i].resolve(piece);
+      done += piece.size;
+      onProgress(done / size);
+      const left = ((size - done) * (now() - began)) / done; // milliseconds, at the speed so far
+      if (!ready && done >= Math.min(size, LANES * PIECE) && left <= seconds * 1000 * 0.75) {
+        ready = true;
+        onReady();
       }
-      if (!fast) onProgress(done / size);
     }
   };
-  await Promise.all(Array.from({ length: LANES }, lane));
-  return fast ? null : new Blob(pieces);
+  const whole = Promise.all(Array.from({ length: LANES }, lane)).then(async () => new Blob(await Promise.all(pieces.map((piece) => piece.promise))));
+  whole.catch((error) => pieces.forEach((piece) => piece.reject(error)));
+  for (const piece of pieces) piece.promise.catch(() => {}); // whoever reads it hears about it
+  // The bytes from start, at most a megabyte and only from one piece. Waits for them, and fetches them next.
+  const read = async (start, end) => {
+    const i = Math.floor(start / PIECE);
+    const waiting = queue.indexOf(i);
+    if (waiting > 0) queue.unshift(...queue.splice(waiting, 1));
+    const from = start - i * PIECE;
+    const piece = await pieces[i].promise;
+    return new Uint8Array(await piece.slice(from, Math.min(from + 1048576, from + end - start)).arrayBuffer());
+  };
+  return { whole, read };
 }
 
-async function workerUrl(cfg, file, label) {
+const WORKER = "media-worker.js?2"; // raise the number with every change to the file
+
+async function startWorker() {
   const sw = navigator.serviceWorker;
-  if (!sw || !(Number(file.size) > 0)) throw new Error("no service worker or no file size");
-  await sw.register("media-worker.js");
-  if (!sw.controller) {
+  if (!sw) throw new Error("no service worker");
+  await sw.register(WORKER);
+  const late = AbortSignal.timeout(5000);
+  while (!sw.controller?.scriptURL.endsWith(WORKER)) {
     await new Promise((resolve, reject) => {
       sw.addEventListener("controllerchange", resolve, { once: true });
-      setTimeout(() => reject(new Error("the service worker did not start")), 5000);
+      late.addEventListener("abort", () => reject(new Error("the service worker did not start")));
     });
   }
-  return `media/${file.id}?${new URLSearchParams({ size: file.size, label: await label, key: cfg.apiKey })}`;
+  return sw.controller;
 }
 
-// onProgress gets 0 to 1 while the clip is fetched, then null. Returns a function that plays without waiting.
+// Lets the worker ask this page for the clip's bytes. Resolves once the worker has the line open.
+function connect(worker, id, read) {
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    setTimeout(() => reject(new Error("the service worker did not answer")), 2000);
+    port1.onmessage = async ({ data }) => {
+      if (data === "open") return resolve();
+      try {
+        const bytes = await read(data.start, data.end);
+        port1.postMessage({ n: data.n, bytes }, [bytes.buffer]);
+      } catch {
+        port1.postMessage({ n: data.n });
+      }
+    };
+    worker.postMessage({ id }, [port2]);
+  });
+}
+
+// onProgress gets 0 to 1 while the clip loads, then null once it plays. Returns a function that plays without waiting.
 export function watch(cfg, file, video, onProgress, giveUp) {
   const size = Number(file.size) || 0;
   const seconds = Number(file.videoMediaMetadata?.durationMillis) / 1000 || 30; // Drive doesn't know the length of a new clip yet
   const stop = new AbortController();
-  const get = async (start, end) => {
-    const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal: stop.signal });
+  const range = async (start, end, signal) => {
+    const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
     if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
-    return response.blob();
+    return response;
   };
-  // Not stopped with the rest: the worker needs it too.
-  const label = hev1Offset(async (start, end) => {
-    const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
-    if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
-  }, size).catch(() => -1);
+  const label = hev1Offset(async (start, end) => new Uint8Array(await (await range(start, end)).arrayBuffer()), size).catch(() => -1);
+  const worker = startWorker();
+  worker.catch(() => {});
 
-  const direct = async () => videoUrl(cfg, file.id);
-  const worker = () => workerUrl(cfg, file, label);
-  const ways = [direct, worker];
+  let clip;
   let started = false;
+  const relabelled = async (start, end) => {
+    const bytes = await clip.read(start, end);
+    const at = await label;
+    if (at > 0) [..."hvc1"].forEach((char, i) => {
+      if (at + i >= start && at + i < start + bytes.length) bytes[at + i - start] = char.charCodeAt(0);
+    });
+    return bytes;
+  };
 
+  // Each way gives an address for the video, or throws. The next one is tried when the browser refuses it.
+  const ways = [
+    async () => videoUrl(cfg, file.id),
+    async () => {
+      await worker;
+      return `media/${file.id}?${new URLSearchParams({ size, label: await label, key: cfg.apiKey })}`;
+    },
+  ];
   const play = (url) => {
+    started = true;
+    onProgress(null);
     const time = video.currentTime;
     if (time) video.addEventListener("loadedmetadata", () => (video.currentTime = time), { once: true });
     video.src = url;
     video.play().catch(() => {}); // refused in Low Power Mode: the play button is there
   };
   const next = async () => {
+    stop.abort();
     const way = ways.shift();
     if (!way) return giveUp();
     try {
@@ -108,13 +158,9 @@ export function watch(cfg, file, video, onProgress, giveUp) {
       next();
     }
   };
-  const stream = async () => {
-    if (started) return;
-    started = true;
-    stop.abort();
-    onProgress(null);
-    if (navigator.vendor.startsWith("Apple") && (await label) > 0) ways.shift(); // the plain address is sure to fail
-    next();
+  const fromPieces = async () => {
+    await connect(await worker, file.id, relabelled);
+    if (!started) play(`media/${file.id}?${new URLSearchParams({ size, page: 1 })}`);
   };
 
   video.addEventListener("error", () => video.getAttribute("src") && next());
@@ -122,23 +168,22 @@ export function watch(cfg, file, video, onProgress, giveUp) {
   video.addEventListener("loadedmetadata", () => video.videoWidth || next());
 
   if (!size || size > LARGEST) {
-    stream();
-  } else {
-    onProgress(0);
-    download(get, size, seconds, (part) => started || onProgress(part))
-      .then(async (clip) => {
-        if (started) return;
-        if (!clip) return stream();
-        const at = await label;
-        const parts = at > 0 ? [clip.slice(0, at), "hvc1", clip.slice(at + 4)] : [clip];
-        started = true;
-        onProgress(null);
-        play(URL.createObjectURL(new Blob(parts, { type: "video/mp4" })));
-      })
-      .catch((error) => {
-        if (!started) console.error(error);
-        stream();
-      });
+    next();
+    return () => {};
   }
-  return stream;
+  onProgress(0);
+  clip = download((start, end) => range(start, end, stop.signal).then((response) => response.blob()), size, seconds, {
+    onProgress: (part) => started || onProgress(part),
+    onReady: () => fromPieces().catch((error) => console.error(error)), // then the whole clip is waited for
+  });
+  clip.whole
+    .then(async (blob) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500)); // gives fromPieces its turn
+      if (started) return;
+      const at = await label;
+      const parts = at > 0 ? [blob.slice(0, at), "hvc1", blob.slice(at + 4)] : [blob];
+      play(URL.createObjectURL(new Blob(parts, { type: "video/mp4" })));
+    })
+    .catch((error) => started || (console.error(error), next()));
+  return () => started || fromPieces().catch(() => started || next());
 }
