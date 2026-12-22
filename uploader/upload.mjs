@@ -99,7 +99,9 @@ async function upload(file) {
   await makePublic(id, access_token);
 
   const link = `${siteUrl}/?v=${id}`;
-  await run("clip.exe", [], { input: link });
+  await run("clip.exe", [], { input: link }).catch((err) => {
+    throw new Error(`${err.message}; the clip is uploaded, copy its link from here: ${link}`);
+  });
   return link;
 }
 

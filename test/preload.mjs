@@ -32,7 +32,7 @@ child_process.spawn = (cmd, args, options) => {
   child.stdin = new PassThrough();
   child.stdin.on("data", (chunk) => input.push(chunk)).on("end", () => {
     record({ cmd, args, hidden: options.windowsHide, input: String(Buffer.concat(input)) });
-    child.emit("close", 0);
+    child.emit("close", cmd === process.env.FAKE_STEP ? 1 : 0);
   });
   return child;
 };

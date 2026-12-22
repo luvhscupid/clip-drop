@@ -74,6 +74,13 @@ test("failures exit 1, log, play a different sound and keep the clip", async () 
   assert.equal(server.requests.filter((r) => r.step === "perm").length, 3);
 });
 
+test("a clipboard failure after the upload still logs the share link", async () => {
+  const run = await start(undefined, { step: "clip.exe" }).done;
+
+  assert.equal(run.code, 1);
+  assert.match(run.read("log.txt"), /FAILED .*\?v=clip1/);
+});
+
 test("login uses PKCE with drive.file, saves the token and makes a public folder", async (t) => {
   const { child, done } = start("login", { config: { siteUrl: SITE } });
   t.after(() => child.kill());
