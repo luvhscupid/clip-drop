@@ -69,7 +69,7 @@ export function stillUrl(file, size) {
 function stillHtml(file) {
   const small = stillUrl(file, 640);
   const img = small
-    ? `<img src="${escapeHtml(small)}" srcset="${escapeHtml(small)} 640w, ${escapeHtml(stillUrl(file, 1600))} 1600w" sizes="(max-width: 40rem) 100vw, var(--sizes, 24rem)" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img src="${escapeHtml(small)}" srcset="${escapeHtml(small)} 640w, ${escapeHtml(stillUrl(file, 1000))} 1000w, ${escapeHtml(stillUrl(file, 1600))} 1600w" sizes="(max-width: 40rem) 100vw, var(--sizes, 24rem)" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : "";
   const length = clipLength(file);
   return `<span class="still">${img}${length ? `<span class="length">${length}</span>` : ""}</span>`;

@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="light dark">
   <title>Clip drop</title>
   <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?2">
+  <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://lh3.googleusercontent.com">
+  <link rel="stylesheet" href="style.css?4">
 </head>
 <body>
   <header>
@@ -35,23 +37,25 @@
       <div id="about"><h2></h2><p></p></div>
       <button type="button" id="copy">Copy link</button>
     </div>
+    <div id="more"></div>
     <div id="list"></div>
     <p id="toast" role="status"></p>
   </main>
   <footer><p>Personal game clips, uploaded from OBS to Google Drive. <a href="privacy.html">Privacy policy</a></p></footer>
   <script type="module">
-    // ?2: raise it when a file changes, or browsers mix old and new files for ten minutes.
+    // ?4: raise it when a file changes, or browsers mix old and new files for ten minutes.
     import cfg from "./config.js";
-    import { clipText, driveHtml, listHtml, listUrl, moreHtml, playerHtml, selectedId, shareUrl, stillUrl, viewHtml } from "./clips.mjs";
-    import { addControls } from "./controls.mjs";
-    import { watch } from "./player.mjs?3";
+    import { clipText, driveHtml, listHtml, listUrl, moreHtml, playerHtml, selectedId, shareUrl, stillUrl, viewHtml } from "./clips.mjs?4";
+    import { addControls } from "./controls.mjs?4";
+    import { watch } from "./player.mjs?4";
 
     const $ = (name) => document.getElementById(name);
-    const id = selectedId(location.search);
-    $("all").hidden = !id;
+    const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
+    let files;
+    let closeClip = () => {};
 
     const notice = (title, text) => {
-      $("status").innerHTML = `<div class="notice"><p>${title}</p><p>${text}</p></div>`;
+      $("status").innerHTML = title && `<div class="notice"><p>${title}</p><p>${text}</p></div>`;
     };
 
     document.addEventListener("click", async (event) => {
@@ -76,7 +80,7 @@
     // A still that won't load leaves the plain tile behind it.
     document.addEventListener("error", (event) => event.target.matches?.("img") && event.target.remove(), true);
 
-    function showClip(files) {
+    function openClip(id, still) {
       const view = $("view");
       // Made in a template, so the video doesn't start loading before player.mjs decides how.
       const made = document.createElement("template");
@@ -84,47 +88,85 @@
       const video = made.content.querySelector("video");
       video?.removeAttribute("src");
       video?.removeAttribute("controls");
+      const file = files.find((one) => one.id === id);
+      // The still from the list is already here, so the clip opens with its picture.
+      if (video) video.poster = still || stillUrl(file, 1000);
+      if (video && !video.getAttribute("poster")) video.removeAttribute("poster");
       view.replaceChildren(made.content);
-      $("watch").hidden = false;
-      $("about").hidden = $("copy").hidden = !video;
+      const bar = $("bar");
+      $("about").hidden = $("copy").hidden = bar.hidden = !video;
       if (!video) return;
 
-      const file = files.find((one) => one.id === id);
       const { title, name, time, day } = clipText(file);
       $("about").querySelector("h2").textContent = title;
       $("about").querySelector("p").textContent = name ? `${day}, ${time}` : day;
       document.title = `${title}, ${day} - Clip drop`;
       $("copy").dataset.copy = shareUrl(cfg, id);
-      const still = stillUrl(file, 1600);
-      if (still) video.poster = still;
-      const bar = $("bar");
       const showProgress = (part) => {
         bar.classList.toggle("loading", part !== null);
         bar.querySelector("progress").value = part ?? 0;
         bar.querySelector(".wait span").textContent = `${Math.floor((part ?? 0) * 100)}%`;
       };
-      bar.hidden = false;
-      addControls(bar, video);
-      bar.querySelector("[data-do=now]").onclick = watch(cfg, file, video, showProgress, () => {
+      const closed = new AbortController();
+      addControls(bar, video, closed.signal);
+      const player = watch(cfg, file, video, showProgress, () => {
         bar.hidden = true;
         view.innerHTML = matchMedia("(max-width: 40rem)").matches ? driveHtml(file) : playerHtml(cfg, id, true);
       });
+      bar.querySelector("[data-do=now]").onclick = player.playNow;
+      if (wantStats) import("./stats.mjs?4").then(({ showStats }) => closed.signal.aborted || showStats($("watch"), video, player.facts, closed.signal));
+      closeClip = () => {
+        closed.abort();
+        player.stop();
+        view.replaceChildren();
+        closeClip = () => {};
+      };
     }
+
+    // Shows what the address asks for. The list stays in the page, so going back to it is instant.
+    function show(still) {
+      const id = selectedId(location.search);
+      closeClip();
+      document.title = "Clip drop";
+      $("all").hidden = $("watch").hidden = $("more").hidden = !id;
+      $("list").hidden = Boolean(id);
+      notice("");
+      if (id) {
+        openClip(id, still);
+        $("more").innerHTML = moreHtml(cfg, files, id);
+      } else if (!files.length) {
+        notice("No clips yet.", "Save a replay in OBS, then reload this page.");
+      } else if (!$("list").children.length) {
+        $("list").innerHTML = listHtml(cfg, files);
+      }
+    }
+
+    // Clips open without loading the page again. The browser still handles new tabs and the privacy page.
+    history.scrollRestoration = "manual";
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest('a[href^="?v="], a[href="./"]');
+      if (!link || !files || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const to = new URL(link.href);
+      if (wantStats) to.searchParams.set("stats", "");
+      history.replaceState({ top: scrollY }, "");
+      history.pushState(null, "", to);
+      show(link.querySelector("img")?.currentSrc);
+      scrollTo(0, 0);
+    });
+    addEventListener("popstate", (event) => {
+      if (!files) return;
+      show();
+      scrollTo(0, event.state?.top ?? 0);
+    });
 
     // A shared link needs the listing too: nothing plays unless the folder check ran.
     try {
+      $("all").hidden = !selectedId(location.search);
       const response = await fetch(listUrl(cfg));
       if (!response.ok) throw new Error(`Drive answered ${response.status}`);
-      const { files } = await response.json();
-      $("status").textContent = "";
-      if (id) {
-        showClip(files);
-        $("list").innerHTML = moreHtml(cfg, files, id);
-      } else if (files.length) {
-        $("list").innerHTML = listHtml(cfg, files);
-      } else {
-        notice("No clips yet.", "Save a replay in OBS, then reload this page.");
-      }
+      ({ files } = await response.json());
+      show();
     } catch (error) {
       console.error(error);
       notice("Could not load the clips.", "Reload the page in a minute.");

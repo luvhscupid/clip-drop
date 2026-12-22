@@ -127,7 +127,7 @@ test("the media worker serves any range and changes only the label", async () =>
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
     location: { origin: "https://me.github.io" },
-    URL, URLSearchParams, Response, ReadableStream, TransformStream, Number, String,
+    URL, URLSearchParams, Response, TransformStream, Number, String,
     fetch: async (url, { headers }) => {
       assert.equal(url, videoUrl(cfg, "id1"));
       const [start, end] = headers.Range.match(/\d+/g).map(Number);
@@ -142,9 +142,9 @@ test("the media worker serves any range and changes only the label", async () =>
       return new Response(body, { status: 206 });
     },
   });
-  const ask = async (range, path = "media/id1", more = "") => {
+  const ask = async (range, path = "media/id1") => {
     let answer;
-    const request = new Request(`https://me.github.io/clip-drop/${path}?size=${file.length}&label=${label}&key=key1${more}`, { headers: range ? { range } : {} });
+    const request = new Request(`https://me.github.io/clip-drop/${path}?size=${file.length}&label=${label}&key=key1`, { headers: range ? { range } : {} });
     handlers.fetch({ request, respondWith: (promise) => (answer = promise) });
     return answer;
   };
@@ -156,49 +156,22 @@ test("the media worker serves any range and changes only the label", async () =>
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), wanted.subarray(start, end + 1));
   }
   assert.equal((await ask("bytes=99999-")).status, 416);
-  assert.equal((await ask("bytes=0-1", "media/id1", "&page=1")).status, 503);
-
-  // The same bytes from a page that hands them over five at a time.
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = ({ data }) => data === "open" || port1.postMessage({ n: data.n, bytes: new Uint8Array(wanted.subarray(data.start, Math.min(data.end, data.start + 5))) });
-  handlers.message({ data: { id: "id1" }, ports: [port2] });
-  const paged = await ask("bytes=3-40", "media/id1", "&page=1");
-  assert.equal(paged.headers.get("content-range"), `bytes 3-40/${file.length}`);
-  assert.deepEqual(Buffer.from(await paged.arrayBuffer()), wanted.subarray(3, 41));
-  port1.close();
   assert.equal(await ask("", "style.css"), undefined);
 });
 
-test("a clip loads last piece first and is ready once the rest will arrive in time", async () => {
-  const MB = 1024 * 1024;
-  const bytes = Buffer.alloc(41 * MB, "0123456789");
-  const load = async (seconds) => {
-    let clock = 0;
-    const asked = [];
-    let readyAt = null;
-    let part = 0;
-    const clip = download(
-      async (start, end) => {
-        asked.push(start);
-        clock += 1000; // each piece takes a second
-        return new Blob([bytes.subarray(start, end)]);
-      },
-      bytes.length,
-      seconds,
-      { onProgress: (now) => (part = now), onReady: () => (readyAt = part) },
-      () => clock,
-    );
-    const middle = await clip.read(20 * MB + 5, 20 * MB + 9);
-    assert.ok(bytes.subarray(20 * MB + 5, 20 * MB + 9).equals(Buffer.from(middle)));
-    assert.ok(bytes.equals(Buffer.from(await (await clip.whole).arrayBuffer())));
-    assert.equal((await clip.read(0, bytes.length)).length, MB);
-    return { asked, readyAt };
-  };
+test("download puts the pieces back together in order", async () => {
+  const bytes = Buffer.alloc(10 * 1024 * 1024 + 7, "0123456789");
+  const seen = [];
+  const clip = await download(
+    async (start, end) => {
+      await new Promise((resolve) => setTimeout(resolve, start ? 0 : 20)); // the first piece arrives last
+      return new Blob([bytes.subarray(start, end)]);
+    },
+    bytes.length,
+    (part) => seen.push(part),
+  );
 
-  const [fast, slow] = [await load(60), await load(4)];
-  assert.equal(fast.asked[0], 40 * MB);
-  assert.equal(new Set(fast.asked).size, 11);
-  assert.equal(fast.asked.length, 11);
-  assert.ok(fast.readyAt < 0.6, String(fast.readyAt));
-  assert.ok(slow.readyAt > 0.7, String(slow.readyAt));
+  assert.ok(bytes.equals(Buffer.from(await clip.arrayBuffer())));
+  assert.equal(seen.length, 3);
+  assert.equal(seen.at(-1), 1);
 });

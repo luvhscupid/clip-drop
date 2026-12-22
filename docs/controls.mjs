@@ -13,7 +13,8 @@ export const clockText = (seconds) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
-export function addControls(bar, video) {
+// signal ends them when another clip takes over the bar.
+export function addControls(bar, video, signal) {
   const [play, sound, full] = ["play", "sound", "full"].map((name) => bar.querySelector(`[data-do=${name}]`));
   const seek = bar.querySelector("input");
   const time = bar.querySelector("time");
@@ -39,11 +40,6 @@ export function addControls(bar, video) {
     else set(sound, SOUND, "Mute");
     draw();
   };
-  const smooth = () => {
-    draw();
-    if (!video.paused && video.isConnected) requestAnimationFrame(smooth);
-  };
-
   const toggle = () => {
     if (bar.hidden || bar.classList.contains("loading")) return;
     if (video.paused) video.play().catch(() => {});
@@ -64,16 +60,17 @@ export function addControls(bar, video) {
     video.currentTime = seek.value * video.duration;
     draw();
   };
-  for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata", "seeked"]) video.addEventListener(type, state);
-  video.addEventListener("play", smooth);
+  for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) video.addEventListener(type, state, { signal });
+  // Four times a second is enough for the line, and leaves the phone to the video.
+  for (const type of ["timeupdate", "seeked"]) video.addEventListener(type, draw, { signal });
   // In full screen there is nothing under the picture, so the browser's own controls take over.
-  video.addEventListener("fullscreenchange", () => (video.controls = document.fullscreenElement === video));
+  video.addEventListener("fullscreenchange", () => (video.controls = document.fullscreenElement === video), { signal });
   document.addEventListener("keydown", (event) => {
     if (event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
     const act = { " ": toggle, k: toggle, m: mute, f: fullscreen }[event.key];
     if (!act) return;
     event.preventDefault();
     act();
-  });
+  }, { signal });
   state();
 }
