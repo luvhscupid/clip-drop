@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Clip drop</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><a href="./">Clip drop</a></h1>
+  </header>
+  <main>
+    <p id="status" role="status"></p>
+    <div id="view"></div>
+    <p id="actions" hidden><button type="button">Copy link</button> <a href="./">All clips</a></p>
+  </main>
+  <script type="module">
+    import cfg from "./config.js";
+    import { cardHtml, listUrl, playerHtml, selectedId, shareUrl } from "./clips.mjs";
+
+    const status = document.getElementById("status");
+    const view = document.getElementById("view");
+    const id = selectedId(location.search);
+
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-copy]");
+      if (!button) return;
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        status.textContent = "Link copied";
+        button.textContent = "Copied";
+        setTimeout(() => (button.textContent = "Copy link"), 2000);
+      } catch {
+        status.textContent = `Could not copy. The link is ${button.dataset.copy}`;
+      }
+    });
+
+    if (id) {
+      view.innerHTML = playerHtml(cfg, id, false);
+      view.querySelector("video").addEventListener("error", () => (view.innerHTML = playerHtml(cfg, id, true)));
+      const actions = document.getElementById("actions");
+      actions.querySelector("button").dataset.copy = shareUrl(cfg, id);
+      actions.hidden = false;
+    } else {
+      status.textContent = "Loading clips";
+      try {
+        const response = await fetch(listUrl(cfg));
+        if (!response.ok) throw new Error(`Drive answered ${response.status}`);
+        const { files } = await response.json();
+        view.innerHTML = `<ul>${files.map((file) => cardHtml(cfg, file)).join("")}</ul>`;
+        status.textContent = files.length ? "" : "No clips yet. Save a replay in OBS, then reload this page.";
+      } catch (error) {
+        console.error(error);
+        status.textContent = "Could not load the clips. Reload the page in a minute.";
+      }
+    }
+  </script>
+</body>
+</html>
