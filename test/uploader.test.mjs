@@ -12,7 +12,7 @@ const PRELOAD = new URL("./preload.mjs", import.meta.url).href;
 const SITE = "https://me.github.io/clip-drop";
 
 // A throwaway APPDATA plus one uploader process inside it.
-function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = "", fail = "" } = {}) {
+function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = "", fail = "", puts = "", data = "clip-bytes" } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-drop-"));
   const dir = path.join(root, "clip-drop");
   fs.mkdirSync(dir);
@@ -21,11 +21,11 @@ function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = ""
   write("token.json", { refresh_token: "rt" });
   write("config.json", config);
   const clip = path.join(root, "clip.mp4");
-  fs.writeFileSync(clip, "clip-bytes");
+  fs.writeFileSync(clip, data);
   const fakeLog = path.join(root, "calls.jsonl");
 
   const child = spawn(process.execPath, ["--import", PRELOAD, CLI, arg ?? clip], {
-    env: { ...process.env, APPDATA: root, FAKE_LOG: fakeLog, FAKE_STEP: step, FAKE_FAIL: fail },
+    env: { ...process.env, APPDATA: root, FAKE_LOG: fakeLog, FAKE_STEP: step, FAKE_FAIL: fail, FAKE_PUTS: puts },
   });
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
@@ -72,6 +72,62 @@ test("failures exit 1, log, play a different sound and keep the clip", async () 
   assert.equal(expired.requests.length, 1);
   assert.equal(network.requests.filter((r) => r.step === "put").length, 3);
   assert.equal(server.requests.filter((r) => r.step === "perm").length, 3);
+});
+
+// 8 MiB + 10, with a marked tail to show the second piece is read from the right place.
+const BIG = Buffer.alloc(8388618);
+BIG.write("tail-bytes", 8388608);
+const FIRST = "bytes 0-8388607/8388618";
+const TAIL = "bytes 8388608-8388617/8388618";
+const ASK = "bytes */8388618";
+const putsOf = (run) => run.requests.filter((r) => r.step === "put");
+
+test("a big clip goes up in 8 MiB pieces, each from the byte Drive has", async () => {
+  const cases = [
+    ["308:8388607", [FIRST, TAIL]],
+    ["308:4194303", [FIRST, "bytes 4194304-8388617/8388618"]],
+    ["308,308:8388607", [FIRST, FIRST, TAIL]],
+    ["308:8388607,503,308:8388607", [FIRST, TAIL, ASK, TAIL]],
+    ["308:8388607,network,308:8388607", [FIRST, TAIL, ASK, TAIL]],
+    ["308:8388607,network,200", [FIRST, TAIL, ASK]],
+    ["503,308:8388607,503", [FIRST, ASK, TAIL, ASK]], // progress resets the failure count
+  ];
+  await Promise.all(cases.map(async ([puts, ranges]) => {
+    const run = await start(undefined, { data: BIG, puts }).done;
+    assert.equal(run.code, 0, puts);
+    assert.deepEqual(putsOf(run).map((r) => r.range), ranges, puts);
+    assert.equal(run.out.trim(), `${SITE}/?v=clip1`, puts);
+    assert.equal(run.requests.at(-1).step, "perm", puts);
+    for (const { range, bytes, body } of putsOf(run)) {
+      const [, first, last] = range.match(/bytes (\d+)-(\d+)/) ?? [0, 0, -1];
+      assert.equal(bytes, last - first + 1, `${puts}: ${range}`);
+      if (range === TAIL) assert.equal(body, "tail-bytes", puts);
+    }
+  }));
+});
+
+test("chunk uploads give up after 3 failures without progress, or at once on a 4xx", async () => {
+  const cases = [
+    ["network,network,network", ["bytes 0-9/10", "bytes */10", "bytes */10"], /FAILED .*after 3 tries/],
+    ["503,308,503,308,503", ["bytes 0-9/10", "bytes */10", "bytes 0-9/10", "bytes */10", "bytes 0-9/10"], /FAILED .*HTTP 503/],
+    ["404", ["bytes 0-9/10"], /FAILED .*404/],
+  ];
+  await Promise.all(cases.map(async ([puts, ranges, line]) => {
+    const run = await start(undefined, { puts }).done;
+    assert.equal(run.code, 1, puts);
+    assert.deepEqual(putsOf(run).map((r) => r.range), ranges, puts);
+    assert.match(run.read("log.txt"), line, puts);
+    assert.equal(soundOf(run).length, 1, puts);
+    assert.equal(fs.readFileSync(run.clip, "utf8"), "clip-bytes", puts);
+  }));
+});
+
+test("an empty clip fails before any request", async () => {
+  const run = await start(undefined, { data: "" }).done;
+
+  assert.equal(run.code, 1);
+  assert.match(run.read("log.txt"), /FAILED .*clip file is empty/);
+  assert.equal(run.requests.length, 0);
 });
 
 test("a clipboard failure after the upload still logs the share link", async () => {
