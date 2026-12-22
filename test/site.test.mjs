@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { cardHtml, clipText, dayName, listHtml, listUrl, moreHtml, openUrl, playerHtml, previewUrl, recordedAt, selectedId, shareUrl, stillUrl, videoUrl, viewHtml } from "../docs/clips.mjs";
-import { hev1Offset } from "../docs/player.mjs";
+import { download, hev1Offset } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 // What the browser reads back from an attribute written with &amp;.
@@ -157,4 +157,31 @@ test("the media worker serves any range and changes only the label", async () =>
   }
   assert.equal((await ask("bytes=99999-")).status, 416);
   assert.equal(await ask("", "style.css"), undefined);
+});
+
+test("a clip is fetched whole on a slow connection and left to stream on a fast one", async () => {
+  const MB = 1024 * 1024;
+  const bytes = Buffer.alloc(41 * MB, "0123456789");
+  bytes.write("end!", bytes.length - 4);
+  // seconds: how long the clip plays. Each piece takes one second on this clock, whatever the lane.
+  const load = async (seconds) => {
+    let clock = 0;
+    let asked = 0;
+    const seen = [];
+    const get = async (start, end) => {
+      asked += end - start;
+      clock += 1000;
+      return new Blob([bytes.subarray(start, end)]);
+    };
+    const clip = await download(get, bytes.length, seconds, (part) => seen.push(part), () => clock);
+    return { clip, asked, seen };
+  };
+
+  const slow = await load(5);
+  assert.ok(bytes.equals(Buffer.from(await slow.clip.arrayBuffer())));
+  assert.equal(slow.asked, bytes.length);
+  assert.equal(slow.seen.at(-1), 1);
+  const fast = await load(60);
+  assert.equal(fast.clip, null);
+  assert.ok(fast.asked < bytes.length);
 });

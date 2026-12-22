@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Clip drop</title>
   <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?2">
 </head>
 <body>
   <header>
@@ -18,6 +18,20 @@
     <div id="loading"></div>
     <div id="watch" hidden>
       <div id="view"></div>
+      <div id="bar" hidden>
+        <div class="wait">
+          <progress max="1" value="0" aria-label="Loading the clip"></progress>
+          <p>Loading <span></span></p>
+          <button type="button" data-do="now">Play now</button>
+        </div>
+        <div class="controls">
+          <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the clip">
+          <button type="button" data-do="play"></button>
+          <time></time>
+          <button type="button" data-do="sound"></button>
+          <button type="button" data-do="full" aria-label="Full screen"></button>
+        </div>
+      </div>
       <div id="about"><h2></h2><p></p></div>
       <button type="button" id="copy">Copy link</button>
     </div>
@@ -26,9 +40,11 @@
   </main>
   <footer><p>Personal game clips, uploaded from OBS to Google Drive. <a href="privacy.html">Privacy policy</a></p></footer>
   <script type="module">
+    // ?2: raise it when a file changes, or browsers mix old and new files for ten minutes.
     import cfg from "./config.js";
     import { clipText, driveHtml, listHtml, listUrl, moreHtml, playerHtml, selectedId, shareUrl, stillUrl, viewHtml } from "./clips.mjs";
-    import { watch } from "./player.mjs";
+    import { addControls } from "./controls.mjs";
+    import { watch } from "./player.mjs?2";
 
     const $ = (name) => document.getElementById(name);
     const id = selectedId(location.search);
@@ -62,9 +78,14 @@
 
     function showClip(files) {
       const view = $("view");
-      view.innerHTML = viewHtml(cfg, files, id);
+      // Made in a template, so the video doesn't start loading before player.mjs decides how.
+      const made = document.createElement("template");
+      made.innerHTML = viewHtml(cfg, files, id);
+      const video = made.content.querySelector("video");
+      video?.removeAttribute("src");
+      video?.removeAttribute("controls");
+      view.replaceChildren(made.content);
       $("watch").hidden = false;
-      const video = view.querySelector("video");
       $("about").hidden = $("copy").hidden = !video;
       if (!video) return;
 
@@ -76,7 +97,16 @@
       $("copy").dataset.copy = shareUrl(cfg, id);
       const still = stillUrl(file, 1600);
       if (still) video.poster = still;
-      watch(cfg, file, video, () => {
+      const bar = $("bar");
+      const showProgress = (part) => {
+        bar.classList.toggle("loading", part !== null);
+        bar.querySelector("progress").value = part ?? 0;
+        bar.querySelector(".wait span").textContent = `${Math.floor((part ?? 0) * 100)}%`;
+      };
+      bar.hidden = false;
+      addControls(bar, video);
+      bar.querySelector("[data-do=now]").onclick = watch(cfg, file, video, showProgress, () => {
+        bar.hidden = true;
         view.innerHTML = matchMedia("(max-width: 40rem)").matches ? driveHtml(file) : playerHtml(cfg, id, true);
       });
     }
