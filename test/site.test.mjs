@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
-import { cardHtml, listUrl, openUrl, playerHtml, previewUrl, selectedId, shareUrl, videoUrl } from "../docs/clips.mjs";
+import { cardHtml, listUrl, openUrl, playerHtml, previewUrl, selectedId, shareUrl, videoUrl, viewHtml } from "../docs/clips.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 // What the browser reads back from an attribute written with &amp;.
@@ -36,6 +37,24 @@ test("playerHtml plays the file, falls back to Drive's player and always links t
   assert.ok(video.includes(`<video controls autoplay muted playsinline aria-label="Clip" src="${attribute(videoUrl(cfg, "id1"))}">`));
   assert.ok(fallback.includes(`<iframe src="${previewUrl("id1")}"`));
   for (const html of [video, fallback]) assert.ok(html.includes(`<a href="${openUrl("id1")}">Open in Drive</a>`));
+});
+
+test("viewHtml plays only a clip that is in the folder listing", () => {
+  assert.equal(viewHtml(cfg, [{ id: "a" }, { id: "id1" }], "id1"), playerHtml(cfg, "id1", false));
+  for (const files of [[{ id: "a" }], []]) {
+    const html = viewHtml(cfg, files, "id1");
+    assert.ok(html.includes("This clip isn't on this page."));
+    assert.ok(html.includes('<a href="./">'));
+    assert.doesNotMatch(html, /<video|<iframe|id1/);
+  }
+});
+
+test("the page checks the folder listing before it shows a shared clip", () => {
+  const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+
+  assert.ok(page.includes("listUrl(cfg)"));
+  assert.ok(page.includes("viewHtml("));
+  assert.ok(!page.includes("playerHtml(cfg, id, false)"));
 });
 
 test("cardHtml has a Copy link button and escapes the clip name", () => {

@@ -18,7 +18,7 @@
   </main>
   <script type="module">
     import cfg from "./config.js";
-    import { cardHtml, listUrl, playerHtml, selectedId, shareUrl } from "./clips.mjs";
+    import { cardHtml, listUrl, playerHtml, selectedId, shareUrl, viewHtml } from "./clips.mjs";
 
     const status = document.getElementById("status");
     const view = document.getElementById("view");
@@ -37,24 +37,29 @@
       }
     });
 
-    if (id) {
-      view.innerHTML = playerHtml(cfg, id, false);
-      view.querySelector("video").addEventListener("error", () => (view.innerHTML = playerHtml(cfg, id, true)));
-      const actions = document.getElementById("actions");
-      actions.querySelector("button").dataset.copy = shareUrl(cfg, id);
-      actions.hidden = false;
-    } else {
-      status.textContent = "Loading clips";
-      try {
-        const response = await fetch(listUrl(cfg));
-        if (!response.ok) throw new Error(`Drive answered ${response.status}`);
-        const { files } = await response.json();
+    // A shared link needs the listing too: nothing plays unless the folder check ran.
+    status.textContent = "Loading clips";
+    try {
+      const response = await fetch(listUrl(cfg));
+      if (!response.ok) throw new Error(`Drive answered ${response.status}`);
+      const { files } = await response.json();
+      if (id) {
+        status.textContent = "";
+        view.innerHTML = viewHtml(cfg, files, id);
+        const video = view.querySelector("video");
+        if (video) {
+          video.addEventListener("error", () => (view.innerHTML = playerHtml(cfg, id, true)));
+          const actions = document.getElementById("actions");
+          actions.querySelector("button").dataset.copy = shareUrl(cfg, id);
+          actions.hidden = false;
+        }
+      } else {
         view.innerHTML = `<ul>${files.map((file) => cardHtml(cfg, file)).join("")}</ul>`;
         status.textContent = files.length ? "" : "No clips yet. Save a replay in OBS, then reload this page.";
-      } catch (error) {
-        console.error(error);
-        status.textContent = "Could not load the clips. Reload the page in a minute.";
       }
+    } catch (error) {
+      console.error(error);
+      status.textContent = "Could not load the clips. Reload the page in a minute.";
     }
   </script>
 </body>
