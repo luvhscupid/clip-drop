@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { cardHtml, listUrl, openUrl, playerHtml, previewUrl, selectedId, shareUrl, videoUrl, viewHtml } from "../docs/clips.mjs";
+import vm from "node:vm";
+import { cardHtml, clipText, dayName, listHtml, listUrl, moreHtml, openUrl, playerHtml, previewUrl, recordedAt, selectedId, shareUrl, stillUrl, videoUrl, viewHtml } from "../docs/clips.mjs";
+import { hev1Offset } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 // What the browser reads back from an attribute written with &amp;.
@@ -14,7 +16,7 @@ test("listUrl asks Drive for the folder's clips, newest first", () => {
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     q: "'folder1' in parents and trashed=false",
     orderBy: "createdTime desc",
-    fields: "files(id,name,createdTime)",
+    fields: "files(id,name,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
     pageSize: "1000",
     key: "key1",
   });
@@ -65,4 +67,94 @@ test("cardHtml has a Copy link button and escapes the clip name", () => {
   assert.match(html, />Copy link<\/button>/);
   assert.ok(html.includes("&lt;img onerror=x&gt; &amp; &quot;q&quot;.mp4"));
   assert.ok(!html.includes("<img"));
+});
+
+test("a clip is called by when it was recorded, or by the name it was given in Drive", () => {
+  const now = new Date(2026, 11, 22, 23, 0);
+  const replay = { id: "a", name: "Replay 2026-12-21 20-53-37.mp4", createdTime: "2026-12-22T15:20:19.526Z" };
+  const text = clipText(replay, now);
+
+  assert.deepEqual(recordedAt(replay), new Date(2026, 11, 21, 20, 53, 37));
+  assert.equal(text.title, text.time);
+  assert.equal(text.day, "Yesterday");
+  assert.equal(clipText({ ...replay, name: "Last man standing.mp4" }, now).title, "Last man standing");
+  assert.equal(dayName(new Date(2026, 11, 18), now), "Friday 18 December");
+});
+
+test("the list is ordered by recording time, not upload time", () => {
+  const early = { id: "early", name: "Replay 2026-12-22 19-00-00.mp4", createdTime: "2026-12-22T15:20:00Z" };
+  const late = { id: "late", name: "Replay 2026-12-22 22-00-00.mp4", createdTime: "2026-12-22T15:10:00Z" };
+
+  const html = listHtml(cfg, [early, late]);
+  assert.ok(html.indexOf("?v=late") < html.indexOf("?v=early"));
+  assert.doesNotMatch(moreHtml(cfg, [early, late], "late"), /v=late/);
+});
+
+test("stills come only from Google's image host", () => {
+  const still = (thumbnailLink) => stillUrl({ thumbnailLink }, 640);
+
+  assert.equal(still("https://lh3.googleusercontent.com/drive-storage/abc=s220"), "https://lh3.googleusercontent.com/drive-storage/abc=s640");
+  for (const link of [undefined, "javascript:alert(1)", "https://evil.example/lh3.googleusercontent.com/a", 'https://lh3.googleusercontent.com/"onerror=x']) {
+    assert.equal(still(link), "", link);
+  }
+});
+
+const box = (type, body, head = Buffer.alloc(4)) => {
+  head.writeUInt32BE(8 + body.length);
+  return Buffer.concat([head, Buffer.from(type), body]);
+};
+const clip = (label) =>
+  Buffer.concat([
+    box("ftyp", Buffer.alloc(8)),
+    box("mdat", Buffer.from("stsd hev1 in the picture data is not a label")),
+    box("moov", box("stsd", Buffer.concat([Buffer.alloc(8), box(label, Buffer.alloc(20))]))),
+  ]);
+
+test("hev1Offset finds the label only where the MP4 index holds it", async () => {
+  const find = (file) => hev1Offset(async (start, end) => new Uint8Array(file.subarray(start, end)), file.length);
+
+  assert.equal(await find(clip("hev1")), clip("hev1").lastIndexOf("hev1"));
+  assert.equal(await find(clip("avc1")), -1);
+  assert.equal(await find(Buffer.alloc(64)), -1);
+});
+
+test("the media worker serves any range and changes only the label", async () => {
+  const file = clip("hev1");
+  const label = file.lastIndexOf("hev1");
+  const wanted = Buffer.from(file);
+  wanted.write("hvc1", label);
+  const handlers = {};
+  vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
+    addEventListener: (type, handler) => (handlers[type] = handler),
+    location: { origin: "https://me.github.io" },
+    URL, URLSearchParams, Response, TransformStream, Number, String,
+    fetch: async (url, { headers }) => {
+      assert.equal(url, videoUrl(cfg, "id1"));
+      const [start, end] = headers.Range.match(/\d+/g).map(Number);
+      const bytes = new Uint8Array(file.subarray(start, end + 1));
+      // three bytes at a time, so the label is cut across chunks
+      const body = new ReadableStream({
+        start(controller) {
+          for (let i = 0; i < bytes.length; i += 3) controller.enqueue(bytes.slice(i, i + 3));
+          controller.close();
+        },
+      });
+      return new Response(body, { status: 206 });
+    },
+  });
+  const ask = async (range, path = "media/id1") => {
+    let answer;
+    const request = new Request(`https://me.github.io/clip-drop/${path}?size=${file.length}&label=${label}&key=key1`, { headers: range ? { range } : {} });
+    handlers.fetch({ request, respondWith: (promise) => (answer = promise) });
+    return answer;
+  };
+
+  for (const [start, end] of [[0, 1], [0, file.length - 1], [label - 1, label + 1], [label + 2, label + 9], [label + 4, label + 5]]) {
+    const response = await ask(`bytes=${start}-${end}`);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get("content-range"), `bytes ${start}-${end}/${file.length}`);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), wanted.subarray(start, end + 1));
+  }
+  assert.equal((await ask("bytes=99999-")).status, 416);
+  assert.equal(await ask("", "style.css"), undefined);
 });

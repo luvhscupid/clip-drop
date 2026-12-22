@@ -3,65 +3,103 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Clip drop</title>
+  <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1><a href="./">Clip drop</a></h1>
+    <a id="all" href="./" hidden>All clips</a>
   </header>
   <main>
-    <p id="status" role="status"></p>
-    <div id="view"></div>
-    <p id="actions" hidden><button type="button">Copy link</button> <a href="./">All clips</a></p>
+    <div id="status" role="status"><span class="unseen">Loading clips</span></div>
+    <div id="loading"></div>
+    <div id="watch" hidden>
+      <div id="view"></div>
+      <div id="about"><h2></h2><p></p></div>
+      <button type="button" id="copy">Copy link</button>
+    </div>
+    <div id="list"></div>
+    <p id="toast" role="status"></p>
   </main>
   <footer><p>Personal game clips, uploaded from OBS to Google Drive. <a href="privacy.html">Privacy policy</a></p></footer>
   <script type="module">
     import cfg from "./config.js";
-    import { cardHtml, listUrl, playerHtml, selectedId, shareUrl, viewHtml } from "./clips.mjs";
+    import { clipText, driveHtml, listHtml, listUrl, moreHtml, playerHtml, selectedId, shareUrl, stillUrl, viewHtml } from "./clips.mjs";
+    import { watch } from "./player.mjs";
 
-    const status = document.getElementById("status");
-    const view = document.getElementById("view");
+    const $ = (name) => document.getElementById(name);
     const id = selectedId(location.search);
+    $("all").hidden = !id;
+
+    const notice = (title, text) => {
+      $("status").innerHTML = `<div class="notice"><p>${title}</p><p>${text}</p></div>`;
+    };
 
     document.addEventListener("click", async (event) => {
       const button = event.target.closest("button[data-copy]");
       if (!button) return;
+      const toast = $("toast");
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        status.textContent = "Link copied";
+        toast.className = "unseen";
+        toast.textContent = "Link copied";
         button.textContent = "Copied";
-        setTimeout(() => (button.textContent = "Copy link"), 2000);
+        setTimeout(() => {
+          button.textContent = "Copy link";
+          toast.textContent = "";
+        }, 2000);
       } catch {
-        status.textContent = `Could not copy. The link is ${button.dataset.copy}`;
+        toast.className = "";
+        toast.textContent = `Could not copy. The link is ${button.dataset.copy}`;
       }
     });
 
+    // A still that won't load leaves the plain tile behind it.
+    document.addEventListener("error", (event) => event.target.matches?.("img") && event.target.remove(), true);
+
+    function showClip(files) {
+      const view = $("view");
+      view.innerHTML = viewHtml(cfg, files, id);
+      $("watch").hidden = false;
+      const video = view.querySelector("video");
+      $("about").hidden = $("copy").hidden = !video;
+      if (!video) return;
+
+      const file = files.find((one) => one.id === id);
+      const { title, name, time, day } = clipText(file);
+      $("about").querySelector("h2").textContent = title;
+      $("about").querySelector("p").textContent = name ? `${day}, ${time}` : day;
+      document.title = `${title}, ${day} - Clip drop`;
+      $("copy").dataset.copy = shareUrl(cfg, id);
+      const still = stillUrl(file, 1600);
+      if (still) video.poster = still;
+      watch(cfg, file, video, () => {
+        view.innerHTML = matchMedia("(max-width: 40rem)").matches ? driveHtml(file) : playerHtml(cfg, id, true);
+      });
+    }
+
     // A shared link needs the listing too: nothing plays unless the folder check ran.
-    status.textContent = "Loading clips";
     try {
       const response = await fetch(listUrl(cfg));
       if (!response.ok) throw new Error(`Drive answered ${response.status}`);
       const { files } = await response.json();
+      $("status").textContent = "";
       if (id) {
-        status.textContent = "";
-        view.innerHTML = viewHtml(cfg, files, id);
-        const video = view.querySelector("video");
-        if (video) {
-          video.addEventListener("error", () => (view.innerHTML = playerHtml(cfg, id, true)));
-          const actions = document.getElementById("actions");
-          actions.querySelector("button").dataset.copy = shareUrl(cfg, id);
-          actions.hidden = false;
-        }
+        showClip(files);
+        $("list").innerHTML = moreHtml(cfg, files, id);
+      } else if (files.length) {
+        $("list").innerHTML = listHtml(cfg, files);
       } else {
-        view.innerHTML = `<ul>${files.map((file) => cardHtml(cfg, file)).join("")}</ul>`;
-        status.textContent = files.length ? "" : "No clips yet. Save a replay in OBS, then reload this page.";
+        notice("No clips yet.", "Save a replay in OBS, then reload this page.");
       }
     } catch (error) {
       console.error(error);
-      status.textContent = "Could not load the clips. Reload the page in a minute.";
+      notice("Could not load the clips.", "Reload the page in a minute.");
     }
+    $("loading").remove();
   </script>
 </body>
 </html>
