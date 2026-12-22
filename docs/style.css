@@ -1,0 +1,95 @@
+/* Instant-replay broadcast: violet night, one amber signal, scoreboard numerals. System fonts only. */
+:root {
+  --night: #17103a;
+  --rule: #3d3180;
+  --chalk: #f5f3ff;
+  --haze: #bcb4e6;
+  --signal: #ffc928;
+  --score: Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 62rem;
+  padding: 1.5rem 1rem 4rem;
+  background: var(--night);
+  color: var(--chalk);
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 2rem;
+  font: 700 clamp(2.75rem, 11vw, 5rem) / 1 var(--score);
+  font-stretch: condensed;
+}
+/* three slanted bars, like a replay wipe */
+h1::before {
+  content: "";
+  width: 0.78em;
+  height: 0.72em;
+  background: repeating-linear-gradient(90deg, var(--signal) 0 0.18em, transparent 0.18em 0.3em);
+  transform: skewX(-18deg);
+}
+h1 a { color: inherit; text-decoration: none; }
+
+a { color: var(--chalk); text-underline-offset: 0.2em; }
+a:hover { color: var(--signal); }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+
+#status:empty { margin: 0; }
+
+ul { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--rule); }
+
+.clip {
+  display: grid;
+  grid-template-columns: 10rem 1fr auto;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 1rem 0;
+  border-bottom: 2px solid var(--rule);
+}
+.clip time { color: var(--haze); font-size: 0.875rem; }
+.clip time strong {
+  display: block;
+  color: var(--signal);
+  font: 700 2.25rem/1.1 var(--score);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clip a { font-size: 1.125rem; font-weight: 600; }
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 2px solid var(--signal);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--signal);
+  font: 700 1rem var(--score);
+  cursor: pointer;
+}
+button:hover { background: var(--signal); color: var(--night); }
+
+video, iframe {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1rem;
+  border: 0;
+  background: #000;
+}
+
+#actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; }
+#actions[hidden] { display: none; }
+
+@media (max-width: 36rem) {
+  .clip { grid-template-columns: 1fr auto; }
+  .clip a { grid-column: 1 / -1; grid-row: 2; }
+}

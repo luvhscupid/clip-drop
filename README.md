@@ -1,0 +1,120 @@
+# clip-drop
+
+Press your replay hotkey in OBS. The clip goes to your Google Drive, shows up on your own web page, and its link lands on your clipboard.
+
+**Every clip is public.** Anyone who has your page or a clip link can watch it, including your mic and voice chat.
+
+You need Windows, OBS Studio 29 or newer, a Google account and a GitHub account. Setup is done once. In the steps below, replace `YOUR_USER` with your GitHub user name.
+
+## 1. Install the two helper programs
+
+1. Install [Node.js](https://nodejs.org) (version 20 or newer) and [Git](https://git-scm.com). The default choices are fine.
+2. If OBS is open, close it and open it again.
+3. Open this `clip-drop` folder in File Explorer, click the address bar, type `powershell` and press Enter. Type every command below in that window.
+
+Keep the folder where it is. OBS runs the uploader from here.
+
+## 2. Put the folder on GitHub
+
+Skip this step if the folder already came from your own public GitHub repository.
+
+1. On github.com, create a new **public** repository named `clip-drop`. Do not add any files to it.
+2. Run these one at a time. If the first says there is no such remote, carry on. Sign in if a window asks.
+
+   ```
+   git remote remove origin
+   git remote add origin https://github.com/YOUR_USER/clip-drop.git
+   git push -u origin main
+   ```
+
+## 3. Set up Google
+
+Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with the Google account whose Drive you want to use.
+
+1. Create a new project named `clip-drop` and make sure it is selected at the top of the page.
+2. Open **APIs & Services > Library**, find **Google Drive API** and click **Enable**.
+3. Open **Google Auth platform > Branding** and click **Get started**. Enter `clip-drop` as the app name and your email, choose **External**, and finish.
+4. Open **Google Auth platform > Audience**, click **Publish app** and confirm. It must say **In production**. If it stays on "Testing", your sign-in stops working after 7 days.
+5. Open **Google Auth platform > Clients** and click **Create client**. Choose **Desktop app** and create it. Click **Download JSON** right away, because Google lets you download it only once.
+6. Move that file into place. If your browser saves downloads somewhere else, change the first path.
+
+   ```
+   mkdir -Force $env:APPDATA\clip-drop
+   Move-Item $HOME\Downloads\client_secret*.json $env:APPDATA\clip-drop\client.json
+   ```
+
+7. Open **APIs & Services > Credentials**, click **Create credentials > API key**, then open the new key and set both limits:
+   - **Application restrictions:** choose **Websites** and add `https://YOUR_USER.github.io/*`. Do not add `/clip-drop` before the `*`. Browsers usually send only the first part of the address, so your page would be blocked.
+   - **API restrictions:** choose **Restrict key** and tick only **Google Drive API**.
+
+   Save, and copy the key. You need it in step 6.
+
+## 4. Turn on your web page
+
+In your GitHub repository, open **Settings > Pages**. Under "Source" choose **Deploy from a branch**, then branch **main** and folder **/docs**, and click **Save**. Your page is `https://YOUR_USER.github.io/clip-drop/`.
+
+## 5. Sign in
+
+1. Tell the uploader your page address. Run this, and click **Yes** when Notepad asks to create the file:
+
+   ```
+   notepad $env:APPDATA\clip-drop\config.json
+   ```
+
+2. Paste this line, put in your user name, keep no `/` at the end, then save and close:
+
+   ```
+   {"siteUrl": "https://YOUR_USER.github.io/clip-drop"}
+   ```
+
+3. Run the sign-in:
+
+   ```
+   node uploader/upload.mjs login
+   ```
+
+   Your browser opens. Choose your account and allow access. If the browser does not open, copy the long address from the window into it. The app can only see files it created itself. It makes a public Drive folder called `clip-drop`.
+
+4. The window then shows your `folderId`. You need it in the next step.
+
+## 6. Fill in your page
+
+1. Run `notepad docs\config.js`. Replace `YOUR_RESTRICTED_BROWSER_KEY` with the key from step 3, `YOUR_FOLDER_ID` with the `folderId`, and `YOUR_USER` with your user name. Save and close.
+2. Publish the change. If Git asks who you are, run the two commands it shows, then repeat the commit.
+
+   ```
+   git add docs/config.js
+   git commit -m "Set up my clip page"
+   git push
+   ```
+
+Anyone can read this key on your page. That is expected, and is why you limited it in step 3. Never copy anything from `%APPDATA%\clip-drop` into this folder.
+
+## 7. Set up OBS
+
+1. Open **Settings > Output**. These names are for **Output Mode: Simple**. In Advanced mode the same settings are on the **Recording** and **Replay Buffer** tabs.
+   - **Recording Format:** **Hybrid MP4 (.mp4)** or **MPEG-4 (.mp4)**. Other formats may not play in a browser.
+   - **Video Encoder:** an H.264 one (x264 counts). **Audio Encoder:** AAC.
+   - Tick **Enable Replay Buffer** and set **Maximum Replay Time** to 30 seconds.
+2. Click **OK**, open **Settings > Hotkeys** and set a key for **Save Replay**.
+3. Open **Tools > Scripts**, click **+** and choose `obs\clip-drop.lua` in this folder.
+
+## 8. Use it
+
+1. Before you play, click **Start Replay Buffer** in OBS. Do this each time you open OBS.
+2. Press your Save Replay key.
+3. Wait for the sound, then paste the link. A 150 MB clip on a 10 Mbps upload takes about 2 minutes.
+
+A different sound means the upload failed. These are your Windows "Asterisk" (success) and "Critical Stop" (failure) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
+
+## If something goes wrong
+
+- **See what happened:** run `notepad $env:APPDATA\clip-drop\log.txt`. For OBS messages, open **Tools > Scripts > Script Log**.
+- **Send a clip again:** your clip is still on your PC. Run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. The log shows the path.
+- **The log says "run login again":** run `node uploader/upload.mjs login`, then send the clip again.
+- **The page cannot load the clips:** check the three values in `docs/config.js` and the website limit on your key. Google can take a few minutes to apply a change.
+- **You moved this folder:** remove the script in OBS and add it again.
+
+## Remove a clip
+
+Open the `clip-drop` folder in Google Drive and move the clip to the trash. It leaves your page. The old link can still work until you also delete it forever from Drive's trash.
