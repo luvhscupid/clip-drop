@@ -143,7 +143,9 @@ async function upload(file) {
   );
   const put = await putChunks(session.headers.get("location"), file, size);
   const { id } = await put.json();
-  await makePublic(id, access_token);
+  // A fresh token: the first one lasts about an hour and a long upload can outlive it.
+  const fresh = await getToken({ grant_type: "refresh_token", refresh_token });
+  await makePublic(id, fresh.access_token);
 
   const link = `${siteUrl}/?v=${id}`;
   await run("clip.exe", [], { input: link }).catch((err) => {

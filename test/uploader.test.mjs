@@ -12,7 +12,7 @@ const PRELOAD = new URL("./preload.mjs", import.meta.url).href;
 const SITE = "https://me.github.io/clip-drop";
 
 // A throwaway APPDATA plus one uploader process inside it.
-function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = "", fail = "", puts = "", data = "clip-bytes" } = {}) {
+function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = "", fail = "", puts = "", data = "clip-bytes", life = "" } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-drop-"));
   const dir = path.join(root, "clip-drop");
   fs.mkdirSync(dir);
@@ -25,7 +25,7 @@ function start(arg, { config = { folderId: "folder1", siteUrl: SITE }, step = ""
   const fakeLog = path.join(root, "calls.jsonl");
 
   const child = spawn(process.execPath, ["--import", PRELOAD, CLI, arg ?? clip], {
-    env: { ...process.env, APPDATA: root, FAKE_LOG: fakeLog, FAKE_STEP: step, FAKE_FAIL: fail, FAKE_PUTS: puts },
+    env: { ...process.env, APPDATA: root, FAKE_LOG: fakeLog, FAKE_STEP: step, FAKE_FAIL: fail, FAKE_PUTS: puts, FAKE_TOKEN_LIFE: life },
   });
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
@@ -44,10 +44,10 @@ test("upload sends the clip, makes it public, copies the link and plays a sound"
   const link = `${SITE}/?v=clip1`;
 
   assert.equal(run.code, 0);
-  assert.deepEqual(run.requests.map((r) => r.step), ["token", "init", "put", "perm"]);
+  assert.deepEqual(run.requests.map((r) => r.step), ["token", "init", "put", "token", "perm"]);
   assert.deepEqual(JSON.parse(run.requests[1].body), { name: "clip.mp4", parents: ["folder1"] });
   assert.equal(run.requests[2].body, "clip-bytes");
-  assert.deepEqual(JSON.parse(run.requests[3].body), { type: "anyone", role: "reader" });
+  assert.deepEqual(JSON.parse(run.requests[4].body), { type: "anyone", role: "reader" });
   assert.deepEqual(run.spawns.map((s) => [s.cmd, s.hidden]), [["clip.exe", true], ["powershell.exe", true]]);
   assert.equal(run.spawns[0].input, link);
   assert.equal(run.out.trim(), link);
@@ -104,6 +104,33 @@ test("a big clip goes up in 8 MiB pieces, each from the byte Drive has", async (
       if (range === TAIL) assert.equal(body, "tail-bytes", puts);
     }
   }));
+});
+
+test("a token that expires during the upload is replaced before the clip is made public", async () => {
+  const link = `${SITE}/?v=clip1`;
+  const [small, big] = await Promise.all([
+    start(undefined, { life: "1" }).done,
+    start(undefined, { data: BIG, puts: "308:8388607", life: "1" }).done,
+  ]);
+  assert.deepEqual(small.requests.map((r) => r.step), ["token", "init", "put", "token", "perm"]);
+  assert.equal(small.requests[1].authorization, "Bearer at1");
+  assert.equal(small.requests[4].authorization, "Bearer at2");
+  assert.equal(small.spawns[0].input, link);
+  assert.match(small.read("log.txt"), /OK /);
+  assert.deepEqual(big.requests.map((r) => r.step), ["token", "init", "put", "put", "token", "perm"]);
+  assert.equal(big.requests[5].authorization, "Bearer at2");
+  for (const run of [small, big]) {
+    assert.equal(run.code, 0);
+    assert.equal(run.out.trim().split("\n").at(-1), link);
+  }
+});
+
+test("chunk uploads and status queries carry no access token", async () => {
+  const run = await start(undefined, { data: BIG, puts: "308:8388607,network,200" }).done;
+
+  assert.equal(run.code, 0);
+  assert.deepEqual(putsOf(run).map((r) => r.range), [FIRST, TAIL, ASK]);
+  for (const put of putsOf(run)) assert.equal(put.authorization, null);
 });
 
 test("chunk uploads give up after 3 failures without progress, or at once on a 4xx", async () => {

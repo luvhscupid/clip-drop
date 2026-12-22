@@ -9,6 +9,11 @@ const record = (entry) => fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify
 // One answer per PUT: "308:<last byte>", "308", "200", a 4xx/5xx status or "network". Then 200.
 const puts = (process.env.FAKE_PUTS ?? "").split(",").filter(Boolean);
 
+// Tokens at1, at2, ... each stop working once FAKE_TOKEN_LIFE PUTs have been answered since it was issued.
+const life = process.env.FAKE_TOKEN_LIFE ? Number(process.env.FAKE_TOKEN_LIFE) : Infinity;
+const issuedAt = new Map(); // token -> PUTs answered when it was issued
+let putsAnswered = 0;
+
 globalThis.fetch = async (url, init) => {
   const { host, pathname } = new URL(url);
   const step =
@@ -20,7 +25,14 @@ globalThis.fetch = async (url, init) => {
   const sent = step === "put"
     ? { range: init.headers["content-range"], bytes: init.body?.length ?? 0, body: String(init.body).slice(0, 100) }
     : { body: String(init.body) };
-  record({ step, url: String(url), ...sent });
+  const authorization = init.headers?.authorization ?? null;
+  record({ step, url: String(url), authorization, ...sent });
+  if (step === "put") putsAnswered++;
+
+  const bearer = authorization?.replace(/^Bearer /, "");
+  if (step !== "token" && issuedAt.has(bearer) && putsAnswered - issuedAt.get(bearer) >= life) {
+    return Response.json({ error: { code: 401, message: "Invalid Credentials" } }, { status: 401 });
+  }
 
   const fail = step === process.env.FAKE_STEP && process.env.FAKE_FAIL;
   if (fail === "network") throw new TypeError("fetch failed");
@@ -36,7 +48,12 @@ globalThis.fetch = async (url, init) => {
   if (answer && answer !== "200") return Response.json({}, { status: Number(answer) });
 
   if (step === "init") return new Response(null, { headers: { location: "https://www.googleapis.com/upload/session" } });
-  const replies = { token: { access_token: "at", refresh_token: "rt-new" }, put: { id: "clip1" }, folder: { id: "folder-new" } };
+  if (step === "token") {
+    const access_token = `at${issuedAt.size + 1}`;
+    issuedAt.set(access_token, putsAnswered);
+    return Response.json({ access_token, refresh_token: "rt-new" });
+  }
+  const replies = { put: { id: "clip1" }, folder: { id: "folder-new" } };
   return Response.json(replies[step] ?? {});
 };
 
