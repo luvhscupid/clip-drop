@@ -42,3 +42,10 @@ export function playerHtml(cfg, id, failed) {
   return `${player}
 <a href="${escapeHtml(openUrl(id))}">Open in Drive</a>`;
 }
+
+// files is the folder listing: an id that is not in it gets no player and is not echoed.
+export const viewHtml = (cfg, files, id) =>
+  files.some((file) => file.id === id)
+    ? playerHtml(cfg, id, false)
+    : `<p>This clip isn't on this page.</p>
+<a href="./">All clips</a>`;

@@ -38,25 +38,71 @@ const sound = (name) =>
   run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[System.Media.SystemSounds]::${name}.Play(); Start-Sleep -Milliseconds 1500`])
     .catch(() => {});
 
+// One try: the response, if one came, and what to report if it is no good.
+async function request(url, init) {
+  try {
+    const res = await globalThis.fetch(url, init);
+    return { res, problem: `HTTP ${res.status}` };
+  } catch (err) {
+    return { problem: err.cause?.code ?? err.message };
+  }
+}
+
+// The error for an answer that another try cannot fix.
+async function refusal(what, res) {
+  const { error } = await res.json().catch(() => ({}));
+  if (res.status === 400 && error === "invalid_grant") return new Error("sign-in lost (invalid_grant): run login again");
+  return new Error(`${what} answered ${res.status}: ${error?.message ?? error ?? "no details"}`);
+}
+
 // Network errors and 5xx: 3 tries in total, 1 s then 2 s apart.
 async function send(url, init) {
   const what = new URL(url).pathname; // no query: the upload session id stays out of the log
   for (let attempt = 1; ; attempt++) {
-    let res, problem;
-    try {
-      res = await globalThis.fetch(url, init);
-      problem = `HTTP ${res.status}`;
-    } catch (err) {
-      problem = err.cause?.code ?? err.message;
-    }
+    const { res, problem } = await request(url, init);
     if (res?.ok) return res;
-    if (res && res.status < 500) {
-      const { error } = await res.json().catch(() => ({}));
-      if (res.status === 400 && error === "invalid_grant") throw new Error("sign-in lost (invalid_grant): run login again");
-      throw new Error(`${what} answered ${res.status}: ${error?.message ?? error ?? "no details"}`);
-    }
+    if (res && res.status < 500) throw await refusal(what, res);
     if (attempt === 3) throw new Error(`${what} failed after 3 tries: ${problem}`);
     await sleep(attempt * 1000);
+  }
+}
+
+const CHUNK = 8 * 1024 * 1024; // Drive takes multiples of 256 KiB, except for the last piece
+
+// Sends the clip through the resumable session one piece at a time. After a network error or 5xx,
+// Drive is asked which byte it wants next; 3 failures without that byte moving on end the upload.
+// shortcut: a 308 that confirms nothing new is not counted, cap those if Drive is ever seen repeating them.
+async function putChunks(url, file, size) {
+  const what = new URL(url).pathname;
+  const fd = fs.openSync(file, "r");
+  try {
+    let offset = 0;
+    let failures = 0;
+    let askStatus = false;
+    for (;;) {
+      let body;
+      let range = `bytes */${size}`;
+      if (!askStatus) {
+        const buffer = Buffer.alloc(Math.min(CHUNK, size - offset));
+        body = buffer.subarray(0, fs.readSync(fd, buffer, 0, buffer.length, offset));
+        range = `bytes ${offset}-${offset + body.length - 1}/${size}`;
+      }
+      // manual: Drive's 308 means "send more", it is not a redirect to follow
+      const { res, problem } = await request(url, { method: "PUT", headers: { "content-range": range }, body, redirect: "manual" });
+      if (res?.ok) return res;
+      askStatus = res?.status !== 308;
+      if (!askStatus) {
+        const next = Number(res.headers.get("range")?.split("-")[1] ?? -1) + 1; // no Range: nothing arrived
+        if (next > offset) failures = 0;
+        offset = next;
+        continue;
+      }
+      if (res && res.status < 500) throw await refusal(what, res);
+      if (++failures === 3) throw new Error(`${what} failed after 3 tries: ${problem}`);
+      await sleep(failures * 1000);
+    }
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -76,7 +122,8 @@ const postJson = (url, token, body, headers) =>
 const makePublic = (id, token) => postJson(`${FILES_URL}/${id}/permissions`, token, { type: "anyone", role: "reader" });
 
 async function upload(file) {
-  const bytes = fs.readFileSync(file);
+  const { size } = fs.statSync(file);
+  if (!size) throw new Error("clip file is empty");
   const { folderId, siteUrl } = readJson("config.json");
   if (!folderId) throw new Error("no folderId in config.json: run login again");
   if (!siteUrl) throw new Error("no siteUrl in config.json: add it (see README)");
@@ -94,7 +141,7 @@ async function upload(file) {
     { name: path.basename(file), parents: [folderId] },
     { "x-upload-content-type": "video/mp4" },
   );
-  const put = await send(session.headers.get("location"), { method: "PUT", body: bytes });
+  const put = await putChunks(session.headers.get("location"), file, size);
   const { id } = await put.json();
   await makePublic(id, access_token);
 
