@@ -5,6 +5,9 @@ import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glas
 import { busyness, readIndex, watch } from "./player.mjs";
 
 window.clipsStep = "starting";
+const times = {}; // what ?stats shows: milliseconds since the page was asked for
+const mark = (name) => (times[name] ??= Math.round(performance.now()));
+mark("script");
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
 const video = $("video");
@@ -38,6 +41,7 @@ const put = (button, name, label) => {
   button.dataset.icon = name;
   if (label) button.ariaLabel = label;
 };
+document.addEventListener("load", (event) => event.target.matches?.("#view .still img") && mark("first cover"), true);
 // A still that won't load leaves the plain tile behind it.
 document.addEventListener("error", (event) => event.target.matches?.("#view img") && event.target.remove(), true);
 
@@ -182,12 +186,14 @@ async function fixDarkStills() {
     };
     shapes.set(file.id, await readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null));
     cover(file);
+    mark("shapes");
   }));
   for (const file of dark) {
     while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
     const picture = await brightFrame(file);
     if (!picture) continue;
     made.set(file.id, picture);
+    mark(`made ${dark.indexOf(file) + 1}`);
     looks.delete(file.id);
     try {
       localStorage[KEPT + file.id] = picture;
@@ -845,6 +851,7 @@ async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
   try {
     files = await listing();
+    mark("list came");
   } catch (error) {
     console.error(error);
     window.clipsReady = true; // this says it better than the page's general notice
@@ -857,8 +864,39 @@ async function begin() {
   dock();
   home();
   window.clipsReady = true;
+  mark("list drawn");
   tint(clips[0]);
   show();
   fixDarkStills();
+  if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+async function probe(file) {
+  const ask = async (start, end) => {
+    const began = performance.now();
+    const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, cache: "no-store" });
+    const first = performance.now() - began;
+    const bytes = await answer.arrayBuffer();
+    return { answer, bytes, first: Math.round(first), all: Math.round(performance.now() - began) };
+  };
+  const { title } = clipText(file);
+  try {
+    const size = Number(file.size) || 0;
+    const small = await ask(0, 16);
+    const again = await ask(0, 16);
+    const large = await ask(0, 2097152);
+    const began = performance.now();
+    const index = await readIndex(async (start, end) => new Uint8Array((await ask(start, end)).bytes), size);
+    const took = Math.round(performance.now() - began);
+    return [
+      "",
+      `${title}, ${(size / 1e6).toFixed(1)} MB, ${Math.round(bitrate(file))} Mbps`,
+      `  first answer ${small.first} ms, again ${again.first} ms`,
+      `  2 MB in ${large.all} ms, first byte ${large.first} ms`,
+      index ? `  index at ${((index.at / size) * 100).toFixed(1)}%, ${Math.round(index.bytes.length / 1024)} KB, found in ${took} ms` : "  no index found",
+      `  shape ${busyness(index, BARS) ? "yes" : "none"}, cache rule ${small.answer.headers.get("cache-control")}`,
+    ];
+  } catch (error) {
+    return ["", `${title}: ${error.message}`];
+  }
 }
 begin();

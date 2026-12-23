@@ -77,3 +77,32 @@ export function showStats(place, video, facts, signal) {
   const timer = setInterval(draw, 1000);
   signal.addEventListener("abort", () => clearInterval(timer));
 }
+
+// The same for the page itself: when the list and the covers came, and how fast Drive answers for each clip.
+// probe(file) gives lines about one clip.
+export function showPageStats(place, times, clips, probe) {
+  const box = document.createElement("div");
+  box.id = "stats";
+  box.innerHTML = '<pre></pre><button type="button">Copy the numbers</button>';
+  place.append(box);
+  const out = box.querySelector("pre");
+  box.querySelector("button").onclick = (event) =>
+    navigator.clipboard.writeText(out.textContent).then(() => (event.target.textContent = "Copied"), () => {});
+  const lines = [];
+  const draw = () => {
+    const page = performance.getEntriesByType("navigation")[0];
+    out.textContent = [
+      `page came   ${page ? Math.round(page.responseEnd) : "?"} ms`,
+      ...Object.entries(times).map(([name, at]) => `${name.padEnd(11)} ${at} ms`),
+      ...lines,
+    ].join("\n");
+  };
+  draw();
+  const timer = setInterval(draw, 500);
+  setTimeout(() => clearInterval(timer), 60000);
+  // After the page has had its time, so that these don't slow what is measured above
+  setTimeout(async () => {
+    for (const file of clips.slice(0, 6)) lines.push(...(await probe(file)));
+    draw();
+  }, 12000);
+}
