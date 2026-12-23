@@ -3,7 +3,7 @@
 <select id="l"><option value="">auto</option><option>id</option><option>en</option></select><select id="d"><option>wasm</option><option>webgpu</option></select>
 <button id="go">Run on every clip</button><pre id="o" style="white-space:pre-wrap"></pre>
 <script type="module">
-import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs"; import { readIndex } from "../player.mjs"; import { soundTrack, readSound, samples } from "../sound.mjs";
+import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs?8"; import { readIndex } from "../player.mjs?8"; import { soundTrack, readSound, samples } from "../sound.mjs";
 const $ = (n) => document.getElementById(n), say = (t) => ($("o").textContent += t + "\n");
 $("go").onclick = async () => {
   say(`== ${$("m").value} ${$("l").value || "auto"} ${$("d").value}, gpu ${!!navigator.gpu}, ${navigator.hardwareConcurrency} cores`);
