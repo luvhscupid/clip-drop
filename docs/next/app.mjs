@@ -326,7 +326,9 @@ function dock() {
     words = event.target.value;
     home();
   };
-  $("words").onkeydown = (event) => event.key === "Escape" && $("done").click();
+  $("words").onkeydown = (event) => {
+    if (event.key === "Escape") $("done").click();
+  };
   $("words").focus();
   $("done").onclick = () => {
     finding = false;
@@ -849,7 +851,10 @@ function openSheet(title, body) {
   sheetFrom = document.activeElement;
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
-  sheet.onclick = (event) => event.target === sheet && closeSheet();
+  // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
+  sheet.onclick = (event) => {
+    if (event.target === sheet) closeSheet();
+  };
   sheet.querySelector(".x").onclick = closeSheet;
   sheet.querySelector(".x").focus({ preventScroll: true });
   return sheet;
