@@ -1,8 +1,8 @@
-// ?5: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
+// ?6: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?5";
-import { BARS, choices, clockText, icon, scrubber, still } from "./glass.mjs?5";
-import { busyness, watch } from "./player.mjs?5";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?6";
+import { BARS, choices, clockText, icon, scrubber, still } from "./glass.mjs?6";
+import { busyness, watch } from "./player.mjs?6";
 
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
@@ -41,41 +41,103 @@ const put = (button, name, label) => {
 document.addEventListener("error", (event) => event.target.matches?.("#view img") && event.target.remove(), true);
 
 /* ---- the page takes its colour from the clip ---- */
-const tints = new Map();
 const NEUTRAL = "#17120f";
-function tintOf(file) {
-  if (!tints.has(file.id)) {
-    tints.set(file.id, new Promise((resolve) => {
-      const url = stillUrl(file, 32);
-      if (!url) return resolve(NEUTRAL);
+const looks = new Map(); // id: { colour, dark }
+const made = new Map(); // id: a still taken from the clip itself
+
+// source is a picture or canvas this page may read.
+function measure(source) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const pen = canvas.getContext("2d");
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(source, 0, 0, 1, 1);
+  const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  const top = Math.max(...rgb);
+  const dark = top < 14;
+  return { dark, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
+}
+function lookOf(file) {
+  if (!looks.has(file.id)) {
+    looks.set(file.id, new Promise((resolve) => {
       const image = new Image();
       image.crossOrigin = "anonymous";
       image.referrerPolicy = "no-referrer";
-      image.onerror = () => resolve(NEUTRAL);
+      image.onerror = () => resolve({ colour: NEUTRAL, dark: false });
       image.onload = () => {
         try {
-          const canvas = document.createElement("canvas");
-          canvas.width = canvas.height = 1;
-          const pen = canvas.getContext("2d");
-          pen.drawImage(image, 0, 0, 1, 1);
-          const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
-          const top = Math.max(r, g, b);
-          const scale = top > 12 ? 44 / top : 0;
-          resolve(scale ? `rgb(${[r, g, b].map((c) => Math.round(Math.max(8, 44 * (c / top) ** 1.6))).join(" ")})` : NEUTRAL);
+          resolve(measure(image));
         } catch {
-          resolve(NEUTRAL);
+          image.onerror();
         }
       };
-      image.src = url;
+      image.src = stillUrl(file, 32) || "data:,";
     }));
   }
-  return tints.get(file.id);
+  return looks.get(file.id);
 }
+const showing = () => current ?? clips[0];
 async function tint(file) {
-  const colour = file ? await tintOf(file) : NEUTRAL;
-  if (file !== (current ?? clips[0])) return;
+  const { colour } = file ? await lookOf(file) : { colour: NEUTRAL };
+  if (file !== showing()) return;
   page.style.setProperty("--ground", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
+}
+const stillOf = (file, size) => made.get(file.id)?.toDataURL("image/jpeg", 0.8) ?? stillUrl(file, size);
+
+// Drive takes its still from the start of a clip, which is often a black loading screen.
+// Such a clip gets one from its middle, drawn here once, one clip at a time.
+function middleOf(file) {
+  return new Promise((resolve) => {
+    const clip = document.createElement("video");
+    const done = (canvas = null) => {
+      clearTimeout(late);
+      clip.onerror = clip.onseeked = clip.onloadedmetadata = null;
+      clip.removeAttribute("src");
+      clip.load();
+      resolve(canvas);
+    };
+    const late = setTimeout(done, 20000);
+    clip.crossOrigin = "anonymous";
+    clip.muted = clip.playsInline = true;
+    clip.preload = "auto";
+    clip.onerror = () => done();
+    clip.onloadedmetadata = () => (clip.videoWidth ? (clip.currentTime = clip.duration / 2) : done());
+    clip.onseeked = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 960;
+        canvas.height = 540;
+        canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
+        done(canvas);
+      } catch {
+        done();
+      }
+    };
+    clip.src = videoUrl(cfg, file.id);
+  });
+}
+function hang(id) {
+  const place = made.has(id) && $("view").querySelector(`[data-id="${id}"] .still`);
+  if (place && !place.querySelector("canvas")) place.prepend(made.get(id)), place.querySelector("img")?.remove();
+}
+async function fixDarkStills() {
+  for (const file of clips.slice(0, 24)) {
+    if (!(await lookOf(file)).dark || made.has(file.id)) continue;
+    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
+    const canvas = await middleOf(file);
+    if (!canvas) continue;
+    try {
+      const look = measure(canvas);
+      if (look.dark) continue;
+      made.set(file.id, canvas);
+      looks.set(file.id, Promise.resolve(look));
+    } catch {
+      continue;
+    }
+    hang(file.id);
+    if (file === showing()) tint(file);
+  }
 }
 
 /* ---- clips, files and search ---- */
@@ -97,6 +159,7 @@ function home() {
   } else {
     view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
   }
+  for (const id of made.keys()) hang(id);
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
@@ -256,11 +319,12 @@ function start(file, from) {
     if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
   }, () => {
     ring(null);
+    video.pause();
     $("over").innerHTML = matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
   });
   if (video.paused) ring(null);
   engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
-  if (wantStats) import("./stats.mjs?5").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  if (wantStats) import("./stats.mjs?6").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
     engine.stop();
@@ -281,14 +345,14 @@ function openClip(file, from = 0) {
 
   [...reel.children].forEach((pane, i) => {
     const image = pane.firstElementChild;
-    const url = stillUrl(around(i - 1), 1000);
+    const url = stillOf(around(i - 1), 1000);
     if (image.getAttribute("src") !== url) url ? (image.src = url) : image.removeAttribute("src");
   });
   reel.style.transform = "";
   const glows = [...player.querySelectorAll(".glow")];
   const old = glows.find((glow) => glow.classList.contains("on"));
   const glow = glows.find((one) => one !== old);
-  const small = stillUrl(file, 32);
+  const small = stillOf(file, 32);
   if (small) glow.src = small;
   else glow.removeAttribute("src");
   glow.classList.toggle("on", Boolean(small));
@@ -708,6 +772,7 @@ try {
   home();
   tint(clips[0]);
   show();
+  fixDarkStills();
 } catch (error) {
   console.error(error);
   $("view").innerHTML = notice("Could not load the clips", "Reload the page in a minute.");

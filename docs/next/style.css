@@ -30,10 +30,11 @@ svg.i .f{fill:currentColor;stroke:none}
 h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .clip{display:block;width:100%}
 .still{display:block;position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.08);transition:transform .5s var(--sp)}
-.still img{width:100%;height:100%;object-fit:cover;display:block}
+.still img,.still canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .clip:active .still{transform:scale(.965);transition-duration:.12s}
 .clip.out .still{visibility:hidden}
 @media(hover:hover){.clip:hover img{transform:scale(1.04)}.clip img{transition:transform .6s var(--sp)}}
+.still canvas{animation:fade .5s}
 .len{position:absolute;right:9px;bottom:9px;background:rgba(0,0,0,.62);border-radius:99px;padding:2px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .clip{text-decoration:none}
 .clip strong{display:block;font-size:17px;margin-top:10px;overflow-wrap:anywhere}
@@ -74,6 +75,10 @@ section h2{font-size:20px;margin:30px 0 14px}
 #dock .round{width:60px;height:60px}
 .seg{display:flex;border-radius:99px;padding:4px;touch-action:none;user-select:none;-webkit-user-select:none}
 .seg button,.seg .copy>span{height:52px;width:112px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;flex:none}
+/* The labels are cut out under the lens, so only its larger copy shows there. */
+@property --x{syntax:"<length>";inherits:true;initial-value:0px}
+.seg .under-lens{display:flex;-webkit-mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);transition:--x .6s var(--sp)}
+.seg.grab .under-lens{transition-duration:.12s}
 .lens{position:absolute;left:4px;top:4px;height:calc(100% - 8px);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .6s var(--sp),scale .5s var(--sp),width .6s var(--sp)}
 .lens .copy{position:absolute;inset:0 auto 0 0;width:max-content;display:flex;align-items:center;transition:transform .6s var(--sp)}
 .seg.grab .lens{scale:1.1 1.16;background:rgba(255,255,255,.12)}
@@ -127,7 +132,7 @@ video.hide{opacity:0}
 /* while it plays, the scrubber glides from one time update to the next */
 .wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
 .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp)}
-.loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.16);box-shadow:var(--rim);transition:scale .5s var(--sp)}
+.loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--ground) 62%,#fff);box-shadow:var(--rim);transition:scale .5s var(--sp)}
 .loupe .mag{position:absolute;left:0;top:-12px;width:var(--w);height:100px;transform-origin:0 50%}
 .loupe .mag svg{top:14px;height:72px}
 .loupe::after{content:"";position:absolute;left:50%;top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
@@ -190,7 +195,7 @@ video.hide{opacity:0}
 .sheet pre{white-space:pre-wrap;background:rgba(0,0,0,.32);border-radius:14px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.6}
 .beat{display:flex;gap:16px;align-items:center;margin-bottom:12px}.beat .wave{flex:1;margin:0}.beat .round{width:60px;height:60px;background:#fff;color:#1b0a10}
 .toast{position:fixed;z-index:30;left:50%;top:calc(16px + var(--st));transform:translate(-50%,-160%);background:#fff;color:#1b0a10;border-radius:99px;padding:12px 20px;font-weight:600;font-size:15px;transition:transform .55s var(--sp);max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
-.toast.on{transform:translate(-50%,0)}
+.toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
 
 .sheet .act .pill,.heavy .pill{text-decoration:none}
 .waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}

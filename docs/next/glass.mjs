@@ -37,7 +37,7 @@ const between = (low, value, high) => Math.max(low, Math.min(high, value));
 // items: [{ value, label, html }]. The lens holds a larger copy of the labels, so it magnifies in every browser.
 // Returns a function that moves it to a value.
 export function choices(host, items, value, pick, small = false) {
-  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}<span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
+  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group"><span class="under-lens">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}</span><span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
   const row = host.firstChild;
   const buttons = [...row.querySelectorAll("button")];
   const lens = row.querySelector(".lens");
@@ -46,6 +46,8 @@ export function choices(host, items, value, pick, small = false) {
 
   const move = (x, scale = 1.1) => {
     lens.style.width = `${width()}px`;
+    row.style.setProperty("--one", `${width()}px`);
+    row.style.setProperty("--x", `${x}px`);
     lens.style.translate = `${x}px`;
     copy.style.transformOrigin = `${x + width() / 2}px 50%`;
     copy.style.transform = `translateX(${-x}px) scale(${scale})`;
