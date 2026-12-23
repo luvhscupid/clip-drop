@@ -128,3 +128,10 @@ test("subtitles follow the page when it swaps to its second video element", () =
   delete globalThis.document;
   delete globalThis.VTTCue;
 });
+
+test("no on... handler can return false by accident, which would cancel the tap or the key", () => {
+  for (const name of ["app", "manage", "owner", "glass"]) {
+    const code = fs.readFileSync(new URL(`../docs/${name}.mjs`, import.meta.url), "utf8");
+    assert.doesNotMatch(code, /\.on(click|key\w+|mousedown|touch\w+|submit) = (async )?(\([^)]*\)|\w+) => [^{\n]*(&&|===)/, name);
+  }
+});
