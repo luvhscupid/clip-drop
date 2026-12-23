@@ -74,11 +74,20 @@ export function stillUrl(file, size) {
   return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
 }
 
-// The clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
-export function postUrl(file) {
+// The id of the clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
+export function postId(file) {
   const id = String(file.properties?.youtube ?? "");
-  return /^[\w-]{11}$/.test(id) ? `https://youtu.be/${id}` : "";
+  return /^[\w-]{11}$/.test(id) ? id : "";
 }
+// The page may not write on a clip that was put in the folder by hand. Its post is told by the name of a small file beside it.
+const LINK = /^([\w-]+)\.youtube\.([\w-]{11})\.txt$/;
+export const linkName = (id, post) => `${id}.youtube.${post}.txt`;
+export const isLink = (file) => LINK.test(file.name);
+export const linkOf = (links, id) => links.find((file) => LINK.exec(file.name)?.[1] === id);
+export const withLink = (file, links) => {
+  const link = linkOf(links, file.id);
+  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2] } } : file;
+};
 
 const MEGA = 1024 * 1024;
 export function sizeText(file) {
@@ -157,6 +166,8 @@ export function find(files, words, now) {
 
 // When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
 export const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
+// YouTube says no to a video that is private, gone, or still being made ready.
+export const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play the original</button><a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a></div></div>`;
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 export const refusedHtml = () => `<div class="heavy" role="alert"><b>This clip is resting</b><p>It was loaded too often today, and Google holds it back for a while. Try again later.</p><div><button type="button" class="pill w" data-again>Try again</button></div></div>`;

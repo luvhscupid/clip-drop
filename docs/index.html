@@ -241,6 +241,16 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
+/* the YouTube version: its own player with its own buttons, so ours go */
+#sides{margin-top:10px;width:max-content}
+#sides .seg.small{--tab:92px}
+#sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
+#tube{position:absolute;inset:0;background:#000}
+#tube iframe{display:block;width:100%;height:100%;border:0}
+.tubed #lines,.tubed .wave,.tubed .time,.tubed .keys,.tubed .more,.tubed .hint{display:none}
+#cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}
+@keyframes hears{to{opacity:.35}}
+
 /* subtitles: small, on a dark strip, so they read over snow and over night */
 #lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
 #lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
@@ -368,13 +378,14 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
         <p id="loaded"></p>
         <button type="button" class="pill w" id="early">Play now</button>
       </div>
+      <div id="tube" hidden></div>
       <p id="lines" hidden></p>
       <div id="over"></div>
       <span class="say" id="say" role="status"></span>
     </div>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p><span id="when"></span> <a id="post" target="_blank" rel="noopener" hidden>Also on YouTube</a></p></div>
+        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p><span id="when"></span></p><div id="sides" hidden></div></div>
         <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
         <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
       </div>
@@ -481,11 +492,20 @@ function stillUrl(file, size) {
   return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
 }
 
-// The clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
-function postUrl(file) {
+// The id of the clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
+function postId(file) {
   const id = String(file.properties?.youtube ?? "");
-  return /^[\w-]{11}$/.test(id) ? `https://youtu.be/${id}` : "";
+  return /^[\w-]{11}$/.test(id) ? id : "";
 }
+// The page may not write on a clip that was put in the folder by hand. Its post is told by the name of a small file beside it.
+const LINK = /^([\w-]+)\.youtube\.([\w-]{11})\.txt$/;
+const linkName = (id, post) => `${id}.youtube.${post}.txt`;
+const isLink = (file) => LINK.test(file.name);
+const linkOf = (links, id) => links.find((file) => LINK.exec(file.name)?.[1] === id);
+const withLink = (file, links) => {
+  const link = linkOf(links, file.id);
+  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2] } } : file;
+};
 
 const MEGA = 1024 * 1024;
 function sizeText(file) {
@@ -564,11 +584,13 @@ function find(files, words, now) {
 
 // When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
 const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
+// YouTube says no to a video that is private, gone, or still being made ready.
+const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play the original</button><a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a></div></div>`;
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 const refusedHtml = () => `<div class="heavy" role="alert"><b>This clip is resting</b><p>It was loaded too often today, and Google holds it back for a while. Try again later.</p><div><button type="button" class="pill w" data-again>Try again</button></div></div>`;
 
-return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, refusedHtml };
+return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, refusedHtml };
 })();
 
 // ---- glass.mjs
@@ -1437,6 +1459,57 @@ function captions(videos, now, host) {
 return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, phrases, tidy, captions };
 })();
 
+// ---- tube.mjs
+const in_tube = (() => {
+// The YouTube version of a clip, in YouTube's own player. Nothing of YouTube is loaded before somebody asks for it.
+// Its rules want the player left alone: nothing over it, its own buttons, its own captions.
+let library;
+const load = () => (library ??= new Promise((resolve, reject) => {
+  if (globalThis.YT?.Player) return resolve();
+  const script = document.createElement("script");
+  script.src = "https://www.youtube.com/iframe_api";
+  globalThis.onYouTubeIframeAPIReady = () => resolve();
+  script.onerror = () => {
+    library = undefined;
+    reject(new Error("YouTube's player did not load"));
+  };
+  document.head.append(script);
+}));
+
+// The id in an address of a YouTube video, or in an id by itself. "" when there is none.
+const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)))?([\w-]{11})(?:[?&#/].*)?$/.exec(text.trim())?.[1] ?? "";
+
+// Puts the player in place. fail is called when it can't play. Returns { time, stop }.
+function tube(place, id, { at = 0, captions = true, fail }) {
+  let player;
+  let over = false;
+  const spot = place.appendChild(document.createElement("div"));
+  load().then(() => {
+    if (over) return;
+    player = new YT.Player(spot, {
+      host: "https://www.youtube-nocookie.com",
+      width: "100%",
+      height: "100%",
+      videoId: id,
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+      events: { onError: ({ data }) => over || fail(data) },
+    });
+  }).catch(() => over || fail());
+  return {
+    time: () => player?.getCurrentTime?.() || at,
+    stop() {
+      over = true;
+      try {
+        player?.destroy?.();
+      } catch { /* it never got ready */ }
+      place.replaceChildren();
+    },
+  };
+}
+
+return { videoIn, tube };
+})();
+
 // ---- passkey.mjs
 const in_passkey = (() => {
 // The owner's way in, instead of Google's window. The iPhone uses a passkey (Face ID). On the PC up to two browsers are
@@ -1726,6 +1799,7 @@ const in_owner = (() => {
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
 // every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
+const { linkName } = in_clips;
 const { makeDoor } = in_passkey;
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
@@ -1986,11 +2060,21 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     trash: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: true })),
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
+    // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
+    async tie(id, post, link) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null }));
+      if (link) await owner.trash(link.id);
+      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
+    },
     // Subtitles are a small text file beside the clip. The clip itself is never touched.
     async saveSubtitles(name, text, id) {
       if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "text/vtt; charset=UTF-8" }, body: text }));
-      const edge = "clip-drop-subtitles-edge";
-      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: "text/vtt" })}\r\n--${edge}\r\nContent-Type: text/vtt; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
+      await owner.make(name, "text/vtt", text);
+    },
+    // A small text file in the folder, seen by whoever sees the clips.
+    async make(name, type, text) {
+      const edge = "clip-drop-edge";
+      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: type })}\r\n--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
       const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
       mine.add(made.id);
       await owner.open(made.id);
@@ -2005,10 +2089,11 @@ return { nameFor, put, sendAll, makeOwner };
 // ---- manage.mjs
 const in_manage = (() => {
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
-const { clipText, escapeHtml, sizeText, videoUrl } = in_clips;
+const { clipText, escapeHtml, postId, sizeText, videoUrl } = in_clips;
 const { nameFor } = in_owner;
-const { readIndex } = in_player;
+const { addressOf, readIndex, settled } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
+const { videoIn } = in_tube;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
@@ -2137,9 +2222,17 @@ function makeTools(page) {
     stayAwake();
   }
   // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
+  // A clip that is on the page already isn't sent twice. It gets its subtitles, if it has none.
   function send(file, changed) {
     const one = { file, part: 0, state: "waits", changed };
     sending.push(one);
+    const twin = page.twin(file);
+    if (twin) {
+      Object.assign(one, { id: twin.id, part: 1, state: "done", words: "It was there already." });
+      setTimeout(drawRows);
+      if (!page.textOf(twin)) addWords(one);
+      return one;
+    }
     drawRows();
     sendNext();
     return one;
@@ -2209,7 +2302,7 @@ function makeTools(page) {
   }
 
   /* ---- deleting ---- */
-  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
+  const byHand = (file, words = "so this page can't change it.") => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, ${words}</p>`);
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
@@ -2239,9 +2332,13 @@ function makeTools(page) {
   // Where a clip's bytes come from: Drive, or a file on this device.
   const inDrive = (file, signal) => ({
     size: Number(file.size),
+    // First the way the player goes: what this browser has kept of the clip doesn't come from Drive again. Then as the owner.
     async read(start, end) {
-      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...(await owner.pass(file.id)) }, signal });
-      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      await settled();
+      const Range = `bytes=${start}-${end - 1}`;
+      let answer = await fetch(addressOf(cfg, file), { headers: { Range }, signal });
+      if (answer.status !== 206) answer = await fetch(videoUrl(cfg, file.id), { headers: { Range, ...(await owner.pass(file.id)) }, signal });
+      if (answer.status !== 206) throw Object.assign(new Error("Google Drive won't hand over this clip right now, so nobody can listen to it. Use the file on this device, or try again tomorrow."), { plain: true, held: true });
       return new Uint8Array(await answer.arrayBuffer());
     },
   });
@@ -2277,13 +2374,59 @@ function makeTools(page) {
     }
   }
 
+  /* ---- subtitles at one tap ---- */
+  const nowMaking = new Set();
+  // Gives lines, or null when it was stopped. from: { size, read } of the clip.
+  async function makeLines(file, from) {
+    if (nowMaking.has(file.id)) return toast("Still listening");
+    if (!owner.signedIn()) return signInSheet(() => makeLines(file, from));
+    nowMaking.add(file.id);
+    page.busy(file);
+    try {
+      const { signal } = new AbortController();
+      const lines = await listen(from ?? inDrive(file, signal), "", toast, signal);
+      if (lines.length) {
+        await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), page.textOf(file)?.id);
+        await reload();
+      }
+      toast(lines.length ? "Subtitles added" : "Nobody speaks in this clip");
+    } catch (error) {
+      console.error(error);
+      if (error.held) heldSheet(file);
+      else toast(error.plain ? error.message : "No subtitles could be made");
+    } finally {
+      nowMaking.delete(file.id);
+      page.busy(file);
+    }
+  }
+  // Drive says no for a day when a clip was loaded too often. The file it came from does as well.
+  function heldSheet(file) {
+    const sheet = openSheet("Drive holds this clip back", `<p>It was loaded too often, so Google doesn't hand it over for a while, and there is nothing to listen to. If you still have the clip on this device, choose it. It isn't uploaded again.</p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="here">Choose the file</button></div>`);
+    sheet.querySelector("#here").onclick = () => fileFor(file, (text) => (sheet.querySelector("[role=alert]").textContent = text), (from) => {
+      closeSheet();
+      makeLines(file, from);
+    });
+  }
+  function fileFor(file, wrong, then) {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*" });
+    input.onchange = () => {
+      const [one] = input.files;
+      if (!one) return;
+      if (one.size !== Number(file.size)) return wrong(`That's another video. This clip has ${sizeText(file)}, that file ${sizeText(one)}.`);
+      then(atHand(one));
+    };
+    input.click();
+  }
+
   const clipSheet = (file) => signedIn(async () => {
     const { name } = clipText(file);
     const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file)}<label for="called">Title</label><input type="text" id="called" value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
 <label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><p class="note bad" role="alert"></p>
+<button type="button" class="out" id="here" hidden>Use the file on this device</button>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><label for="tied">YouTube link</label><input type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="Paste it to switch to YouTube in the player" autocomplete="off">
+<p class="note bad" role="alert"></p>
 <div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div>`);
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
@@ -2305,6 +2448,11 @@ function makeTools(page) {
       return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
     }
     let heard = before;
+    let from; // the clip's own file, where Drive holds it back
+    $("here").onclick = () => fileFor(file, alert, (one) => {
+      from = one;
+      $("listen").click();
+    });
     $("listen").onclick = async () => {
       if ($("draft").value.trim() && $("listen").dataset.sure !== "yes") {
         $("listen").dataset.sure = "yes";
@@ -2315,7 +2463,7 @@ function makeTools(page) {
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
-        const lines = await listen(inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
+        const lines = await listen(from ?? inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
         heard = lines;
         if (lines.length) $("draft").value = toDraft(lines);
         tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
@@ -2323,6 +2471,7 @@ function makeTools(page) {
         if (closed.signal.aborted) return;
         console.error(error);
         tell("");
+        $("here").hidden = !error.held;
         alert(error.plain ? error.message : "The words could not be read from this clip. Try again, or type them.");
       }
       $("listen").dataset.sure = "";
@@ -2334,6 +2483,8 @@ function makeTools(page) {
       if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
       const lines = fromDraft($("draft").value, heard);
       const title = $("called").value.trim();
+      const post = videoIn($("tied").value);
+      if ($("tied").value.trim() && !post) return alert("That isn't the address of a YouTube video.");
       $("keep").disabled = true;
       alert("");
       try {
@@ -2343,6 +2494,7 @@ function makeTools(page) {
           else if (text) await owner.trash(text.id);
           before = lines;
         }
+        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file));
         if (title !== name) await owner.rename(file.id, nameFor(file, title));
         closeSheet();
         toast("Saved");
@@ -2386,7 +2538,8 @@ function makeTools(page) {
     }
   });
 
-  return { signInSheet: () => signInSheet(), titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
 return { makeTools };
@@ -2682,7 +2835,7 @@ function makeFitter(page) {
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
-    await owner.note(one.up.id, { youtube: one.post.id }).then(page.reload).catch((error) => {
+    await page.sheets.tie(one.up.id, one.post.id).then(page.reload).catch((error) => {
       console.error(error);
       one.linked = false;
     });
@@ -3006,8 +3159,9 @@ return { isVideo, leftText, makeFitter };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, postUrl, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
+const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
+const { tube } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
 const { makeFitter } = in_fitter;
@@ -3034,6 +3188,7 @@ const HEAVY = 100; // Mbps
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
+let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
 let tab = "clips";
 let finding = false;
@@ -3386,16 +3541,19 @@ async function linesOf(file) {
   return read.get(text.id);
 }
 async function showLines(file) {
-  $("cc").hidden = !subtitlesOf(texts, file.id);
-  $("cc").setAttribute("aria-pressed", wantLines);
-  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  const has = Boolean(subtitlesOf(texts, file.id));
+  $("cc").hidden = !has && !owner.known(); // the owner can have them made
+  $("cc").setAttribute("aria-pressed", has && wantLines);
+  $("cc").setAttribute("aria-busy", sheets.making(file));
+  $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
-  subtitles.show(wantLines && !$("cc").hidden);
+  subtitles.show(wantLines && has);
   setSpeed(rate); // the row has one button more or less
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
 }
 $("cc").onclick = () => {
+  if (!subtitlesOf(texts, current.id)) return sheets.makeLines(current);
   wantLines = !wantLines;
   try {
     localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
@@ -3410,6 +3568,10 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
+  linkOf: (file) => linkOf(links, file.id),
+  // The same video, as far as its size tells: no two clips have the same number of bytes.
+  twin: (file) => clips.find((one) => Number(one.size) === file.size),
+  busy: (file) => file === current && showLines(file),
   changed,
   take: (files) => fitter.take(files),
 });
@@ -3599,6 +3761,12 @@ function start(file, from) {
   }, (refused) => {
     ring(null);
     video.pause();
+    if (postId(file) && !noTube.has(file.id)) {
+      noTube.add(file.id); // once: whoever goes back to the original gets to see what is wrong with it
+      toast(refused ? "Google holds the original back for now, so here's YouTube" : "This browser can't play the original, so here's YouTube");
+      setSide("youtube");
+      return showTube(file);
+    }
     $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
     const again = $("over").querySelector("[data-again]");
     if (again) again.onclick = () => openClip(file, from);
@@ -3632,6 +3800,7 @@ function openClip(file, from = 0) {
     video.preload = "auto";
   } else unready();
   current = file;
+  setSide("drive");
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
@@ -3668,14 +3837,54 @@ function openClip(file, from = 0) {
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
-  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+  if (postId(file)) $("over").querySelector("[data-tube]").onclick = () => {
+    setSide("youtube");
+    showTube(file, from);
+  };
 }
 
+/* ---- the original from Drive, or the YouTube version of the same clip ---- */
+const setSide = choices($("sides"), [
+  { value: "drive", label: "The original, from Google Drive", html: "Original" },
+  { value: "youtube", label: "The YouTube version", html: "YouTube" },
+], "drive", (side) => {
+  const on = player.classList.contains("tubed");
+  if (side === "youtube" && !on) showTube(current, video.currentTime);
+  if (side === "drive" && on) openClip(current, tubeTime());
+}, true);
+const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
+let tubeTime = () => 0;
 function showPost(file) {
-  const address = postUrl(file);
-  $("post").hidden = !address;
-  if (address) $("post").href = address;
+  $("sides").hidden = !postId(file);
+  if (!postId(file) && player.classList.contains("tubed")) openClip(file);
+}
+function showTube(file, at = 0) {
+  closeClip(); // Drive has nothing to do meanwhile
+  video.pause();
+  ring(null);
+  $("over").innerHTML = "";
+  $("tube").hidden = false;
+  player.classList.add("tubed");
+  const id = postId(file);
+  const shown = tube($("tube"), id, {
+    at,
+    captions: wantLines,
+    fail() {
+      noTube.add(file.id);
+      shown.stop();
+      $("over").innerHTML = noTubeHtml(id);
+      $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+    },
+  });
+  tubeTime = shown.time;
+  closeClip = () => {
+    shown.stop();
+    $("tube").hidden = true;
+    player.classList.remove("tubed");
+    closeClip = () => {};
+  };
 }
 
 let stepping = false;
@@ -4058,6 +4267,7 @@ addEventListener("keydown", (event) => {
     video.pause();
     seekTo(video.currentTime + by / 60);
   };
+  if (player.classList.contains("tubed") && !["arrowdown", "arrowup", "escape"].includes(key)) return; // YouTube's player has keys of its own
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
@@ -4097,7 +4307,8 @@ async function listing() {
 // Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
 function take(list) {
   texts = list.filter(isSubtitles);
-  files = list.filter((file) => !isSubtitles(file));
+  links = list.filter(isLink);
+  files = list.filter((file) => !isSubtitles(file) && !isLink(file)).map((file) => withLink(file, links));
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
@@ -4165,7 +4376,7 @@ function open(list) {
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
-  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postUrl(file)]));
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postId(file)]));
   const old = files;
   take(fresh);
   const shown = files;

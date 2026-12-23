@@ -1,6 +1,7 @@
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
 // every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
+import { linkName } from "./clips.mjs";
 import { makeDoor } from "./passkey.mjs";
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
@@ -261,11 +262,21 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     trash: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: true })),
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
+    // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
+    async tie(id, post, link) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null }));
+      if (link) await owner.trash(link.id);
+      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
+    },
     // Subtitles are a small text file beside the clip. The clip itself is never touched.
     async saveSubtitles(name, text, id) {
       if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "text/vtt; charset=UTF-8" }, body: text }));
-      const edge = "clip-drop-subtitles-edge";
-      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: "text/vtt" })}\r\n--${edge}\r\nContent-Type: text/vtt; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
+      await owner.make(name, "text/vtt", text);
+    },
+    // A small text file in the folder, seen by whoever sees the clips.
+    async make(name, type, text) {
+      const edge = "clip-drop-edge";
+      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: type })}\r\n--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
       const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
       mine.add(made.id);
       await owner.open(made.id);

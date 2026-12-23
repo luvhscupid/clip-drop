@@ -197,6 +197,16 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
+/* the YouTube version: its own player with its own buttons, so ours go */
+#sides{margin-top:10px;width:max-content}
+#sides .seg.small{--tab:92px}
+#sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
+#tube{position:absolute;inset:0;background:#000}
+#tube iframe{display:block;width:100%;height:100%;border:0}
+.tubed #lines,.tubed .wave,.tubed .time,.tubed .keys,.tubed .more,.tubed .hint{display:none}
+#cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}
+@keyframes hears{to{opacity:.35}}
+
 /* subtitles: small, on a dark strip, so they read over snow and over night */
 #lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
 #lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}

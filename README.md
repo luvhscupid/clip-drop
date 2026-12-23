@@ -142,11 +142,15 @@ Chrome or Edge on a computer works best. Firefox can add, rename and delete as w
 
 ## Subtitles
 
-Clips you add on the page get subtitles by themselves when somebody speaks in them. You can correct them, or make them for an older clip:
+Clips you add on the page get subtitles by themselves when somebody speaks in them. For an older clip, open it on the owner page and tap **CC**: they are made and saved there and then. If Google holds the clip back because it was loaded too often, the page asks for the same file from your device instead, and doesn't upload it again.
 
-Open a clip, tap the three dots and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. That runs a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
+To correct them, open a clip, tap the three dots and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. Both run a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
 
 Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off with **CC**.
+
+## The YouTube version
+
+A clip that is on YouTube too gets a switch under its title: **Original** plays your file from Google Drive, **YouTube** plays the post in YouTube's own player, with YouTube's quality and captions. When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots and paste its **YouTube link**. The video has to be public or unlisted.
 
 ## Changing the page
 

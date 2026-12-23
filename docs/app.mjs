@@ -1,7 +1,8 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, postUrl, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
+import { tube } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -28,6 +29,7 @@ const HEAVY = 100; // Mbps
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
+let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
 let tab = "clips";
 let finding = false;
@@ -380,16 +382,19 @@ async function linesOf(file) {
   return read.get(text.id);
 }
 async function showLines(file) {
-  $("cc").hidden = !subtitlesOf(texts, file.id);
-  $("cc").setAttribute("aria-pressed", wantLines);
-  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  const has = Boolean(subtitlesOf(texts, file.id));
+  $("cc").hidden = !has && !owner.known(); // the owner can have them made
+  $("cc").setAttribute("aria-pressed", has && wantLines);
+  $("cc").setAttribute("aria-busy", sheets.making(file));
+  $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
-  subtitles.show(wantLines && !$("cc").hidden);
+  subtitles.show(wantLines && has);
   setSpeed(rate); // the row has one button more or less
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
 }
 $("cc").onclick = () => {
+  if (!subtitlesOf(texts, current.id)) return sheets.makeLines(current);
   wantLines = !wantLines;
   try {
     localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
@@ -404,6 +409,10 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
+  linkOf: (file) => linkOf(links, file.id),
+  // The same video, as far as its size tells: no two clips have the same number of bytes.
+  twin: (file) => clips.find((one) => Number(one.size) === file.size),
+  busy: (file) => file === current && showLines(file),
   changed,
   take: (files) => fitter.take(files),
 });
@@ -593,6 +602,12 @@ function start(file, from) {
   }, (refused) => {
     ring(null);
     video.pause();
+    if (postId(file) && !noTube.has(file.id)) {
+      noTube.add(file.id); // once: whoever goes back to the original gets to see what is wrong with it
+      toast(refused ? "Google holds the original back for now, so here's YouTube" : "This browser can't play the original, so here's YouTube");
+      setSide("youtube");
+      return showTube(file);
+    }
     $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
     const again = $("over").querySelector("[data-again]");
     if (again) again.onclick = () => openClip(file, from);
@@ -626,6 +641,7 @@ function openClip(file, from = 0) {
     video.preload = "auto";
   } else unready();
   current = file;
+  setSide("drive");
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
@@ -662,14 +678,54 @@ function openClip(file, from = 0) {
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
-  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+  if (postId(file)) $("over").querySelector("[data-tube]").onclick = () => {
+    setSide("youtube");
+    showTube(file, from);
+  };
 }
 
+/* ---- the original from Drive, or the YouTube version of the same clip ---- */
+const setSide = choices($("sides"), [
+  { value: "drive", label: "The original, from Google Drive", html: "Original" },
+  { value: "youtube", label: "The YouTube version", html: "YouTube" },
+], "drive", (side) => {
+  const on = player.classList.contains("tubed");
+  if (side === "youtube" && !on) showTube(current, video.currentTime);
+  if (side === "drive" && on) openClip(current, tubeTime());
+}, true);
+const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
+let tubeTime = () => 0;
 function showPost(file) {
-  const address = postUrl(file);
-  $("post").hidden = !address;
-  if (address) $("post").href = address;
+  $("sides").hidden = !postId(file);
+  if (!postId(file) && player.classList.contains("tubed")) openClip(file);
+}
+function showTube(file, at = 0) {
+  closeClip(); // Drive has nothing to do meanwhile
+  video.pause();
+  ring(null);
+  $("over").innerHTML = "";
+  $("tube").hidden = false;
+  player.classList.add("tubed");
+  const id = postId(file);
+  const shown = tube($("tube"), id, {
+    at,
+    captions: wantLines,
+    fail() {
+      noTube.add(file.id);
+      shown.stop();
+      $("over").innerHTML = noTubeHtml(id);
+      $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+    },
+  });
+  tubeTime = shown.time;
+  closeClip = () => {
+    shown.stop();
+    $("tube").hidden = true;
+    player.classList.remove("tubed");
+    closeClip = () => {};
+  };
 }
 
 let stepping = false;
@@ -1052,6 +1108,7 @@ addEventListener("keydown", (event) => {
     video.pause();
     seekTo(video.currentTime + by / 60);
   };
+  if (player.classList.contains("tubed") && !["arrowdown", "arrowup", "escape"].includes(key)) return; // YouTube's player has keys of its own
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
@@ -1091,7 +1148,8 @@ async function listing() {
 // Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
 function take(list) {
   texts = list.filter(isSubtitles);
-  files = list.filter((file) => !isSubtitles(file));
+  links = list.filter(isLink);
+  files = list.filter((file) => !isSubtitles(file) && !isLink(file)).map((file) => withLink(file, links));
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
@@ -1159,7 +1217,7 @@ function open(list) {
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
-  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postUrl(file)]));
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postId(file)]));
   const old = files;
   take(fresh);
   const shown = files;

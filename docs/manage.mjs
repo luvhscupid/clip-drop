@@ -1,8 +1,9 @@
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
-import { clipText, escapeHtml, sizeText, videoUrl } from "./clips.mjs";
+import { clipText, escapeHtml, postId, sizeText, videoUrl } from "./clips.mjs";
 import { nameFor } from "./owner.mjs";
-import { readIndex } from "./player.mjs";
+import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
+import { videoIn } from "./tube.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
@@ -131,9 +132,17 @@ export function makeTools(page) {
     stayAwake();
   }
   // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
+  // A clip that is on the page already isn't sent twice. It gets its subtitles, if it has none.
   function send(file, changed) {
     const one = { file, part: 0, state: "waits", changed };
     sending.push(one);
+    const twin = page.twin(file);
+    if (twin) {
+      Object.assign(one, { id: twin.id, part: 1, state: "done", words: "It was there already." });
+      setTimeout(drawRows);
+      if (!page.textOf(twin)) addWords(one);
+      return one;
+    }
     drawRows();
     sendNext();
     return one;
@@ -203,7 +212,7 @@ export function makeTools(page) {
   }
 
   /* ---- deleting ---- */
-  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
+  const byHand = (file, words = "so this page can't change it.") => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, ${words}</p>`);
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
@@ -233,9 +242,13 @@ export function makeTools(page) {
   // Where a clip's bytes come from: Drive, or a file on this device.
   const inDrive = (file, signal) => ({
     size: Number(file.size),
+    // First the way the player goes: what this browser has kept of the clip doesn't come from Drive again. Then as the owner.
     async read(start, end) {
-      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...(await owner.pass(file.id)) }, signal });
-      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      await settled();
+      const Range = `bytes=${start}-${end - 1}`;
+      let answer = await fetch(addressOf(cfg, file), { headers: { Range }, signal });
+      if (answer.status !== 206) answer = await fetch(videoUrl(cfg, file.id), { headers: { Range, ...(await owner.pass(file.id)) }, signal });
+      if (answer.status !== 206) throw Object.assign(new Error("Google Drive won't hand over this clip right now, so nobody can listen to it. Use the file on this device, or try again tomorrow."), { plain: true, held: true });
       return new Uint8Array(await answer.arrayBuffer());
     },
   });
@@ -271,13 +284,59 @@ export function makeTools(page) {
     }
   }
 
+  /* ---- subtitles at one tap ---- */
+  const nowMaking = new Set();
+  // Gives lines, or null when it was stopped. from: { size, read } of the clip.
+  async function makeLines(file, from) {
+    if (nowMaking.has(file.id)) return toast("Still listening");
+    if (!owner.signedIn()) return signInSheet(() => makeLines(file, from));
+    nowMaking.add(file.id);
+    page.busy(file);
+    try {
+      const { signal } = new AbortController();
+      const lines = await listen(from ?? inDrive(file, signal), "", toast, signal);
+      if (lines.length) {
+        await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), page.textOf(file)?.id);
+        await reload();
+      }
+      toast(lines.length ? "Subtitles added" : "Nobody speaks in this clip");
+    } catch (error) {
+      console.error(error);
+      if (error.held) heldSheet(file);
+      else toast(error.plain ? error.message : "No subtitles could be made");
+    } finally {
+      nowMaking.delete(file.id);
+      page.busy(file);
+    }
+  }
+  // Drive says no for a day when a clip was loaded too often. The file it came from does as well.
+  function heldSheet(file) {
+    const sheet = openSheet("Drive holds this clip back", `<p>It was loaded too often, so Google doesn't hand it over for a while, and there is nothing to listen to. If you still have the clip on this device, choose it. It isn't uploaded again.</p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="here">Choose the file</button></div>`);
+    sheet.querySelector("#here").onclick = () => fileFor(file, (text) => (sheet.querySelector("[role=alert]").textContent = text), (from) => {
+      closeSheet();
+      makeLines(file, from);
+    });
+  }
+  function fileFor(file, wrong, then) {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*" });
+    input.onchange = () => {
+      const [one] = input.files;
+      if (!one) return;
+      if (one.size !== Number(file.size)) return wrong(`That's another video. This clip has ${sizeText(file)}, that file ${sizeText(one)}.`);
+      then(atHand(one));
+    };
+    input.click();
+  }
+
   const clipSheet = (file) => signedIn(async () => {
     const { name } = clipText(file);
     const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file)}<label for="called">Title</label><input type="text" id="called" value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
 <label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><p class="note bad" role="alert"></p>
+<button type="button" class="out" id="here" hidden>Use the file on this device</button>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><label for="tied">YouTube link</label><input type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="Paste it to switch to YouTube in the player" autocomplete="off">
+<p class="note bad" role="alert"></p>
 <div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div>`);
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
@@ -299,6 +358,11 @@ export function makeTools(page) {
       return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
     }
     let heard = before;
+    let from; // the clip's own file, where Drive holds it back
+    $("here").onclick = () => fileFor(file, alert, (one) => {
+      from = one;
+      $("listen").click();
+    });
     $("listen").onclick = async () => {
       if ($("draft").value.trim() && $("listen").dataset.sure !== "yes") {
         $("listen").dataset.sure = "yes";
@@ -309,7 +373,7 @@ export function makeTools(page) {
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
-        const lines = await listen(inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
+        const lines = await listen(from ?? inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
         heard = lines;
         if (lines.length) $("draft").value = toDraft(lines);
         tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
@@ -317,6 +381,7 @@ export function makeTools(page) {
         if (closed.signal.aborted) return;
         console.error(error);
         tell("");
+        $("here").hidden = !error.held;
         alert(error.plain ? error.message : "The words could not be read from this clip. Try again, or type them.");
       }
       $("listen").dataset.sure = "";
@@ -328,6 +393,8 @@ export function makeTools(page) {
       if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
       const lines = fromDraft($("draft").value, heard);
       const title = $("called").value.trim();
+      const post = videoIn($("tied").value);
+      if ($("tied").value.trim() && !post) return alert("That isn't the address of a YouTube video.");
       $("keep").disabled = true;
       alert("");
       try {
@@ -337,6 +404,7 @@ export function makeTools(page) {
           else if (text) await owner.trash(text.id);
           before = lines;
         }
+        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file));
         if (title !== name) await owner.rename(file.id, nameFor(file, title));
         closeSheet();
         toast("Saved");
@@ -380,5 +448,6 @@ export function makeTools(page) {
     }
   });
 
-  return { signInSheet: () => signInSheet(), titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
