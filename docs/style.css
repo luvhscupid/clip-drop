@@ -77,20 +77,32 @@ section h2{font-size:20px;margin:30px 0 14px}
 /* floating tab bar */
 #dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
 #dock>*{pointer-events:auto}
-#dock .round{width:60px;height:60px}
+#dock .round{width:60px;height:60px;transition:width .5s var(--sp),height .5s var(--sp),transform .55s var(--sp),background-color .2s}
+/* As wide as fits: both choices, the search button and, for the owner, the add button. */
+#dock .seg{--tab:min(112px,(100vw - 110px)/2)}
+#dock:not(.tiny):has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
+#dock .seg b{font-weight:inherit;max-width:70px;transition:max-width .5s var(--sp),opacity .25s}
+@media(max-width:350px){#dock .seg button,#dock .seg .copy>span{font-size:14px;gap:5px}}
+/* Scrolled down on a phone: only the tab you're on is left, as a circle. A tap brings the rest back. */
+#dock.tiny .round{width:48px;height:48px}
+#dock.tiny .seg{--tab:40px;--at:0!important}
+#dock.tiny .seg button,#dock.tiny .seg .copy>span{height:40px;gap:0}
+#dock.tiny .seg button[aria-pressed=false],#dock.tiny .seg .copy>span:not(.on){width:0;opacity:0;overflow:hidden}
+#dock.tiny .seg b{max-width:0;opacity:0;overflow:hidden}
 /* darker than the rest: bright clips slide under it */
 #dock .glass{-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
-.seg{display:flex;border-radius:99px;padding:4px;touch-action:none;user-select:none;-webkit-user-select:none}
-.seg button,.seg .copy>span{height:52px;width:112px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;flex:none}
+.seg{--tab:112px;--to:calc(var(--at,0)*var(--tab));display:flex;flex:none;border-radius:99px;padding:4px;touch-action:none;user-select:none;-webkit-user-select:none}
+.seg button,.seg .copy>span{height:52px;width:var(--tab);transition:width .5s var(--sp),height .5s var(--sp),opacity .25s;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;flex:none}
 /* The labels are cut out under the lens, so only its larger copy shows there. */
 @property --x{syntax:"<length>";inherits:true;initial-value:0px}
-.seg .under-lens{display:flex;-webkit-mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);transition:--x .6s var(--sp)}
+.seg .under-lens{--x:var(--to);display:flex;-webkit-mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--tab)),#000 0);mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--tab)),#000 0);transition:--x .6s var(--sp)}
 .seg.grab .under-lens{transition-duration:.12s}
-.lens{position:absolute;left:4px;top:4px;height:calc(100% - 8px);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .6s var(--sp),scale .5s var(--sp),width .6s var(--sp)}
-.lens .copy{position:absolute;inset:0 auto 0 0;width:max-content;display:flex;align-items:center;transition:transform .6s var(--sp)}
+.lens{position:absolute;left:4px;top:4px;width:var(--tab);translate:var(--to);height:calc(100% - 8px);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .6s var(--sp),scale .5s var(--sp),width .6s var(--sp)}
+.lens .copy{position:absolute;inset:0 auto 0 0;width:max-content;transform:translateX(calc(-1*var(--to))) scale(1.1);transform-origin:calc(var(--to) + var(--tab)/2) 50%;display:flex;align-items:center;transition:transform .6s var(--sp)}
 .seg.grab .lens{scale:1.1 1.16;background:rgba(255,255,255,.12)}
 .seg.grab .lens,.seg.grab .copy{transition-duration:.12s}
-.seg.small button,.seg.small .copy>span{height:44px;width:46px;font-size:15px}
+.seg.small{--tab:46px}
+.seg.small button,.seg.small .copy>span{height:44px;font-size:15px}
 .find{display:flex;align-items:center;gap:10px;border-radius:99px;height:60px;width:min(440px,100%);padding:0 6px 0 20px;animation:grow .5s var(--sp)}
 @keyframes grow{from{width:60px;opacity:.4}}
 .find input{flex:1;background:none;border:0;outline:0;font-size:17px;height:100%}
@@ -193,7 +205,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 #cc[aria-pressed=true]{background:#fff;color:var(--ground)}
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
-@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small button,.more:has(#cc:not([hidden])) .seg.small .copy>span{width:38px}}
+@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small{--tab:38px}}
 
 /* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}

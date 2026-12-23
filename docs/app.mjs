@@ -310,8 +310,8 @@ function dock() {
   if (!finding) {
     place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
-      { value: "clips", label: "Clips", html: `${icon("clips")}Clips` },
-      { value: "files", label: "Files", html: `${icon("files")}Files` },
+      { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
+      { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
     ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
     $("search").onclick = () => {
       finding = true;
@@ -322,6 +322,7 @@ function dock() {
     return;
   }
   place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
+  shrink(false);
   $("words").value = words;
   $("words").oninput = (event) => {
     words = event.target.value;
@@ -337,6 +338,28 @@ function dock() {
     dock();
     home();
   };
+}
+
+// On a phone the bar gets small on the way down and comes back on the way up, at the top, or at a touch.
+const shrink = (small) => $("dock").classList.toggle("tiny", small);
+if (matchMedia("(pointer: coarse)").matches) {
+  let turned = 0; // where the last change of direction was
+  let last = 0;
+  addEventListener("scroll", () => {
+    if (current || finding) return;
+    const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight)); // an iPhone bounces past both ends
+    if ((y > last) !== (last > turned)) turned = last;
+    last = y;
+    if (y < 40 || turned - y > 16) shrink(false);
+    else if (y - turned > 16) shrink(true);
+  }, { passive: true });
+  $("dock").addEventListener("pointerdown", (event) => {
+    if (!event.target.closest(".seg") || !$("dock").classList.contains("tiny")) return;
+    event.stopPropagation(); // this touch only opens the bar
+    shrink(false);
+    turned = last;
+  }, true);
+  $("dock").addEventListener("focusin", (event) => event.target.matches(":focus-visible") && shrink(false));
 }
 
 /* ---- subtitles ---- */

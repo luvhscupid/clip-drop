@@ -44,22 +44,16 @@ export function choices(host, items, value, pick, small = false) {
   host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group"><span class="under-lens">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}</span><span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
   const row = host.firstChild;
   const buttons = [...row.querySelectorAll("button")];
-  const lens = row.querySelector(".lens");
-  const copy = row.querySelector(".copy");
+  const copies = [...row.querySelector(".copy").children];
   const width = () => buttons[0].offsetWidth;
 
-  const move = (x, scale = 1.1) => {
-    lens.style.width = `${width()}px`;
-    row.style.setProperty("--one", `${width()}px`);
-    row.style.setProperty("--x", `${x}px`);
-    lens.style.translate = `${x}px`;
-    copy.style.transformOrigin = `${x + width() / 2}px 50%`;
-    copy.style.transform = `translateX(${-x}px) scale(${scale})`;
-  };
+  // The style sheet puts the lens on choice number --at, whatever the width of a choice is. --to is the finger's place.
   const set = (wanted) => {
     const at = Math.max(0, items.findIndex((item) => String(item.value) === String(wanted)));
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === at));
-    move(at * width());
+    copies.forEach((one, i) => one.classList.toggle("on", i === at));
+    row.style.setProperty("--at", at);
+    row.style.removeProperty("--to");
   };
 
   let start = null;
@@ -78,7 +72,7 @@ export function choices(host, items, value, pick, small = false) {
   row.onpointermove = (event) => {
     if (start === null) return;
     dragged ||= Math.abs(event.clientX - start) > 6;
-    if (dragged) move(between(0, event.clientX - row.getBoundingClientRect().left - width() / 2, width() * (items.length - 1)), 1.2);
+    if (dragged) row.style.setProperty("--to", `${between(0, event.clientX - row.getBoundingClientRect().left - width() / 2, width() * (items.length - 1))}px`);
   };
   row.onpointerup = (event) => {
     if (start === null) return;
@@ -88,7 +82,10 @@ export function choices(host, items, value, pick, small = false) {
     set(item.value);
     pick(item.value);
   };
-  row.onpointercancel = drop;
+  row.onpointercancel = () => {
+    drop();
+    row.style.removeProperty("--to");
+  };
   row.onclick = (event) => {
     const button = event.target.closest("button");
     if (event.detail || !button) return; // only the keyboard: a finger is handled above
