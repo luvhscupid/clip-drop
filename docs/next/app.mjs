@@ -1,0 +1,1187 @@
+// build.mjs puts this and the files it imports into index.html.
+import cfg from "./config.js";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, postUrl, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
+import { makeOwner } from "./owner.mjs";
+import { makeTools } from "./manage.mjs";
+import { makeFitter } from "./fitter.mjs";
+import { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
+import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
+
+window.clipsStep = "starting";
+const times = {}; // what ?stats shows: milliseconds since the page was asked for
+const mark = (name) => (times[name] ??= Math.round(performance.now()));
+mark("script");
+const $ = (name) => document.getElementById(name);
+const page = document.documentElement;
+// Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
+let video = $("video");
+let spare = $("spare");
+const onVideo = (type, act) => {
+  for (const one of [video, spare]) one.addEventListener(type, (event) => event.target === video && act());
+};
+const player = $("player");
+const stage = $("stage");
+const reel = $("reel");
+const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
+const HEAVY = 100; // Mbps
+
+let files; // the folder, as Drive lists it, without the subtitles
+let texts = []; // the subtitles in it
+let clips = []; // newest first
+let tab = "clips";
+let finding = false;
+let words = "";
+let current = null; // the open clip
+let closeClip = () => {};
+let engine; // what player.mjs gave for the open clip
+let cameFromList = false;
+let rate = 1;
+let full = false;
+
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2600);
+}
+const put = (button, name, label) => {
+  if (button.dataset.icon !== name) button.innerHTML = icon(name);
+  button.dataset.icon = name;
+  if (label) button.ariaLabel = label;
+};
+document.addEventListener("load", (event) => event.target.matches?.("#view .still img") && mark("first cover"), true);
+// A still that won't load leaves the plain tile behind it.
+// Drive's links to stills run out after some hours, so one from a kept list gets a second chance with the new link.
+let broken = false;
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!image.matches?.("#view img")) return;
+  image.remove();
+  broken = true;
+}, true);
+
+/* ---- the page takes its colour from the clip ---- */
+const NEUTRAL = "#17120f";
+const looks = new Map(); // id: { colour, dark }
+
+// Small things kept in this browser so the next visit has them at once: the list, covers and shapes.
+// A private window can refuse, and the storage can be full: then they are asked for again.
+const keep = (name, value) => {
+  try {
+    localStorage[`clip-drop ${name}`] = value;
+  } catch { /* see above */ }
+};
+const kept = (name) => {
+  try {
+    return localStorage[`clip-drop ${name}`];
+  } catch { /* see above */ }
+};
+function forgetDeleted() {
+  tidyKept(clips.map((file) => file.id)).catch(() => {});
+  try {
+    for (const key of Object.keys(localStorage)) {
+      const id = /^clip-drop (?:still|shape) (.+)$/.exec(key)?.[1];
+      if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
+    }
+  } catch { /* see above */ }
+}
+
+const BLACK = "none"; // kept in place of a picture for a clip that is black from start to end
+const made = new Map(); // id: a still taken from the clip itself, as a data address
+function loadStills() {
+  for (const { id } of clips) {
+    const picture = made.has(id) ? "" : kept(`still ${id}`);
+    if (picture?.startsWith("data:")) made.set(id, picture);
+  }
+}
+
+// What a clip's index says: { bars, label }. bars is its shape, or null; label is where H.265 is labelled, or -1.
+const shapes = new Map();
+function shapeOf(file) {
+  if (!shapes.has(file.id)) {
+    try {
+      const shape = JSON.parse(kept(`shape ${file.id}`));
+      if (shape) shapes.set(file.id, shape);
+    } catch { /* not read yet */ }
+  }
+  return shapes.get(file.id);
+}
+function setShape(file, index) {
+  if (!index) return;
+  const shape = { bars: busyness(index, BARS)?.map((bar) => Math.round(bar * 100) / 100) ?? null, label: hev1Offset(index) };
+  shapes.set(file.id, shape);
+  keep(`shape ${file.id}`, JSON.stringify(shape));
+}
+
+// source is a picture or canvas this page may read.
+function measure(source) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const pen = canvas.getContext("2d");
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(source, 0, 0, 1, 1);
+  const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  const top = Math.max(...rgb);
+  const dark = top < 14;
+  return { dark, top, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
+}
+function lookOf(file) {
+  if (!looks.has(file.id)) {
+    looks.set(file.id, new Promise((resolve) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.referrerPolicy = "no-referrer";
+      image.onerror = () => resolve({ colour: NEUTRAL, dark: false });
+      image.onload = () => {
+        try {
+          resolve(measure(image));
+        } catch {
+          image.onerror();
+        }
+      };
+      image.src = stillOf(file, 32) || "data:,";
+    }));
+  }
+  return looks.get(file.id);
+}
+const showing = () => current ?? clips[0];
+async function tint(file) {
+  const { colour } = file ? await lookOf(file) : { colour: NEUTRAL };
+  if (file !== showing()) return;
+  page.style.setProperty("--ground", colour);
+  document.querySelector("meta[name=theme-color]").content = colour;
+}
+const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
+
+// Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
+// brightest frame from these places, or the first that is bright enough. Gives a data address, BLACK when there is
+// nothing to see anywhere, or "" when it could not look.
+const PLACES = [0.5, 0.85, 0.25, 0.97];
+const BRIGHT = 70; // of 255, the average over the picture
+let stopLooking = () => {};
+function brightFrame(file) {
+  return new Promise((resolve) => {
+    let best = { top: 0, picture: BLACK };
+    const clip = document.createElement("video");
+    const canvas = document.createElement("canvas");
+    canvas.width = 960;
+    canvas.height = 540;
+    let place = 0;
+    const done = (picture = "") => {
+      clearTimeout(late);
+      clip.onerror = clip.onseeked = clip.onloadedmetadata = null;
+      clip.removeAttribute("src");
+      clip.load();
+      clip.remove();
+      resolve(picture);
+    };
+    const late = setTimeout(done, 30000);
+    stopLooking = () => done();
+    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done(best.picture));
+    clip.crossOrigin = "anonymous";
+    clip.muted = clip.playsInline = true;
+    clip.preload = "auto";
+    clip.onerror = () => done();
+    // An iPhone draws nothing from a video that has never played, so it plays muted for a moment first. If that is
+    // refused (Low Power Mode), the seek is tried all the same.
+    clip.onloadedmetadata = async () => {
+      if (!clip.videoWidth) return done();
+      await Promise.race([clip.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]);
+      if (!clip.onseeked) return;
+      clip.pause();
+      look();
+    };
+    clip.onseeked = async () => {
+      // "seeked" can come before the frame is ready to draw
+      await new Promise((resolve) => {
+        clip.requestVideoFrameCallback?.(resolve);
+        setTimeout(resolve, 400);
+      });
+      if (!clip.onseeked) return;
+      try {
+        canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
+        const { dark, top } = measure(canvas);
+        if (!dark && top > best.top) best = { top, picture: canvas.toDataURL("image/jpeg", 0.75) };
+        if (best.top >= BRIGHT) done(best.picture);
+        else look();
+      } catch {
+        done();
+      }
+    };
+    clip.className = "peek";
+    clip.setAttribute("aria-hidden", "true");
+    clip.src = videoUrl(cfg, file.id);
+    document.body.append(clip);
+  });
+}
+
+// A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
+const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
+async function cover(file) {
+  const place = placeOf(file);
+  if (!place) return;
+  const picture = made.get(file.id);
+  if (picture) {
+    place.querySelector(".cover")?.remove();
+    let image = place.querySelector("img");
+    if (!image) place.prepend((image = new Image()));
+    image.alt = "";
+    image.removeAttribute("srcset");
+    image.src = picture;
+    image.classList.add("seen");
+  } else if ((await lookOf(file)).dark) {
+    if (!place.isConnected || made.has(file.id)) return;
+    place.querySelector(".cover")?.remove();
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapeOf(file)?.bars)}</span>`);
+  } else {
+    place.querySelector("img")?.classList.add("seen");
+  }
+}
+const closed = async () => {
+  while (current) await new Promise((resolve) => setTimeout(resolve, 1000));
+};
+async function fixDarkStills() {
+  const dark = [];
+  for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
+  dark.length = Math.min(dark.length, 24);
+  // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
+  for (const file of dark) {
+    if (shapeOf(file)) continue;
+    await closed();
+    const read = async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    setShape(file, await readIndex(read, Number(file.size) || 0).catch(() => null));
+    cover(file);
+  }
+  mark("shapes");
+  for (const file of dark) {
+    if (kept(`still ${file.id}`) === BLACK) continue;
+    let picture;
+    do {
+      await closed();
+      picture = await brightFrame(file);
+    } while (!picture && current); // a clip was opened meanwhile
+    if (!picture) continue;
+    keep(`still ${file.id}`, picture);
+    if (picture === BLACK) continue;
+    made.set(file.id, picture);
+    mark(`made ${dark.indexOf(file) + 1}`);
+    looks.delete(file.id);
+    cover(file);
+    if (file === showing()) tint(file);
+  }
+}
+async function begun() {
+  await fixDarkStills();
+  if (!current && tab === "clips") ready(clips[0]);
+}
+
+/* ---- clips, files and search ---- */
+const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
+const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, file, icon)).join("")}</div>`;
+
+function home() {
+  const others = files.filter(isFile);
+  $("head").textContent = finding ? "Search" : tab === "clips" ? "Cupid's clips" : "Cupid's files";
+  const view = $("view");
+  if (words.trim()) {
+    const found = find(files, words);
+    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
+    view.innerHTML = found.clips.length || found.others.length
+      ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
+      : notice(`Nothing called "${escapeHtml(words.trim())}"`, "Try a clip title, a day, or a kind of file such as audio or zip.");
+  } else if (tab === "clips") {
+    view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "Save a replay in OBS, then reload this page.");
+  } else {
+    view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
+  }
+  for (const file of clips) cover(file);
+  for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
+}
+
+let setTab = () => {};
+function dock() {
+  const place = $("dock");
+  if (!finding) {
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
+    setTab = choices(place.firstChild, [
+      { value: "clips", label: "Clips", html: `${icon("clips")}Clips` },
+      { value: "files", label: "Files", html: `${icon("files")}Files` },
+    ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
+    $("search").onclick = () => {
+      finding = true;
+      dock();
+      home();
+    };
+    if ($("add")) $("add").onclick = () => { fitter.show(); };
+    return;
+  }
+  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
+  $("words").value = words;
+  $("words").oninput = (event) => {
+    words = event.target.value;
+    home();
+  };
+  $("words").onkeydown = (event) => {
+    if (event.key === "Escape") $("done").click();
+  };
+  $("words").focus();
+  $("done").onclick = () => {
+    finding = false;
+    words = "";
+    dock();
+    home();
+  };
+}
+
+/* ---- subtitles ---- */
+const subtitles = captions([video, spare], () => video, $("lines"));
+let wantLines = true;
+try {
+  wantLines = localStorage["clip-drop subtitles"] !== "off";
+} catch { /* on, then */ }
+const read = new Map(); // id of a subtitles file: its lines
+async function linesOf(file) {
+  const text = subtitlesOf(texts, file.id);
+  if (!text) return [];
+  if (!read.has(text.id)) {
+    const answer = await fetch(videoUrl(cfg, text.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(text.id, fromVtt(await answer.text()));
+  }
+  return read.get(text.id);
+}
+async function showLines(file) {
+  $("cc").hidden = !subtitlesOf(texts, file.id);
+  $("cc").setAttribute("aria-pressed", wantLines);
+  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  subtitles.set([]);
+  subtitles.show(wantLines && !$("cc").hidden);
+  setSpeed(rate); // the row has one button more or less
+  const lines = await linesOf(file).catch(() => []);
+  if (file === current) subtitles.set(lines);
+}
+$("cc").onclick = () => {
+  wantLines = !wantLines;
+  try {
+    localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
+  } catch { /* kept for this visit only */ }
+  showLines(current);
+  toast(wantLines ? "Subtitles on" : "Subtitles off");
+};
+
+/* ---- the owner's buttons. What they do is in manage.mjs ---- */
+const owner = makeOwner(cfg);
+const sheets = makeTools({
+  cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
+  time: () => video.currentTime,
+  textOf: (file) => subtitlesOf(texts, file.id),
+  changed,
+  take: (files) => fitter.take(files),
+});
+function changed() {
+  dock();
+  $("edit").hidden = $("rename").hidden = !owner.known();
+}
+const fitter = makeFitter({
+  owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
+  openSheet(...about) {
+    video.pause();
+    return openSheet(...about);
+  },
+});
+$("edit").onclick = () => {
+  video.pause();
+  sheets.clipSheet(current);
+};
+
+$("rename").onclick = () => {
+  video.pause();
+  sheets.titleSheet(current);
+};
+
+/* ---- the player ---- */
+const wave = scrubber($("wave"), scrub);
+const length = () => (Number.isFinite(video.duration) && video.duration) || Number(current?.videoMediaMetadata?.durationMillis) / 1000 || 0;
+const around = (step) => clips[(clips.indexOf(current) + step + clips.length) % clips.length];
+
+let sayTimer;
+function say(text, side = "", stay = false) {
+  $("say").textContent = text;
+  $("say").className = `say on ${side}`;
+  clearTimeout(sayTimer);
+  if (!stay) sayTimer = setTimeout(() => $("say").classList.remove("on"), 700);
+}
+
+function draw() {
+  if (!current) return;
+  const all = length();
+  wave.draw(all ? Math.min(1, (wanted ?? video.currentTime) / all) : 0);
+  $("now").textContent = clockText(wanted ?? video.currentTime);
+  $("length").textContent = all ? clockText(all) : "";
+  $("wave").ariaValueMax = all.toFixed(1);
+  $("wave").ariaValueNow = video.currentTime.toFixed(1);
+  $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
+}
+function buttons() {
+  const paused = video.paused || video.ended;
+  put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
+  put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
+  put($("full"), full ? "small" : "full", full ? "Leave full screen" : "Full screen");
+  $("wave").classList.toggle("run", !paused);
+}
+function ring(part) {
+  $("load").hidden = part === null;
+  $("load").classList.toggle("spin", part === undefined);
+  $("load").querySelector("circle + circle").style.strokeDashoffset = 100 - (part ?? 0.25) * 100;
+  $("loaded").textContent = part === undefined ? "" : `${Math.floor((part ?? 0) * 100)}%`;
+  $("early").hidden = part === undefined;
+}
+
+let wanted = null; // where to seek once the phone has finished the last seek
+function seekTo(seconds) {
+  const to = Math.max(0, Math.min(length() - 0.05, seconds));
+  if (!video.readyState) return;
+  if (video.seeking) wanted = to;
+  else video.currentTime = to;
+  $("wave").classList.remove("run"); // jump, don't glide
+  draw();
+}
+
+/* ---- a clip gets ready before it is opened ----
+   Most of the wait is Drive's: about a second for each of the first requests. So the browser may ask for the start of
+   one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
+   nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
+const PHONE = matchMedia("(pointer: coarse)").matches;
+function ready(file, asked = false) {
+  if (!file || file === current || spare.dataset.clip === file.id) return;
+  if (!asked && thrifty()) return;
+  if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
+  if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs
+  spare.dataset.clip = file.id;
+  spare.preload = asked ? "auto" : "metadata";
+  settled().then(() => {
+    if (spare.dataset.clip === file.id && !spare.getAttribute("src")) spare.src = addressOf(cfg, file);
+  });
+}
+function unready() {
+  if (!spare.dataset.clip) return;
+  delete spare.dataset.clip;
+  spare.removeAttribute("src");
+  spare.load();
+}
+const loaded = () => video.duration && video.buffered.length && video.buffered.end(video.buffered.length - 1) > video.duration - 0.3;
+const readyNext = () => current && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
+onVideo("ended", readyNext);
+onVideo("progress", readyNext);
+// A finger that stays on a card for a moment is a tap, not a scroll.
+let resting;
+const rest = (event) => {
+  clearTimeout(resting);
+  const card = event.target.closest?.("a[data-id]");
+  if (card) resting = setTimeout(() => ready(clips.find((file) => file.id === card.dataset.id), true), event.pointerType === "mouse" ? 120 : 60);
+};
+$("view").addEventListener("pointerdown", rest);
+$("view").addEventListener("pointerover", (event) => event.pointerType === "mouse" && rest(event));
+for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").addEventListener(type, (event) => (event.pointerType !== "mouse" || type === "pointerleave") && clearTimeout(resting));
+
+let playedBefore = false;
+function scrub(part, step) {
+  if (step === "start") {
+    playedBefore = !video.paused;
+    video.pause();
+  }
+  if (part !== null) {
+    wanted = null;
+    seekTo(part * length());
+    wave.draw(part);
+    $("now").textContent = clockText(part * length());
+  }
+  if (step === "end" && playedBefore) video.play().catch(() => {});
+  wake();
+}
+function skip(seconds) {
+  seekTo((wanted ?? video.currentTime) + seconds);
+  say(seconds > 0 ? "5 s ahead" : "5 s back", seconds > 0 ? "right" : "left");
+  wake();
+}
+function toggle() {
+  const heavy = $("over").querySelector("[data-heavy]");
+  if (heavy) return heavy.click();
+  if (!video.getAttribute("src")) return;
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+}
+function setRate(value) {
+  rate = Number(value);
+  video.defaultPlaybackRate = video.playbackRate = rate;
+}
+
+for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) onVideo(type, () => {
+  buttons();
+  draw();
+  wake();
+});
+// Four times a second is enough for the scrubber: it glides in between, and the phone is left to the video.
+onVideo("timeupdate", () => {
+  if (wanted !== null || $("wave").classList.contains("grab")) return;
+  $("wave").classList.toggle("run", !video.paused);
+  draw();
+});
+onVideo("seeked", () => {
+  if (wanted === null) return;
+  const to = wanted;
+  wanted = null;
+  video.currentTime = to;
+});
+let stall;
+onVideo("waiting", () => {
+  clearTimeout(stall);
+  stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
+});
+onVideo("play", () => video.classList.contains("hide") && ring());
+onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
+onVideo("playing", () => {
+  clearTimeout(stall);
+  ring(null);
+  video.classList.remove("hide");
+});
+
+function start(file, from) {
+  $("over").innerHTML = "";
+  ring();
+  const closed = new AbortController();
+  const { signal } = closed;
+  let waiting = from;
+  const place = () => {
+    if (waiting) video.currentTime = Math.min(waiting, Math.max(0, video.duration - 1));
+  };
+  if (video.readyState) place();
+  video.addEventListener("loadedmetadata", place, { signal });
+  video.addEventListener("playing", () => (waiting = 0), { signal });
+  engine = watch(cfg, file, video, (part) => {
+    ring(part ?? undefined);
+    if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
+  }, (refused) => {
+    ring(null);
+    video.pause();
+    $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
+    const again = $("over").querySelector("[data-again]");
+    if (again) again.onclick = () => openClip(file, from);
+  }, shapeOf(file));
+  if (video.paused) ring(null);
+  engine.index.then((index) => {
+    if (!index) return;
+    setShape(file, index);
+    if (!signal.aborted) wave.bars(shapeOf(file).bars);
+  });
+  if (wantStats) import("./stats.mjs").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  closeClip = () => {
+    closed.abort();
+    engine.stop();
+    closeClip = () => {};
+  };
+}
+
+function openClip(file, from = 0) {
+  closeClip();
+  clearTimeout(resting);
+  video.pause();
+  video.classList.add("hide");
+  if (spare.dataset.clip === file.id) {
+    [video, spare] = [spare, video];
+    video.muted = spare.muted;
+    video.volume = spare.volume;
+    video.ariaHidden = null;
+    spare.ariaHidden = "true";
+    delete video.dataset.clip;
+    video.preload = "auto";
+  } else unready();
+  current = file;
+  stopLooking(); // the open clip gets the whole line
+  wanted = null;
+  clearTimeout(stall);
+  ring(null);
+  setRate(rate);
+  wave.bars(shapeOf(file)?.bars);
+
+  [...reel.children].forEach((pane, i) => {
+    const image = pane.firstElementChild;
+    const url = stillOf(around(i - 1), 1000);
+    if (image.getAttribute("src") !== url) url ? (image.src = url) : image.removeAttribute("src");
+  });
+  reel.style.transform = "";
+  const glows = [...player.querySelectorAll(".glow")];
+  const old = glows.find((glow) => glow.classList.contains("on"));
+  const glow = glows.find((one) => one !== old);
+  const small = stillOf(file, 32);
+  if (small) glow.src = small;
+  else glow.removeAttribute("src");
+  glow.classList.toggle("on", Boolean(small));
+  old?.classList.remove("on");
+  tint(file);
+
+  const { title, name, time, day } = clipText(file);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(file);
+  $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
+  $("save").href = downloadUrl(cfg, file.id);
+  document.title = `${title}, ${day} - Cupid's clips`;
+  buttons();
+  draw();
+  showLines(file);
+
+  const load = bitrate(file);
+  if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
+  $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+}
+
+function showPost(file) {
+  const address = postUrl(file);
+  $("post").hidden = !address;
+  if (address) $("post").href = address;
+}
+
+let stepping = false;
+async function step(by, from = 0) {
+  if (stepping || clips.length < 2) return;
+  stepping = true;
+  const file = around(by);
+  const slide = still.matches ? null : reel.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
+  await slide?.finished.catch(() => {});
+  history.replaceState(null, "", url);
+  openClip(file);
+  slide?.cancel();
+  stepping = false;
+  wake();
+}
+
+/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ---- */
+for (const area of [stage, $("info")]) {
+  let touch = null;
+  let holdTimer;
+  let held = false;
+  let tapTimer;
+  let lastTap = 0;
+  area.addEventListener("pointerdown", (event) => {
+    if (event.button || event.target.closest("button, a")) return;
+    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
+    area.setPointerCapture(event.pointerId);
+    if (area === stage) holdTimer = setTimeout(() => {
+      if (!touch || video.paused) return;
+      held = true;
+      video.playbackRate = 0.25;
+      say("Slow motion", "", true);
+    }, 380);
+  });
+  area.addEventListener("pointermove", (event) => {
+    if (!touch || held) return;
+    touch.dy = event.clientY - touch.y;
+    if (Math.abs(touch.dy) <= 10) return;
+    clearTimeout(holdTimer);
+    if (!stepping && !still.matches && clips.length > 1) reel.style.transform = `translateY(${touch.dy}px)`;
+  });
+  const end = (event) => {
+    clearTimeout(holdTimer);
+    if (!touch) return;
+    const { dy, at } = touch;
+    touch = null;
+    if (held) {
+      held = false;
+      video.playbackRate = rate;
+      $("say").classList.remove("on");
+      return;
+    }
+    if (Math.abs(dy) > 10) {
+      const far = Math.abs(dy) > 56 || Math.abs(dy) / (Date.now() - at) > 0.45;
+      if (event.type === "pointerup" && far && clips.length > 1) return step(dy < 0 ? 1 : -1, dy);
+      reel.style.transform = "";
+      if (!still.matches) reel.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      return;
+    }
+    if (area !== stage || event.type !== "pointerup") return;
+    const box = stage.getBoundingClientRect();
+    const across = (event.clientX - box.left) / box.width;
+    const side = across < 0.36 ? -1 : across > 0.64 ? 1 : 0;
+    if (side && Date.now() - lastTap < 300) {
+      clearTimeout(tapTimer);
+      lastTap = Date.now();
+      return skip(side * 5);
+    }
+    lastTap = Date.now();
+    const act = () => (player.classList.contains("idle") ? wake() : toggle());
+    if (side) tapTimer = setTimeout(act, 260);
+    else act();
+  };
+  area.addEventListener("pointerup", end);
+  area.addEventListener("pointercancel", end);
+}
+stage.addEventListener("contextmenu", (event) => event.preventDefault());
+
+/* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
+let idle;
+function wake() {
+  player.classList.remove("idle");
+  clearTimeout(idle);
+  if (full) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+}
+player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+  else video.webkitEnterFullscreen?.();
+}
+document.addEventListener("fullscreenchange", () => {
+  full = document.fullscreenElement === player;
+  player.classList.toggle("full", full);
+  buttons();
+  wake();
+  requestAnimationFrame(() => setSpeed(rate));
+});
+
+/* ---- a still grows into the player, and shrinks back to its place ---- */
+const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
+const SPRING = CSS.supports("transition-timing-function", "linear(0, 1)")
+  ? "linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1)"
+  : "cubic-bezier(.3,1.25,.5,1)";
+async function fly(card, opening) {
+  if (!card || still.matches || full) return;
+  const small = card.querySelector(".still");
+  const from = small.getBoundingClientRect();
+  const to = stage.getBoundingClientRect();
+  const scale = from.width / to.width;
+  const cut = Math.max(0, (to.height * scale - from.height) / 2);
+  const inCard = {
+    transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})`,
+    clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)`,
+  };
+  const inPlace = { transform: "none", clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` };
+  card.classList.add("out");
+  const clear = opening ? [{ backgroundColor: "transparent" }, {}] : [{}, { backgroundColor: "transparent" }];
+  const fade = opening ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }];
+  const how = { duration: opening ? 300 : 180, fill: opening ? "none" : "forwards" };
+  player.animate(clear, how);
+  for (const part of player.querySelectorAll(opening ? ".glow" : ".glow, .bar, .foot")) part.animate(fade, how);
+  await stage.animate(opening ? [inCard, inPlace] : [inPlace, inCard], { duration: opening ? 560 : 340, easing: opening ? SPRING : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" }).finished.catch(() => {});
+  card.classList.remove("out");
+}
+
+function showPlayer(file, from) {
+  const first = !current;
+  if (first) {
+    player.hidden = false;
+    page.classList.add("lock");
+    if (!spare.dataset.clip) spare.load(); // inside the tap, so an iPhone lets it play with sound later
+    $("home").inert = $("dock").inert = true;
+  }
+  openClip(file, from);
+  if (first) {
+    setSpeed(rate);
+    fly(cardOf(file), true);
+  }
+}
+async function hidePlayer() {
+  if (!current) return;
+  unready();
+  const file = current;
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  closeClip();
+  current = null;
+  ring(null);
+  $("over").innerHTML = "";
+  video.classList.add("hide");
+  document.title = "Cupid's clips";
+  tint(clips[0]);
+  const card = cardOf(file);
+  const box = card?.getBoundingClientRect();
+  if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
+  await fly(card, false);
+  if (current) return;
+  player.hidden = true;
+  for (const part of [player, ...player.querySelectorAll(".glow, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  page.classList.remove("lock");
+  $("home").inert = $("dock").inert = false;
+  cameFromList = false;
+  card?.focus({ preventScroll: true });
+}
+
+/* ---- addresses: ?v=<clip>&t=<second>, ?files, or neither ---- */
+function show() {
+  closeSheet();
+  const id = selectedId(location.search);
+  const wantedTab = new URLSearchParams(location.search).has("files") ? "files" : "clips";
+  if (id) {
+    const file = clips.find((one) => one.id === id);
+    if (file) return showPlayer(file, startAt(location.search));
+    hidePlayer();
+    // The id is not repeated: anyone can put anything in a link.
+    home();
+    $("view").insertAdjacentHTML("afterbegin", notice("This clip isn't on this page", "It may have been deleted. The other clips are below."));
+    return;
+  }
+  if (wantedTab !== tab) {
+    tab = wantedTab;
+    finding = false;
+    words = "";
+    dock();
+    home();
+    scrollTo(0, 0);
+  } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
+    home();
+  }
+  hidePlayer();
+}
+function go(address) {
+  const url = new URL(address, location.origin + location.pathname);
+  if (wantStats) url.searchParams.set("stats", "");
+  history.pushState(null, "", url);
+  show();
+}
+// Clips open without loading the page again. The browser still handles new tabs and the privacy page.
+$("view").addEventListener("click", (event) => {
+  const card = event.target.closest("a[data-id]");
+  if (card && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    cameFromList = true;
+    return go(`?v=${card.dataset.id}`);
+  }
+  const file = event.target.closest("[data-file]");
+  if (file) fileSheet(files.find((one) => one.id === file.dataset.file));
+});
+addEventListener("popstate", () => files && show());
+const back = () => (cameFromList ? history.back() : go("./"));
+
+/* ---- sheets ---- */
+let sheetFrom = null;
+let leaveSheet = () => {};
+function closeSheet() {
+  leaveSheet();
+  leaveSheet = () => {};
+  $("sheet").innerHTML = "";
+  sheetFrom?.focus({ preventScroll: true });
+  sheetFrom = null;
+  fitter.closed();
+}
+function openSheet(title, body) {
+  sheetFrom = document.activeElement;
+  $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
+  const sheet = $("sheet").firstChild;
+  // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
+  sheet.onclick = (event) => {
+    if (event.target === sheet) closeSheet();
+  };
+  sheet.querySelector(".x").onclick = closeSheet;
+  sheet.querySelector(".x").focus({ preventScroll: true });
+  return sheet;
+}
+
+function shareSheet() {
+  video.pause();
+  const file = current;
+  const at = Math.floor(video.currentTime);
+  let here = at > 0;
+  const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button><a class="pill press" href="${openUrl(file.id)}">Open in Drive</a></div>`);
+  const link = () => shareUrl(cfg, file.id, here ? at : 0);
+  const mark = () => {
+    for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);
+    sheet.querySelector(".url").textContent = link();
+  };
+  for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
+    here = button.dataset.from === "1";
+    mark();
+  };
+  mark();
+  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link())).then(
+    () => {
+      closeSheet();
+      toast("Link copied");
+    },
+    () => toast("Press and hold the link to copy it"),
+  );
+}
+
+function fileSheet(file) {
+  const { kind, preview } = fileKind(file);
+  const source = escapeHtml(videoUrl(cfg, file.id));
+  const picture = stillUrl(file, 1600);
+  const body = preview === "image" && picture ? `<img class="picture" src="${escapeHtml(picture)}" alt="Preview" referrerpolicy="no-referrer">`
+    : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
+    : preview === "text" ? "<pre>Loading</pre>" : "";
+  const day = dayName(new Date(file.createdTime));
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
+  if (preview === "text") {
+    const box = sheet.querySelector("pre");
+    fetch(videoUrl(cfg, file.id)).then((answer) => (answer.ok ? answer.text() : Promise.reject())).then((text) => (box.textContent = text), () => (box.textContent = "This preview did not load."));
+  }
+  if (preview === "audio") {
+    const sound = new Audio();
+    sound.preload = "metadata";
+    sound.src = videoUrl(cfg, file.id);
+    let was = false;
+    const at = () => (sound.duration ? sound.currentTime / sound.duration : 0);
+    const line = scrubber($("beat"), (part, step) => {
+      if (step === "start") {
+        was = !sound.paused;
+        sound.pause();
+      }
+      if (part !== null && sound.duration) sound.currentTime = part * sound.duration;
+      line.draw(at());
+      if (step === "end" && was) sound.play();
+    });
+    const state = () => {
+      const button = $("listen");
+      if (!button) return;
+      put(button, sound.paused ? "play" : "pause", sound.paused ? "Play" : "Pause");
+      $("beat").classList.toggle("run", !sound.paused);
+    };
+    sound.onplay = sound.onpause = state;
+    sound.ontimeupdate = () => line.draw(at());
+    sound.onerror = () => sound.getAttribute("src") && toast("This sound did not load");
+    $("listen").onclick = () => (sound.paused ? sound.play().catch(() => {}) : sound.pause());
+    $("beat").onkeydown = (event) => {
+      const by = { ArrowLeft: -5, ArrowRight: 5 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      sound.currentTime = Math.max(0, sound.currentTime + by);
+    };
+    state();
+    leaveSheet = () => {
+      sound.pause();
+      sound.removeAttribute("src");
+    };
+  }
+}
+
+/* ---- buttons and keys ---- */
+put($("back"), "back");
+put($("share"), "share");
+put($("edit"), "more");
+put($("rename"), "edit");
+put($("cc"), "cc");
+put($("prev"), "prev");
+put($("next"), "next");
+put($("rew"), "rew");
+put($("fwd"), "fwd");
+put($("save"), "down");
+buttons();
+const setSpeed = choices($("speed"), [
+  { value: 1, label: "Normal speed", html: "1×" },
+  { value: 0.5, label: "Half speed", html: "½×" },
+  { value: 0.25, label: "Quarter speed", html: "¼×" },
+], 1, (value) => {
+  setRate(value);
+  wake();
+}, true);
+$("back").onclick = () => (full ? fullscreen() : back());
+$("share").onclick = async () => {
+  if (full) await document.exitFullscreen().catch(() => {});
+  shareSheet();
+};
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("rew").onclick = () => skip(-5);
+$("fwd").onclick = () => skip(5);
+$("play").onclick = toggle;
+$("mute").onclick = () => (video.muted = !video.muted);
+$("full").onclick = fullscreen;
+$("early").onclick = () => engine?.playNow();
+
+addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const sheet = $("sheet").firstChild;
+  if (sheet) {
+    if (event.key === "Escape") closeSheet();
+    if (event.key === "Tab") {
+      const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
+      const at = stops.indexOf(document.activeElement);
+      if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
+        event.preventDefault();
+        stops.at(event.shiftKey ? -1 : 0).focus();
+      }
+    }
+    return;
+  }
+  if (!current) {
+    if (event.key === "/" && !finding && files) {
+      event.preventDefault();
+      $("search").click();
+    }
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if ((key === " " || key === "enter") && event.target.closest?.("button, a")) return;
+  const slower = () => {
+    const next = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : 1;
+    setRate(next);
+    setSpeed(next);
+    say(next === 1 ? "Normal speed" : next === 0.5 ? "Half speed" : "Quarter speed");
+  };
+  const frame = (by) => {
+    video.pause();
+    seekTo(video.currentTime + by / 60);
+  };
+  const act = {
+    " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
+    arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
+    ",": () => frame(-1), ".": () => frame(1), escape: () => $("back").click(),
+  }[key];
+  if (!act) return;
+  event.preventDefault();
+  act();
+  wake();
+});
+document.addEventListener("visibilitychange", () => document.hidden && video.pause());
+addEventListener("resize", () => {
+  if (!finding) setTab(tab);
+  setSpeed(rate);
+});
+
+/* ---- begin ---- */
+async function listing() {
+  // A clip that is still loading can hold up everything else from the same address, so the second try uses Google's other one.
+  const ways = [listUrl(cfg), listUrl(cfg).replace("//www.", "//content."), listUrl(cfg)];
+  for (let attempt = 0; ; attempt++) {
+    window.clipsStep = `asking Drive for the clips, try ${attempt + 1}`;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 7000);
+    try {
+      const response = await fetch(ways[attempt], { signal: stop.signal });
+      if (!response.ok) throw new Error(`Drive answered ${response.status}`);
+      return (await response.json()).files;
+    } catch (error) {
+      if (attempt === ways.length - 1) throw stop.signal.aborted ? new Error("Drive took too long to answer") : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+// Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
+function take(list) {
+  texts = list.filter(isSubtitles);
+  files = list.filter((file) => !isSubtitles(file));
+}
+// After the owner changed something: the same page, with the folder as it is now.
+async function reload() {
+  const fresh = await listing();
+  keep("list", JSON.stringify(fresh));
+  read.clear();
+  renew(fresh);
+  const same = current;
+  if (!same || !clips.includes(same)) return;
+  const { title, name, time, day } = clipText(same);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(same);
+  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  document.title = `${title}, ${day} - Cupid's clips`;
+  showLines(same);
+}
+
+// A shared link needs the listing too: nothing plays unless the clip is in the folder.
+async function begin() {
+  if (new URLSearchParams(location.search).has("files")) tab = "files";
+  // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
+  // the old list doesn't have waits for the new one.
+  try {
+    const old = JSON.parse(kept("list") ?? "null");
+    const id = selectedId(location.search);
+    if (old?.length && (!id || old.some((file) => file.id === id))) open(old);
+  } catch { /* the new one will do */ }
+  let fresh;
+  try {
+    fresh = await listing();
+    mark("list came");
+  } catch (error) {
+    console.error(error);
+    if (files) return toast("Couldn't check for new clips");
+    window.clipsReady = true; // this says it better than the page's general notice
+    $("view").innerHTML = `${notice("Could not load the clips", "Google Drive didn't answer. Try again in a moment.")}<button type="button" class="pill w">Reload</button><p class="why">${escapeHtml(error.message)}</p>`;
+    $("view").querySelector("button").onclick = () => reloadFresh();
+    return;
+  }
+  keep("list", JSON.stringify(fresh));
+  if (files) {
+    renew(fresh);
+    if (current) showLines(current); // the old list may not have had them
+  } else open(fresh);
+  forgetDeleted();
+  begun();
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
+  if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+function open(list) {
+  window.clipsStep = "drawing the list";
+  take(list);
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
+  $("edit").hidden = $("rename").hidden = !owner.known();
+  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
+  clips = newestFirst(files.filter(isClip));
+  loadStills();
+  dock();
+  home();
+  window.clipsReady = true;
+  mark("list drawn");
+  tint(clips[0]);
+  show();
+}
+// The page already shows an older list. It is only drawn again when something in it differs.
+function renew(fresh) {
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postUrl(file)]));
+  const old = files;
+  take(fresh);
+  const shown = files;
+  files = old;
+  const same = facts(files) === facts(shown);
+  const before = new Map(files.map((file) => [file.id, file]));
+  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  clips = newestFirst(files.filter(isClip));
+  loadStills();
+  if (same && !broken) return;
+  broken = false;
+  looks.clear();
+  if (!finding) home();
+  if (current && !clips.includes(current)) go("./");
+  else if (current) $("count").textContent = `${clips.indexOf(current) + 1} of ${clips.length}`;
+  else tint(clips[0]);
+}
+async function probe(file) {
+  const ask = async (start, end) => {
+    const began = performance.now();
+    const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, cache: "no-store" });
+    const first = performance.now() - began;
+    const bytes = await answer.arrayBuffer();
+    return { answer, bytes, first: Math.round(first), all: Math.round(performance.now() - began) };
+  };
+  const { title } = clipText(file);
+  try {
+    const size = Number(file.size) || 0;
+    const small = await ask(0, 16);
+    const again = await ask(0, 16);
+    const large = await ask(0, 2097152);
+    const began = performance.now();
+    const index = await readIndex(async (start, end) => new Uint8Array((await ask(start, end)).bytes), size);
+    const took = Math.round(performance.now() - began);
+    return [
+      "",
+      `${title}, ${(size / 1e6).toFixed(1)} MB, ${Math.round(bitrate(file))} Mbps`,
+      `  first answer ${small.first} ms, again ${again.first} ms`,
+      `  2 MB in ${large.all} ms, first byte ${large.first} ms`,
+      index ? `  index at ${((index.at / size) * 100).toFixed(1)}%, ${Math.round(index.bytes.length / 1024)} KB, found in ${took} ms` : "  no index found",
+      `  shape ${busyness(index, BARS) ? "yes" : "none"}, cache rule ${small.answer.headers.get("cache-control")}`,
+    ];
+  } catch (error) {
+    return ["", `${title}: ${error.message}`];
+  }
+}
+beginVisit(); // first of all: it may have clips to clear
+begin();
