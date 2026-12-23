@@ -10,7 +10,7 @@
   <title>Your devices - Cupid's clips</title>
   <link rel="stylesheet" href="../style.css">
   <style>
-    body.text main{max-width:480px}
+    body.text main,body.text header{max-width:480px;margin-left:auto;margin-right:auto}
     main p{line-height:1.55}
     main .bad{color:#ffc9b8;font-weight:600}
     main .bad:empty{display:none}
@@ -20,6 +20,7 @@
     main .quiet{flex:1 1 100%;min-height:44px;border:0;background:none;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
     main .code{background:#fff;border-radius:22px;padding:8px;width:min(300px,100%);margin:16px 0}
     main .code svg{display:block;width:100%;height:auto}
+    main .number{font-family:Archivo,-apple-system,sans-serif;font-size:34px;font-weight:700;letter-spacing:.04em;margin:8px 0}
     main .devices{list-style:none;padding:0;margin:16px 0}
     main .devices li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid rgba(255,255,255,.14)}
     main .devices span{color:var(--mut);font-size:14px}
@@ -33,14 +34,13 @@
   <main aria-live="polite"><p>One moment…</p></main>
   <script type="module">
     import cfg from "../config.js";
-    import { googleReady, makeDoor } from "../passkey.mjs?1";
-    import { start } from "./keys.mjs?1";
+    import { googleReady, makeDoor } from "../passkey.mjs?2";
+    import { start } from "./keys.mjs?2";
 
     start({
       door: makeDoor({ server: cfg.server ?? "https://clip-drop-owner.vercel.app/api", clientId: cfg.clientId }),
       root: document.querySelector("main"),
       hash: location.hash,
-      phone: /iPhone|iPad|Android/.test(navigator.userAgent),
       ready: googleReady,
       clearHash: () => history.replaceState(null, "", location.pathname),
     });

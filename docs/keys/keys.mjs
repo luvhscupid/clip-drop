@@ -1,16 +1,15 @@
-// Where the owner adds the PC and the iPhone, sees which devices can get in, and shuts them out again.
+// Where the owner adds the iPhone and the PC, sees which devices can get in, and shuts them out again.
 const NAMES = { pc: "PC", phone: "iPhone" };
+const NOT_IN = ["unknown_pc", "pc_moved_on", "bad_pc"]; // this browser isn't the PC the server knows
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
-const day = (time) => new Date(time).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const day = (time) => (time ? `last used ${new Date(time).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : "not used yet");
 
-export async function start({ door, root, hash, phone, ready, clearHash, every = setInterval }) {
-  const slot = phone ? "phone" : "pc";
-  const here = `this ${NAMES[slot]}`;
+export async function start({ door, root, hash, ready, clearHash, every = setInterval, stop = clearInterval }) {
   let clock;
 
   // One screen: words, buttons and a place for trouble. Each button is { label, main, run, quiet }.
   const show = (body, buttons = [], trouble = "") => {
-    clearInterval(clock);
+    stop(clock);
     root.innerHTML = `${body}<p class="note bad" role="alert"></p><div class="act"></div>`;
     const alert = root.querySelector("[role=alert]");
     alert.textContent = trouble;
@@ -24,18 +23,102 @@ export async function start({ door, root, hash, phone, ready, clearHash, every =
         try {
           await run();
         } catch (error) {
-          if (!error.plain) console.error(error);
-          alert.textContent = error.plain ? error.message : "Something went wrong. Reload the page.";
-          for (const one of all) one.disabled = false;
+          alert.textContent = inWords(error);
         }
+        for (const one of all) one.disabled = false;
       };
       root.querySelector(".act").append(button);
     }
-    return root;
   };
-  const sure = (question, label, run, back = devices) => show(`<h2>Are you sure?</h2><p>${question}</p>`, [{ label, main: true, run }, { label: "No, go back", run: back }]);
-  // These want a passkey check from the last five minutes.
-  const recently = async (run) => {
+  const inWords = (error) => {
+    if (!error.plain) console.error(error);
+    return error.plain ? error.message : "Something went wrong. Reload the page.";
+  };
+  const sure = (question, label, run, back) => show(`<h2>Are you sure?</h2><p>${question}</p>`, [{ label, main: true, run }, { label: "No, go back", run: back }]);
+  const rows = (list) => `<ul class="devices">${list.map((device) => `<li><b>${device.here ? "This " : ""}${NAMES[device.slot]}</b><span>${escapeHtml(day(device.usedAt))}</span></li>`).join("")}</ul>`;
+  const again = () => (door.needsGoogle() ? [{ label: "Connect Google again", main: true, run: async () => { await door.reconnectGoogle(); await home(); } }] : []);
+  const home = () => (door.phone ? phoneHome() : pcHome());
+
+  const GOOGLE = "<p>Google asks you with the account your clips are in. Keep both boxes ticked: Drive is for your clips, YouTube for uploads. If Google says it hasn't verified the app, that's because it's your own: press Advanced, then continue.</p>";
+  const first = () => show(
+    `<h2>Set up your ${door.phone ? "iPhone" : "PC and iPhone"}</h2>${GOOGLE}<p>After this ${door.phone ? "you only use Face ID" : "your iPhone uses Face ID and this PC is remembered"}.</p>`,
+    [{ label: "Connect Google", main: true, run: () => connect() }],
+  );
+  const connect = async (more) => {
+    const link = await door.connectGoogle(more);
+    if (door.phone) create();
+    else wait(link);
+  };
+  const lost = (back) => ({
+    label: "Lost your iPhone?",
+    quiet: true,
+    run: () => sure(`This takes your iPhone and your PC out. Google asks you once more, and then you set up ${door.phone ? "this iPhone" : "your new iPhone with a code from this PC"}.`, "Yes, start over", () => connect({ startOver: true }), back),
+  });
+
+  /* ---- the PC ---- */
+  // Shows a code for the iPhone's camera and goes on by itself once the iPhone has done its part.
+  function wait({ qr, link, code, expiresIn }) {
+    const text = code
+      ? `<p>Point your iPhone's camera at this, open the link in Safari and approve with Face ID. Your iPhone shows this number too:</p><p class="number">${escapeHtml(code)}</p>`
+      : "<p>Point your iPhone's camera at this, open the link in Safari and create the passkey with Face ID. This PC gets in with it.</p>";
+    show(`<h2>${code ? "Let this PC in" : "Now your iPhone"}</h2><div class="code" data-link="${escapeHtml(link)}">${qr}</div>${text}<p class="small">It works once, for <b data-left></b>.</p>`, [
+      { label: "My iPhone says it's done", main: true, run: async () => { await door.signIn(); await pcHome(); } },
+      { label: "Make a new code", run: open },
+    ]);
+    const left = root.querySelector("[data-left]");
+    const ends = Date.now() + expiresIn * 1000;
+    let busy = false;
+    let ticks = 0;
+    const tick = async () => {
+      const seconds = Math.max(0, Math.round((ends - Date.now()) / 1000));
+      left.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      if (!seconds) {
+        stop(clock);
+        root.querySelector("[role=alert]").textContent = "This code has run out. Make a new one.";
+      } else if (!busy && ++ticks % 4 === 0) {
+        busy = true;
+        try {
+          if ((await door.pcLetIn()) && left.isConnected) {
+            await door.signIn();
+            await pcHome();
+          }
+        } catch {
+          // the button is still there
+        }
+        busy = false;
+      }
+    };
+    tick();
+    clock = every(tick, 1000);
+  }
+  async function pcHome() {
+    const list = await door.devices();
+    show(`<h2>This PC is in</h2>${rows(list)}<p>The owner page opens here without asking, for anyone who uses this browser. To take this PC out, open this page on your iPhone.</p>`, [...again(), lost(pcHome)]);
+  }
+  async function askIn(trouble = "") {
+    show(`<h2>Let this PC in</h2><p>You approve it once, with Face ID on your iPhone. The PC you had before is taken out.</p>`, [{ label: "Show the code", main: true, run: async () => wait(await door.askPc()) }, lost(open)], trouble);
+  }
+
+  /* ---- the iPhone ---- */
+  const create = () => show("<h2>Now the passkey</h2><p>Face ID will ask you once.</p>", [{
+    label: "Create the passkey",
+    main: true,
+    run: async () => {
+      const { pcToo } = await door.makePasskey();
+      if (wants === "approve") return approve();
+      await phoneHome(pcToo ? "Done. Your PC is in too, so look there." : "");
+    },
+  }]);
+  async function approve() {
+    const { code } = await door.lookPc(hash);
+    show(`<h2>Let this PC in?</h2><p class="number">${escapeHtml(code)}</p><p>Only go on if your PC shows this number right now. The PC you had before is taken out.</p>`, [
+      { label: "Yes, let it in", main: true, run: async () => { await recently(() => door.approvePc(hash)); wants = null; await phoneHome("Done. Your PC goes on by itself."); } },
+      { label: "No", run: () => { wants = null; return open(); } },
+    ]);
+  }
+  // These want a Face ID from the last five minutes.
+  async function recently(run) {
+    if (!door.signedIn()) await door.signIn();
     try {
       return await run();
     } catch (error) {
@@ -43,77 +126,49 @@ export async function start({ door, root, hash, phone, ready, clearHash, every =
       await door.signIn();
       return run();
     }
-  };
-
-  const create = () => show(
-    `<h2>Now the passkey for ${here}</h2><p>${phone ? "Face ID will ask you once." : "Windows Hello will ask for your face, finger or PIN. If the browser asks where to save the passkey, pick Windows Hello or This device."}</p>`,
-    [{ label: "Create the passkey", main: true, run: async () => { await door.makePasskey(); await devices(); } }],
-  );
-  const first = () => show(
-    `<h2>Set up ${here}</h2><p>Google asks you once, with the account your clips are in. Keep both boxes ticked: Drive is for your clips, YouTube for uploads. After this you only use your passkey.</p><p>Google may say it hasn't verified this app. The app is your own: press Advanced, then continue.</p>`,
-    [{ label: "Connect Google", main: true, run: async () => { await door.connectGoogle(slot); create(); } }],
-  );
-  const startOver = () => sure(
-    `This takes both passkeys out. Google asks you once more, with the account your clips are in, and then you make a new passkey on ${here}.`,
-    "Yes, start over",
-    async () => { await door.startOver(slot); create(); },
-    locked,
-  );
-  const locked = () => show(
-    "<h2>Your devices</h2><p>Only your PC and your iPhone can open this.</p>",
-    [{ label: "Use your passkey", main: true, run: async () => { await door.signIn(); await devices(); } }, { label: "Lost your devices?", quiet: true, run: startOver }],
-  );
-
-  const link = (pair) => {
-    show(
-      `<h2>Add your ${NAMES[pair.slot]}</h2><div class="code" data-link="${escapeHtml(pair.link)}">${pair.qr}</div><p>${pair.slot === "phone" ? "Point your iPhone's camera at this and open the link in Safari." : "Open this link on your PC."} It works once, for <b data-left>5:00</b>.</p>`,
-      [{ label: "Done", main: true, run: devices }, { label: "Copy the link", run: () => navigator.clipboard.writeText(pair.link).then(devicesCopied) }],
-    );
-    const ends = Date.now() + pair.expiresIn * 1000;
-    const left = root.querySelector("[data-left]");
-    clock = every(() => {
-      const seconds = Math.max(0, Math.round((ends - Date.now()) / 1000));
-      left.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-      if (!seconds) devices().catch(() => locked());
-    }, 1000);
-  };
-  const devicesCopied = () => {
-    const button = [...root.querySelectorAll("button")].find((one) => one.textContent === "Copy the link");
-    if (button) button.textContent = "Copied";
-    for (const one of root.querySelectorAll("button")) one.disabled = false;
-  };
-
-  async function devices() {
+  }
+  const locked = () => show("<h2>Your devices</h2><p>Only your iPhone and one PC can open the owner page.</p>", [{ label: "Use Face ID", main: true, run: async () => { await door.signIn(); await phoneHome(); } }, lost(locked)]);
+  async function phoneHome(news = "") {
     const list = await door.devices();
-    const missing = Object.keys(NAMES).find((one) => !list.some((device) => device.slot === one));
-    const rows = list.map((device) => `<li><b>${device.here ? "This " : ""}${NAMES[device.slot]}</b><span>last used ${escapeHtml(day(device.usedAt))}</span></li>`).join("");
-    const synced = list.some((device) => device.synced) ? "<p class=\"small\">Your iPhone keeps its passkey in iCloud, so your other Apple devices with iCloud passwords switched on can use it too.</p>" : "";
-    show(`<h2>${list.length} of 2 devices</h2><ul class="devices">${rows}</ul>${synced}`, [
-      ...(door.needsGoogle() ? [{ label: "Connect Google again", main: true, run: async () => { await door.reconnectGoogle(); await devices(); } }] : []),
-      ...(missing ? [{ label: `Add your ${NAMES[missing]}`, main: true, run: async () => link(await recently(door.pairLink)) }] : []),
-      ...list.filter((device) => !device.here).map((device) => ({
-        label: `Remove ${NAMES[device.slot]}`,
-        run: () => sure(`Your ${NAMES[device.slot]} can't get in any more until you add it again.`, "Yes, remove it", async () => { await recently(() => door.remove(device.slot)); await devices(); }),
-      })),
-      { label: "Cut off all access", quiet: true, run: () => sure("Both passkeys stop working and Google's access ends. Your clips stay where they are.", "Yes, cut it off", async () => {
+    const pc = list.some(({ slot }) => slot === "pc");
+    show(`<h2>${news ? "All set" : "Your devices"}</h2>${news ? `<p>${news}</p>` : ""}${rows(list)}${pc ? "" : "<p>To add your PC, open this page there.</p>"}<p class="small">Your iPhone keeps its passkey in iCloud, so your other Apple devices with iCloud passwords switched on can use it too.</p>`, [
+      ...again(),
+      ...(pc ? [{ label: "Take the PC out", run: () => sure("That PC can't get in any more until you let it in again.", "Yes, take it out", async () => { await recently(door.removePc); await phoneHome(); }, phoneHome) }] : []),
+      { label: "Cut off all access", quiet: true, run: () => sure("Your iPhone and your PC stop working here and Google's access ends. Your clips stay where they are.", "Yes, cut it off", async () => {
         const { googleToo } = await recently(door.cutOff);
         show(`<h2>All access is cut off</h2><p>${googleToo ? "To use the owner page again, reload this page and set it up." : "Google didn't answer, so also remove clip-drop at myaccount.google.com/connections."}</p>`);
-      }) },
+      }, () => phoneHome()) },
     ]);
+  }
+
+  /* ---- what to show first ---- */
+  let wants = door.phone ? door.linkIn(hash) : null;
+  async function open() {
+    const { ready: up, setUp } = await door.status();
+    if (!up) return show("<h2>Not yet</h2><p>The sign-in server isn't set up yet. It still waits for its Google secret.</p>");
+    ready().catch(() => {}); // Google's sign-in code, before the tap that needs it
+    if (wants === "approve" && setUp) return approve();
+    if (!setUp) return first();
+    if (door.phone) return locked();
+    try {
+      await door.signIn();
+    } catch (error) {
+      if (!NOT_IN.includes(error.code)) throw error;
+      return askIn(error.code === "pc_moved_on" ? error.message : "");
+    }
+    return pcHome();
   }
 
   show("<p>One moment…</p>");
   try {
-    if (door.linkIn(hash)) {
-      clearHash(); // the link is worth something until it's used
+    if (door.linkIn(hash)) clearHash(); // the link is worth something until it's used
+    if (!door.phone && door.linkIn(hash)) return void show("<h2>Open this on your iPhone</h2><p>This link is for your iPhone's camera.</p>");
+    if (wants === "pair") {
       await door.join(hash);
       return void create();
     }
-    const { ready: up, setUp } = await door.status();
-    if (!up) return void show("<h2>Not yet</h2><p>The sign-in server isn't set up yet. It still waits for its Google secret.</p>");
-    ready().catch(() => {}); // Google's sign-in code, before the tap that needs it
-    (setUp ? locked : first)();
+    await open();
   } catch (error) {
-    show(`<h2>That didn't work</h2><p>${escapeHtml(error.plain ? error.message : "Something went wrong. Reload the page.")}</p>`);
+    show(`<h2>That didn't work</h2><p>${escapeHtml(inWords(error))}</p>`, [{ label: "Try again", main: true, run: open }]);
   }
 }
