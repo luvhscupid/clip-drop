@@ -112,6 +112,10 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 - **Give a clip a title:** open the `clip-drop` folder in Google Drive and rename the video. The page shows that name. Without one, a clip is called by its time. Keep the date and time OBS wrote if you want them to stay exact, as in `Rooftop run 2026-12-22 22-18-05.mp4`.
 - **Share any file:** drop it into the same folder. It shows up under **Files**, and anyone with your page can download it.
 
+## Changing the page
+
+`docs/index.html` is made from other files, so don't edit it by hand. Change `docs/page.html`, `docs/style.css` or the `.mjs` files, then run `node build.mjs` and commit `docs/index.html` along with them. A new `.mjs` file also goes on the `MODULES` list in `build.mjs`.
+
 ## If something goes wrong
 
 - **See what happened:** run `notepad $env:APPDATA\clip-drop\log.txt`. For OBS messages, open **Tools > Scripts > Script Log**.

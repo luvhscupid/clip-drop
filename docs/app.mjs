@@ -106,6 +106,7 @@ function brightFrame(file) {
       clip.onerror = clip.onseeked = clip.onloadedmetadata = null;
       clip.removeAttribute("src");
       clip.load();
+      clip.remove();
       resolve(picture);
     };
     const late = setTimeout(done, 30000);
@@ -114,8 +115,22 @@ function brightFrame(file) {
     clip.muted = clip.playsInline = true;
     clip.preload = "auto";
     clip.onerror = () => done();
-    clip.onloadedmetadata = () => (clip.videoWidth ? look() : done());
-    clip.onseeked = () => {
+    // An iPhone draws nothing from a video that has never played, so it plays muted for a moment first. If that is
+    // refused (Low Power Mode), the seek is tried all the same.
+    clip.onloadedmetadata = async () => {
+      if (!clip.videoWidth) return done();
+      await Promise.race([clip.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]);
+      if (!clip.onseeked) return;
+      clip.pause();
+      look();
+    };
+    clip.onseeked = async () => {
+      // "seeked" can come before the frame is ready to draw
+      await new Promise((resolve) => {
+        clip.requestVideoFrameCallback?.(resolve);
+        setTimeout(resolve, 400);
+      });
+      if (!clip.onseeked) return;
       try {
         canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
         if (measure(canvas).dark) look();
@@ -124,7 +139,10 @@ function brightFrame(file) {
         done();
       }
     };
+    clip.className = "peek";
+    clip.setAttribute("aria-hidden", "true");
     clip.src = videoUrl(cfg, file.id);
+    document.body.append(clip);
   });
 }
 
@@ -154,16 +172,19 @@ async function cover(file) {
 async function fixDarkStills() {
   const dark = [];
   for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
-  for (const file of dark.slice(0, 24)) {
-    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
+  dark.length = Math.min(dark.length, 24);
+  // Every clip's shape first: it is a small read, and a frame can take a while
+  await Promise.all(dark.map(async (file) => {
     const read = async (start, end) => {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     };
-    const shape = readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null);
-    shapes.set(file.id, await shape);
+    shapes.set(file.id, await readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null));
     cover(file);
+  }));
+  for (const file of dark) {
+    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
     const picture = await brightFrame(file);
     if (!picture) continue;
     made.set(file.id, picture);
