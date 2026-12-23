@@ -58,12 +58,13 @@ export function phrases(words) {
 // What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
 // long sentences are cut to two short rows, and no line stays up long after it was said.
 const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
+const JUNK = /\uFFFD|[\u0250-\u02FF]{3}/; // sound-writing signs it falls into when there is nothing to hear
 const LONGEST = 62;
 export function tidy(chunks, length = Infinity) {
   const lines = [];
   for (const { from, to: end, text } of chunks) {
     const words = text.replace(/[[(*♪][^\])*♪]*[\])*♪]/g, " ").replace(/\s+/g, " ").trim();
-    if (!/[\p{L}\p{N}]/u.test(words) || MADE_UP.test(words) || from >= length) continue;
+    if (!/[\p{L}\p{N}]/u.test(words) || MADE_UP.test(words) || JUNK.test(words) || from >= length) continue;
     if (lines.at(-1)?.said === words.toLowerCase()) continue;
     const to = Math.min(length, Math.max(from + 0.8, Math.min(end ?? from + 4, from + Math.max(2, words.length / 8))));
     const parts = [""];
@@ -78,7 +79,7 @@ export function tidy(chunks, length = Infinity) {
       at = until;
     }
   }
-  return lines.map(({ from, to, text }) => ({ from, to, text }));
+  return lines.map(({ from, to, text }, i) => ({ from, to: lines[i + 1]?.from > from ? Math.min(to, lines[i + 1].from) : to, text }));
 }
 
 // Shows them on a video. The browser says when a line starts or ends, so nothing runs in between.
