@@ -3,12 +3,12 @@ import { clipText, escapeHtml, sizeText, videoUrl } from "./clips.mjs";
 import { nameFor } from "./owner.mjs";
 import { readIndex } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
-import { badRows, fromDraft, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
+import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const PHONE = matchMedia("(pointer: coarse)").matches;
-const SMALL = "onnx-community/whisper-base"; // light enough for a phone
-const BETTER = "onnx-community/whisper-small";
+const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
+const BETTER = "onnx-community/whisper-small_timestamped";
 
 // page: what app.mjs lends to these sheets.
 export function makeTools(page) {
@@ -197,7 +197,7 @@ export function makeTools(page) {
           if (data.step === "model") tell(`Getting the speech model, ${Math.round(data.got / 1e6)} of ${Math.round(data.of / 1e6)} MB. Only the first time.`);
           if (data.step === "listen") tell("Listening");
           if (data.step === "failed") reject(new Error(data.why));
-          if (data.step === "done") resolve(tidy(data.chunks, length));
+          if (data.step === "done") resolve(tidy(phrases(data.words), length));
         };
         worker.postMessage({ sound, language, model: PHONE ? SMALL : BETTER }, [sound.buffer]);
       });

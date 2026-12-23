@@ -1182,6 +1182,21 @@ function fromDraft(draft, before = []) {
 // Rows that aren't "time text", to point at instead of dropping them silently.
 const badRows = (draft) => draft.split("\n").filter((row) => row.trim() && !/^\s*\d+:\d\d(?:[.,]\d+)?\s+\S/.test(row));
 
+// Words with their times, joined into what was said in one go: a pause or the end of a sentence starts a new line.
+function phrases(words) {
+  const said = [];
+  for (const { from, to = from + 0.4, text } of words) {
+    const last = said.at(-1);
+    if (last && from - last.to < 0.8 && !(/[.!?]$/.test(last.text) && last.text.length > 12)) {
+      last.text += text;
+      last.to = Math.max(last.to, to);
+    } else {
+      said.push({ from, to, text });
+    }
+  }
+  return said.map(({ from, to, text }) => ({ from, to: to + 0.4, text }));
+}
+
 // What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
 // long sentences are cut to two short rows, and no line stays up long after it was said.
 const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
@@ -1243,7 +1258,7 @@ function captions(video, host) {
   };
 }
 
-return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, tidy, captions };
+return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, phrases, tidy, captions };
 })();
 
 // ---- owner.mjs
@@ -1450,12 +1465,12 @@ const { clipText, escapeHtml, sizeText, videoUrl } = in_clips;
 const { nameFor } = in_owner;
 const { readIndex } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
-const { badRows, fromDraft, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
+const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const PHONE = matchMedia("(pointer: coarse)").matches;
-const SMALL = "onnx-community/whisper-base"; // light enough for a phone
-const BETTER = "onnx-community/whisper-small";
+const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
+const BETTER = "onnx-community/whisper-small_timestamped";
 
 // page: what app.mjs lends to these sheets.
 function makeTools(page) {
@@ -1644,7 +1659,7 @@ function makeTools(page) {
           if (data.step === "model") tell(`Getting the speech model, ${Math.round(data.got / 1e6)} of ${Math.round(data.of / 1e6)} MB. Only the first time.`);
           if (data.step === "listen") tell("Listening");
           if (data.step === "failed") reject(new Error(data.why));
-          if (data.step === "done") resolve(tidy(data.chunks, length));
+          if (data.step === "done") resolve(tidy(phrases(data.words), length));
         };
         worker.postMessage({ sound, language, model: PHONE ? SMALL : BETTER }, [sound.buffer]);
       });

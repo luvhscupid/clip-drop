@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Subtitle test</title><h1>Subtitle test</h1><p id="s">idle</p>
-<select id="m"><option>onnx-community/whisper-base</option><option>onnx-community/whisper-small</option><option>onnx-community/whisper-large-v3-turbo</option></select>
+<select id="m"><option>onnx-community/whisper-base_timestamped</option><option>onnx-community/whisper-small_timestamped</option><option>onnx-community/whisper-large-v3-turbo</option></select>
 <select id="l"><option value="">auto</option><option>id</option><option>en</option></select><select id="d"><option>wasm</option><option>webgpu</option></select>
 <select id="w"><option value="own">sample with speech</option><option value="real">real clips</option></select><button id="go">Run on every clip</button><pre id="o" style="white-space:pre-wrap"></pre>
 <script type="module">
-import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs"; import { tidy } from "../subtitles.mjs"; import { readIndex } from "../player.mjs"; import { soundTrack, readSound, samples } from "../sound.mjs";
+import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs"; import { phrases, tidy } from "../subtitles.mjs"; import { readIndex } from "../player.mjs"; import { soundTrack, readSound, samples } from "../sound.mjs";
 const $ = (n) => document.getElementById(n), say = (t) => ($("o").textContent += t + "\n");
 addEventListener("unhandledrejection", (e) => say("failed: " + e.reason?.message));
 $("go").onclick = async () => {
@@ -21,10 +21,10 @@ $("go").onclick = async () => {
     let peak = 0, sq = 0; for (const x of sound) { peak = Math.max(peak, Math.abs(x)); sq += x * x; }
     const t1 = performance.now();
     say(`${file.name}: ${(sound.length / 16000).toFixed(1)} s, peak ${peak.toFixed(3)}, rms ${Math.sqrt(sq / sound.length).toFixed(4)}, fetched ${(bytes / 1e6).toFixed(2)} of ${(file.size / 1e6).toFixed(0)} MB in ${asks} requests, ${((t1 - t0) / 1000).toFixed(1)} s`);
-    const out = await new Promise((ok, no) => { worker.onmessage = ({ data }) => { $("s").textContent = JSON.stringify({ ...data, chunks: undefined }); if (data.step === "done") ok(data); if (data.step === "failed") no(new Error(data.why)); }; worker.postMessage({ sound, model: $("m").value, language: $("l").value }); });
+    const out = await new Promise((ok, no) => { worker.onmessage = ({ data }) => { $("s").textContent = JSON.stringify({ ...data, words: undefined }); if (data.step === "done") ok(data); if (data.step === "failed") no(new Error(data.why)); }; worker.postMessage({ sound, model: $("m").value, language: $("l").value }); });
     say(`  ${((performance.now() - t1) / 1000).toFixed(1)} s, ${out.guesses.map((g) => `silent ${g.silent.toFixed(3)}: ` + g.languages.map((n) => n.name + " " + n.chance.toFixed(2)).join(", ")).join(" / ")}`);
-    for (const c of out.chunks) say(`    [${c.from}-${c.to}] ${c.text}`);
-    for (const c of tidy(out.chunks, sound.length / 16000)) say(`    tidy ${c.from.toFixed(1)}-${c.to.toFixed(1)} ${c.text}`);
+    say("    " + out.words.map((c) => `[${c.from}]${c.text}`).join(""));
+    for (const c of tidy(phrases(out.words), sound.length / 16000)) say(`    tidy ${c.from.toFixed(1)}-${c.to.toFixed(1)} ${c.text}`);
   } catch (e) { say(file.name + ": " + e.message); }
   $("s").textContent = "finished"; worker.terminate();
 };

@@ -43,10 +43,10 @@ addEventListener("message", async ({ data: { sound, language, model } }) => {
       const first = await guess(hear, piece);
       guesses.push(first);
       if (first.silent > 0.8) continue;
-      const result = await hear(piece, { language: language || first.languages[0].name, task: "transcribe", return_timestamps: true, no_repeat_ngram_size: 4 });
+      const result = await hear(piece, { language: language || first.languages[0].name, task: "transcribe", return_timestamps: "word", no_repeat_ngram_size: 4 });
       for (const { timestamp: [from, to], text } of result.chunks) chunks.push({ from: at / SECOND + from, to: to === null ? undefined : at / SECOND + to, text });
     }
-    postMessage({ step: "done", chunks, guesses });
+    postMessage({ step: "done", words: chunks, guesses });
   } catch (error) {
     postMessage({ step: "failed", why: String(error?.message ?? error) });
   }

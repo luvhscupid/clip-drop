@@ -40,6 +40,21 @@ export function fromDraft(draft, before = []) {
 // Rows that aren't "time text", to point at instead of dropping them silently.
 export const badRows = (draft) => draft.split("\n").filter((row) => row.trim() && !/^\s*\d+:\d\d(?:[.,]\d+)?\s+\S/.test(row));
 
+// Words with their times, joined into what was said in one go: a pause or the end of a sentence starts a new line.
+export function phrases(words) {
+  const said = [];
+  for (const { from, to = from + 0.4, text } of words) {
+    const last = said.at(-1);
+    if (last && from - last.to < 0.8 && !(/[.!?]$/.test(last.text) && last.text.length > 12)) {
+      last.text += text;
+      last.to = Math.max(last.to, to);
+    } else {
+      said.push({ from, to, text });
+    }
+  }
+  return said.map(({ from, to, text }) => ({ from, to: to + 0.4, text }));
+}
+
 // What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
 // long sentences are cut to two short rows, and no line stays up long after it was said.
 const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
