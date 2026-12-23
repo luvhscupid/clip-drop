@@ -42,8 +42,9 @@ addEventListener("message", async ({ data: { sound, language, model } }) => {
       if (piece.length < SECOND / 2) break;
       const first = await guess(hear, piece);
       guesses.push(first);
-      if (first.silent > 0.8) continue;
-      const result = await hear(piece, { language: language || first.languages[0].name, task: "transcribe", return_timestamps: "word", no_repeat_ngram_size: 4 });
+      if (first.silent > 0.6) continue;
+      // Nobody says more than 180 pieces of words in 30 seconds. Without the limit, plain noise can keep the model writing for minutes.
+      const result = await hear(piece, { language: language || first.languages[0].name, task: "transcribe", return_timestamps: "word", no_repeat_ngram_size: 4, max_new_tokens: 180 });
       for (const { timestamp: [from, to], text } of result.chunks) chunks.push({ from: at / SECOND + from, to: to === null ? undefined : at / SECOND + to, text });
     }
     postMessage({ step: "done", words: chunks, guesses });

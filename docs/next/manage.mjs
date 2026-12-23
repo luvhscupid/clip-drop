@@ -187,7 +187,7 @@ export function makeTools(page) {
     const length = sound.length / 16000;
     tell("Getting the speech model");
     worker?.terminate();
-    worker = new Worker(new URL("./listen.js?8", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
     try {
       return await new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
