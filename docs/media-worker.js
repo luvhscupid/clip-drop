@@ -107,6 +107,8 @@ function connect(clip, until) {
           if (!reader) {
             request = new AbortController();
             const answer = await fetch(clip.drive, { headers: { Range: `bytes=${at}-${until - 1}` }, signal: request.signal });
+            // Google limits how much of a file may be downloaded. The page says so, instead of a player that fails.
+            if (answer.status === 403 || answer.status === 429) for (const page of await clients.matchAll()) page.postMessage({ refused: clip.shelf });
             if (answer.status !== 206) throw Object.assign(new Error(`Drive answered ${answer.status}`), { status: answer.ok ? 502 : answer.status });
             reader = answer.body.getReader();
           }

@@ -115,7 +115,7 @@ export async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?4"; // raise the number with every change to it
+const WORKER = "media-worker.js?5"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -267,8 +267,10 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
       else failed(name);
     }
   };
+  let refused = false; // Drive has said no to this clip
   const failed = async (name) => {
     if (name !== facts.path) return;
+    if (refused) return giveUp(true);
     if (name === "worker") return giveUp();
     if (name === "whole") return take("worker");
     // H.265 that is no fault of the label: this browser can't play it, however it arrives.
@@ -279,6 +281,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   };
 
   const { signal } = stopped;
+  navigator.serviceWorker?.addEventListener("message", ({ data }) => (refused ||= data?.refused === `${SHELF}${file.id} ${size}`), { signal });
   video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
   const check = () => video.videoWidth || failed(facts.path);

@@ -222,6 +222,7 @@ function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
     location: { origin: "https://me.github.io" },
+    clients: { matchAll: async () => [{ postMessage: (data) => (drive.told = data) }] },
     navigator: { storage: { estimate: async () => ({ quota, usage: 0 }) } },
     URL, URLSearchParams, Response, ReadableStream, ByteLengthQueuingStrategy, AbortController, Uint8Array, Number, String, caches,
     fetch: async (url, { headers, signal }) => {
@@ -320,7 +321,9 @@ test("no room, a refusal and a lost connection", async () => {
   for (let i = 0; i < 2; i++) assert.ok(Buffer.from(await (await full.ask("bytes=0-")).arrayBuffer()).equals(bigClip));
   assert.equal(full.drive.sent, 2 * bigClip.length); // plays from Drive each time
   assert.equal(full.shelves.size, 0);
-  assert.equal((await mediaWorker(bigClip, { refuse: 403 }).ask("bytes=0-")).status, 403);
+  const no = mediaWorker(bigClip, { refuse: 403 });
+  assert.equal((await no.ask("bytes=0-")).status, 403);
+  assert.deepEqual({ ...no.drive.told }, { refused: `clip-drop media id1 ${bigClip.length}` });
   const lost = mediaWorker(bigClip, { breakAt: 600000 });
   assert.ok(Buffer.from(await (await lost.ask("bytes=0-")).arrayBuffer()).equals(bigClip));
 });
