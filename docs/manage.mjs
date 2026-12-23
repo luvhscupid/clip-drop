@@ -6,6 +6,7 @@ import { readSound, samples, soundTrack } from "./sound.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
+const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // where the iPhone and the PC are let in
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
@@ -16,29 +17,47 @@ export function makeTools(page) {
 
   // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
-    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did. <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
-    const button = sheet.querySelector("#google");
+    const { title, text, press } = {
+      pc: { title: "One moment", text: "Checking this browser.", press: "Try again" },
+      phone: { title: "Is it you?", text: "Face ID opens the buttons only you have.", press: "Use Face ID" },
+      google: { title: "Sign in", text: "Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did.", press: "Continue with Google" },
+    }[owner.by];
+    const sheet = openSheet(title, `<p>${text} <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="enter" disabled>${press}</button></div>${owner.by === "google" ? "" : `<div class="ends">${KEYS}</div>`}`);
+    const button = sheet.querySelector("#enter");
+    button.hidden = owner.by === "pc"; // there is nothing to press unless it fails
     const problem = (error) => {
       console.error(error);
+      const keys = owner.wantsKeys(error);
+      sheet.querySelector("h2").textContent = keys ? "Check your devices" : "That didn't work";
+      sheet.querySelector("p").hidden = true;
       sheet.querySelector(".bad").textContent = inWords(error);
-      button.disabled = false;
+      sheet.querySelector(".act").innerHTML = keys ? '<a class="pill w press" href="keys/" target="_blank">Your devices</a>' : "";
+      if (keys) sheet.querySelector(".act + .ends").replaceChildren(button);
+      else sheet.querySelector(".act").append(button);
+      button.textContent = keys ? "Try again" : press;
+      button.className = keys ? "out" : "pill w press";
+      button.hidden = button.disabled = false;
     };
-    owner.prepare().then(() => (button.disabled = false), problem);
-    button.onclick = async () => {
+    const enter = async (asked) => {
       button.disabled = true;
       sheet.querySelector(".bad").textContent = "";
       try {
-        await owner.prepare(); // done already, unless it failed the first time
         await owner.signIn();
         page.changed();
         if (!sheet.isConnected) return;
         closeSheet();
         if (then) then();
-        else toast("Signed in");
+        else toast(owner.by === "google" ? "Signed in" : "You're in");
       } catch (error) {
-        problem(error);
+        // Phones may refuse Face ID without a tap, so the first try fails quietly and leaves the button.
+        if (asked || error.code !== "cancelled") return problem(error);
+        button.disabled = false;
+        owner.prepare().catch(() => {});
       }
     };
+    button.onclick = () => enter(true);
+    if (owner.by === "google") owner.prepare().then(() => (button.disabled = false), problem);
+    else enter(false);
   }
   const signedIn = (then) => (owner.signedIn() ? then() : signInSheet(then));
 
@@ -148,7 +167,7 @@ export function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? '<button type="button" class="out" id="out">Sign out on this device</button>' : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -156,7 +175,7 @@ export function makeTools(page) {
       owner.signOut();
       closeSheet();
       page.changed();
-      toast("Signed out");
+      toast(owner.by === "google" ? "Signed out" : "Hidden. Open ?owner to get them back");
     };
     const pick = sheet.querySelector("#pick");
     sheet.querySelector("#choose").onclick = () => pick.click();
@@ -215,7 +234,7 @@ export function makeTools(page) {
   const inDrive = (file, signal) => ({
     size: Number(file.size),
     async read(start, end) {
-      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...(await owner.pass(file.id)) }, signal });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     },

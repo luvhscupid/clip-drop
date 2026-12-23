@@ -131,6 +131,7 @@ export function makeFitter(page) {
     const others = [...files].filter((file) => !isVideo(file));
     if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
     if (!videos.length) return;
+    if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map((file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) }));
     // Clips that were not given a place yet make room for the new ones.
     for (const old of jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app)) drop(old);
@@ -178,12 +179,12 @@ export function makeFitter(page) {
     draw();
     if (some.some((one) => one.wantsPage)) await addToPage(some, app === "youtube");
   }
-  // Straight from a tap, since Google's sign-in opens a window.
+  // Straight from a tap, since Face ID and Google's window want one.
   async function addToPage(some, youtube = false) {
     const waiting = some.filter((one) => one.wantsPage && !one.up);
-    for (const one of waiting) one.pageWhy = "";
+    for (const one of waiting) one.pageWhy = one.pageKeys = "";
     try {
-      if (!owner.signedIn()) await owner.signIn(youtube);
+      if (!owner.signedIn()) await owner.signIn(youtube && owner.by === "google"); // one window from Google for both
       page.changed();
       for (const one of waiting) one.up = page.sheets.send(one.file, () => {
         noteLink(one);
@@ -191,9 +192,13 @@ export function makeFitter(page) {
       });
     } catch (error) {
       console.error(error);
-      for (const one of waiting) one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+      for (const one of waiting) stuck(one, error);
     }
     draw();
+  }
+  function stuck(one, error) {
+    one.pageWhy = error.plain ? error.message : "The sign-in didn't work.";
+    one.pageKeys = owner.wantsKeys(error);
   }
   // The clip on the page gets a link to its post, once both are up.
   async function noteLink(one) {
@@ -207,10 +212,9 @@ export function makeFitter(page) {
 
   async function post(one) {
     const about = one.post;
-    Object.assign(about, { state: "goes", part: 0, why: "", stop: new AbortController() });
+    Object.assign(about, { state: "goes", part: 0, why: "", keys: false, stop: new AbortController() });
     draw();
     try {
-      await owner.prepare();
       await owner.signIn(true);
       Object.assign(about, await owner.post(one.copy, about, (part) => {
         about.part = part;
@@ -223,6 +227,7 @@ export function makeFitter(page) {
       if (!about.stop.signal.aborted) {
         console.error(error);
         about.why = error.plain ? error.message : "The upload didn't work. Check your connection and try again.";
+        about.keys = owner.wantsKeys(error);
       }
     }
     draw();
@@ -260,13 +265,13 @@ ${owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ?
       return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
     }
     one.post ??= { state: "ready", title: titleOf(one), privacy: "unlisted", kids: false };
-    const { state, why, title, privacy, kids, id, channel } = one.post;
+    const { state, why, keys, title, privacy, kids, id, channel } = one.post;
     if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p><div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
     if (state === "goes") return `<div class="sending" id="posting"><strong>Uploading to YouTube</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="stoppost">Stop</button></div></div>`;
     return `${facts}<label for="posttitle">Title on YouTube</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(title)}" autocomplete="off">
 <div class="pick three" role="group" aria-label="Who can see it on YouTube">${Object.entries(SEEN).map(([value, name]) => `<button type="button" data-seen="${value}" aria-pressed="${privacy === value}">${name}</button>`).join("")}</div>
 <label class="tick"><input type="checkbox" id="kids"${kids ? " checked" : ""}> This video is made for kids</label>
-${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
+${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : ""}
 <p class="note">By clicking "Upload to YouTube", you certify that the content you are uploading complies with the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, including its Community Guidelines. Please be sure not to violate others' copyright or privacy rights. <a href="privacy.html" target="_blank">Privacy</a></p>
 <div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
   }
@@ -328,7 +333,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
     const again = sheet.querySelector("#again");
     if (again) {
       again.hidden = !(job.pageWhy || !job.up || job.up.state === "failed");
-      again.textContent = job.up ? "Try again" : "Sign in";
+      again.textContent = job.pageKeys ? "Your devices" : job.up || job.pageWhy ? "Try again" : "Sign in";
     }
     sheet.querySelectorAll("[data-job]").forEach((button) => (button.querySelector("span").textContent = stateText(jobs[button.dataset.job])));
   }
@@ -400,7 +405,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
       place.querySelector("#keepit").click();
       window.open(button.dataset.to, "_blank", "noopener");
     });
-    on("#again", () => (job.up ? retry(job) : addToPage([job], job.app === "youtube")));
+    on("#again", () => (job.pageKeys ? toKeys(job) : job.up ? retry(job) : addToPage([job], job.app === "youtube")));
     on("#stop", () => stop(job));
     on("#redo", () => (job.cant ? again(job) : make(job)));
     on("#other", () => again(job));
@@ -410,12 +415,18 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
     });
     crop(place.querySelector(".keep"));
   }
+  // Once this device is let in over there, the same button tries again.
+  function toKeys(one) {
+    window.open("keys/", "_blank");
+    one.pageKeys = false;
+    tick();
+  }
   async function retry(one) {
     try {
-      if (!owner.signedIn()) await owner.signIn(one.app === "youtube");
+      if (!owner.signedIn()) await owner.signIn();
       page.sheets.again(one.up);
     } catch (error) {
-      one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+      stuck(one, error);
       tick();
     }
   }

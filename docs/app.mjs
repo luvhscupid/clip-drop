@@ -1123,8 +1123,8 @@ function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
+  if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
   $("edit").hidden = $("rename").hidden = !owner.known();
-  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();

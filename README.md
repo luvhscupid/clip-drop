@@ -92,12 +92,13 @@ Anyone can read this key on your page. That is expected, and is why you limited 
 
 ### Add and delete from the page (optional)
 
-This lets you, and only you, add, rename and delete clips on the page itself. Google checks who you are, so a friend with the same address can't change anything.
+This lets you, and only you, add, rename and delete clips on the page itself. Google checks every change, so a friend with the same address can't change anything.
 
 1. In Google Cloud, with the `clip-drop` project selected, open **Google Auth platform > Clients** and click **Create client**. Choose **Web application**.
 2. Under **Authorized JavaScript origins** add `https://YOUR_USER.github.io`, then click **Create**.
 3. Copy the **Client ID**, the one that ends in `.apps.googleusercontent.com`. The page doesn't need the client secret, so leave that where it is.
 4. Add it to `docs/config.js` as `clientId: "..."`, commit and push. This id is public, like the key.
+5. Take the `server` entry out of `docs/config.js`. It is the address of this page owner's own sign-in server, which remembers one iPhone and two browsers on a PC. Without it the page signs you in with Google's window.
 
 Use the same Google Cloud project as in step 3, or the page can't change the clips OBS sent.
 
@@ -120,7 +121,7 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 
 ## Add, rename and delete on the page
 
-Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload.
+Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload. With a sign-in server (`server` in `docs/config.js`) a browser on your PC that you let in opens by itself, and an iPhone asks for Face ID. `keys/` on your page is where devices are let in and removed. To go back to Google's window, take `server` out, commit and push.
 
 - **Add clips or files:** tap **+** and keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
 - **Change a title:** open the clip and tap the pencil beside its title. Links you shared keep working.

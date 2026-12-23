@@ -1428,11 +1428,297 @@ function captions(videos, now, host) {
 return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, phrases, tidy, captions };
 })();
 
+// ---- passkey.mjs
+const in_passkey = (() => {
+// The owner's way in, instead of Google's window. The iPhone uses a passkey (Face ID). On the PC up to two browsers are
+// remembered: each holds a key that scripts can use but not read, let in once from the iPhone. A small server on Vercel checks either one
+// and gives this page a Google pass that lasts an hour, kept in memory only.
+const RENEW = 2 * 60_000; // get a new pass when less than this is left
+const STALE = 4 * 60_000; // options fetched ahead are good for five minutes at the server
+const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
+
+const words = {
+  cancelled: "Face ID was closed. Try again.",
+  already_here: "This device already has the passkey.",
+  no_passkeys: "This browser can't use passkeys. Open the page in Safari on your iPhone.",
+  offline: "No connection to the sign-in server. Check your internet and try again.",
+  signed_out: "Your hour is up. Reload the page.",
+  passkey_again: "Use Face ID once more to change this.",
+  phone_only: "Only your iPhone can change the devices.",
+  unknown_passkey: "This passkey isn't the one of your iPhone.",
+  bad_passkey: "The passkey check didn't pass. Try again.",
+  bad_challenge: "That took too long or was used already. Try again.",
+  other_device: "Use the passkey of the phone you're holding, not one from another device.",
+  not_a_phone: "This step is for your iPhone. Open the link there.",
+  unknown_pc: "This browser isn't let in yet. Let it in from your iPhone.",
+  bad_pc: "This browser's key didn't fit. Let it in again from your iPhone.",
+  pc_moved_on: "This browser has to be let in again from your iPhone. If you didn't reset or copy this browser, somebody may have used a copy of it: check your devices.",
+  pcs_full: "Two browsers on your PC are in already. Take one out first.",
+  no_store: "This browser can't remember you. Use a normal window, not a private one.",
+  link_over: "This code has run out. Make a new one on your PC.",
+  full: "An iPhone is set up already. If you lost it, start over with Google.",
+  not_owner: "That Google account doesn't own the clips. Use the one your clips are in.",
+  drive_box: "Tick the Google Drive box in Google's window, or this page can't change clips.",
+  again: "Google wants to ask you once more. Tap the button again.",
+  google_refused: "Google did not let you in. Try again.",
+  google_closed: "Google's window was closed or blocked. Allow pop-ups for this page, then try again.",
+  google_gone: "Google has ended the access. Connect Google again.",
+  google_down: "Google isn't answering. Try again in a minute.",
+  wrong_secret: "The Google secret in Vercel doesn't fit. Put it in again.",
+  not_ready: "The sign-in server isn't set up yet.",
+  slow_down: "Too many tries. Wait a minute.",
+  busy: "The sign-in server is busy. Try again.",
+  wrong_site: "The sign-in server only answers the real clip-drop page.",
+  bad_request: "Something went wrong on this page. Reload it.",
+  trouble: "Something went wrong at the sign-in server. Try again in a minute.",
+};
+const said = (code) => Object.assign(new Error(words[code] ?? words.trouble), { plain: true, code }); // fit for the screen
+
+const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const toBytes = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
+const ids = (list = []) => list.map((one) => ({ ...one, id: toBytes(one.id), type: "public-key" }));
+
+// Google's pop-up with a one-time code for the server. Call googleReady() first: phones block a window that opens late.
+let library;
+const googleReady = () => (library ??= new Promise((resolve, reject) => {
+  if (globalThis.google?.accounts?.oauth2) return resolve();
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.onload = () => resolve();
+  script.onerror = () => {
+    library = undefined;
+    reject(said("google_down"));
+  };
+  document.head.append(script);
+}));
+const googleCode = (clientId) => new Promise((resolve, reject) => {
+  google.accounts.oauth2.initCodeClient({
+    client_id: clientId,
+    scope: SCOPES,
+    ux_mode: "popup",
+    callback: ({ code }) => (code ? resolve(code) : reject(said("google_refused"))),
+    error_callback: () => reject(said("google_closed")),
+  }).requestCode();
+});
+
+const isPhone = () => /iPhone|iPad|iPod|Android/.test(globalThis.navigator?.userAgent ?? "");
+
+// Its name on the owner's screens. Edge and Opera also say Chrome, so they come first.
+const browserName = (navigator = globalThis.navigator) => (navigator?.brave ? "Brave" : [["Firefox", /Firefox\//], ["Edge", /Edg\//], ["Opera", /OPR\//], ["Chrome", /Chrome\//], ["Safari", /Safari\//]].find(([, sign]) => sign.test(navigator?.userAgent ?? ""))?.[0]);
+
+// Where the PC's key lives. IndexedDB can keep a key without ever showing it to a script.
+const keptKey = (() => {
+  const open = () => new Promise((resolve, reject) => {
+    const request = indexedDB.open("clip-drop owner", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("pc");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const run = async (mode, what) => {
+    const base = await open();
+    try {
+      return await new Promise((resolve, reject) => {
+        const work = base.transaction("pc", mode);
+        const request = what(work.objectStore("pc"));
+        work.oncomplete = () => resolve(request.result);
+        work.onerror = work.onabort = () => reject(work.error);
+      });
+    } finally {
+      base.close();
+    }
+  };
+  return { get: () => run("readonly", (store) => store.get("key")), set: (value) => run("readwrite", (store) => store.put(value, "key")) };
+})();
+// One tab at a time: each sign-in changes the step the next one needs.
+const oneByOne = (run) => (globalThis.navigator?.locks ? navigator.locks.request("clip-drop pc", run) : run());
+
+function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = browserName(), origin = globalThis.location?.origin, fetch = globalThis.fetch.bind(globalThis), credentials = globalThis.navigator?.credentials, askGoogle = googleCode, now = Date.now }) {
+  let session = null;
+  let sessionEnds = 0;
+  let google = null; // { token, until, youtube }
+  let ahead = null; // sign-in options fetched before the tap
+  let place = null; // what is needed to make the iPhone's passkey
+  let renewing = null;
+
+  const ask = async (what, more) => {
+    let answer;
+    let body;
+    try {
+      answer = await fetch(server, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: what, ...more }) });
+      body = await answer.json();
+    } catch {
+      throw said("offline");
+    }
+    if (answer.ok) return body;
+    if (body.error === "signed_out") leave();
+    throw said(body.error);
+  };
+  const leave = () => {
+    session = google = null;
+    sessionEnds = 0;
+  };
+  const take = (pass) => (google = pass && { token: pass.token, until: now() + pass.expiresIn * 1000, youtube: pass.youtube });
+  const enter = (answer) => {
+    session = answer.session;
+    sessionEnds = now() + answer.sessionFor * 1000;
+    take(answer.google);
+    return { device: answer.device };
+  };
+
+  /* ---- the iPhone ---- */
+  const prompt = async (run) => {
+    if (!credentials?.get || !credentials.create) throw said("no_passkeys");
+    try {
+      return await run();
+    } catch (error) {
+      if (error.plain) throw error;
+      throw said(error.name === "InvalidStateError" ? "already_here" : error.name === "NotAllowedError" || error.name === "AbortError" ? "cancelled" : "bad_passkey");
+    }
+  };
+  const base = (made, response) => ({ id: made.id, rawId: toText(made.rawId), type: made.type, authenticatorAttachment: made.authenticatorAttachment ?? undefined, clientExtensionResults: made.getClientExtensionResults(), response });
+  // Tells the device to forget a passkey the server won't take, where the browser can.
+  const forget = (options, id) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId: options.rp?.id ?? options.rpId, credentialId: id })?.catch?.(() => {});
+  const phoneIn = async () => {
+    if (!ahead || now() - ahead.at > STALE) await door.prepare();
+    const { options } = ahead;
+    ahead = null;
+    const made = await prompt(() => credentials.get({ publicKey: { ...options, challenge: toBytes(options.challenge), allowCredentials: ids(options.allowCredentials) } }));
+    const { clientDataJSON, authenticatorData, signature, userHandle } = made.response;
+    try {
+      return enter(await ask("sign-in", { response: base(made, { clientDataJSON: toText(clientDataJSON), authenticatorData: toText(authenticatorData), signature: toText(signature), userHandle: userHandle ? toText(userHandle) : undefined }) }));
+    } catch (error) {
+      if (error.code === "unknown_passkey") forget(options, made.id);
+      throw error;
+    }
+  };
+
+  /* ---- the PC ---- */
+  const ec = { name: "ECDSA", namedCurve: "P-256" };
+  const store = async (run) => {
+    try {
+      return await run();
+    } catch {
+      throw said("no_store");
+    }
+  };
+  const newKey = async () => {
+    const pair = await crypto.subtle.generateKey(ec, false, ["sign", "verify"]); // false: nobody can read the private half, this page included
+    const publicKey = toText(await crypto.subtle.exportKey("raw", pair.publicKey));
+    await store(() => kept.set({ key: pair.privateKey, publicKey, step: "" }));
+    globalThis.navigator?.storage?.persist?.().catch(() => {}); // asks the browser not to clear it when space runs low
+    return publicKey;
+  };
+  const pcIn = () => oneByOne(async () => {
+    const mine = await store(() => kept.get());
+    if (!mine) throw said("unknown_pc");
+    const { challenge } = await ask("pc-challenge");
+    const words = new TextEncoder().encode(["clip-drop pc v1", origin, challenge, mine.step].join("\n"));
+    const signature = toText(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, mine.key, words));
+    const answer = await ask("pc-sign-in", { publicKey: mine.publicKey, challenge, step: mine.step, signature, name });
+    await store(() => kept.set({ ...mine, step: answer.step }));
+    return enter(answer);
+  });
+
+  const fromGoogle = async (more) => ask("google", { code: await askGoogle(clientId), ...more });
+
+  const door = {
+    phone,
+    // { ready: the server has its Google secret, setUp: the iPhone is in }
+    status: () => ask("status"),
+    signedIn: () => Boolean(session && now() < sessionEnds),
+    needsGoogle: () => Boolean(door.signedIn() && !google),
+    canYouTube: () => Boolean(google?.youtube),
+
+    // iPhone, before the tap: with the options at hand Face ID can open at once.
+    async prepare() {
+      const { options } = await ask("sign-in-options");
+      ahead = { options, at: now() };
+    },
+    // PC: silent, nothing shows. iPhone: opens Face ID; on "cancelled" show a button that calls this again.
+    // "unknown_pc", "pc_moved_on", "bad_pc": this browser isn't let in, send the owner to keys/.
+    signIn: () => (phone ? phoneIn() : pcIn()),
+    signOut: leave,
+
+    // Google's token for Drive and YouTube, good for at least two more minutes. The PC comes back in by itself after an hour.
+    async pass() {
+      if (!door.signedIn()) {
+        if (phone) throw said("signed_out");
+        await pcIn();
+      }
+      if (!google) throw said("google_gone");
+      if (google.until - now() < RENEW) {
+        renewing ??= ask("token", { session }).then(({ google: fresh }) => take(fresh)).finally(() => (renewing = null));
+        await renewing;
+      }
+      return google.token;
+    },
+
+    /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */
+    // On the PC this gives { link, qr, expiresIn } for the iPhone, and the PC gets in with it. On an iPhone it is ready for makePasskey.
+    async connectGoogle({ startOver = false } = {}) {
+      const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey(), name }) });
+      place = { ticket: answer.ticket };
+      return answer;
+    },
+    async reconnectGoogle() {
+      take((await fromGoogle({ session })).google);
+    },
+    // What a link opened on this device wants: "pair", "approve" or null.
+    linkIn: (hash) => /^#(pair|approve)=[\w.-]+$/.exec(hash)?.[1] ?? null,
+    async join(hash) {
+      const ticket = hash.slice("#pair=".length);
+      place = { ticket, ...(await ask("enrol-options", { ticket })) };
+    },
+    async makePasskey() {
+      const { ticket } = place ?? {};
+      if (!ticket) throw said("link_over");
+      if (!place.options) Object.assign(place, await ask("enrol-options", { ticket }));
+      const { options } = place;
+      place.options = null; // good for one try
+      const made = await prompt(() => credentials.create({ publicKey: { ...options, challenge: toBytes(options.challenge), user: { ...options.user, id: toBytes(options.user.id) }, excludeCredentials: ids(options.excludeCredentials) } }));
+      const { clientDataJSON, attestationObject } = made.response;
+      try {
+        const answer = await ask("enrol", { ticket, response: base(made, { clientDataJSON: toText(clientDataJSON), attestationObject: toText(attestationObject), transports: made.response.getTransports?.() ?? [] }) });
+        place = null;
+        return { ...enter(answer), pcToo: answer.pcToo };
+      } catch (error) {
+        if (!["offline", "trouble"].includes(error.code)) forget(options, made.id); // on those two the server may have kept it
+        throw error;
+      }
+    },
+
+    /* ---- letting a PC in later ---- */
+    askPc: async () => ask("pc-ask", { publicKey: await newKey(), name }), // on the PC: { link, qr, code, expiresIn }
+    async pcLetIn() {
+      const mine = await store(() => kept.get());
+      return Boolean(mine && (await ask("pc-in", { publicKey: mine.publicKey })).in);
+    },
+    lookPc: (hash) => ask("pc-look", { request: hash.slice("#approve=".length) }), // on the iPhone: { code, name }, the code the same as on the PC
+    // "pcs_full": two are in already, removePc one of them and call this again.
+    approvePc: (hash) => ask("pc-approve", { session, request: hash.slice("#approve=".length) }),
+
+    /* ---- looking after the devices. The last two and approvePc want a Face ID from the last five minutes: on "passkey_again" call signIn() and repeat ---- */
+    devices: async () => (await ask("devices", { session })).devices, // [{ slot: "pc" or "phone", id, name, addedAt, usedAt, here }]
+    removePc: (id) => ask("remove-pc", { session, id }),
+    async cutOff() {
+      const answer = await ask("cut-off", { session });
+      leave();
+      return answer; // googleToo false: also remove clip-drop at myaccount.google.com/connections
+    },
+  };
+  return door;
+}
+
+return { words, googleReady, isPhone, browserName, makeDoor };
+})();
+
 // ---- owner.mjs
 const in_owner = (() => {
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
-// every change needs a token that Google gives after the owner signs in, and Drive refuses everybody else.
+// every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
+const { makeDoor } = in_passkey;
+
 const FILES = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -1500,32 +1786,90 @@ async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, 
   }
 }
 
-function makeOwner(cfg) {
+// Google's own window as the way in, for a page without the sign-in server: take `server` out of config.js and this is used.
+function googleDoor(cfg) {
   let token = null;
   let until = 0;
-  let mayPost = false; // whether the token covers YouTube too
-  let client;
+  let youtubeToo = false;
   let library;
+  const door = {
+    // Google's sign-in code, loaded before the tap that needs it: phones block a window that opens late.
+    prepare: () => (library ??= new Promise((resolve, reject) => {
+      if (globalThis.google?.accounts?.oauth2) return resolve();
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onload = () => resolve();
+      script.onerror = () => {
+        library = undefined;
+        reject(said("Google's sign-in did not load."));
+      };
+      document.head.append(script);
+    })),
+    signedIn: () => Boolean(token && Date.now() < until),
+    canYouTube: () => youtubeToo,
+    async signIn(youtube) {
+      await door.prepare();
+      const answer = await new Promise((resolve, reject) => {
+        google.accounts.oauth2.initTokenClient({
+          client_id: cfg.clientId,
+          scope: youtube || youtubeToo ? `${SCOPE} ${YOUTUBE}` : SCOPE,
+          prompt: "", // asks for consent only the first time
+          callback: resolve,
+          error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
+        }).requestAccessToken();
+      });
+      if (answer.error || !answer.access_token) throw said("Google did not let you in.");
+      const { hasGrantedAllScopes } = google.accounts.oauth2;
+      if (!hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
+      youtubeToo = hasGrantedAllScopes(answer, YOUTUBE);
+      if (youtube && !youtubeToo) throw said("Tick the YouTube box in Google's window, or this page can't upload there.");
+      const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${answer.access_token}` } });
+      if (!folder.ok || !(await folder.json()).capabilities?.canAddChildren) throw said("That Google account can't change this page. Use the one your clips are in.");
+      token = answer.access_token;
+      until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
+    },
+    async pass() {
+      if (!door.signedIn()) throw said("Your sign-in ran out. Sign in again.");
+      return token;
+    },
+    signOut() {
+      if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
+      token = null;
+      youtubeToo = false;
+    },
+  };
+  return door;
+}
+
+const TO_KEYS = ["unknown_pc", "pc_moved_on", "bad_pc", "unknown_passkey", "google_gone", "no_youtube"]; // settled on the devices page, not here
+
+function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clientId: cfg.clientId }) : googleDoor(cfg)) {
+  const by = !cfg.server ? "google" : door.phone ? "phone" : "pc";
+  let inside = false; // came in on this visit, and the list below is there
   let mine = new Set(); // files the permission covers
+  let entering;
+  let passing;
 
-  // Google's own sign-in code. Loaded only for the owner, before the tap that needs it: phones block a window that opens late.
-  const prepare = () => (library ??= new Promise((resolve, reject) => {
-    if (globalThis.google?.accounts?.oauth2) return resolve();
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.onload = () => resolve();
-    script.onerror = () => {
-      library = undefined;
-      reject(said("Google's sign-in did not load."));
-    };
-    document.head.append(script);
-  }));
+  // A token for one request, never kept here. Past the hour the PC comes back in by itself, and the iPhone asks for Face ID.
+  const fresh = async (again = by !== "google") => {
+    try {
+      if (by === "phone" && !door.signedIn()) await door.signIn();
+      return await door.pass();
+    } catch (error) {
+      if (error.code === "signed_out" && again) return fresh(false);
+      if (TO_KEYS.includes(error.code)) inside = false;
+      if (error.code === "cancelled") throw said("Your hour is up. Do that again and use Face ID.");
+      throw error;
+    }
+  };
+  const pass = () => (passing ??= fresh().finally(() => (passing = undefined))); // together, or several requests would each ask for Face ID
 
-  const call = async (url, init = {}) => {
-    const answer = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+  const call = async (url, init = {}, again = by !== "google") => {
+    const answer = await fetch(url, { ...init, headers: { Authorization: `Bearer ${await pass()}`, ...init.headers } });
     if (answer.ok) return answer;
     if (answer.status === 401) {
-      token = null;
+      door.signOut(); // only forgets the token
+      if (again) return call(url, init, false);
       throw said("Your sign-in ran out. Sign in again.");
     }
     if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
@@ -1536,44 +1880,33 @@ function makeOwner(cfg) {
   const owner = {
     known: () => Boolean(cfg.clientId && store.get(MARK)),
     expect: () => store.set(MARK, "1"), // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
-    signedIn: (youtube = false) => Boolean(token && Date.now() < until && (mayPost || !youtube)),
+    by, // the way in: "pc", "phone" or "google"
+    signedIn: () => inside && (by === "pc" || door.signedIn()),
+    wantsKeys: (error) => by !== "google" && TO_KEYS.includes(error?.code),
     can: (id) => mine.has(id),
     // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
-    pass: (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${token}` } : {}),
-    prepare,
+    pass: async (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${await pass()}` } : {}),
+    // Before a tap, so that Face ID or Google's window can open at once. The PC needs nothing.
+    prepare: async () => void (by !== "pc" && !owner.signedIn() && (await door.prepare())),
 
-    // The one place a token comes from, for Drive and for YouTube. Call it straight from a tap, after prepare() has finished.
+    // The PC: nothing shows. The iPhone: Face ID. Each one costs a write at the server, so only when there is something to do.
     async signIn(youtube = false) {
-      if (owner.signedIn(youtube)) return;
-      const answer = await new Promise((resolve, reject) => {
-        client = google.accounts.oauth2.initTokenClient({
-          client_id: cfg.clientId,
-          scope: youtube || mayPost ? `${SCOPE} ${YOUTUBE}` : SCOPE,
-          prompt: "", // asks for consent only the first time
-          callback: resolve,
-          error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
-        });
-        client.requestAccessToken();
-      });
-      if (answer.error || !answer.access_token) throw said("Google did not let you in.");
-      if (!google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
-      if (youtube && !google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE)) throw said("Tick the YouTube box in Google's window, or this page can't upload there.");
-      mayPost = google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE);
-      token = answer.access_token;
-      until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
-      const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!folder.ok || !(await folder.json()).capabilities?.canAddChildren) {
-        token = null;
-        store.drop(MARK);
-        throw said("That Google account can't change this page. Use the one your clips are in.");
+      if (!owner.signedIn() || (by === "google" && youtube && !door.canYouTube())) {
+        await (entering ??= (async () => {
+          await door.signIn(youtube);
+          await owner.look();
+          inside = true;
+          store.set(MARK, "1");
+        })().finally(() => (entering = undefined)));
       }
-      store.set(MARK, "1");
-      await owner.look();
+      if (youtube) {
+        await pass(); // whether YouTube is allowed comes with it
+        if (!door.canYouTube()) throw Object.assign(said("Google doesn't let this page into your YouTube yet. Connect Google again on the devices page and tick YouTube."), { code: "no_youtube" });
+      }
     },
     signOut() {
-      if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
-      token = null;
-      mayPost = false;
+      door.signOut();
+      inside = false;
       mine = new Set();
       store.drop(MARK);
     },
@@ -1621,12 +1954,12 @@ function makeOwner(cfg) {
       };
       const begin = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails", {
         ...json("POST", about),
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(file.size) },
+        headers: { Authorization: `Bearer ${await pass()}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(file.size) },
         signal,
       });
       if (!begin.ok) {
         const why = (await begin.json().catch(() => null))?.error?.errors?.[0]?.reason;
-        if (begin.status === 401 && why !== "youtubeSignupRequired") token = null;
+        if (begin.status === 401 && why !== "youtubeSignupRequired") door.signOut();
         throw said({
           youtubeSignupRequired: "That Google account has no YouTube channel yet. Make one on YouTube, then try again.",
           uploadLimitExceeded: "YouTube takes no more uploads from this account today.",
@@ -1670,6 +2003,7 @@ const { readSound, samples, soundTrack } = in_sound;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
+const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // where the iPhone and the PC are let in
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
@@ -1680,29 +2014,47 @@ function makeTools(page) {
 
   // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
-    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did. <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
-    const button = sheet.querySelector("#google");
+    const { title, text, press } = {
+      pc: { title: "One moment", text: "Checking this browser.", press: "Try again" },
+      phone: { title: "Is it you?", text: "Face ID opens the buttons only you have.", press: "Use Face ID" },
+      google: { title: "Sign in", text: "Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did.", press: "Continue with Google" },
+    }[owner.by];
+    const sheet = openSheet(title, `<p>${text} <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="enter" disabled>${press}</button></div>${owner.by === "google" ? "" : `<div class="ends">${KEYS}</div>`}`);
+    const button = sheet.querySelector("#enter");
+    button.hidden = owner.by === "pc"; // there is nothing to press unless it fails
     const problem = (error) => {
       console.error(error);
+      const keys = owner.wantsKeys(error);
+      sheet.querySelector("h2").textContent = keys ? "Check your devices" : "That didn't work";
+      sheet.querySelector("p").hidden = true;
       sheet.querySelector(".bad").textContent = inWords(error);
-      button.disabled = false;
+      sheet.querySelector(".act").innerHTML = keys ? '<a class="pill w press" href="keys/" target="_blank">Your devices</a>' : "";
+      if (keys) sheet.querySelector(".act + .ends").replaceChildren(button);
+      else sheet.querySelector(".act").append(button);
+      button.textContent = keys ? "Try again" : press;
+      button.className = keys ? "out" : "pill w press";
+      button.hidden = button.disabled = false;
     };
-    owner.prepare().then(() => (button.disabled = false), problem);
-    button.onclick = async () => {
+    const enter = async (asked) => {
       button.disabled = true;
       sheet.querySelector(".bad").textContent = "";
       try {
-        await owner.prepare(); // done already, unless it failed the first time
         await owner.signIn();
         page.changed();
         if (!sheet.isConnected) return;
         closeSheet();
         if (then) then();
-        else toast("Signed in");
+        else toast(owner.by === "google" ? "Signed in" : "You're in");
       } catch (error) {
-        problem(error);
+        // Phones may refuse Face ID without a tap, so the first try fails quietly and leaves the button.
+        if (asked || error.code !== "cancelled") return problem(error);
+        button.disabled = false;
+        owner.prepare().catch(() => {});
       }
     };
+    button.onclick = () => enter(true);
+    if (owner.by === "google") owner.prepare().then(() => (button.disabled = false), problem);
+    else enter(false);
   }
   const signedIn = (then) => (owner.signedIn() ? then() : signInSheet(then));
 
@@ -1812,7 +2164,7 @@ function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? '<button type="button" class="out" id="out">Sign out on this device</button>' : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -1820,7 +2172,7 @@ function makeTools(page) {
       owner.signOut();
       closeSheet();
       page.changed();
-      toast("Signed out");
+      toast(owner.by === "google" ? "Signed out" : "Hidden. Open ?owner to get them back");
     };
     const pick = sheet.querySelector("#pick");
     sheet.querySelector("#choose").onclick = () => pick.click();
@@ -1879,7 +2231,7 @@ function makeTools(page) {
   const inDrive = (file, signal) => ({
     size: Number(file.size),
     async read(start, end) {
-      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...(await owner.pass(file.id)) }, signal });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     },
@@ -2248,6 +2600,7 @@ function makeFitter(page) {
     const others = [...files].filter((file) => !isVideo(file));
     if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
     if (!videos.length) return;
+    if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map((file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) }));
     // Clips that were not given a place yet make room for the new ones.
     for (const old of jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app)) drop(old);
@@ -2295,12 +2648,12 @@ function makeFitter(page) {
     draw();
     if (some.some((one) => one.wantsPage)) await addToPage(some, app === "youtube");
   }
-  // Straight from a tap, since Google's sign-in opens a window.
+  // Straight from a tap, since Face ID and Google's window want one.
   async function addToPage(some, youtube = false) {
     const waiting = some.filter((one) => one.wantsPage && !one.up);
-    for (const one of waiting) one.pageWhy = "";
+    for (const one of waiting) one.pageWhy = one.pageKeys = "";
     try {
-      if (!owner.signedIn()) await owner.signIn(youtube);
+      if (!owner.signedIn()) await owner.signIn(youtube && owner.by === "google"); // one window from Google for both
       page.changed();
       for (const one of waiting) one.up = page.sheets.send(one.file, () => {
         noteLink(one);
@@ -2308,9 +2661,13 @@ function makeFitter(page) {
       });
     } catch (error) {
       console.error(error);
-      for (const one of waiting) one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+      for (const one of waiting) stuck(one, error);
     }
     draw();
+  }
+  function stuck(one, error) {
+    one.pageWhy = error.plain ? error.message : "The sign-in didn't work.";
+    one.pageKeys = owner.wantsKeys(error);
   }
   // The clip on the page gets a link to its post, once both are up.
   async function noteLink(one) {
@@ -2324,10 +2681,9 @@ function makeFitter(page) {
 
   async function post(one) {
     const about = one.post;
-    Object.assign(about, { state: "goes", part: 0, why: "", stop: new AbortController() });
+    Object.assign(about, { state: "goes", part: 0, why: "", keys: false, stop: new AbortController() });
     draw();
     try {
-      await owner.prepare();
       await owner.signIn(true);
       Object.assign(about, await owner.post(one.copy, about, (part) => {
         about.part = part;
@@ -2340,6 +2696,7 @@ function makeFitter(page) {
       if (!about.stop.signal.aborted) {
         console.error(error);
         about.why = error.plain ? error.message : "The upload didn't work. Check your connection and try again.";
+        about.keys = owner.wantsKeys(error);
       }
     }
     draw();
@@ -2377,13 +2734,13 @@ ${owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ?
       return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
     }
     one.post ??= { state: "ready", title: titleOf(one), privacy: "unlisted", kids: false };
-    const { state, why, title, privacy, kids, id, channel } = one.post;
+    const { state, why, keys, title, privacy, kids, id, channel } = one.post;
     if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p><div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
     if (state === "goes") return `<div class="sending" id="posting"><strong>Uploading to YouTube</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="stoppost">Stop</button></div></div>`;
     return `${facts}<label for="posttitle">Title on YouTube</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(title)}" autocomplete="off">
 <div class="pick three" role="group" aria-label="Who can see it on YouTube">${Object.entries(SEEN).map(([value, name]) => `<button type="button" data-seen="${value}" aria-pressed="${privacy === value}">${name}</button>`).join("")}</div>
 <label class="tick"><input type="checkbox" id="kids"${kids ? " checked" : ""}> This video is made for kids</label>
-${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
+${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : ""}
 <p class="note">By clicking "Upload to YouTube", you certify that the content you are uploading complies with the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, including its Community Guidelines. Please be sure not to violate others' copyright or privacy rights. <a href="privacy.html" target="_blank">Privacy</a></p>
 <div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
   }
@@ -2445,7 +2802,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
     const again = sheet.querySelector("#again");
     if (again) {
       again.hidden = !(job.pageWhy || !job.up || job.up.state === "failed");
-      again.textContent = job.up ? "Try again" : "Sign in";
+      again.textContent = job.pageKeys ? "Your devices" : job.up || job.pageWhy ? "Try again" : "Sign in";
     }
     sheet.querySelectorAll("[data-job]").forEach((button) => (button.querySelector("span").textContent = stateText(jobs[button.dataset.job])));
   }
@@ -2517,7 +2874,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
       place.querySelector("#keepit").click();
       window.open(button.dataset.to, "_blank", "noopener");
     });
-    on("#again", () => (job.up ? retry(job) : addToPage([job], job.app === "youtube")));
+    on("#again", () => (job.pageKeys ? toKeys(job) : job.up ? retry(job) : addToPage([job], job.app === "youtube")));
     on("#stop", () => stop(job));
     on("#redo", () => (job.cant ? again(job) : make(job)));
     on("#other", () => again(job));
@@ -2527,12 +2884,18 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
     });
     crop(place.querySelector(".keep"));
   }
+  // Once this device is let in over there, the same button tries again.
+  function toKeys(one) {
+    window.open("keys/", "_blank");
+    one.pageKeys = false;
+    tick();
+  }
   async function retry(one) {
     try {
-      if (!owner.signedIn()) await owner.signIn(one.app === "youtube");
+      if (!owner.signedIn()) await owner.signIn();
       page.sheets.again(one.up);
     } catch (error) {
-      one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+      stuck(one, error);
       tick();
     }
   }
@@ -3757,8 +4120,8 @@ function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
+  if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
   $("edit").hidden = $("rename").hidden = !owner.known();
-  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();

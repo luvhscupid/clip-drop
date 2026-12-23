@@ -100,8 +100,8 @@ test("a clip without readable sound gives no sound track", () => {
 
 test("the page holds no secret and asks for the narrow permissions only", () => {
   const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
-  for (const name of ["config.js", "index.html", "owner.mjs", "manage.mjs"]) assert.ok(!/client_secret|GOCSPX|refresh_token|ya29\./.test(read(name)), name);
-  assert.deepEqual(read("owner.mjs").match(/googleapis\.com\/auth\/[\w.]+/g), ["googleapis.com/auth/drive.file", "googleapis.com/auth/youtube.upload"]);
+  for (const name of ["config.js", "index.html", "passkey.mjs", "owner.mjs", "manage.mjs"]) assert.ok(!/client_secret|GOCSPX|refresh_token|ya29\./.test(read(name)), name);
+  for (const name of ["owner.mjs", "passkey.mjs"]) assert.deepEqual(read(name).match(/googleapis\.com\/auth\/[\w.]+/g), ["googleapis.com/auth/drive.file", "googleapis.com/auth/youtube.upload"], name);
 });
 
 test("subtitles follow the page when it swaps to its second video element", () => {
@@ -133,5 +133,30 @@ test("no on... handler can return false by accident, which would cancel the tap 
   for (const name of ["app", "manage", "owner", "glass"]) {
     const code = fs.readFileSync(new URL(`../docs/${name}.mjs`, import.meta.url), "utf8");
     assert.doesNotMatch(code, /\.on(click|key\w+|mousedown|touch\w+|submit) = (async )?(\([^)]*\)|\w+) => [^{\n]*(&&|===)/, name);
+  }
+});
+
+test("the page asks the door for a token at each request, and a refused one gets a second try", async () => {
+  const { makeOwner } = await import("../docs/owner.mjs");
+  const real = globalThis.fetch;
+  const used = [];
+  let n = 0;
+  let signIns = 0;
+  const door = { phone: false, signedIn: () => true, canYouTube: () => false, signIn: async () => void signIns++, pass: async () => `t${++n}`, signOut() {}, prepare: async () => {} };
+  globalThis.fetch = async (url, init) => {
+    used.push(init.headers.Authorization);
+    return used.length === 2 ? new Response("{}", { status: 401 }) : new Response(JSON.stringify({ files: [{ id: "a", capabilities: { canTrash: true } }] }));
+  };
+  try {
+    const owner = makeOwner({ clientId: "c", server: "https://s", folderId: "f" }, door);
+    assert.equal(owner.signedIn(), false);
+    await Promise.all([owner.signIn(), owner.signIn()]);
+    assert.equal(signIns, 1);
+    assert.ok(owner.signedIn() && owner.can("a"));
+    await owner.rename("a", "b");
+    assert.deepEqual(used, ["Bearer t1", "Bearer t2", "Bearer t3"]);
+    await assert.rejects(owner.signIn(true), (error) => owner.wantsKeys(error));
+  } finally {
+    globalThis.fetch = real;
   }
 });
