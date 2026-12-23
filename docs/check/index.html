@@ -14,8 +14,8 @@ let lines=[],asks=[];
 new BroadcastChannel("check").onmessage=(e)=>asks.push(e.data);
 const show=()=>$("out").textContent=lines.join("\n");
 const urls=(async()=>{
-  await navigator.serviceWorker.register("worker.js?2");
-  while(!navigator.serviceWorker.controller?.scriptURL.endsWith("?2"))await new Promise(r=>setTimeout(r,50));
+  await navigator.serviceWorker.register("worker.js?3");
+  while(!navigator.serviceWorker.controller?.scriptURL.endsWith("?3"))await new Promise(r=>setTimeout(r,50));
   const {files}=await(await fetch(`https://www.googleapis.com/drive/v3/files?q='${cfg.folderId}'+in+parents&fields=files(id,size)&key=${cfg.apiKey}`)).json();
   const size=(id)=>Number(files.find(f=>f.id===id)?.size);
   const big=size(CLIP);

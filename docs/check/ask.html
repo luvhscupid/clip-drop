@@ -1,0 +1,8 @@
+<!doctype html><meta name="robots" content="noindex"><title>ask</title><pre id="o"></pre><script type="module">
+import cfg from "../config.js";
+const say=(t)=>document.getElementById("o").textContent+=t+"\n";
+const id="1E_1ejV5dNaEZIlk_S8K0SbKzyILSDTL1";
+for(let i=0;i<12;i++){const t=performance.now(),from=i*20000000;
+const a=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`,{headers:{Range:`bytes=${from%200000000}-${from%200000000+524287}`},cache:"no-store"});
+const b=await a.text();say(`${i} ${a.status} ${Math.round(performance.now()-t)} ms ${a.status===206?"":b.replace(/<style[^]*?<\/style>|<[^>]+>/g," ").replace(/\s+/g," ").slice(0,600)}`);
+}say("done");</script>

@@ -113,6 +113,7 @@ function connect(clip, until) {
           if (!reader) {
             request = new AbortController();
             const answer = await fetch(clip.drive, { headers: { Range: `bytes=${at}-${until - 1}` }, signal: request.signal });
+            if (answer.status !== 206) log(`BODY ${(await answer.clone().text()).replace(/<style[^]*?<\/style>|<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 700)}`);
             if (answer.status !== 206) throw Object.assign(new Error(`Drive answered ${answer.status}`), { status: answer.ok ? 502 : answer.status });
             reader = answer.body.getReader();
           }
