@@ -1,8 +1,8 @@
-// ?7: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
+// ?8: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?7";
-import { BARS, choices, clockText, icon, scrubber, still } from "./glass.mjs?7";
-import { busyness, watch } from "./player.mjs?7";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?8";
+import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs?8";
+import { busyness, readIndex, watch } from "./player.mjs?8";
 
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
@@ -43,7 +43,12 @@ document.addEventListener("error", (event) => event.target.matches?.("#view img"
 /* ---- the page takes its colour from the clip ---- */
 const NEUTRAL = "#17120f";
 const looks = new Map(); // id: { colour, dark }
-const made = new Map(); // id: a still taken from the clip itself
+const KEPT = "clip-drop still ";
+const made = new Map(); // id: a still taken from the clip itself, as a data address
+try {
+  // Kept in this browser, so the next visit has it at once.
+  for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) made.set(key.slice(KEPT.length), localStorage[key]);
+} catch { /* private windows can refuse */ }
 
 // source is a picture or canvas this page may read.
 function measure(source) {
@@ -71,7 +76,7 @@ function lookOf(file) {
           image.onerror();
         }
       };
-      image.src = stillUrl(file, 32) || "data:,";
+      image.src = stillOf(file, 32) || "data:,";
     }));
   }
   return looks.get(file.id);
@@ -83,33 +88,37 @@ async function tint(file) {
   page.style.setProperty("--ground", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
 }
-const stillOf = (file, size) => made.get(file.id)?.toDataURL("image/jpeg", 0.8) ?? stillUrl(file, size);
+const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
-// Drive takes its still from the start of a clip, which is often a black loading screen.
-// Such a clip gets one from its middle, drawn here once, one clip at a time.
-function middleOf(file) {
+// Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
+// first frame from these places that shows something. Gives a data address, or "" when the clip is dark throughout.
+const PLACES = [0.5, 0.85, 0.25, 0.97];
+function brightFrame(file) {
   return new Promise((resolve) => {
     const clip = document.createElement("video");
-    const done = (canvas = null) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 960;
+    canvas.height = 540;
+    let place = 0;
+    const done = (picture = "") => {
       clearTimeout(late);
       clip.onerror = clip.onseeked = clip.onloadedmetadata = null;
       clip.removeAttribute("src");
       clip.load();
-      resolve(canvas);
+      resolve(picture);
     };
-    const late = setTimeout(done, 20000);
+    const late = setTimeout(done, 30000);
+    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done());
     clip.crossOrigin = "anonymous";
     clip.muted = clip.playsInline = true;
     clip.preload = "auto";
     clip.onerror = () => done();
-    clip.onloadedmetadata = () => (clip.videoWidth ? (clip.currentTime = clip.duration / 2) : done());
+    clip.onloadedmetadata = () => (clip.videoWidth ? look() : done());
     clip.onseeked = () => {
       try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 960;
-        canvas.height = 540;
         canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
-        done(canvas);
+        if (measure(canvas).dark) look();
+        else done(canvas.toDataURL("image/jpeg", 0.75));
       } catch {
         done();
       }
@@ -117,27 +126,56 @@ function middleOf(file) {
     clip.src = videoUrl(cfg, file.id);
   });
 }
-function hang(id) {
-  const place = made.has(id) && $("view").querySelector(`[data-id="${id}"] .still`);
-  if (place && !place.querySelector("canvas")) place.prepend(made.get(id)), place.querySelector("img")?.remove();
+
+// A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
+const shapes = new Map(); // id: the bars, or null until the clip's index has come
+const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
+async function cover(file) {
+  const place = placeOf(file);
+  if (!place) return;
+  const picture = made.get(file.id);
+  if (picture) {
+    place.querySelector(".cover")?.remove();
+    let image = place.querySelector("img");
+    if (!image) place.prepend((image = new Image()));
+    image.alt = "";
+    image.removeAttribute("srcset");
+    image.src = picture;
+    image.classList.add("seen");
+  } else if ((await lookOf(file)).dark) {
+    if (!place.isConnected || made.has(file.id)) return;
+    place.querySelector(".cover")?.remove();
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapes.get(file.id))}</span>`);
+  } else {
+    place.querySelector("img")?.classList.add("seen");
+  }
 }
 async function fixDarkStills() {
-  for (const file of clips.slice(0, 24)) {
-    if (!(await lookOf(file)).dark || made.has(file.id)) continue;
+  const dark = [];
+  for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
+  for (const file of dark.slice(0, 24)) {
     while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
-    const canvas = await middleOf(file);
-    if (!canvas) continue;
+    const read = async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    const shape = readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null);
+    shapes.set(file.id, await shape);
+    cover(file);
+    const picture = await brightFrame(file);
+    if (!picture) continue;
+    made.set(file.id, picture);
+    looks.delete(file.id);
     try {
-      const look = measure(canvas);
-      if (look.dark) continue;
-      made.set(file.id, canvas);
-      looks.set(file.id, Promise.resolve(look));
-    } catch {
-      continue;
-    }
-    hang(file.id);
+      localStorage[KEPT + file.id] = picture;
+    } catch { /* full, or refused: it is made again next time */ }
+    cover(file);
     if (file === showing()) tint(file);
   }
+  try {
+    for (const id of made.keys()) if (!clips.some((file) => file.id === id)) localStorage.removeItem(KEPT + id);
+  } catch { /* nothing was kept */ }
 }
 
 /* ---- clips, files and search ---- */
@@ -159,7 +197,7 @@ function home() {
   } else {
     view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
   }
-  for (const id of made.keys()) hang(id);
+  for (const file of clips) cover(file);
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
@@ -324,7 +362,7 @@ function start(file, from) {
   });
   if (video.paused) ring(null);
   engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
-  if (wantStats) import("./stats.mjs?7").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  if (wantStats) import("./stats.mjs?8").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
     engine.stop();

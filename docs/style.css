@@ -30,11 +30,14 @@ svg.i .f{fill:currentColor;stroke:none}
 h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .clip{display:block;width:100%}
 .still{display:block;position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.08);transition:transform .5s var(--sp)}
-.still img,.still canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .clip:active .still{transform:scale(.965);transition-duration:.12s}
 .clip.out .still{visibility:hidden}
 @media(hover:hover){.clip:hover img{transform:scale(1.04)}.clip img{transition:transform .6s var(--sp)}}
-.still canvas{animation:fade .5s}
+/* hidden until it is known not to be a black frame */
+.still img{opacity:0}.still img.seen{opacity:1;transition:opacity .4s,transform .6s var(--sp)}
+.cover{position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.17),rgba(255,255,255,.09));display:grid;place-items:center}
+.cover svg{width:72%;height:44%;opacity:.55}
 .len{position:absolute;right:9px;bottom:9px;background:rgba(0,0,0,.62);border-radius:99px;padding:2px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .clip{text-decoration:none}
 .clip strong{display:block;font-size:17px;margin-top:10px;overflow-wrap:anywhere}

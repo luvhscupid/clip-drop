@@ -97,6 +97,10 @@ export function choices(host, items, value, pick, small = false) {
 
 export const BARS = 110;
 const FLAT = Array(BARS).fill(0.12);
+export const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectRatio="none" fill="#fff" aria-hidden="true">${(heights ?? FLAT).map((value, i) => {
+  const tall = 10 + value * 90;
+  return `<rect x="${i * 2 + 0.35}" y="${50 - tall / 2}" width="1.3" height="${tall}" rx=".6"/>`;
+}).join("")}</svg>`;
 
 // seek(part, "start" | "move" | "end"); part is null when the finger was lost.
 // Everything that moves during playback is a transform, so the phone's graphics chip does it.
@@ -117,11 +121,7 @@ export function scrubber(place, seek) {
     mag.style.transform = `translateX(${22 - x * 1.7}px) scaleX(1.7)`;
   };
   const bars = (heights) => {
-    const rects = (heights ?? FLAT).map((value, i) => {
-      const tall = 10 + value * 90;
-      return `<rect x="${i * 2 + 0.35}" y="${50 - tall / 2}" width="1.3" height="${tall}" rx=".6"/>`;
-    });
-    dim.innerHTML = played.innerHTML = mag.innerHTML = `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectRatio="none" fill="#fff" aria-hidden="true">${rects.join("")}</svg>`;
+    dim.innerHTML = played.innerHTML = mag.innerHTML = barsSvg(heights);
   };
   new ResizeObserver(() => {
     width = place.clientWidth;
