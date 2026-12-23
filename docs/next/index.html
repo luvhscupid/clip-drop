@@ -266,7 +266,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .file{position:relative;overflow:hidden}
 .file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .file input::file-selector-button{width:100%;height:100%;cursor:pointer}
-.file:focus-within{outline:2px solid #fff;outline-offset:3px}
+.file:has(:focus-visible){outline:2px solid #fff;outline-offset:3px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .pick button{min-height:52px;border-radius:16px;background:rgba(255,255,255,.12);text-align:center;font-weight:600;padding:0 8px}
 .pick [aria-pressed=true]{background:#fff;color:#1b0a10}

@@ -95,3 +95,20 @@ window.google = { accounts: { oauth2: {
   revoke() {},
 } } };
 setInterval(() => { const box = document.getElementById("log"); if (box) box.textContent = fakeDrive.log.slice(-14).join("\n"); }, 500);
+
+// The test browser has no file chooser: this hands the page its own sample through the same input.
+new MutationObserver(() => {
+  const input = document.querySelector("#pick");
+  if (!input || document.querySelector("#sampleIn")) return;
+  const button = document.createElement("button");
+  button.id = "sampleIn";
+  button.textContent = "test: hand in the sample and a text file";
+  button.onclick = async () => {
+    const box = new DataTransfer();
+    box.items.add(new File([await (await fetch("lab/sample.mp4")).blob()], "sample.mp4", { type: "video/mp4" }));
+    box.items.add(new File(["hello"], "notes.txt", { type: "text/plain" }));
+    input.files = box.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  input.closest(".act").after(button);
+}).observe(document, { childList: true, subtree: true });
