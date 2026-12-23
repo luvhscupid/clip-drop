@@ -2,7 +2,7 @@
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
 import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacketSink, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { plan, ticks } from "./fitplan.mjs?1";
+import { plan, ticks } from "./fitplan.mjs?2";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const SHELF = "clip-drop-copies"; // a folder only this page can see, in the browser's own storage

@@ -13,7 +13,7 @@ window.longer = async (f, n) => {
   const run = async (t, s) => { const meta = { decoderConfig: await t.getDecoderConfig() }; for (let k = 0; k < n; k++) for await (const p of new M.EncodedPacketSink(t).packets()) if (p.timestamp >= 0 && p.timestamp < len) await s.add(p.clone({ timestamp: p.timestamp + k * len }), meta); s.close(); };
   await Promise.all([run(v, vs), run(a, as)]); await out.finalize(); return new File([out.target.buffer], f.name, { type: "video/mp4" });
 };
-window.fit = (file, app, how = {}) => new Promise((ok) => { const w = new Worker("../fit-worker.js?1", { type: "module" }); w.onerror = (e) => ok({ failed: e.message }); w.onmessage = ({ data }) => { if (data.part === undefined) { ok(data.done ?? data); w.terminate(); } }; w.postMessage({ file, app, how }); });
+window.fit = (file, app, how = {}) => new Promise((ok) => { const w = new Worker("../fit-worker.js?2", { type: "module" }); w.onerror = (e) => ok({ failed: e.message }); w.onmessage = ({ data }) => { if (data.part === undefined) { ok(data.done ?? data); w.terminate(); } }; w.postMessage({ file, app, how }); });
 // How far the copy is from the clip, in brightness, on some frames: PSNR in dB, higher is closer. part: what of the clip the copy shows.
 window.score = async (clip, copy, part, W, H, times = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]) => {
   const [va, vb] = [(await open(clip)).v, (await open(copy)).v]; const [fa, fb] = [await va.getFirstTimestamp(), await vb.getFirstTimestamp()]; const [a, b] = [new M.VideoSampleSink(va), new M.VideoSampleSink(vb)]; const all = [];

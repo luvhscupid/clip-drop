@@ -1,8 +1,10 @@
 // What a copy for each app has to be, worked out from what the clip is. No side effects, so the tests can check it.
 // The limits are the apps' own (their pages for makers of tools, read Dec 23, 2026); the bitrates are our choice.
+// Never ask an encoder for more than 65 Mbps: on an RX 6700 XT, Chrome's one counts to 65,535 kbps and starts again at 0,
+// so 84 came out as 14 (measured Dec 23, 2026).
 const MB = 1e6;
 export const APPS = {
-  youtube: { name: "YouTube", mbps: 100, maxSeconds: 12 * 3600 },
+  youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600 },
   tiktok: { name: "TikTok", tall: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600 },
   instagram: { name: "Instagram", tall: true, mbps: 24, maxBytes: 290 * MB, minSeconds: 3, maxSeconds: 900 },
 };
