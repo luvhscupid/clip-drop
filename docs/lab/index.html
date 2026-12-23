@@ -5,16 +5,17 @@
 <script type="module">
 import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs?8"; import { readIndex } from "../player.mjs?8"; import { soundTrack, readSound, samples } from "../sound.mjs";
 const $ = (n) => document.getElementById(n), say = (t) => ($("o").textContent += t + "\n");
+addEventListener("unhandledrejection", (e) => say("failed: " + e.reason?.message));
 $("go").onclick = async () => {
   say(`== ${$("m").value} ${$("l").value || "auto"} ${$("d").value}, gpu ${!!navigator.gpu}, ${navigator.hardwareConcurrency} cores`);
   const files = (await (await fetch(listUrl(cfg))).json()).files.filter(isClip);
   const worker = new Worker("../listen.js", { type: "module" }); worker.onerror = (e) => say("worker error " + e.message);
   for (const file of files) try {
     let bytes = 0, asks = 0; const t0 = performance.now();
-    const read = async (a, b) => { const r = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${a}-${b - 1}` } }); if (r.status !== 206) throw new Error(r.status); const u = new Uint8Array(await r.arrayBuffer()); bytes += u.length; asks++; return u; };
-    const track = soundTrack(await readIndex(read, Number(file.size)));
+    const read = async (a, b) => { const r = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${a}-${b - 1}` } }); if (r.status !== 206) throw new Error(r.status); const u = new Uint8Array(await r.arrayBuffer()); bytes += u.length; asks++; $("s").textContent = `${file.name}: ${asks} requests, ${bytes} bytes, last ${a}`; return u; };
+    say(file.name + " " + file.size); const track = soundTrack(await readIndex(read, Number(file.size)));
     if (!track) { say(file.name + ": no sound track"); continue; }
-    const sound = await samples(await readSound(read, track));
+    say(`  ${track.pieces.length} pieces, first at ${track.pieces[0].at}`); const sound = await samples(await readSound(read, track));
     let peak = 0, sq = 0; for (const x of sound) { peak = Math.max(peak, Math.abs(x)); sq += x * x; }
     const t1 = performance.now();
     say(`${file.name}: ${(sound.length / 16000).toFixed(1)} s, peak ${peak.toFixed(3)}, rms ${Math.sqrt(sq / sound.length).toFixed(4)}, fetched ${(bytes / 1e6).toFixed(2)} of ${(file.size / 1e6).toFixed(0)} MB in ${asks} requests, ${((t1 - t0) / 1000).toFixed(1)} s`);
