@@ -1,8 +1,8 @@
-// ?6: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
+// ?7: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?6";
-import { BARS, choices, clockText, icon, scrubber, still } from "./glass.mjs?6";
-import { busyness, watch } from "./player.mjs?6";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?7";
+import { BARS, choices, clockText, icon, scrubber, still } from "./glass.mjs?7";
+import { busyness, watch } from "./player.mjs?7";
 
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
@@ -324,7 +324,7 @@ function start(file, from) {
   });
   if (video.paused) ring(null);
   engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
-  if (wantStats) import("./stats.mjs?6").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  if (wantStats) import("./stats.mjs?7").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
     engine.stop();
