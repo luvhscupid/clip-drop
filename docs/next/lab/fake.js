@@ -8,6 +8,7 @@ Object.defineProperty(window, "localStorage", { value: Object.create({
   setItem(key, value) { this[key] = String(value); },
   removeItem(key) { delete this[key]; },
 }) });
+localStorage.setItem("clip-drop owner", "1");
 let count = 0;
 const files = new Map();
 const add = (file) => (files.set(file.id, { createdTime: new Date().toISOString(), mine: true, ...file }), file.id);
@@ -94,12 +95,13 @@ window.google = { accounts: { oauth2: {
   hasGrantedAllScopes: () => true,
   revoke() {},
 } } };
-setInterval(() => { const box = document.getElementById("log"); if (box) box.textContent = fakeDrive.log.slice(-14).join("\n"); }, 500);
+if (location.search.includes("log")) setInterval(() => { const box = document.getElementById("log"); if (box) box.textContent = fakeDrive.log.slice(-14).join("\n"); }, 500);
 
 // The test browser has no file chooser: this hands the page its own sample through the same input.
 new MutationObserver(() => {
   const input = document.querySelector("#pick");
   if (!input || document.querySelector("#sampleIn")) return;
+  if (!location.search.includes("log")) return;
   const button = document.createElement("button");
   button.id = "sampleIn";
   button.textContent = "test: hand in the sample and a text file";

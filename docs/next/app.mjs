@@ -1092,6 +1092,7 @@ async function begin() {
 function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   $("edit").hidden = !owner.known();
   if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
