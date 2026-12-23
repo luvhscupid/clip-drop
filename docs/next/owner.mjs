@@ -103,6 +103,8 @@ export function makeOwner(cfg) {
     known: () => Boolean(cfg.clientId && store.get(MARK)),
     signedIn: () => Boolean(token && Date.now() < until),
     can: (id) => mine.has(id),
+    // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
+    pass: (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${token}` } : {}),
     prepare,
 
     // Call it straight from a tap, after prepare() has finished.

@@ -2,6 +2,7 @@
 // so a 200 MB clip costs about a megabyte. The clip itself is only read.
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 const NEAR = 128 * 1024; // pieces closer than this are fetched as one
+const MOST = 240; // requests for one clip; sound cut into more pieces than that is fetched with the picture in between
 const LANES = 6;
 
 // The sound track of an MP4 index: { config, pieces: [{ at, sizes }] }, or null. Only AAC, which is what OBS writes.
@@ -70,37 +71,40 @@ export async function readSound(read, track) {
   const type = a >> 3;
   const rate = ((a & 7) << 1) | (b >> 7);
   const channels = (b >> 3) & 15;
-  const groups = [];
-  for (const piece of track.pieces) {
-    const end = piece.at + piece.sizes.reduce((sum, size) => sum + size, 0);
-    const last = groups.at(-1);
-    if (last && piece.at >= last.start && piece.at - last.end < NEAR) {
-      last.end = Math.max(last.end, end);
-      last.pieces.push(piece);
-    } else {
-      groups.push({ start: piece.at, end, pieces: [piece] });
+  const join = (near) => {
+    const groups = [];
+    for (const piece of track.pieces) {
+      const end = piece.at + piece.sizes.reduce((sum, size) => sum + size, 0);
+      const last = groups.at(-1);
+      if (last && piece.at >= last.start && piece.at - last.end < near) {
+        last.end = Math.max(last.end, end);
+        last.pieces.push(piece);
+      } else {
+        groups.push({ start: piece.at, end, pieces: [piece] });
+      }
     }
-  }
+    return groups;
+  };
+  let near = NEAR;
+  let groups = join(near);
+  while (groups.length > MOST && near < 64 * NEAR) groups = join((near *= 2));
+  const headed = ({ start, pieces }, bytes) => pieces.flatMap(({ at, sizes }) => {
+    let from = at - start;
+    return sizes.flatMap((size) => {
+      const whole = size + 7;
+      const head = new Uint8Array([0xff, 0xf1, ((type - 1) << 6) | (rate << 2) | (channels >> 2), ((channels & 3) << 6) | (whole >> 11), (whole >> 3) & 255, ((whole & 7) << 5) | 31, 0xfc]);
+      return [head, bytes.slice(from, (from += size))]; // a copy, so the picture around it can be let go
+    });
+  });
+  const parts = new Array(groups.length);
   let next = 0;
   await Promise.all(Array.from({ length: LANES }, async () => {
     while (next < groups.length) {
-      const group = groups[next++];
-      group.bytes = await read(group.start, group.end);
+      const i = next++;
+      parts[i] = headed(groups[i], await read(groups[i].start, groups[i].end));
     }
   }));
-  const parts = [];
-  for (const { start, bytes, pieces } of groups) {
-    for (const { at, sizes } of pieces) {
-      let from = at - start;
-      for (const size of sizes) {
-        const whole = size + 7;
-        parts.push(new Uint8Array([0xff, 0xf1, ((type - 1) << 6) | (rate << 2) | (channels >> 2), ((channels & 3) << 6) | (whole >> 11), (whole >> 3) & 255, ((whole & 7) << 5) | 31, 0xfc]));
-        parts.push(bytes.subarray(from, from + size));
-        from += size;
-      }
-    }
-  }
-  return new Blob(parts, { type: "audio/aac" });
+  return new Blob(parts.flat(), { type: "audio/aac" });
 }
 
 // 16,000 numbers a second in one channel, which is what the speech model listens to.

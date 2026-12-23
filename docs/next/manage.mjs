@@ -178,7 +178,7 @@ export function makeTools(page) {
   async function listen(file, language, tell, signal) {
     tell("Getting the sound");
     const read = async (start, end) => {
-      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     };
