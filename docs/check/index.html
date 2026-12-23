@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>Fitter check</title>
+<body style="background:#17120f;color:#fff;font:16px system-ui;padding:20px"><h1>Fitter check</h1><p>A test page for made-up clips. It is taken down after the test.</p><input type="file" id="pick" multiple><pre id="out"></pre>
+<script type="module">
+import * as M from "../vendor/mediabunny-1.66.8.min.mjs";
+const files = {}; window.files = files;
+document.querySelector("#pick").onchange = (e) => { for (const f of e.target.files) files[f.name] = f; document.querySelector("#out").textContent = Object.keys(files).join(" "); };
+const open = async (f) => { const i = new M.Input({ source: new M.BlobSource(f), formats: M.ALL_FORMATS }); return { v: await i.getPrimaryVideoTrack(), a: await i.getPrimaryAudioTrack() }; };
+// The same clip, played n times in a row, without coding it again.
+window.longer = async (f, n) => {
+  const { v, a } = await open(f); const len = await v.computeDuration();
+  const out = new M.Output({ format: new M.Mp4OutputFormat(), target: new M.BufferTarget() });
+  const vs = new M.EncodedVideoPacketSource(await v.getCodec()), as = new M.EncodedAudioPacketSource("aac"); out.addVideoTrack(vs); out.addAudioTrack(as); await out.start();
+  const run = async (t, s) => { const meta = { decoderConfig: await t.getDecoderConfig() }; for (let k = 0; k < n; k++) for await (const p of new M.EncodedPacketSink(t).packets()) if (p.timestamp >= 0 && p.timestamp < len) await s.add(p.clone({ timestamp: p.timestamp + k * len }), meta); s.close(); };
+  await Promise.all([run(v, vs), run(a, as)]); await out.finalize(); return new File([out.target.buffer], f.name, { type: "video/mp4" });
+};
+window.fit = (file, app, how = {}) => new Promise((ok) => { const w = new Worker("../fit-worker.js?1", { type: "module" }); w.onerror = (e) => ok({ failed: e.message }); w.onmessage = ({ data }) => { if (data.part === undefined) { ok(data.done ?? data); w.terminate(); } }; w.postMessage({ file, app, how }); });
+// How far the copy is from the clip, in brightness, on some frames: PSNR in dB, higher is closer. part: what of the clip the copy shows.
+window.score = async (clip, copy, part, W, H, times = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]) => {
+  const [va, vb] = [(await open(clip)).v, (await open(copy)).v]; const [fa, fb] = [await va.getFirstTimestamp(), await vb.getFirstTimestamp()]; const [a, b] = [new M.VideoSampleSink(va), new M.VideoSampleSink(vb)]; const all = [];
+  const luma = (s, x, y, w, h) => { const c = new OffscreenCanvas(W, H).getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; s.draw(c, x, y, w, h, 0, 0, W, H); const d = c.getImageData(0, 0, W, H).data, l = new Float32Array(W * H); for (let i = 0; i < l.length; i++) l[i] = .2126 * d[4 * i] + .7152 * d[4 * i + 1] + .0722 * d[4 * i + 2]; return l; };
+  for (const t of times) { const [s, r] = [await a.getSample(fa + t + .001), await b.getSample(fb + t + .001)]; const cw = s.displayWidth, ch = s.displayHeight; const p = luma(s, part[0] * cw, part[1] * ch, part[2] * cw, part[3] * ch), q = luma(r, 0, 0, r.displayWidth, r.displayHeight); let e = 0; for (let i = 0; i < p.length; i++) e += (p[i] - q[i]) ** 2; all.push(10 * Math.log10(255 ** 2 / (e / p.length))); s.close(); r.close(); }
+  return all.map((n) => +n.toFixed(2));
+};
+window.ready = true;
+</script></body></html>
