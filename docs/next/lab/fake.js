@@ -114,3 +114,18 @@ new MutationObserver(() => {
   };
   input.closest(".act").after(button);
 }).observe(document, { childList: true, subtree: true });
+
+// On a phone nobody can look at the console, so the test page says in words what a tap on "Choose files" did.
+new MutationObserver(() => {
+  const choose = document.querySelector("#choose");
+  if (!choose || document.querySelector("#told")) return;
+  const told = document.createElement("p");
+  told.id = "told";
+  told.style.cssText = "margin:12px 0 0;font-size:14px";
+  told.textContent = "Test page: tap Choose files";
+  choose.closest(".act").after(told);
+  const input = document.querySelector("#pick");
+  choose.addEventListener("click", () => (told.textContent = "Test page: tap received, asked the phone for files"));
+  input.addEventListener("cancel", () => (told.textContent = "Test page: files opened, nothing picked"));
+  input.addEventListener("change", () => (told.textContent = "Test page: files picked"));
+}).observe(document, { childList: true, subtree: true });
