@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Subtitle test</title><h1>Subtitle test</h1><p id="s">idle</p>
+<select id="m"><option>onnx-community/whisper-base</option><option>onnx-community/whisper-small</option><option>onnx-community/whisper-large-v3-turbo</option></select>
+<select id="l"><option value="">auto</option><option>id</option><option>en</option></select><select id="d"><option>wasm</option><option>webgpu</option></select>
+<button id="go">Run on every clip</button><pre id="o" style="white-space:pre-wrap"></pre>
+<script type="module">
+import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs"; import { readIndex } from "../player.mjs"; import { soundTrack, readSound, samples } from "../sound.mjs";
+const $ = (n) => document.getElementById(n), say = (t) => ($("o").textContent += t + "\n");
+$("go").onclick = async () => {
+  say(`== ${$("m").value} ${$("l").value || "auto"} ${$("d").value}, gpu ${!!navigator.gpu}, ${navigator.hardwareConcurrency} cores`);
+  const files = (await (await fetch(listUrl(cfg))).json()).files.filter(isClip);
+  const worker = new Worker("../listen.js", { type: "module" }); worker.onerror = (e) => say("worker error " + e.message);
+  for (const file of files) try {
+    let bytes = 0, asks = 0; const t0 = performance.now();
+    const read = async (a, b) => { const r = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${a}-${b - 1}` } }); if (r.status !== 206) throw new Error(r.status); const u = new Uint8Array(await r.arrayBuffer()); bytes += u.length; asks++; return u; };
+    const track = soundTrack(await readIndex(read, Number(file.size)));
+    if (!track) { say(file.name + ": no sound track"); continue; }
+    const sound = await samples(await readSound(read, track));
+    let peak = 0, sq = 0; for (const x of sound) { peak = Math.max(peak, Math.abs(x)); sq += x * x; }
+    const t1 = performance.now();
+    say(`${file.name}: ${(sound.length / 16000).toFixed(1)} s, peak ${peak.toFixed(3)}, rms ${Math.sqrt(sq / sound.length).toFixed(4)}, fetched ${(bytes / 1e6).toFixed(2)} of ${(file.size / 1e6).toFixed(0)} MB in ${asks} requests, ${((t1 - t0) / 1000).toFixed(1)} s`);
+    const parts = await new Promise((ok, no) => { worker.onmessage = ({ data }) => { $("s").textContent = JSON.stringify({ ...data, parts: undefined }); if (data.step === "done") ok(data.parts); if (data.step === "failed") no(new Error(data.why)); }; worker.postMessage({ sound, model: $("m").value, device: $("d").value, language: $("l").value }); });
+    for (const p of parts) say(`  ${((performance.now() - t1) / 1000).toFixed(1)} s, silent ${p.guess.silent.toFixed(3)}, ${p.guess.languages.map(([n, c]) => n + " " + c.toFixed(2)).join(", ")}\n` + p.chunks.map((c) => `    [${c.timestamp}] ${c.text}`).join("\n"));
+  } catch (e) { say(file.name + ": " + e.message); }
+  $("s").textContent = "finished"; worker.terminate();
+};
+</script>
