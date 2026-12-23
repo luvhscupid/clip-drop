@@ -34,8 +34,8 @@
   <main aria-live="polite"><p>One moment…</p></main>
   <script type="module">
     import cfg from "../config.js";
-    import { googleReady, makeDoor } from "../passkey.mjs?2";
-    import { start } from "./keys.mjs?2";
+    import { googleReady, makeDoor } from "../passkey.mjs?3";
+    import { start } from "./keys.mjs?3";
 
     start({
       door: makeDoor({ server: cfg.server ?? "https://clip-drop-owner.vercel.app/api", clientId: cfg.clientId }),

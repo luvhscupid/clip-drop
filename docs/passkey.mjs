@@ -1,5 +1,5 @@
-// The owner's way in, instead of Google's window. The iPhone uses a passkey (Face ID). The PC is remembered: its browser
-// holds a key that scripts can use but not read, let in once from the iPhone. A small server on Vercel checks either one
+// The owner's way in, instead of Google's window. The iPhone uses a passkey (Face ID). On the PC up to two browsers are
+// remembered: each holds a key that scripts can use but not read, let in once from the iPhone. A small server on Vercel checks either one
 // and gives this page a Google pass that lasts an hour, kept in memory only.
 const RENEW = 2 * 60_000; // get a new pass when less than this is left
 const STALE = 4 * 60_000; // options fetched ahead are good for five minutes at the server
@@ -18,10 +18,11 @@ export const words = {
   bad_challenge: "That took too long or was used already. Try again.",
   other_device: "Use the passkey of the phone you're holding, not one from another device.",
   not_a_phone: "This step is for your iPhone. Open the link there.",
-  unknown_pc: "This PC isn't let in yet. Let it in from your iPhone.",
-  bad_pc: "This PC's key didn't fit. Let it in again from your iPhone.",
-  pc_moved_on: "This PC has to be let in again from your iPhone. If you didn't reset or copy this browser, somebody may have used a copy of it: check your devices.",
-  no_store: "This browser can't remember the PC. Use a normal window, not a private one.",
+  unknown_pc: "This browser isn't let in yet. Let it in from your iPhone.",
+  bad_pc: "This browser's key didn't fit. Let it in again from your iPhone.",
+  pc_moved_on: "This browser has to be let in again from your iPhone. If you didn't reset or copy this browser, somebody may have used a copy of it: check your devices.",
+  pcs_full: "Two browsers on your PC are in already. Take one out first.",
+  no_store: "This browser can't remember you. Use a normal window, not a private one.",
   link_over: "This code has run out. Make a new one on your PC.",
   full: "An iPhone is set up already. If you lost it, start over with Google.",
   not_owner: "That Google account doesn't own the clips. Use the one your clips are in.",
@@ -70,6 +71,9 @@ const googleCode = (clientId) => new Promise((resolve, reject) => {
 
 export const isPhone = () => /iPhone|iPad|iPod|Android/.test(globalThis.navigator?.userAgent ?? "");
 
+// Its name on the owner's screens. Edge and Opera also say Chrome, so they come first.
+export const browserName = (navigator = globalThis.navigator) => (navigator?.brave ? "Brave" : [["Firefox", /Firefox\//], ["Edge", /Edg\//], ["Opera", /OPR\//], ["Chrome", /Chrome\//], ["Safari", /Safari\//]].find(([, sign]) => sign.test(navigator?.userAgent ?? ""))?.[0]);
+
 // Where the PC's key lives. IndexedDB can keep a key without ever showing it to a script.
 const keptKey = (() => {
   const open = () => new Promise((resolve, reject) => {
@@ -96,7 +100,7 @@ const keptKey = (() => {
 // One tab at a time: each sign-in changes the step the next one needs.
 const oneByOne = (run) => (globalThis.navigator?.locks ? navigator.locks.request("clip-drop pc", run) : run());
 
-export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, origin = globalThis.location?.origin, fetch = globalThis.fetch.bind(globalThis), credentials = globalThis.navigator?.credentials, askGoogle = googleCode, now = Date.now }) {
+export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = browserName(), origin = globalThis.location?.origin, fetch = globalThis.fetch.bind(globalThis), credentials = globalThis.navigator?.credentials, askGoogle = googleCode, now = Date.now }) {
   let session = null;
   let sessionEnds = 0;
   let google = null; // { token, until, youtube }
@@ -178,7 +182,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     const { challenge } = await ask("pc-challenge");
     const words = new TextEncoder().encode(["clip-drop pc v1", origin, challenge, mine.step].join("\n"));
     const signature = toText(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, mine.key, words));
-    const answer = await ask("pc-sign-in", { publicKey: mine.publicKey, challenge, step: mine.step, signature });
+    const answer = await ask("pc-sign-in", { publicKey: mine.publicKey, challenge, step: mine.step, signature, name });
     await store(() => kept.set({ ...mine, step: answer.step }));
     return enter(answer);
   });
@@ -220,7 +224,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */
     // On the PC this gives { link, qr, expiresIn } for the iPhone, and the PC gets in with it. On an iPhone it is ready for makePasskey.
     async connectGoogle({ startOver = false } = {}) {
-      const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey() }) });
+      const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey(), name }) });
       place = { ticket: answer.ticket };
       return answer;
     },
@@ -252,17 +256,18 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     },
 
     /* ---- letting a PC in later ---- */
-    askPc: async () => ask("pc-ask", { publicKey: await newKey() }), // on the PC: { link, qr, code, expiresIn }
+    askPc: async () => ask("pc-ask", { publicKey: await newKey(), name }), // on the PC: { link, qr, code, expiresIn }
     async pcLetIn() {
       const mine = await store(() => kept.get());
       return Boolean(mine && (await ask("pc-in", { publicKey: mine.publicKey })).in);
     },
-    lookPc: (hash) => ask("pc-look", { request: hash.slice("#approve=".length) }), // on the iPhone: { code }, the same as on the PC
+    lookPc: (hash) => ask("pc-look", { request: hash.slice("#approve=".length) }), // on the iPhone: { code, name }, the code the same as on the PC
+    // "pcs_full": two are in already, removePc one of them and call this again.
     approvePc: (hash) => ask("pc-approve", { session, request: hash.slice("#approve=".length) }),
 
     /* ---- looking after the devices. The last two and approvePc want a Face ID from the last five minutes: on "passkey_again" call signIn() and repeat ---- */
-    devices: async () => (await ask("devices", { session })).devices, // [{ slot: "pc" or "phone", addedAt, usedAt, here }]
-    removePc: () => ask("remove-pc", { session }),
+    devices: async () => (await ask("devices", { session })).devices, // [{ slot: "pc" or "phone", id, name, addedAt, usedAt, here }]
+    removePc: (id) => ask("remove-pc", { session, id }),
     async cutOff() {
       const answer = await ask("cut-off", { session });
       leave();
