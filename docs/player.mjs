@@ -12,7 +12,19 @@ const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
 // The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
+// OBS writes the index last, and Drive can take a second over every request, so the end of the file is read first:
+// one request in place of five.
+const TAIL = 256 * 1024;
 export async function readIndex(read, size) {
+  const from = Math.max(0, size - TAIL);
+  const tail = await read(from, size);
+  const ends = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  for (let i = tail.length - 8; i >= 4; i--) {
+    if (tail[i] !== 0x6d || ascii(tail, i) !== "moov") continue;
+    const length = ends.getUint32(i - 4);
+    // Its first box is always "mvhd": the same four letters inside the video don't have that
+    if (length > 16 && i - 4 + length <= tail.length && ascii(tail, i + 8) === "mvhd") return { at: from + i - 4, bytes: tail.slice(i - 4, i - 4 + length) };
+  }
   let at = 0;
   while (at + 16 <= size) {
     const head = await read(at, at + 16);
@@ -109,7 +121,8 @@ async function startWorker() {
 
 // onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
 // Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
-export function watch(cfg, file, video, onProgress, giveUp) {
+// known, if this browser has read the clip's index before, is { label }.
+export function watch(cfg, file, video, onProgress, giveUp, known) {
   const size = Number(file.size) || 0;
   const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0 };
   const stopped = new AbortController();
@@ -121,8 +134,8 @@ export function watch(cfg, file, video, onProgress, giveUp) {
     if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
     return response;
   };
-  const index = readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
-  const label = index.then(hev1Offset);
+  const index = known ? Promise.resolve(null) : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
+  const label = known ? Promise.resolve(known.label) : index.then(hev1Offset);
 
   const play = (url) => {
     onProgress(null);

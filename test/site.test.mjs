@@ -53,6 +53,25 @@ test("index.html is one file, made from the files as they are now", () => {
   assert.deepEqual(loads, ["./config.js"]);
 });
 
+test("the index is found with one read when it is at the end, and by walking when it isn't", async () => {
+  const box = (type, ...inside) => {
+    const body = Buffer.concat(inside);
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length + 8);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, body]);
+  };
+  const moov = box("moov", box("mvhd", Buffer.alloc(100)));
+  const video = box("mdat", Buffer.concat([Buffer.alloc(400000), Buffer.from("moov mvhd moov"), Buffer.alloc(1000)]));
+  for (const [file, most] of [[Buffer.concat([box("ftyp", Buffer.alloc(8)), video, moov]), 1], [Buffer.concat([box("ftyp", Buffer.alloc(8)), moov, video]), 4]]) {
+    let reads = 0;
+    const index = await readIndex(async (start, end) => (reads++, new Uint8Array(file.subarray(start, end))), file.length);
+    assert.equal(index.at, file.indexOf(moov));
+    assert.deepEqual(Buffer.from(index.bytes), moov);
+    assert.ok(reads <= most, `${reads} reads`);
+  }
+});
+
 test("a shared link can start at a second", () => {
   assert.equal(shareUrl(cfg, "id1"), "https://me.github.io/clip-drop/?v=id1");
   assert.equal(shareUrl(cfg, "id1", 7.9), "https://me.github.io/clip-drop/?v=id1&t=7");

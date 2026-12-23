@@ -38,6 +38,7 @@
     })();
   </script>
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="config.js">
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
   <style>
@@ -668,7 +669,19 @@ const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
 // The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
+// OBS writes the index last, and Drive can take a second over every request, so the end of the file is read first:
+// one request in place of five.
+const TAIL = 256 * 1024;
 async function readIndex(read, size) {
+  const from = Math.max(0, size - TAIL);
+  const tail = await read(from, size);
+  const ends = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  for (let i = tail.length - 8; i >= 4; i--) {
+    if (tail[i] !== 0x6d || ascii(tail, i) !== "moov") continue;
+    const length = ends.getUint32(i - 4);
+    // Its first box is always "mvhd": the same four letters inside the video don't have that
+    if (length > 16 && i - 4 + length <= tail.length && ascii(tail, i + 8) === "mvhd") return { at: from + i - 4, bytes: tail.slice(i - 4, i - 4 + length) };
+  }
   let at = 0;
   while (at + 16 <= size) {
     const head = await read(at, at + 16);
@@ -765,7 +778,8 @@ async function startWorker() {
 
 // onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
 // Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
-function watch(cfg, file, video, onProgress, giveUp) {
+// known, if this browser has read the clip's index before, is { label }.
+function watch(cfg, file, video, onProgress, giveUp, known) {
   const size = Number(file.size) || 0;
   const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0 };
   const stopped = new AbortController();
@@ -777,8 +791,8 @@ function watch(cfg, file, video, onProgress, giveUp) {
     if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
     return response;
   };
-  const index = readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
-  const label = index.then(hev1Offset);
+  const index = known ? Promise.resolve(null) : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
+  const label = known ? Promise.resolve(known.label) : index.then(hev1Offset);
 
   const play = (url) => {
     onProgress(null);
@@ -988,7 +1002,7 @@ const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
 const { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
-const { busyness, readIndex, watch } = in_player;
+const { busyness, hev1Offset, readIndex, watch } = in_player;
 
 window.clipsStep = "starting";
 const times = {}; // what ?stats shows: milliseconds since the page was asked for
@@ -1029,17 +1043,66 @@ const put = (button, name, label) => {
 };
 document.addEventListener("load", (event) => event.target.matches?.("#view .still img") && mark("first cover"), true);
 // A still that won't load leaves the plain tile behind it.
-document.addEventListener("error", (event) => event.target.matches?.("#view img") && event.target.remove(), true);
+// Drive's links to stills run out after some hours, so one from a kept list gets a second chance with the new link.
+let broken = false;
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!image.matches?.("#view img")) return;
+  image.remove();
+  broken = true;
+}, true);
 
 /* ---- the page takes its colour from the clip ---- */
 const NEUTRAL = "#17120f";
 const looks = new Map(); // id: { colour, dark }
-const KEPT = "clip-drop still ";
+
+// Small things kept in this browser so the next visit has them at once: the list, covers and shapes.
+// A private window can refuse, and the storage can be full: then they are asked for again.
+const keep = (name, value) => {
+  try {
+    localStorage[`clip-drop ${name}`] = value;
+  } catch { /* see above */ }
+};
+const kept = (name) => {
+  try {
+    return localStorage[`clip-drop ${name}`];
+  } catch { /* see above */ }
+};
+function forgetDeleted() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      const id = /^clip-drop (?:still|shape) (.+)$/.exec(key)?.[1];
+      if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
+    }
+  } catch { /* see above */ }
+}
+
+const BLACK = "none"; // kept in place of a picture for a clip that is black from start to end
 const made = new Map(); // id: a still taken from the clip itself, as a data address
-try {
-  // Kept in this browser, so the next visit has it at once.
-  for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) made.set(key.slice(KEPT.length), localStorage[key]);
-} catch { /* private windows can refuse */ }
+function loadStills() {
+  for (const { id } of clips) {
+    const picture = made.has(id) ? "" : kept(`still ${id}`);
+    if (picture?.startsWith("data:")) made.set(id, picture);
+  }
+}
+
+// What a clip's index says: { bars, label }. bars is its shape, or null; label is where H.265 is labelled, or -1.
+const shapes = new Map();
+function shapeOf(file) {
+  if (!shapes.has(file.id)) {
+    try {
+      const shape = JSON.parse(kept(`shape ${file.id}`));
+      if (shape) shapes.set(file.id, shape);
+    } catch { /* not read yet */ }
+  }
+  return shapes.get(file.id);
+}
+function setShape(file, index) {
+  if (!index) return;
+  const shape = { bars: busyness(index, BARS)?.map((bar) => Math.round(bar * 100) / 100) ?? null, label: hev1Offset(index) };
+  shapes.set(file.id, shape);
+  keep(`shape ${file.id}`, JSON.stringify(shape));
+}
 
 // source is a picture or canvas this page may read.
 function measure(source) {
@@ -1051,7 +1114,7 @@ function measure(source) {
   const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
   const top = Math.max(...rgb);
   const dark = top < 14;
-  return { dark, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
+  return { dark, top, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
 }
 function lookOf(file) {
   if (!looks.has(file.id)) {
@@ -1082,10 +1145,14 @@ async function tint(file) {
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
 // Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
-// first frame from these places that shows something. Gives a data address, or "" when the clip is dark throughout.
+// brightest frame from these places, or the first that is bright enough. Gives a data address, BLACK when there is
+// nothing to see anywhere, or "" when it could not look.
 const PLACES = [0.5, 0.85, 0.25, 0.97];
+const BRIGHT = 70; // of 255, the average over the picture
+let stopLooking = () => {};
 function brightFrame(file) {
   return new Promise((resolve) => {
+    let best = { top: 0, picture: BLACK };
     const clip = document.createElement("video");
     const canvas = document.createElement("canvas");
     canvas.width = 960;
@@ -1100,7 +1167,8 @@ function brightFrame(file) {
       resolve(picture);
     };
     const late = setTimeout(done, 30000);
-    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done());
+    stopLooking = () => done();
+    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done(best.picture));
     clip.crossOrigin = "anonymous";
     clip.muted = clip.playsInline = true;
     clip.preload = "auto";
@@ -1123,8 +1191,10 @@ function brightFrame(file) {
       if (!clip.onseeked) return;
       try {
         canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
-        if (measure(canvas).dark) look();
-        else done(canvas.toDataURL("image/jpeg", 0.75));
+        const { dark, top } = measure(canvas);
+        if (!dark && top > best.top) best = { top, picture: canvas.toDataURL("image/jpeg", 0.75) };
+        if (best.top >= BRIGHT) done(best.picture);
+        else look();
       } catch {
         done();
       }
@@ -1137,7 +1207,6 @@ function brightFrame(file) {
 }
 
 // A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
-const shapes = new Map(); // id: the bars, or null until the clip's index has come
 const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
 async function cover(file) {
   const place = placeOf(file);
@@ -1154,42 +1223,47 @@ async function cover(file) {
   } else if ((await lookOf(file)).dark) {
     if (!place.isConnected || made.has(file.id)) return;
     place.querySelector(".cover")?.remove();
-    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapes.get(file.id))}</span>`);
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapeOf(file)?.bars)}</span>`);
   } else {
     place.querySelector("img")?.classList.add("seen");
   }
 }
+const closed = async () => {
+  while (current) await new Promise((resolve) => setTimeout(resolve, 1000));
+};
 async function fixDarkStills() {
   const dark = [];
   for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
   dark.length = Math.min(dark.length, 24);
-  // Every clip's shape first: it is a small read, and a frame can take a while
-  await Promise.all(dark.map(async (file) => {
+  // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
+  for (const file of dark) {
+    if (shapeOf(file)) continue;
+    await closed();
     const read = async (start, end) => {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     };
-    shapes.set(file.id, await readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null));
+    setShape(file, await readIndex(read, Number(file.size) || 0).catch(() => null));
     cover(file);
-    mark("shapes");
-  }));
+  }
+  mark("shapes");
   for (const file of dark) {
-    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
-    const picture = await brightFrame(file);
+    if (kept(`still ${file.id}`) === BLACK) continue;
+    let picture;
+    do {
+      await closed();
+      picture = await brightFrame(file);
+    } while (!picture && current); // a clip was opened meanwhile
     if (!picture) continue;
+    keep(`still ${file.id}`, picture);
+    if (picture === BLACK) continue;
     made.set(file.id, picture);
     mark(`made ${dark.indexOf(file) + 1}`);
     looks.delete(file.id);
-    try {
-      localStorage[KEPT + file.id] = picture;
-    } catch { /* full, or refused: it is made again next time */ }
     cover(file);
     if (file === showing()) tint(file);
   }
-  try {
-    for (const id of made.keys()) if (!clips.some((file) => file.id === id)) localStorage.removeItem(KEPT + id);
-  } catch { /* nothing was kept */ }
 }
 
 /* ---- clips, files and search ---- */
@@ -1373,9 +1447,13 @@ function start(file, from) {
     ring(null);
     video.pause();
     $("over").innerHTML = matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
-  });
+  }, shapeOf(file));
   if (video.paused) ring(null);
-  engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
+  engine.index.then((index) => {
+    if (!index) return;
+    setShape(file, index);
+    if (!signal.aborted) wave.bars(shapeOf(file).bars);
+  });
   if (wantStats) Promise.resolve(in_stats).then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
@@ -1387,13 +1465,14 @@ function start(file, from) {
 function openClip(file, from = 0) {
   closeClip();
   current = file;
+  stopLooking(); // the open clip gets the whole line
   wanted = null;
   video.pause();
   video.classList.add("hide");
   clearTimeout(stall);
   ring(null);
   setRate(rate);
-  wave.bars();
+  wave.bars(shapeOf(file)?.bars);
 
   [...reel.children].forEach((pane, i) => {
     const image = pane.firstElementChild;
@@ -1835,26 +1914,59 @@ async function listing() {
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
+  // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
+  // the old list doesn't have waits for the new one.
   try {
-    files = await listing();
+    const old = JSON.parse(kept("list") ?? "null");
+    const id = selectedId(location.search);
+    if (old?.length && (!id || old.some((file) => file.id === id))) open(old);
+  } catch { /* the new one will do */ }
+  let fresh;
+  try {
+    fresh = await listing();
     mark("list came");
   } catch (error) {
     console.error(error);
+    if (files) return toast("Couldn't check for new clips");
     window.clipsReady = true; // this says it better than the page's general notice
     $("view").innerHTML = `${notice("Could not load the clips", "Google Drive didn't answer. Try again in a moment.")}<button type="button" class="pill w">Reload</button><p class="why">${escapeHtml(error.message)}</p>`;
     $("view").querySelector("button").onclick = () => reloadFresh();
     return;
   }
+  keep("list", JSON.stringify(fresh));
+  if (files) renew(fresh);
+  else open(fresh);
+  forgetDeleted();
+  fixDarkStills();
+  if (wantStats && !current) Promise.resolve(in_stats).then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+function open(list) {
   window.clipsStep = "drawing the list";
+  files = list;
   clips = newestFirst(files.filter(isClip));
+  loadStills();
   dock();
   home();
   window.clipsReady = true;
   mark("list drawn");
   tint(clips[0]);
   show();
-  fixDarkStills();
-  if (wantStats && !current) Promise.resolve(in_stats).then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+// The page already shows an older list. It is only drawn again when something in it differs.
+function renew(fresh) {
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
+  const same = facts(files) === facts(fresh);
+  const before = new Map(files.map((file) => [file.id, file]));
+  files = fresh.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  clips = newestFirst(files.filter(isClip));
+  loadStills();
+  if (same && !broken) return;
+  broken = false;
+  looks.clear();
+  if (!finding) home();
+  if (current && !clips.includes(current)) go("./");
+  else if (current) $("count").textContent = `${clips.indexOf(current) + 1} of ${clips.length}`;
+  else tint(clips[0]);
 }
 async function probe(file) {
   const ask = async (start, end) => {
