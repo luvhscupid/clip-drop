@@ -55,7 +55,7 @@
     <div class="bar rise">
       <button type="button" class="round glass press" id="back" aria-label="Back to clips"></button>
       <span id="count"></span><span id="name"></span>
-      <button type="button" class="round glass press" id="share" aria-label="Share"></button>
+      <span class="two"><button type="button" class="round glass press" id="edit" aria-label="Edit this clip" hidden></button><button type="button" class="round glass press" id="share" aria-label="Share"></button></span>
     </div>
     <div class="stage" id="stage">
       <div class="reel" id="reel">
@@ -68,6 +68,7 @@
         <p id="loaded"></p>
         <button type="button" class="pill w" id="early">Play now</button>
       </div>
+      <p id="lines" hidden></p>
       <div id="over"></div>
       <span class="say" id="say" role="status"></span>
     </div>
@@ -88,6 +89,7 @@
         <div class="more">
           <div id="speed"></div>
           <a class="round glass press" id="save" aria-label="Download clip"></a>
+          <button type="button" class="round glass press" id="cc" hidden></button>
           <button type="button" class="round glass press" id="mute"></button>
           <button type="button" class="round glass press" id="full"></button>
         </div>

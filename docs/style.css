@@ -9,7 +9,7 @@
 html{background:var(--ground);transition:background-color .5s;-webkit-text-size-adjust:100%}
 html.lock{overflow:hidden}
 body{margin:0;min-height:100svh;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
-button,input{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left}
 a{color:inherit}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -183,6 +183,32 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
+/* subtitles: small, on a dark strip, so they read over snow and over night */
+#lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
+#lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.stage{container-type:size}
+video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
+#cc[aria-pressed=true]{background:#fff;color:var(--ground)}
+.full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
+.two{display:flex;gap:10px}
+@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small button,.more:has(#cc:not([hidden])) .seg.small .copy>span{width:38px}}
+
+/* the owner's sheets */
+.sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
+.sheet label.pill{position:relative;cursor:pointer}.sheet label.pill:focus-within{outline:3px solid #fff;outline-offset:3px}
+.sheet label:not(.pill){display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
+.sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
+.sheet .row{display:flex;gap:8px;margin-top:8px}.sheet .row>*{flex:1}
+.sheet .note{font-size:14px;margin-top:8px}.sheet .bad{color:#ffc9b8;font-weight:600}
+.pill:disabled{opacity:.5;cursor:default}
+.sending{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.13)}
+.sending strong{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.sending .line{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin:8px 0 6px;overflow:hidden}
+.sending .line i{display:block;height:100%;background:#fff;transform-origin:0 0;transition:transform .3s linear}
+.sending .tail{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.sending .tail button{min-height:44px;text-decoration:underline;flex:none}
+
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);padding:12px 12px calc(12px + var(--sb));animation:fade .25s}
 @keyframes fade{from{opacity:0}}
@@ -193,6 +219,10 @@ video.hide{opacity:0}
 .sheet h2{flex:1;font-size:23px;overflow-wrap:anywhere}
 .sheet .x{background:rgba(255,255,255,.14);margin:-6px -6px 0 0;width:44px;height:44px}
 .sheet p{font-size:15px;color:rgba(255,255,255,.85)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file input::file-selector-button{width:100%;height:100%;cursor:pointer}
+.file:has(:focus-visible){outline:2px solid #fff;outline-offset:3px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .pick button{min-height:52px;border-radius:16px;background:rgba(255,255,255,.12);text-align:center;font-weight:600;padding:0 8px}
 .pick [aria-pressed=true]{background:#fff;color:#1b0a10}

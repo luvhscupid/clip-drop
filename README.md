@@ -90,6 +90,17 @@ In your GitHub repository, open **Settings > Pages**. Under "Source" choose **De
 
 Anyone can read this key on your page. That is expected, and is why you limited it in step 3. Never copy anything from `%APPDATA%\clip-drop` into this folder.
 
+### Add and delete from the page (optional)
+
+This lets you, and only you, add, rename and delete clips on the page itself. Google checks who you are, so a friend with the same address can't change anything.
+
+1. In Google Cloud, with the `clip-drop` project selected, open **Google Auth platform > Clients** and click **Create client**. Choose **Web application**.
+2. Under **Authorized JavaScript origins** add `https://YOUR_USER.github.io`, then click **Create**.
+3. Copy the **Client ID**, the one that ends in `.apps.googleusercontent.com`. The page doesn't need the client secret, so leave that where it is.
+4. Add it to `docs/config.js` as `clientId: "..."`, commit and push. This id is public, like the key.
+
+Use the same Google Cloud project as in step 3, or the page can't change the clips OBS sent.
+
 ## 7. Set up OBS
 
 1. Open **Settings > Output**. These names are for **Output Mode: Simple**. In Advanced mode the same settings are on the **Recording** and **Replay Buffer** tabs.
@@ -107,10 +118,21 @@ Anyone can read this key on your page. That is expected, and is why you limited 
 
 A different sound means the upload failed. These are your Windows "Asterisk" (success) and "Critical Stop" (failure) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
 
-## Titles and files
+## Add, rename and delete on the page
 
-- **Give a clip a title:** open the `clip-drop` folder in Google Drive and rename the video. The page shows that name. Without one, a clip is called by its time. Keep the date and time OBS wrote if you want them to stay exact, as in `Rooftop run 2026-12-22 22-18-05.mp4`.
-- **Share any file:** drop it into the same folder. It shows up under **Files**, and anyone with your page can download it.
+Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload.
+
+- **Add clips or files:** tap **+** and keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
+- **Rename or delete a clip:** open it and tap the pencil. For a file, open it under **Files**.
+- **Deleted things** go to your Google Drive trash for 30 days, where you can restore them.
+
+The page can change what it added itself and what OBS sent. Something you dropped into the folder in Drive by hand can only be renamed or deleted in Drive. The date and time OBS wrote stay in the file's name when you rename a clip.
+
+## Subtitles
+
+Open a clip, tap the pencil and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. That runs a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
+
+Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off with **CC**.
 
 ## Changing the page
 
@@ -126,5 +148,5 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 
 ## Remove a clip
 
-Open the `clip-drop` folder in Google Drive and move the clip to the trash. It leaves your page. The old link can still work until you also delete it forever from Drive's trash.
+Delete it on the page, or open the `clip-drop` folder in Google Drive and move it to the trash. It leaves your page. The old link can still work until you also delete it forever from Drive's trash.
 # clip-drop

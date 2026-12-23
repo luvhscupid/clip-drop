@@ -53,7 +53,7 @@
 html{background:var(--ground);transition:background-color .5s;-webkit-text-size-adjust:100%}
 html.lock{overflow:hidden}
 body{margin:0;min-height:100svh;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
-button,input{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left}
 a{color:inherit}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -227,6 +227,32 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
+/* subtitles: small, on a dark strip, so they read over snow and over night */
+#lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
+#lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.stage{container-type:size}
+video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
+#cc[aria-pressed=true]{background:#fff;color:var(--ground)}
+.full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
+.two{display:flex;gap:10px}
+@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small button,.more:has(#cc:not([hidden])) .seg.small .copy>span{width:38px}}
+
+/* the owner's sheets */
+.sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
+.sheet label.pill{position:relative;cursor:pointer}.sheet label.pill:focus-within{outline:3px solid #fff;outline-offset:3px}
+.sheet label:not(.pill){display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
+.sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
+.sheet .row{display:flex;gap:8px;margin-top:8px}.sheet .row>*{flex:1}
+.sheet .note{font-size:14px;margin-top:8px}.sheet .bad{color:#ffc9b8;font-weight:600}
+.pill:disabled{opacity:.5;cursor:default}
+.sending{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.13)}
+.sending strong{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.sending .line{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin:8px 0 6px;overflow:hidden}
+.sending .line i{display:block;height:100%;background:#fff;transform-origin:0 0;transition:transform .3s linear}
+.sending .tail{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.sending .tail button{min-height:44px;text-decoration:underline;flex:none}
+
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);padding:12px 12px calc(12px + var(--sb));animation:fade .25s}
 @keyframes fade{from{opacity:0}}
@@ -237,6 +263,10 @@ video.hide{opacity:0}
 .sheet h2{flex:1;font-size:23px;overflow-wrap:anywhere}
 .sheet .x{background:rgba(255,255,255,.14);margin:-6px -6px 0 0;width:44px;height:44px}
 .sheet p{font-size:15px;color:rgba(255,255,255,.85)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file input::file-selector-button{width:100%;height:100%;cursor:pointer}
+.file:has(:focus-visible){outline:2px solid #fff;outline-offset:3px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .pick button{min-height:52px;border-radius:16px;background:rgba(255,255,255,.12);text-align:center;font-weight:600;padding:0 8px}
 .pick [aria-pressed=true]{background:#fff;color:#1b0a10}
@@ -285,7 +315,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
     <div class="bar rise">
       <button type="button" class="round glass press" id="back" aria-label="Back to clips"></button>
       <span id="count"></span><span id="name"></span>
-      <button type="button" class="round glass press" id="share" aria-label="Share"></button>
+      <span class="two"><button type="button" class="round glass press" id="edit" aria-label="Edit this clip" hidden></button><button type="button" class="round glass press" id="share" aria-label="Share"></button></span>
     </div>
     <div class="stage" id="stage">
       <div class="reel" id="reel">
@@ -298,6 +328,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
         <p id="loaded"></p>
         <button type="button" class="pill w" id="early">Play now</button>
       </div>
+      <p id="lines" hidden></p>
       <div id="over"></div>
       <span class="say" id="say" role="status"></span>
     </div>
@@ -318,6 +349,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
         <div class="more">
           <div id="speed"></div>
           <a class="round glass press" id="save" aria-label="Download clip"></a>
+          <button type="button" class="round glass press" id="cc" hidden></button>
           <button type="button" class="round glass press" id="mute"></button>
           <button type="button" class="round glass press" id="full"></button>
         </div>
@@ -515,6 +547,9 @@ const DRAW = {
   small: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.6 0l.9.9a1.8 1.8 0 010 2.6L8.5 19z"/>',
+  cc: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.3 10.4a2.2 2.2 0 100 3.2M17.3 10.4a2.2 2.2 0 100 3.2"/>',
   down: '<path d="M12 4v11M7.5 11L12 15.5l4.5-4.5M5 20h14"/>',
   clips: '<rect class="f" x="3" y="5" width="18" height="14" rx="4"/>',
   files: '<path class="f" d="M7 2h6.5L20 8.5V19a3 3 0 01-3 3H7a3 3 0 01-3-3V5a3 3 0 013-3z"/>',
@@ -1044,12 +1079,761 @@ function showPageStats(place, times, clips, probe) {
 return { showStats, showPageStats };
 })();
 
+// ---- sound.mjs
+const in_sound = (() => {
+// Takes the sound out of a clip: the MP4 index says where every piece of it sits. The clip itself is only read.
+// OBS cuts the sound into hundreds of pieces with picture in between, so most of the clip is fetched all the same,
+// a part at a time, and only the sound is kept.
+const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
+const NEAR = 128 * 1024; // pieces closer than this are fetched as one
+const MOST = 60; // requests for one clip: Drive is slow to start each one, so a few large ones win
+const LANES = 6;
+
+// The sound track of an MP4 index: { config, pieces: [{ at, sizes }] }, or null. Only AAC, which is what OBS writes.
+function soundTrack(index) {
+  const moov = index?.bytes;
+  if (!moov) return null;
+  const view = new DataView(moov.buffer, moov.byteOffset, moov.byteLength);
+  const u32 = (at) => view.getUint32(at);
+  const boxes = (box) => {
+    const found = [];
+    for (let at = box.from; at + 8 <= box.to; ) {
+      const length = u32(at);
+      if (length < 8 || at + length > box.to) break;
+      found.push({ type: ascii(moov, at + 4), from: at + 8, to: at + length });
+      at += length;
+    }
+    return found;
+  };
+  const inside = (box, ...path) => path.reduce((found, type) => found && boxes(found).find((one) => one.type === type), box);
+
+  for (const track of boxes({ from: 8, to: moov.length })) {
+    const handler = track.type === "trak" && inside(track, "mdia", "hdlr");
+    if (!handler || ascii(moov, handler.from + 8) !== "soun") continue;
+    const table = inside(track, "mdia", "minf", "stbl");
+    const [stsd, stsz, stsc, stco, co64] = ["stsd", "stsz", "stsc", "stco", "co64"].map((type) => table && inside(table, type));
+    if (!stsd || !stsz || !stsc || !(stco || co64) || ascii(moov, stsd.from + 12) !== "mp4a") continue;
+    // In the "esds" box, tag 5 holds the decoder's settings. Its length can take one to four bytes.
+    let config;
+    for (let at = stsd.from; at + 8 < stsd.to && !config; at++) {
+      if (ascii(moov, at) !== "esds") continue;
+      for (let tag = at + 8; tag + 6 < stsd.to; tag++) {
+        if (moov[tag] !== 5) continue;
+        let from = tag + 1;
+        while (moov[from] & 0x80) from++;
+        if (moov[from] >= 2 && moov[from] < 64) {
+          config = moov.slice(from + 1, from + 1 + moov[from]);
+          break;
+        }
+      }
+    }
+    if (!config) continue;
+
+    const same = u32(stsz.from + 4);
+    const frames = u32(stsz.from + 8);
+    const places = stco ?? co64;
+    const count = u32(places.from + 4);
+    const runs = Array.from({ length: u32(stsc.from + 4) }, (_, i) => ({ first: u32(stsc.from + 8 + i * 12), frames: u32(stsc.from + 12 + i * 12) }));
+    const pieces = [];
+    let frame = 0;
+    let run = 0;
+    for (let i = 0; i < count && frame < frames; i++) {
+      while (runs[run + 1]?.first <= i + 1) run++;
+      const sizes = [];
+      for (let k = 0; k < runs[run].frames && frame < frames; k++, frame++) sizes.push(same || u32(stsz.from + 12 + frame * 4));
+      const at = stco ? u32(places.from + 8 + i * 4) : Number(view.getBigUint64(places.from + 8 + i * 8));
+      pieces.push({ at, sizes });
+    }
+    return pieces.length ? { config, pieces } : null;
+  }
+  return null;
+}
+
+// Plain AAC with a short header (ADTS) before every frame, which browsers can decode by itself.
+async function readSound(read, track, onProgress = () => {}) {
+  const [a, b] = track.config;
+  const type = a >> 3;
+  const rate = ((a & 7) << 1) | (b >> 7);
+  const channels = (b >> 3) & 15;
+  const join = (near) => {
+    const groups = [];
+    for (const piece of track.pieces) {
+      const end = piece.at + piece.sizes.reduce((sum, size) => sum + size, 0);
+      const last = groups.at(-1);
+      if (last && piece.at >= last.start && piece.at - last.end < near) {
+        last.end = Math.max(last.end, end);
+        last.pieces.push(piece);
+      } else {
+        groups.push({ start: piece.at, end, pieces: [piece] });
+      }
+    }
+    return groups;
+  };
+  let near = NEAR;
+  let groups = join(near);
+  while (groups.length > MOST && near < 64 * NEAR) groups = join((near *= 2));
+  const headed = ({ start, pieces }, bytes) => pieces.flatMap(({ at, sizes }) => {
+    let from = at - start;
+    return sizes.flatMap((size) => {
+      const whole = size + 7;
+      const head = new Uint8Array([0xff, 0xf1, ((type - 1) << 6) | (rate << 2) | (channels >> 2), ((channels & 3) << 6) | (whole >> 11), (whole >> 3) & 255, ((whole & 7) << 5) | 31, 0xfc]);
+      return [head, bytes.slice(from, (from += size))]; // a copy, so the picture around it can be let go
+    });
+  });
+  const parts = new Array(groups.length);
+  let next = 0;
+  let done = 0;
+  await Promise.all(Array.from({ length: LANES }, async () => {
+    while (next < groups.length) {
+      const i = next++;
+      parts[i] = headed(groups[i], await read(groups[i].start, groups[i].end));
+      onProgress(++done / groups.length);
+    }
+  }));
+  return new Blob(parts.flat(), { type: "audio/aac" });
+}
+
+// 16,000 numbers a second in one channel, which is what the speech model listens to.
+async function samples(sound) {
+  const heard = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await sound.arrayBuffer());
+  const mixed = new Float32Array(heard.length);
+  for (let c = 0; c < heard.numberOfChannels; c++) {
+    const channel = heard.getChannelData(c);
+    for (let i = 0; i < mixed.length; i++) mixed[i] += channel[i] / heard.numberOfChannels;
+  }
+  return mixed;
+}
+
+return { soundTrack, readSound, samples };
+})();
+
+// ---- subtitles.mjs
+const in_subtitles = (() => {
+// Subtitles are a WebVTT text file beside the clip in Drive, named after the clip's id, so renaming a clip keeps them.
+const NAME = /^([\w-]+)\.subtitles\.vtt$/;
+const subtitlesName = (id) => `${id}.subtitles.vtt`;
+const isSubtitles = (file) => NAME.test(file.name);
+const subtitlesOf = (files, id) => files.find((file) => file.name === subtitlesName(id));
+
+const seconds = (text) => text.split(":").reduce((sum, part) => sum * 60 + Number(part.replace(",", ".")), 0);
+const stamp = (at) => {
+  const ms = Math.round(at * 1000);
+  const two = (value) => String(value).padStart(2, "0");
+  return `${two(Math.floor(ms / 3600000))}:${two(Math.floor(ms / 60000) % 60)}:${two(Math.floor(ms / 1000) % 60)}.${String(ms % 1000).padStart(3, "0")}`;
+};
+const ESCAPE = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+
+const toVtt = (lines) => `WEBVTT\n\n${lines.map(({ from, to, text }) => `${stamp(from)} --> ${stamp(to)}\n${text.replace(/[&<>]/g, (char) => ESCAPE[char])}\n`).join("\n")}`;
+function fromVtt(text) {
+  return text.replace(/\r/g, "").split(/\n{2,}/).flatMap((block) => {
+    const rows = block.split("\n");
+    const at = rows.findIndex((row) => row.includes("-->"));
+    const [, from, to] = /([\d:.,]+)\s*-->\s*([\d:.,]+)/.exec(rows[at] ?? "") ?? [];
+    const words = rows.slice(at + 1).join("\n").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+    return from && words ? [{ from: seconds(from), to: seconds(to), text: words }] : [];
+  });
+}
+
+// For correcting by hand: one line of text for each, as in "0:03.2 behind you". The end follows by itself.
+const short = (at) => `${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}`;
+const toDraft = (lines) => lines.map(({ from, text }) => `${short(from)} ${text.replace(/\s+/g, " ")}`).join("\n");
+function fromDraft(draft, before = []) {
+  const lines = draft.split("\n").flatMap((row) => {
+    const [, at, text] = /^\s*(\d+:\d\d(?:[.,]\d+)?)\s+(\S.*)$/.exec(row) ?? [];
+    return at ? [{ from: seconds(at), text: text.trim() }] : [];
+  }).sort((a, b) => a.from - b.from);
+  return lines.map((line, i) => {
+    const kept = before.find((one) => short(one.from) === short(line.from) && one.text.replace(/\s+/g, " ") === line.text);
+    const to = kept?.to ?? line.from + Math.min(6, Math.max(1.4, line.text.length / 13));
+    return { ...line, to: Math.max(line.from + 0.2, Math.min(to, lines[i + 1]?.from ?? Infinity)) };
+  });
+}
+// Rows that aren't "time text", to point at instead of dropping them silently.
+const badRows = (draft) => draft.split("\n").filter((row) => row.trim() && !/^\s*\d+:\d\d(?:[.,]\d+)?\s+\S/.test(row));
+
+// Words with their times, joined into what was said in one go: a pause or the end of a sentence starts a new line.
+function phrases(words) {
+  const said = [];
+  for (const { from, to = from + 0.4, text } of words) {
+    const last = said.at(-1);
+    if (last && from - last.to < 0.8 && !(/[.!?]$/.test(last.text) && last.text.length > 12)) {
+      last.text += text;
+      last.to = Math.max(last.to, to);
+    } else {
+      said.push({ from, to, text });
+    }
+  }
+  return said.map(({ from, to, text }) => ({ from, to: to + 0.4, text }));
+}
+
+// What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
+// long sentences are cut to two short rows, and no line stays up long after it was said.
+const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
+const JUNK = /\uFFFD|[\u0250-\u02FF]{3}/; // sound-writing signs it falls into when there is nothing to hear
+const LONGEST = 62;
+function tidy(chunks, length = Infinity) {
+  const lines = [];
+  for (const { from, to: end, text } of chunks) {
+    const words = text.replace(/[[(*♪][^\])*♪]*[\])*♪]/g, " ").replace(/\s+/g, " ").trim();
+    if (!/[\p{L}\p{N}]/u.test(words) || MADE_UP.test(words) || JUNK.test(words) || from >= length) continue;
+    if (lines.at(-1)?.said === words.toLowerCase()) continue;
+    const to = Math.min(length, Math.max(from + 0.8, Math.min(end ?? from + 4, from + Math.max(2, words.length / 8))));
+    const parts = [""];
+    for (const word of words.split(" ")) {
+      if (parts.at(-1) && parts.at(-1).length + word.length + 1 > LONGEST) parts.push("");
+      parts[parts.length - 1] += (parts.at(-1) && " ") + word;
+    }
+    let at = from;
+    for (const part of parts) {
+      const until = at + ((to - from) * part.length) / words.length;
+      lines.push({ from: at, to: until, text: part, said: words.toLowerCase() });
+      at = until;
+    }
+  }
+  return lines.map(({ from, to, text }, i) => ({ from, to: lines[i + 1]?.from > from ? Math.min(to, lines[i + 1].from) : to, text }));
+}
+
+// Shows them on a video. The browser says when a line starts or ends, so nothing runs in between.
+// The page draws them itself; an iPhone's own full screen draws them from the same track.
+function captions(videos, now, host) {
+  const tracks = new Map(videos.filter((one) => one.addTextTrack).map((one) => [one, one.addTextTrack("captions", "Subtitles")]));
+  const place = host.appendChild(document.createElement("span"));
+  let on = false;
+  let native = false;
+  const draw = () => {
+    const text = on && !native ? [...(tracks.get(now())?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
+    if (place.textContent !== text) place.textContent = text;
+    host.hidden = !text;
+  };
+  const mode = () => {
+    for (const track of tracks.values()) track.mode = !on ? "disabled" : native ? "showing" : "hidden";
+    draw();
+  };
+  for (const [one, track] of tracks) {
+    track.addEventListener("cuechange", draw);
+    one.addEventListener("webkitbeginfullscreen", () => { native = true; mode(); });
+    one.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
+  }
+  return {
+    set(lines) {
+      for (const track of tracks.values()) {
+        track.mode = "hidden"; // a disabled track has no list of cues
+        for (const cue of [...track.cues]) track.removeCue(cue);
+        for (const { from, to, text } of lines) track.addCue(new VTTCue(from, to, text));
+      }
+      mode();
+    },
+    show(wanted) {
+      on = wanted;
+      mode();
+    },
+  };
+}
+
+return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, phrases, tidy, captions };
+})();
+
+// ---- owner.mjs
+const in_owner = (() => {
+// What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
+// every change needs a token that Google gives after the owner signs in, and Drive refuses everybody else.
+// The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
+const FILES = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const MARK = "clip-drop owner"; // only decides which buttons this browser shows
+const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
+
+const store = {
+  get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private windows can refuse */ } },
+  drop: (key) => { try { localStorage.removeItem(key); } catch { /* same */ } },
+};
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const said = (text) => Object.assign(new Error(text), { plain: true }); // a message fit for the screen
+
+// The name to give a clip in Drive for a title. The date OBS wrote stays, because the page reads the time from it.
+function nameFor(file, title) {
+  const [ending = ""] = /\.\w{2,4}$/.exec(file.name) ?? [];
+  const [stamp = ""] = /\d{4}-\d\d-\d\d[ _]\d\d-\d\d-\d\d/.exec(file.name) ?? [];
+  const words = title.replace(/\s+/g, " ").trim();
+  return `${[words || (stamp ? "Replay" : "Clip"), stamp].filter(Boolean).join(" ")}${ending}`;
+}
+
+// One PUT of an upload. Gives { status, range, text }, with status 0 when the connection broke.
+function put(url, body, range, onSent, signal) {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest(); // fetch can't tell how much has been sent
+    const done = () => resolve({ status: request.status, range: request.status ? request.getResponseHeader("Range") : null, text: request.responseText });
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Range", range);
+    if (body) request.upload.onprogress = (event) => onSent(event.loaded);
+    request.onload = request.onerror = request.onabort = done;
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(body);
+  });
+}
+
+// Sends the rest of a file through a resumable session. After a break Drive is asked what it has, and that is where it goes on.
+// Gives Drive's answer, or null when the session is gone and a new one is needed.
+async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8 } = {}) {
+  let offset = 0;
+  let broken = 0;
+  for (;;) {
+    const from = offset;
+    const answer = ask
+      ? await send(url, null, `bytes */${file.size}`, () => {}, signal)
+      : await send(url, file.slice(offset), `bytes ${offset}-${file.size - 1}/${file.size}`, (sent) => onProgress(Math.min(1, (from + sent) / file.size)), signal);
+    if (signal?.aborted) throw new DOMException("stopped", "AbortError");
+    if (answer.status === 200 || answer.status === 201) return JSON.parse(answer.text);
+    if (answer.status === 404 || answer.status === 410) return null;
+    if (answer.status === 308) {
+      offset = Number(answer.range?.split("-")[1] ?? -1) + 1; // no Range: nothing arrived
+      if (offset > from) broken = 0;
+      onProgress(offset / file.size);
+      if (ask) {
+        ask = false;
+        continue;
+      }
+    } else if (answer.status && answer.status < 500 && answer.status !== 429) {
+      throw said(answer.status === 403 ? "Google Drive refused the file. The Drive may be full." : `Google Drive refused the file (${answer.status}).`);
+    }
+    if (++broken >= tries) throw said("The connection keeps breaking.");
+    await wait(Math.min(15000, 1000 * 2 ** (broken - 1)));
+    ask = true;
+  }
+}
+
+function makeOwner(cfg) {
+  let token = null;
+  let until = 0;
+  let client;
+  let library;
+  let mine = new Set(); // files the permission covers
+
+  // Google's own sign-in code. Loaded only for the owner, before the tap that needs it: phones block a window that opens late.
+  const prepare = () => (library ??= new Promise((resolve, reject) => {
+    if (globalThis.google?.accounts?.oauth2) return resolve();
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onload = () => resolve();
+    script.onerror = () => {
+      library = undefined;
+      reject(said("Google's sign-in did not load."));
+    };
+    document.head.append(script);
+  }));
+
+  const call = async (url, init = {}) => {
+    const answer = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+    if (answer.ok) return answer;
+    if (answer.status === 401) {
+      token = null;
+      throw said("Your sign-in ran out. Sign in again.");
+    }
+    if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
+    throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
+  };
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(body) });
+
+  const owner = {
+    known: () => Boolean(cfg.clientId && store.get(MARK)),
+    signedIn: () => Boolean(token && Date.now() < until),
+    can: (id) => mine.has(id),
+    // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
+    pass: (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${token}` } : {}),
+    prepare,
+
+    // Call it straight from a tap, after prepare() has finished.
+    async signIn() {
+      if (owner.signedIn()) return;
+      const answer = await new Promise((resolve, reject) => {
+        client = google.accounts.oauth2.initTokenClient({
+          client_id: cfg.clientId,
+          scope: SCOPE,
+          prompt: "", // asks for consent only the first time
+          callback: resolve,
+          error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
+        });
+        client.requestAccessToken();
+      });
+      if (answer.error || !answer.access_token) throw said("Google did not let you in.");
+      if (!google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
+      token = answer.access_token;
+      until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
+      const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!folder.ok || !(await folder.json()).capabilities?.canAddChildren) {
+        token = null;
+        store.drop(MARK);
+        throw said("That Google account can't change this page. Use the one your clips are in.");
+      }
+      store.set(MARK, "1");
+      await owner.look();
+    },
+    signOut() {
+      if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
+      token = null;
+      mine = new Set();
+      store.drop(MARK);
+    },
+    // Asked with the owner's token, Drive lists only what this page may change.
+    async look() {
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false`, fields: "files(id,capabilities(canTrash))", pageSize: "1000" });
+      const { files } = await (await call(`${FILES}?${query}`)).json();
+      mine = new Set(files.filter((file) => file.capabilities?.canTrash).map((file) => file.id));
+    },
+
+    async upload(file, onProgress, signal) {
+      if (!file.size) throw said("This file is empty.");
+      const key = `${LEFT}${file.name}|${file.size}|${file.lastModified}`;
+      let session = store.get(key);
+      let made = session && (await sendAll(session, file, { onProgress, signal, ask: true }));
+      while (!made) {
+        const answer = await call(`${UPLOAD}?uploadType=resumable&fields=id`, {
+          ...json("POST", { name: file.name, parents: [cfg.folderId] }),
+          headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": file.type || "application/octet-stream", "X-Upload-Content-Length": String(file.size) },
+          signal,
+        });
+        session = answer.headers.get("Location");
+        if (!session) throw said("Google Drive did not start the upload. Try again in a minute.");
+        store.set(key, session); // good for a week, for this one file only
+        made = await sendAll(session, file, { onProgress, signal });
+      }
+      store.drop(key);
+      mine.add(made.id);
+      await owner.open(made.id);
+      return made.id;
+    },
+    // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.
+    async open(id) {
+      const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
+      if (!seen?.ok) await call(`${FILES}/${id}/permissions`, json("POST", { type: "anyone", role: "reader" }));
+    },
+    rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
+    // Drive's trash, not gone: it can be put back for 30 days.
+    trash: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: true })),
+    restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
+
+    // Subtitles are a small text file beside the clip. The clip itself is never touched.
+    async saveSubtitles(name, text, id) {
+      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "text/vtt; charset=UTF-8" }, body: text }));
+      const edge = "clip-drop-subtitles-edge";
+      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: "text/vtt" })}\r\n--${edge}\r\nContent-Type: text/vtt; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
+      const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
+      mine.add(made.id);
+      await owner.open(made.id);
+    },
+  };
+  return owner;
+}
+
+return { nameFor, put, sendAll, makeOwner };
+})();
+
+// ---- manage.mjs
+const in_manage = (() => {
+// The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
+const { clipText, escapeHtml, sizeText, videoUrl } = in_clips;
+const { nameFor } = in_owner;
+const { readIndex } = in_player;
+const { readSound, samples, soundTrack } = in_sound;
+const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
+
+const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
+const BETTER = "onnx-community/whisper-small_timestamped";
+
+// page: what app.mjs lends to these sheets.
+function makeTools(page) {
+  const { cfg, owner, openSheet, closeSheet, toast, reload } = page;
+
+  // then: what the owner wanted to do before being asked to sign in.
+  function signInSheet(then) {
+    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did. <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
+    const button = sheet.querySelector("#google");
+    const problem = (error) => {
+      console.error(error);
+      sheet.querySelector(".bad").textContent = inWords(error);
+      button.disabled = false;
+    };
+    owner.prepare().then(() => (button.disabled = false), problem);
+    button.onclick = async () => {
+      button.disabled = true;
+      sheet.querySelector(".bad").textContent = "";
+      try {
+        await owner.prepare(); // done already, unless it failed the first time
+        await owner.signIn();
+        page.changed();
+        if (!sheet.isConnected) return;
+        closeSheet();
+        if (then) then();
+        else toast("Signed in");
+      } catch (error) {
+        problem(error);
+      }
+    };
+  }
+  const signedIn = (then) => (owner.signedIn() ? then() : signInSheet(then));
+
+  /* ---- adding ---- */
+  const sending = []; // { file, part, state, why, id, stop }
+  let awake;
+  const working = () => sending.some((one) => one.state === "waits" || one.state === "goes");
+  // A phone that locks its screen stops the upload.
+  const stayAwake = async () => {
+    if (working()) awake ??= await navigator.wakeLock?.request("screen").catch(() => undefined);
+    else {
+      awake?.release();
+      awake = undefined;
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    awake = undefined; // the phone lets go of it when the page is out of sight
+    stayAwake();
+  });
+  addEventListener("beforeunload", (event) => working() && event.preventDefault());
+
+  const rowText = (one) => ({
+    waits: "Waiting",
+    goes: one.part < 1 ? `${Math.floor(one.part * 100)}% of ${sizeText(one.file)}` : "Finishing",
+    done: "On your page",
+    failed: one.why,
+  })[one.state];
+  function drawRows() {
+    const place = document.getElementById("sending");
+    if (!place) return;
+    if (place.children.length !== sending.length) {
+      place.innerHTML = sending.map((one, i) => `<div class="sending"><strong>${escapeHtml(one.file.name)}</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" data-row="${i}"></button></div></div>`).join("");
+    }
+    [...place.children].forEach((row, i) => {
+      const one = sending[i];
+      row.querySelector("i").style.transform = `scaleX(${one.state === "done" ? 1 : one.part})`;
+      row.querySelector("span").textContent = rowText(one);
+      const button = row.querySelector("button");
+      button.textContent = { waits: "Stop", goes: "Stop", failed: "Try again" }[one.state] ?? "";
+      button.hidden = one.state === "done";
+    });
+  }
+  let busy = false;
+  async function sendNext() {
+    if (busy) return;
+    busy = true;
+    stayAwake();
+    for (let one; (one = sending.find((some) => some.state === "waits")); ) {
+      one.state = "goes";
+      one.stop = new AbortController();
+      drawRows();
+      try {
+        one.id = await owner.upload(one.file, (part) => {
+          one.part = part;
+          drawRows();
+        }, one.stop.signal);
+        one.state = "done";
+        toast(`${one.file.name} is on your page`);
+        await reload().catch(() => {});
+      } catch (error) {
+        console.error(error);
+        one.state = "failed";
+        one.why = one.stop.signal.aborted ? "Stopped" : inWords(error);
+      }
+      drawRows();
+    }
+    busy = false;
+    stayAwake();
+  }
+  const addSheet = () => signedIn(() => {
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><label class="pill w press file">Choose files<input type="file" id="pick" multiple></label></div><button type="button" class="out" id="out">Sign out on this device</button>`);
+    drawRows();
+    sheet.querySelector("#out").onclick = () => {
+      if (working()) return toast("Wait until your files are up");
+      owner.signOut();
+      closeSheet();
+      page.changed();
+      toast("Signed out");
+    };
+    sheet.querySelector("#pick").onchange = (event) => {
+      for (const file of event.target.files) sending.push({ file, part: 0, state: "waits" });
+      event.target.value = "";
+      drawRows();
+      sendNext();
+    };
+    sheet.querySelector("#sending").onclick = (event) => {
+      const one = sending[event.target.dataset.row];
+      if (!one) return;
+      if (one.state === "failed") {
+        one.state = "waits";
+        signedIn(() => {
+          addSheet();
+          sendNext();
+        });
+      } else if (one.state === "waits") {
+        one.state = "failed";
+        one.why = "Stopped";
+      } else {
+        one.stop?.abort();
+      }
+      drawRows();
+    };
+  });
+
+  /* ---- deleting ---- */
+  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so only Drive can change it. <a href="https://drive.google.com/file/d/${escapeHtml(file.id)}/view">Open it there</a>.</p>`);
+  const deleteSheet = (file) => signedIn(() => {
+    const clip = String(file.mimeType).startsWith("video/");
+    const name = clip ? clipText(file).title : file.name;
+    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
+    const gone = sheet.querySelector("#gone");
+    gone.disabled = !owner.can(file.id);
+    sheet.querySelector("#keep").onclick = closeSheet;
+    gone.onclick = async () => {
+      gone.disabled = true;
+      try {
+        const text = page.textOf(file);
+        await owner.trash(file.id);
+        if (text && owner.can(text.id)) await owner.trash(text.id).catch(() => {}); // on its own it shows nowhere
+        closeSheet();
+        toast("Moved to your Drive trash");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        sheet.querySelector("[role=alert]").textContent = inWords(error);
+        gone.disabled = false;
+      }
+    };
+  });
+
+  /* ---- title and subtitles ---- */
+  let worker;
+  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
+  async function listen(file, language, tell, signal) {
+    tell("Getting the sound");
+    const read = async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    const track = soundTrack(await readIndex(read, Number(file.size)));
+    if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
+    const sound = await samples(await readSound(read, track, (part) => tell(`Getting the sound, ${Math.round(part * 100)}%`)));
+    const length = sound.length / 16000;
+    tell("Getting the speech model");
+    worker?.terminate();
+    worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
+    try {
+      return await new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
+        worker.onerror = () => reject(new Error("the speech model did not start"));
+        worker.onmessage = ({ data }) => {
+          if (data.step === "model") tell(`Getting the speech model, ${Math.round(data.got / 1e6)} of ${Math.round(data.of / 1e6)} MB. Only the first time.`);
+          if (data.step === "listen") tell("Listening");
+          if (data.step === "failed") reject(new Error(data.why));
+          if (data.step === "done") resolve(tidy(phrases(data.words), length));
+        };
+        worker.postMessage({ sound, language, model: PHONE ? SMALL : BETTER }, [sound.buffer]);
+      });
+    } finally {
+      worker.terminate(); // gives the memory back
+      worker = undefined;
+    }
+  }
+
+  const clipSheet = (file) => signedIn(async () => {
+    const { name } = clipText(file);
+    const at = page.time();
+    const sheet = openSheet("Edit this clip", `${byHand(file)}<label for="called">Title</label><input type="text" id="called" value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+<label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
+<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><p class="note bad" role="alert"></p>
+<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div>`);
+    const $ = (id) => sheet.querySelector(`#${id}`);
+    const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
+    const closed = new AbortController();
+    new MutationObserver((_, watcher) => {
+      if (sheet.isConnected) return;
+      watcher.disconnect();
+      closed.abort();
+    }).observe(document.getElementById("sheet"), { childList: true });
+    $("gone").onclick = () => deleteSheet(file);
+    $("keep").disabled = true;
+    let before = [];
+    try {
+      before = await page.linesOf(file);
+      $("draft").value = toDraft(before);
+      $("keep").disabled = false;
+    } catch (error) {
+      console.error(error);
+      return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
+    }
+    let heard = before;
+    $("listen").onclick = async () => {
+      if ($("draft").value.trim() && $("listen").dataset.sure !== "yes") {
+        $("listen").dataset.sure = "yes";
+        $("listen").textContent = "Replace these?";
+        return;
+      }
+      $("listen").disabled = $("keep").disabled = true;
+      alert("");
+      const tell = (text) => ($("step").textContent = text);
+      try {
+        const lines = await listen(file, $("tongue").value, tell, closed.signal);
+        heard = lines;
+        if (lines.length) $("draft").value = toDraft(lines);
+        tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
+      } catch (error) {
+        if (closed.signal.aborted) return;
+        console.error(error);
+        tell("");
+        alert(error.plain ? error.message : "The words could not be read from this clip. Try again, or type them.");
+      }
+      $("listen").dataset.sure = "";
+      $("listen").textContent = "Write from speech";
+      $("listen").disabled = $("keep").disabled = false;
+    };
+    $("keep").onclick = async () => {
+      const bad = badRows($("draft").value);
+      if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
+      const lines = fromDraft($("draft").value, heard);
+      const title = $("called").value.trim();
+      $("keep").disabled = true;
+      alert("");
+      try {
+        const text = page.textOf(file);
+        if (toVtt(lines) !== toVtt(before)) {
+          if (lines.length) await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id);
+          else if (text) await owner.trash(text.id);
+          before = lines;
+        }
+        if (title !== name) await owner.rename(file.id, nameFor(file, title));
+        closeSheet();
+        toast("Saved");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        alert(inWords(error));
+        $("keep").disabled = false;
+      }
+    };
+  });
+
+  return { signInSheet: () => signInSheet(), addSheet, deleteSheet, clipSheet };
+}
+
+return { makeTools };
+})();
+
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
 const { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
+const { makeOwner } = in_owner;
+const { makeTools } = in_manage;
 const { busyness, hev1Offset, readIndex, tidyKept, watch } = in_player;
+const { captions, fromVtt, isSubtitles, subtitlesOf } = in_subtitles;
 
 window.clipsStep = "starting";
 const times = {}; // what ?stats shows: milliseconds since the page was asked for
@@ -1069,7 +1853,8 @@ const reel = $("reel");
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
 
-let files; // the folder, as Drive lists it
+let files; // the folder, as Drive lists it, without the subtitles
+let texts = []; // the subtitles in it
 let clips = []; // newest first
 let tab = "clips";
 let finding = false;
@@ -1350,7 +2135,7 @@ let setTab = () => {};
 function dock() {
   const place = $("dock");
   if (!finding) {
-    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>`;
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}Clips` },
       { value: "files", label: "Files", html: `${icon("files")}Files` },
@@ -1360,6 +2145,7 @@ function dock() {
       dock();
       home();
     };
+    if ($("add")) $("add").onclick = sheets.addSheet;
     return;
   }
   place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
@@ -1377,6 +2163,58 @@ function dock() {
     home();
   };
 }
+
+/* ---- subtitles ---- */
+const subtitles = captions([video, spare], () => video, $("lines"));
+let wantLines = true;
+try {
+  wantLines = localStorage["clip-drop subtitles"] !== "off";
+} catch { /* on, then */ }
+const read = new Map(); // id of a subtitles file: its lines
+async function linesOf(file) {
+  const text = subtitlesOf(texts, file.id);
+  if (!text) return [];
+  if (!read.has(text.id)) {
+    const answer = await fetch(videoUrl(cfg, text.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(text.id, fromVtt(await answer.text()));
+  }
+  return read.get(text.id);
+}
+async function showLines(file) {
+  $("cc").hidden = !subtitlesOf(texts, file.id);
+  $("cc").setAttribute("aria-pressed", wantLines);
+  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  subtitles.set([]);
+  subtitles.show(wantLines && !$("cc").hidden);
+  setSpeed(rate); // the row has one button more or less
+  const lines = await linesOf(file).catch(() => []);
+  if (file === current) subtitles.set(lines);
+}
+$("cc").onclick = () => {
+  wantLines = !wantLines;
+  try {
+    localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
+  } catch { /* kept for this visit only */ }
+  showLines(current);
+  toast(wantLines ? "Subtitles on" : "Subtitles off");
+};
+
+/* ---- the owner's buttons. What they do is in manage.mjs ---- */
+const owner = makeOwner(cfg);
+const sheets = makeTools({
+  cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
+  time: () => video.currentTime,
+  textOf: (file) => subtitlesOf(texts, file.id),
+  changed() {
+    dock();
+    $("edit").hidden = !owner.known();
+  },
+});
+$("edit").onclick = () => {
+  video.pause();
+  sheets.clipSheet(current);
+};
 
 /* ---- the player ---- */
 const wave = scrubber($("wave"), scrub);
@@ -1607,6 +2445,7 @@ function openClip(file, from = 0) {
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
   draw();
+  showLines(file);
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
@@ -1877,7 +2716,8 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a></div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");
     fetch(videoUrl(cfg, file.id)).then((answer) => (answer.ok ? answer.text() : Promise.reject())).then((text) => (box.textContent = text), () => (box.textContent = "This preview did not load."));
@@ -1924,6 +2764,8 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
+put($("edit"), "edit");
+put($("cc"), "cc");
 put($("prev"), "prev");
 put($("next"), "next");
 put($("rew"), "rew");
@@ -1958,7 +2800,7 @@ addEventListener("keydown", (event) => {
   if (sheet) {
     if (event.key === "Escape") closeSheet();
     if (event.key === "Tab") {
-      const stops = [...sheet.querySelectorAll("button, a, [tabindex='0']")];
+      const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
       const at = stops.indexOf(document.activeElement);
       if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
         event.preventDefault();
@@ -2022,6 +2864,27 @@ async function listing() {
   }
 }
 
+// Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
+function take(list) {
+  texts = list.filter(isSubtitles);
+  files = list.filter((file) => !isSubtitles(file));
+}
+// After the owner changed something: the same page, with the folder as it is now.
+async function reload() {
+  const fresh = await listing();
+  keep("list", JSON.stringify(fresh));
+  read.clear();
+  renew(fresh);
+  const same = current;
+  if (!same || !clips.includes(same)) return;
+  const { title, name, time, day } = clipText(same);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  document.title = `${title}, ${day} - Cupid's clips`;
+  showLines(same);
+}
+
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
@@ -2045,15 +2908,20 @@ async function begin() {
     return;
   }
   keep("list", JSON.stringify(fresh));
-  if (files) renew(fresh);
-  else open(fresh);
+  if (files) {
+    renew(fresh);
+    if (current) showLines(current); // the old list may not have had them
+  } else open(fresh);
   forgetDeleted();
   begun();
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (wantStats && !current) Promise.resolve(in_stats).then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
 }
 function open(list) {
   window.clipsStep = "drawing the list";
-  files = list;
+  take(list);
+  $("edit").hidden = !owner.known();
+  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();
@@ -2066,9 +2934,13 @@ function open(list) {
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
-  const same = facts(files) === facts(fresh);
+  const old = files;
+  take(fresh);
+  const shown = files;
+  files = old;
+  const same = facts(files) === facts(shown);
   const before = new Map(files.map((file) => [file.id, file]));
-  files = fresh.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
   if (same && !broken) return;

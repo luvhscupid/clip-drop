@@ -2,7 +2,10 @@
 import cfg from "./config.js";
 import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
+import { makeOwner } from "./owner.mjs";
+import { makeTools } from "./manage.mjs";
 import { busyness, hev1Offset, readIndex, tidyKept, watch } from "./player.mjs";
+import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
 const times = {}; // what ?stats shows: milliseconds since the page was asked for
@@ -22,7 +25,8 @@ const reel = $("reel");
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
 
-let files; // the folder, as Drive lists it
+let files; // the folder, as Drive lists it, without the subtitles
+let texts = []; // the subtitles in it
 let clips = []; // newest first
 let tab = "clips";
 let finding = false;
@@ -303,7 +307,7 @@ let setTab = () => {};
 function dock() {
   const place = $("dock");
   if (!finding) {
-    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>`;
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}Clips` },
       { value: "files", label: "Files", html: `${icon("files")}Files` },
@@ -313,6 +317,7 @@ function dock() {
       dock();
       home();
     };
+    if ($("add")) $("add").onclick = sheets.addSheet;
     return;
   }
   place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
@@ -330,6 +335,58 @@ function dock() {
     home();
   };
 }
+
+/* ---- subtitles ---- */
+const subtitles = captions([video, spare], () => video, $("lines"));
+let wantLines = true;
+try {
+  wantLines = localStorage["clip-drop subtitles"] !== "off";
+} catch { /* on, then */ }
+const read = new Map(); // id of a subtitles file: its lines
+async function linesOf(file) {
+  const text = subtitlesOf(texts, file.id);
+  if (!text) return [];
+  if (!read.has(text.id)) {
+    const answer = await fetch(videoUrl(cfg, text.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(text.id, fromVtt(await answer.text()));
+  }
+  return read.get(text.id);
+}
+async function showLines(file) {
+  $("cc").hidden = !subtitlesOf(texts, file.id);
+  $("cc").setAttribute("aria-pressed", wantLines);
+  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  subtitles.set([]);
+  subtitles.show(wantLines && !$("cc").hidden);
+  setSpeed(rate); // the row has one button more or less
+  const lines = await linesOf(file).catch(() => []);
+  if (file === current) subtitles.set(lines);
+}
+$("cc").onclick = () => {
+  wantLines = !wantLines;
+  try {
+    localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
+  } catch { /* kept for this visit only */ }
+  showLines(current);
+  toast(wantLines ? "Subtitles on" : "Subtitles off");
+};
+
+/* ---- the owner's buttons. What they do is in manage.mjs ---- */
+const owner = makeOwner(cfg);
+const sheets = makeTools({
+  cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
+  time: () => video.currentTime,
+  textOf: (file) => subtitlesOf(texts, file.id),
+  changed() {
+    dock();
+    $("edit").hidden = !owner.known();
+  },
+});
+$("edit").onclick = () => {
+  video.pause();
+  sheets.clipSheet(current);
+};
 
 /* ---- the player ---- */
 const wave = scrubber($("wave"), scrub);
@@ -560,6 +617,7 @@ function openClip(file, from = 0) {
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
   draw();
+  showLines(file);
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
@@ -830,7 +888,8 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a></div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");
     fetch(videoUrl(cfg, file.id)).then((answer) => (answer.ok ? answer.text() : Promise.reject())).then((text) => (box.textContent = text), () => (box.textContent = "This preview did not load."));
@@ -877,6 +936,8 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
+put($("edit"), "edit");
+put($("cc"), "cc");
 put($("prev"), "prev");
 put($("next"), "next");
 put($("rew"), "rew");
@@ -911,7 +972,7 @@ addEventListener("keydown", (event) => {
   if (sheet) {
     if (event.key === "Escape") closeSheet();
     if (event.key === "Tab") {
-      const stops = [...sheet.querySelectorAll("button, a, [tabindex='0']")];
+      const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
       const at = stops.indexOf(document.activeElement);
       if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
         event.preventDefault();
@@ -975,6 +1036,27 @@ async function listing() {
   }
 }
 
+// Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
+function take(list) {
+  texts = list.filter(isSubtitles);
+  files = list.filter((file) => !isSubtitles(file));
+}
+// After the owner changed something: the same page, with the folder as it is now.
+async function reload() {
+  const fresh = await listing();
+  keep("list", JSON.stringify(fresh));
+  read.clear();
+  renew(fresh);
+  const same = current;
+  if (!same || !clips.includes(same)) return;
+  const { title, name, time, day } = clipText(same);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  document.title = `${title}, ${day} - Cupid's clips`;
+  showLines(same);
+}
+
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
@@ -998,15 +1080,20 @@ async function begin() {
     return;
   }
   keep("list", JSON.stringify(fresh));
-  if (files) renew(fresh);
-  else open(fresh);
+  if (files) {
+    renew(fresh);
+    if (current) showLines(current); // the old list may not have had them
+  } else open(fresh);
   forgetDeleted();
   begun();
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
 }
 function open(list) {
   window.clipsStep = "drawing the list";
-  files = list;
+  take(list);
+  $("edit").hidden = !owner.known();
+  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();
@@ -1019,9 +1106,13 @@ function open(list) {
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
-  const same = facts(files) === facts(fresh);
+  const old = files;
+  take(fresh);
+  const shown = files;
+  files = old;
+  const same = facts(files) === facts(shown);
   const before = new Map(files.map((file) => [file.id, file]));
-  files = fresh.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
   if (same && !broken) return;
