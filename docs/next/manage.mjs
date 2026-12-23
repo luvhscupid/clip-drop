@@ -1,9 +1,9 @@
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
-import { clipText, escapeHtml, sizeText, videoUrl } from "./clips.mjs?8";
-import { nameFor } from "./owner.mjs?8";
-import { readIndex } from "./player.mjs?8";
-import { readSound, samples, soundTrack } from "./sound.mjs?8";
-import { badRows, fromDraft, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs?8";
+import { clipText, escapeHtml, sizeText, videoUrl } from "./clips.mjs";
+import { nameFor } from "./owner.mjs";
+import { readIndex } from "./player.mjs";
+import { readSound, samples, soundTrack } from "./sound.mjs";
+import { badRows, fromDraft, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const PHONE = matchMedia("(pointer: coarse)").matches;
@@ -16,7 +16,7 @@ export function makeTools(page) {
 
   // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
-    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did.</p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
+    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did. <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
     const button = sheet.querySelector("#google");
     const problem = (error) => {
       console.error(error);
@@ -110,9 +110,16 @@ export function makeTools(page) {
     stayAwake();
   }
   const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><input type="file" id="pick" multiple hidden>`);
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><button type="button" class="out" id="out">Sign out on this device</button><input type="file" id="pick" multiple hidden>`);
     drawRows();
     sheet.querySelector("#choose").onclick = () => sheet.querySelector("#pick").click();
+    sheet.querySelector("#out").onclick = () => {
+      if (working()) return toast("Wait until your files are up");
+      owner.signOut();
+      closeSheet();
+      page.changed();
+      toast("Signed out");
+    };
     sheet.querySelector("#pick").onchange = (event) => {
       for (const file of event.target.files) sending.push({ file, part: 0, state: "waits" });
       event.target.value = "";

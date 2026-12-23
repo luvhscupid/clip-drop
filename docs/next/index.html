@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Made by build.mjs from page.html, style.css and the .mjs files. Change those, not this. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -6,16 +7,297 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#17120f">
   <title>Cupid's clips</title>
+  <script>
+    // Outside the page's own script, so it still speaks when that one can't load or breaks before the clips show.
+    (function () {
+      var why = "";
+      var shown = false;
+      function trouble() {
+        if (shown || window.clipsReady) return;
+        shown = true;
+        var place = document.getElementById("view");
+        if (!place) return addEventListener("DOMContentLoaded", function () { shown = false; trouble(); });
+        place.innerHTML = '<div class="notice" role="alert"><h2>The clips did not load</h2><p>Reloading usually fixes it.</p><button type="button" class="pill w">Reload</button><p class="why"></p></div>';
+        place.querySelector(".why").textContent = (why + ". Step: " + (window.clipsStep || "the script has not started")).replace(/key=[^&\s]+/g, "key=hidden");
+        place.querySelector("button").onclick = function () { reloadFresh(); };
+      }
+      // Gets a new copy of the page and its settings first: a plain reload can bring back the stored one.
+      window.reloadFresh = function () {
+        var go = function () { location.reload(); };
+        setTimeout(go, 5000);
+        Promise.all([fetch(location.href, { cache: "reload" }), fetch("config.js", { cache: "reload" })]).then(go, go);
+      };
+      addEventListener("error", function (event) {
+        var from = event.target;
+        if (from && from !== window && from.tagName !== "SCRIPT") return; // a picture, not the script
+        why = event.message ? event.message + " (" + String(event.filename).split("?")[0].split("/").pop() + " line " + event.lineno + ":" + event.colno + ")" : "a script did not load";
+        trouble();
+      }, true);
+      addEventListener("unhandledrejection", function (event) { var r = event.reason; why = String(r) + (r && r.line ? " (line " + r.line + ":" + r.column + ")" : ""); trouble(); });
+      setTimeout(function () { why = why || "Nothing happened for 25 seconds"; trouble(); }, 25000);
+    })();
+  </script>
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
-  <link rel="stylesheet" href="style.css?8">
+  <style>
+/* The page takes its colour from the clip, and glass is only on things that float.
+   Nothing blurred or animated sits on a playing video: the phone needs all it has for the picture. */
+@font-face{font-family:Archivo;src:url("fonts/archivo.woff2") format("woff2");font-weight:700;font-stretch:125%;font-display:swap}
+:root{color-scheme:dark;--ground:#17120f;--mut:rgba(255,255,255,.72);--sp:cubic-bezier(.3,1.35,.5,1);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+--rim:inset 0 0 0 .5px rgba(255,255,255,.22),inset 1.2px 1.4px 1px -.6px rgba(255,255,255,.85),inset -1.2px -1.4px 1px -.6px rgba(255,255,255,.5),inset 0 -8px 14px -10px rgba(255,255,255,.35),0 8px 28px rgba(0,0,0,.28)}
+@supports (transition-timing-function:linear(0,1)){:root{--sp:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077 20.4%,1.121,1.149 24.3%,1.159,1.163 27%,1.154,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--ground);transition:background-color .5s;-webkit-text-size-adjust:100%}
+html.lock{overflow:hidden}
+body{margin:0;min-height:100svh;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left}
+a{color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1,h2,.clip strong{font-family:Archivo,-apple-system,sans-serif;font-stretch:125%;font-weight:700;line-height:1.1;margin:0;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+svg.i .f{fill:currentColor;stroke:none}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* glass: only on things that float */
+.glass{position:relative;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);box-shadow:var(--rim)}
+.press{transition:transform .55s var(--sp),background-color .2s}
+.press:active{transform:scale(1.1);background-color:rgba(255,255,255,.28);transition-duration:.12s}
+@media(hover:hover){.press:hover{background-color:rgba(255,255,255,.22)}}
+
+/* home */
+#home{max-width:1240px;margin:auto;padding:calc(20px + var(--st)) max(16px,var(--sr)) calc(128px + var(--sb)) max(16px,var(--sl))}
+h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
+.clip{display:block;width:100%}
+.still{display:block;position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.08);transition:transform .5s var(--sp)}
+.still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.clip:active .still{transform:scale(.965);transition-duration:.12s}
+.clip.out .still{visibility:hidden}
+@media(hover:hover){.clip:hover img{transform:scale(1.04)}.clip img{transition:transform .6s var(--sp)}}
+/* hidden until it is known not to be a black frame */
+.still img{opacity:0}.still img.seen{opacity:1;transition:opacity .4s,transform .6s var(--sp)}
+.cover{position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.17),rgba(255,255,255,.09));display:grid;place-items:center}
+.cover svg{width:72%;height:44%;opacity:.55}
+.len{position:absolute;right:9px;bottom:9px;background:rgba(0,0,0,.62);border-radius:99px;padding:2px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.clip{text-decoration:none}
+.clip strong{display:block;font-size:17px;margin-top:10px;overflow-wrap:anywhere}
+.under{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+.hero{margin-bottom:30px}
+.hero .still{border-radius:26px}
+.hero strong{margin-top:0;font-size:clamp(26px,6.4vw,44px)}
+.hero .cap{display:flex;align-items:center;gap:14px;margin-top:14px}
+.hero .cap>span{flex:1}
+.hero .under{font-size:15px}
+.go{width:56px;height:56px;border-radius:50%;background:#fff;color:var(--ground);display:grid;place-items:center;transition:transform .5s var(--sp)}
+.go svg{margin-left:3px}
+.clip:active .go{transform:scale(1.14)}
+section h2{font-size:20px;margin:30px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+@media(min-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px}.clip:not(.hero) strong{font-size:19px}.clip:not(.hero) .under{font-size:14px}.hero .still{aspect-ratio:21/9}.go{width:72px;height:72px}}
+.notice{padding:48px 0;max-width:34ch}
+.notice h2{font-size:26px;margin-bottom:8px}
+.notice p{color:var(--mut)}
+.notice .pill{margin-top:18px}
+.why{margin-top:14px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+#view{animation:in .5s var(--sp)}
+@keyframes in{from{opacity:0;transform:translateY(18px)}}
+
+/* files */
+.file{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.13)}
+.file .open{flex:1;display:flex;align-items:center;gap:14px;min-height:56px}
+.kind{width:52px;height:60px;border-radius:12px;background:#fff;color:var(--ground);display:grid;place-items:center;overflow:hidden;flex:none;transition:transform .5s var(--sp)}
+.kind img{width:100%;height:100%;object-fit:cover}
+.open:active .kind{transform:scale(.9)}
+.file strong{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.file .under{font-size:14px;margin:0}
+.round{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.file .round{background:rgba(255,255,255,.12)}
+.files{max-width:860px}
+
+/* floating tab bar */
+#dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
+#dock>*{pointer-events:auto}
+#dock .round{width:60px;height:60px}
+/* darker than the rest: bright clips slide under it */
+#dock .glass{-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
+.seg{display:flex;border-radius:99px;padding:4px;touch-action:none;user-select:none;-webkit-user-select:none}
+.seg button,.seg .copy>span{height:52px;width:112px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;flex:none}
+/* The labels are cut out under the lens, so only its larger copy shows there. */
+@property --x{syntax:"<length>";inherits:true;initial-value:0px}
+.seg .under-lens{display:flex;-webkit-mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--one)),#000 0);transition:--x .6s var(--sp)}
+.seg.grab .under-lens{transition-duration:.12s}
+.lens{position:absolute;left:4px;top:4px;height:calc(100% - 8px);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .6s var(--sp),scale .5s var(--sp),width .6s var(--sp)}
+.lens .copy{position:absolute;inset:0 auto 0 0;width:max-content;display:flex;align-items:center;transition:transform .6s var(--sp)}
+.seg.grab .lens{scale:1.1 1.16;background:rgba(255,255,255,.12)}
+.seg.grab .lens,.seg.grab .copy{transition-duration:.12s}
+.seg.small button,.seg.small .copy>span{height:44px;width:46px;font-size:15px}
+.find{display:flex;align-items:center;gap:10px;border-radius:99px;height:60px;width:min(440px,100%);padding:0 6px 0 20px;animation:grow .5s var(--sp)}
+@keyframes grow{from{width:60px;opacity:.4}}
+.find input{flex:1;background:none;border:0;outline:0;font-size:17px;height:100%}
+.find input::placeholder{color:rgba(255,255,255,.75)}
+.find:focus-within{outline:2px solid rgba(255,255,255,.8)}
+
+/* player */
+.player{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;padding:calc(10px + var(--st)) 0 calc(14px + var(--sb));overflow:hidden auto;scrollbar-width:none;background:var(--ground)}
+.glow{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.5);transition:opacity .6s;opacity:0;pointer-events:none}
+.glow.on{opacity:1}
+.glows{position:absolute;inset:0;overflow:hidden}
+.player>:not(.glows){position:relative}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
+.bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.stage{width:min(100%,max(280px,calc((100dvh - 372px)*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
+.reel{position:absolute;inset:0}
+.pane{position:absolute;left:0;width:100%;height:100%}
+.pane img,.pane video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pane.before{top:-104%}.pane.after{top:104%}
+video.hide{opacity:0}
+.say{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);border-radius:99px;padding:8px 18px;font-weight:650;font-size:17px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+.say.on{opacity:1;transition-duration:.05s}.say.left{left:22%}.say.right{left:78%}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(0,0,0,.35);pointer-events:none}
+#load svg{width:56px;height:56px;transform:rotate(-90deg)}
+#load circle{fill:none;stroke:rgba(255,255,255,.35);stroke-width:5}#load circle+circle{stroke:#fff;stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset .2s}
+#load.spin{background:none}#load.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(1turn)}}
+#loaded{font-weight:650;font-variant-numeric:tabular-nums}#loaded:empty{display:none}
+#early{pointer-events:auto;min-height:44px;padding:0 18px}
+#over iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.heavy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(0,0,0,.66);padding:12px;cursor:default}
+.heavy b{font-size:18px}.heavy p{font-size:14px;max-width:34ch}
+.heavy div{display:flex;gap:10px}
+.pill{min-height:46px;border-radius:99px;padding:0 20px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.18)}
+.pill.w{background:#fff;color:#1b0a10}
+.info{padding:18px 20px 6px;touch-action:none;display:flex;align-items:flex-start;gap:12px;user-select:none;-webkit-user-select:none}
+.info>div:first-child{flex:1}
+.info h2{font-size:clamp(26px,7vw,34px)}
+.info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:6px}
+.controls{padding:0 20px}
+.wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
+.wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
+.wave .dim{opacity:.42}
+.wave .done{position:absolute;inset:0;overflow:hidden}
+.wave .done>div{position:absolute;inset:0}
+/* while it plays, the scrubber glides from one time update to the next */
+.wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
+.wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp)}
+.loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--ground) 62%,#fff);box-shadow:var(--rim);transition:scale .5s var(--sp)}
+.loupe .mag{position:absolute;left:0;top:-12px;width:var(--w);height:100px;transform-origin:0 50%}
+.loupe .mag svg{top:14px;height:72px}
+.loupe::after{content:"";position:absolute;left:50%;top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
+.wave.grab .loupe{scale:1.28 1.16}
+.time{display:flex;justify-content:space-between;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
+.keys{display:flex;align-items:center;justify-content:center;gap:22px;margin:10px 0 16px}
+.keys .round{width:62px;height:62px}
+.keys .round svg{width:30px;height:30px}
+.keys .round.big{width:84px;height:84px}
+.keys .big svg{width:38px;height:38px}
+.more{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.more .round{width:48px;height:48px}.more{gap:6px}
+.hint,#name{display:none}
+.rise{animation:rise .55s var(--sp) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+@media(max-height:690px){.keys{margin:4px 0 10px}.keys .round.big{width:72px;height:72px}.keys .round{width:56px;height:56px}.info{padding-top:12px}.info h2{font-size:25px}.wave{height:64px;margin-top:2px}.wave svg{height:48px}.loupe{height:64px}.loupe .mag{top:-18px}}
+/* wide */
+@media(min-width:800px){
+.player{padding-bottom:22px}
+.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px)*16/9)));margin:auto;border-radius:24px}
+.info,.controls{width:min(1180px,calc(100vw - 48px));margin-inline:auto;padding-inline:0}
+.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:20px}
+.wave,.time{grid-column:1/-1}.keys{grid-column:2;margin:8px 0 0}.more{grid-column:3;justify-content:flex-end}
+.keys .round.big{width:72px;height:72px}.keys .round{width:54px;height:54px}
+}
+@media(min-width:800px) and (hover:hover){.hint{display:block;grid-column:1;grid-row:3;font-size:13px;color:rgba(255,255,255,.8)}}
+/* full screen: no live blur over moving video */
+.full.player{padding:0;background:#000;display:block}
+.full .glows{display:none}
+.full .stage{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;margin:0}
+.full .bar{position:absolute;left:0;right:0;top:0;padding:14px max(20px,var(--st))}
+.full .foot{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:0 max(24px,var(--sb)) 16px;background:rgba(0,0,0,.5)}
+.full .info,.full .controls{width:auto;padding-inline:0;margin:0}
+.full .info,.full .hint{display:none}.full .foot{padding-top:8px}.full #count{display:none}.full #name{display:block}
+.full .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:16px}
+.full .wave,.full .time{grid-column:1/-1}.full .keys{grid-column:2;margin:0}.full .more{grid-column:3;justify-content:flex-end}
+.full .wave{height:52px;margin:0}.full .wave svg{height:36px}.full .loupe{height:52px}.full .loupe .mag{top:-24px}
+.full .keys .round,.full .keys .round.big,.full .more .round{width:50px;height:50px}.full .keys svg{width:26px;height:26px}
+.full .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(40,40,44,.62)}
+.full .bar,.full .foot{transition:opacity .3s}
+.full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
+.full.idle .stage{cursor:none}
+
+/* subtitles: small, on a dark strip, so they read over snow and over night */
+#lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
+#lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.stage{container-type:size}
+video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
+#cc[aria-pressed=true]{background:#fff;color:var(--ground)}
+.full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
+.two{display:flex;gap:10px}
+@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small button,.more:has(#cc:not([hidden])) .seg.small .copy>span{width:38px}}
+
+/* the owner's sheets */
+.sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
+.sheet label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
+.sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
+.sheet .row{display:flex;gap:8px;margin-top:8px}.sheet .row>*{flex:1}
+.sheet .note{font-size:14px;margin-top:8px}.sheet .bad{color:#ffc9b8;font-weight:600}
+.pill:disabled{opacity:.5;cursor:default}
+.sending{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.13)}
+.sending strong{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.sending .line{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin:8px 0 6px;overflow:hidden}
+.sending .line i{display:block;height:100%;background:#fff;transform-origin:0 0;transition:transform .3s linear}
+.sending .tail{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.sending .tail button{min-height:44px;text-decoration:underline;flex:none}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);padding:12px 12px calc(12px + var(--sb));animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.sheet>div{width:min(480px,100%);max-height:86dvh;overflow:auto;border-radius:34px;padding:22px;animation:up .6s var(--sp);background:rgba(38,22,30,.5);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
+@keyframes up{from{transform:translateY(70%) scale(.92)}}
+@media(min-width:800px){.sheet{align-items:center}}
+.sheet header{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+.sheet h2{flex:1;font-size:23px;overflow-wrap:anywhere}
+.sheet .x{background:rgba(255,255,255,.14);margin:-6px -6px 0 0;width:44px;height:44px}
+.sheet p{font-size:15px;color:rgba(255,255,255,.85)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.pick button{min-height:52px;border-radius:16px;background:rgba(255,255,255,.12);text-align:center;font-weight:600;padding:0 8px}
+.pick [aria-pressed=true]{background:#fff;color:#1b0a10}
+.url{background:rgba(0,0,0,.32);border-radius:14px;padding:12px 14px;font-size:14px;overflow-wrap:anywhere;margin-bottom:14px;user-select:all;-webkit-user-select:all}
+.act{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.act .pill{flex:1 1 150px;min-height:52px}
+.sheet .picture{width:100%;border-radius:18px;display:block;margin-bottom:14px}
+.sheet pre{white-space:pre-wrap;background:rgba(0,0,0,.32);border-radius:14px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.6}
+.beat{display:flex;gap:16px;align-items:center;margin-bottom:12px}.beat .wave{flex:1;margin:0}.beat .round{width:60px;height:60px;background:#fff;color:#1b0a10}
+.toast{position:fixed;z-index:30;left:50%;top:calc(16px + var(--st));transform:translate(-50%,-160%);background:#fff;color:#1b0a10;border-radius:99px;padding:12px 20px;font-weight:600;font-size:15px;transition:transform .55s var(--sp);max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+.toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
+
+.sheet .act .pill,.heavy .pill{text-decoration:none}
+.waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}
+footer{margin-top:56px;color:var(--mut);font-size:14px}
+.hero .cap>.go{flex:none}
+
+/* ?stats */
+#stats{grid-column:1/-1;margin-top:14px}
+#stats pre{margin:0 0 8px;padding:14px;border-radius:14px;background:rgba(0,0,0,.5);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+#stats button{min-height:44px;text-decoration:underline}
+
+/* privacy policy */
+.text header,.text main{max-width:680px;margin:auto;padding:20px max(16px,var(--sr)) 0 max(16px,var(--sl))}
+.text main{padding-bottom:80px}
+.text h1{font-size:20px}.text h1 a{text-decoration:none}
+.text h2{font-size:clamp(30px,7vw,44px);margin:28px 0 20px}
+.text h3{margin:30px 0 6px;font-size:18px}
+.text p{color:rgba(255,255,255,.88)}.text p+p{margin-top:12px}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
   <main id="home">
     <h1 id="head">Cupid's clips</h1>
     <div id="view"><div class="waiting" role="status"><span class="unseen">Loading clips</span></div></div>
-    <footer>Uploaded from OBS to Google Drive. <a href="privacy.html">Privacy policy</a> <button type="button" id="manage" hidden></button></footer>
+    <footer>made with cupid.js</footer>
   </main>
   <nav id="dock" aria-label="Sections"></nav>
 
@@ -37,7 +319,7 @@
         <p id="loaded"></p>
         <button type="button" class="pill w" id="early">Play now</button>
       </div>
-      <p id="lines" aria-live="off"></p>
+      <p id="lines" hidden></p>
       <div id="over"></div>
       <span class="say" id="say" role="status"></span>
     </div>
@@ -69,6 +351,2288 @@
   <div id="sheet"></div>
   <div class="toast" id="toast" role="status"></div>
   <noscript><p>This page needs JavaScript to list the clips.</p></noscript>
-  <script type="module" src="app.mjs?8"></script>
+  <script type="module">
+import cfg from "./config.js";
+// ---- clips.mjs
+const in_clips = (() => {
+// Pure helpers for the page. cfg = { apiKey, folderId, siteUrl }.
+const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ENTITIES[char]);
+
+function listUrl(cfg) {
+  const query = new URLSearchParams({
+    q: `'${cfg.folderId}' in parents and trashed=false`,
+    orderBy: "createdTime desc",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
+    pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
+    key: cfg.apiKey,
+  });
+  return `https://www.googleapis.com/drive/v3/files?${query}`;
+}
+
+const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+const previewUrl = (id) => `https://drive.google.com/file/d/${id}/preview`;
+const openUrl = (id) => `https://drive.google.com/file/d/${id}/view`;
+const downloadUrl = (id) => `https://drive.google.com/uc?export=download&id=${id}`;
+// at is the second to start at.
+const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
+
+function selectedId(search) {
+  const id = new URLSearchParams(search).get("v");
+  return id && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
+}
+
+const startAt = (search) => Math.max(0, Number(new URLSearchParams(search).get("t")) || 0);
+
+// The folder holds clips and any other file dropped into it. Folders and Google's own documents are left out.
+const isClip = (file) => String(file.mimeType ?? "video/").startsWith("video/");
+const isFile = (file) => !isClip(file) && !file.mimeType.startsWith("application/vnd.google-apps");
+
+// OBS names a replay "Replay 2026-12-22 20-53-37.mp4". That is when it happened; createdTime is only when it was uploaded.
+// A title can stand before or after that, or replace it.
+const OBS_STAMP = /(?:\bReplay[ _]+)?(\d{4})-(\d\d)-(\d\d)[ _](\d\d)-(\d\d)-(\d\d)/i;
+
+function recordedAt(file) {
+  const parts = OBS_STAMP.exec(file.name);
+  if (!parts) return new Date(file.createdTime);
+  const [year, month, ...rest] = parts.slice(1).map(Number);
+  return new Date(year, month - 1, ...rest);
+}
+
+const newestFirst = (files) => [...files].sort((a, b) => recordedAt(b) - recordedAt(a));
+
+const clock = (date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+function dayName(date, now = new Date()) {
+  const ago = Math.round((midnight(now) - midnight(date)) / 864e5);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year }).replace(",", "");
+}
+
+// The title is the file's name in Drive. A clip that still has only its OBS name is called by its time.
+function clipText(file, now) {
+  const made = recordedAt(file);
+  const time = clock(made);
+  const day = dayName(made, now);
+  const name = String(file.name).replace(/\.\w{2,4}$/, "").replace(OBS_STAMP, " ").replace(/\s+/g, " ").replace(/^[\s,_-]+|[\s,_-]+$/g, "");
+  return { title: name || time, name, time, day };
+}
+
+function clipLength(file) {
+  const seconds = Math.round(Number(file.videoMediaMetadata?.durationMillis) / 1000);
+  return seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
+}
+
+// Drive has no still until it has processed a new clip. Anything but Google's own image host is ignored.
+function stillUrl(file, size) {
+  const link = String(file.thumbnailLink ?? "");
+  return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
+}
+
+const MEGA = 1024 * 1024;
+function sizeText(file) {
+  const bytes = Number(file.size) || 0;
+  if (bytes >= 1024 * MEGA) return `${(bytes / 1024 / MEGA).toFixed(1)} GB`;
+  if (bytes >= MEGA) return `${bytes >= 10 * MEGA ? Math.round(bytes / MEGA) : (bytes / MEGA).toFixed(1)} MB`;
+  return bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : "";
+}
+
+// Megabits a second the phone has to fetch and decode, or 0 while Drive hasn't measured the clip.
+function bitrate(file) {
+  const seconds = Number(file.videoMediaMetadata?.durationMillis) / 1000;
+  return seconds > 0 ? (Number(file.size) * 8) / seconds / 1e6 || 0 : 0;
+}
+
+function fileKind(file) {
+  const type = file.mimeType;
+  if (type.startsWith("image/")) return { kind: "Picture", icon: "picture", preview: "image" };
+  if (type.startsWith("audio/")) return { kind: "Audio", icon: "note", preview: "audio" };
+  if (type.startsWith("text/") || type === "application/json") return { kind: "Text", icon: "text", preview: Number(file.size) < 200000 ? "text" : "" };
+  if (/zip|compressed|7z|rar/.test(type)) return { kind: "Zip", icon: "zip", preview: "" };
+  if (type === "application/pdf") return { kind: "PDF", icon: "page", preview: "" };
+  return { kind: /\.(\w{1,5})$/.exec(file.name)?.[1].toUpperCase() ?? "File", icon: "page", preview: "" };
+}
+
+const image = (file, size, sizes) => {
+  const at = (width) => escapeHtml(stillUrl(file, width));
+  return at(size) ? `<img src="${at(size)}" srcset="${at(640)} 640w, ${at(1000)} 1000w, ${at(1600)} 1600w" sizes="${sizes}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";
+};
+const still = (file, sizes) => {
+  const length = clipLength(file);
+  return `<span class="still">${image(file, 640, sizes)}${length ? `<span class="len">${length}</span>` : ""}</span>`;
+};
+const link = (file) => `href="?v=${encodeURIComponent(file.id)}" data-id="${escapeHtml(file.id)}"`;
+const under = (text, withDay) => [withDay && text.day, text.name && text.time].filter(Boolean).join(", ");
+
+function heroHtml(file, now) {
+  const text = clipText(file, now);
+  return `<a class="clip hero" ${link(file)}>${still(file, "(max-width: 77rem) 100vw, 77rem")}<span class="cap"><span><strong>${escapeHtml(text.title)}</strong><span class="under">${escapeHtml(under(text, true))}</span></span><span class="go" aria-hidden="true"></span></span></a>`;
+}
+
+function cardHtml(file, now) {
+  const text = clipText(file, now);
+  const line = under(text, false);
+  return `<a class="clip" ${link(file)}>${still(file, "(max-width: 50rem) 50vw, 25rem")}<strong>${escapeHtml(text.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
+}
+
+// The newest clip large, then the rest by day.
+function listHtml(files, now) {
+  const [first, ...rest] = newestFirst(files);
+  if (!first) return "";
+  const days = new Map();
+  for (const file of rest) {
+    const day = dayName(recordedAt(file), now);
+    days.set(day, [...(days.get(day) ?? []), file]);
+  }
+  return heroHtml(first, now) + [...days].map(([day, clips]) => `<section><h2>${escapeHtml(day)}</h2><div class="grid">${clips.map((file) => cardHtml(file, now)).join("")}</div></section>`).join("");
+}
+
+// icon(name) gives the drawing.
+function fileHtml(file, icon, now) {
+  const { kind, icon: drawing } = fileKind(file);
+  const small = drawing === "picture" && stillUrl(file, 160);
+  return `<div class="file"><button type="button" class="open" data-file="${escapeHtml(file.id)}"><span class="kind">${small ? `<img src="${escapeHtml(small)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(drawing)}</span><span><strong>${escapeHtml(file.name)}</strong><span class="under">${escapeHtml([kind, sizeText(file), dayName(new Date(file.createdTime), now)].filter(Boolean).join(", "))}</span></span></button><a class="round" href="${escapeHtml(downloadUrl(file.id))}" aria-label="Download ${escapeHtml(file.name)}">${icon("down")}</a></div>`;
+}
+
+function find(files, words, now) {
+  const wanted = words.trim().toLowerCase();
+  const has = (text) => text.toLowerCase().includes(wanted);
+  const clips = newestFirst(files.filter(isClip)).filter((file) => {
+    const { title, time, day } = clipText(file, now);
+    return has(`${title} ${time} ${day}`);
+  });
+  return { clips, others: files.filter(isFile).filter((file) => has(`${file.name} ${fileKind(file).kind}`)) };
+}
+
+// When the browser can't play a clip: Drive's own player on a computer. On a phone that player
+// covers the picture with its controls, so there the still links out instead.
+const previewHtml = (id) => `<iframe src="${escapeHtml(previewUrl(id))}" title="Clip in the Google Drive player" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+const driveHtml = (file) => `<div class="heavy"><b>This browser can't play this clip</b><p>Google Drive can.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Play in Drive</a></div></div>`;
+
+return { escapeHtml, listUrl, videoUrl, previewUrl, openUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, previewHtml, driveHtml };
+})();
+
+// ---- glass.mjs
+const in_glass = (() => {
+// The glass controls: a row of choices with a sliding lens, and a scrubber with a magnifier.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+const DRAW = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  share: '<path d="M12 15V3M8 6.5L12 3l4 3.5M6 11H5v10h14V11h-1"/>',
+  play: '<path class="f" d="M7 4.2v15.6a.8.8 0 001.2.7l12.6-7.8a.8.8 0 000-1.4L8.2 3.5A.8.8 0 007 4.2z"/>',
+  pause: '<rect class="f" x="5.5" y="4" width="4.6" height="16" rx="1.4"/><rect class="f" x="13.9" y="4" width="4.6" height="16" rx="1.4"/>',
+  rew: '<path d="M4 4v5h5M4.6 9A8.4 8.4 0 113.6 13"/><path d="M14.3 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
+  fwd: '<path d="M20 4v5h-5M19.4 9a8.4 8.4 0 101 4"/><path d="M13.9 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
+  prev: '<path d="M5 15l7-7 7 7"/>',
+  next: '<path d="M5 9l7 7 7-7"/>',
+  on: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 9a4 4 0 010 6M18.3 6a8.4 8.4 0 010 12"/>',
+  off: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  full: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
+  small: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
+  find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.6 0l.9.9a1.8 1.8 0 010 2.6L8.5 19z"/>',
+  cc: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.3 10.4a2.2 2.2 0 100 3.2M17.3 10.4a2.2 2.2 0 100 3.2"/>',
+  down: '<path d="M12 4v11M7.5 11L12 15.5l4.5-4.5M5 20h14"/>',
+  clips: '<rect class="f" x="3" y="5" width="18" height="14" rx="4"/>',
+  files: '<path class="f" d="M7 2h6.5L20 8.5V19a3 3 0 01-3 3H7a3 3 0 01-3-3V5a3 3 0 013-3z"/>',
+  note: '<path d="M9 18V5l11-2v13"/><circle class="f" cx="6.5" cy="18" r="3"/><circle class="f" cx="17.5" cy="16" r="3"/>',
+  picture: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',
+  text: '<path d="M5 6h14M5 11h14M5 16h8"/>',
+  zip: '<path d="M12 3v3M12 9v3M12 15v2"/><rect x="4" y="3" width="16" height="18" rx="3"/>',
+  page: '<path d="M7 2h7l5 5v14H7a2 2 0 01-2-2V4a2 2 0 012-2zM14 2v5h5"/>',
+};
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${DRAW[name]}</svg>`;
+
+const clockText = (seconds) => {
+  const whole = Math.max(0, Math.floor(seconds + 0.001)) || 0;
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};
+
+const between = (low, value, high) => Math.max(low, Math.min(high, value));
+
+// items: [{ value, label, html }]. The lens holds a larger copy of the labels, so it magnifies in every browser.
+// Returns a function that moves it to a value.
+function choices(host, items, value, pick, small = false) {
+  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group"><span class="under-lens">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}</span><span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
+  const row = host.firstChild;
+  const buttons = [...row.querySelectorAll("button")];
+  const lens = row.querySelector(".lens");
+  const copy = row.querySelector(".copy");
+  const width = () => buttons[0].offsetWidth;
+
+  const move = (x, scale = 1.1) => {
+    lens.style.width = `${width()}px`;
+    row.style.setProperty("--one", `${width()}px`);
+    row.style.setProperty("--x", `${x}px`);
+    lens.style.translate = `${x}px`;
+    copy.style.transformOrigin = `${x + width() / 2}px 50%`;
+    copy.style.transform = `translateX(${-x}px) scale(${scale})`;
+  };
+  const set = (wanted) => {
+    const at = Math.max(0, items.findIndex((item) => String(item.value) === String(wanted)));
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === at));
+    move(at * width());
+  };
+
+  let start = null;
+  let dragged = false;
+  const drop = () => {
+    start = null;
+    row.classList.remove("grab");
+  };
+  row.onpointerdown = (event) => {
+    if (event.button) return;
+    start = event.clientX;
+    dragged = false;
+    row.setPointerCapture(event.pointerId);
+    row.classList.add("grab");
+  };
+  row.onpointermove = (event) => {
+    if (start === null) return;
+    dragged ||= Math.abs(event.clientX - start) > 6;
+    if (dragged) move(between(0, event.clientX - row.getBoundingClientRect().left - width() / 2, width() * (items.length - 1)), 1.2);
+  };
+  row.onpointerup = (event) => {
+    if (start === null) return;
+    drop();
+    const box = row.getBoundingClientRect();
+    const item = items[between(0, Math.floor(((event.clientX - box.left) / box.width) * items.length), items.length - 1)];
+    set(item.value);
+    pick(item.value);
+  };
+  row.onpointercancel = drop;
+  row.onclick = (event) => {
+    const button = event.target.closest("button");
+    if (event.detail || !button) return; // only the keyboard: a finger is handled above
+    set(button.dataset.value);
+    pick(items[buttons.indexOf(button)].value);
+  };
+  set(value);
+  return set;
+}
+
+const BARS = 110;
+const FLAT = Array(BARS).fill(0.12);
+const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectRatio="none" fill="#fff" aria-hidden="true">${(heights ?? FLAT).map((value, i) => {
+  const tall = 10 + value * 90;
+  return `<rect x="${i * 2 + 0.35}" y="${50 - tall / 2}" width="1.3" height="${tall}" rx=".6"/>`;
+}).join("")}</svg>`;
+
+// seek(part, "start" | "move" | "end"); part is null when the finger was lost.
+// Everything that moves during playback is a transform, so the phone's graphics chip does it.
+function scrubber(place, seek) {
+  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div>';
+  const [dim, done, loupe] = place.children;
+  const played = done.firstChild;
+  const mag = loupe.firstChild;
+  let width = 0;
+  let at = 0;
+
+  const draw = (part) => {
+    at = part;
+    const x = part * width;
+    done.style.transform = `translateX(${x - width}px)`;
+    played.style.transform = `translateX(${width - x}px)`;
+    loupe.style.translate = `${x}px`;
+    mag.style.transform = `translateX(${22 - x * 1.7}px) scaleX(1.7)`;
+  };
+  const bars = (heights) => {
+    dim.innerHTML = played.innerHTML = mag.innerHTML = barsSvg(heights);
+  };
+  new ResizeObserver(() => {
+    width = place.clientWidth;
+    place.style.setProperty("--w", `${width}px`);
+    draw(at);
+  }).observe(place);
+
+  let down = false;
+  const part = (event) => {
+    const box = place.getBoundingClientRect();
+    return between(0, (event.clientX - box.left) / box.width, 1);
+  };
+  place.onpointerdown = (event) => {
+    if (event.button) return;
+    event.preventDefault();
+    place.focus({ preventScroll: true });
+    down = true;
+    place.setPointerCapture(event.pointerId);
+    place.classList.add("grab");
+    seek(part(event), "start");
+  };
+  place.onpointermove = (event) => down && seek(part(event), "move");
+  place.onpointerup = place.onpointercancel = (event) => {
+    if (!down) return;
+    down = false;
+    place.classList.remove("grab");
+    seek(event.type === "pointerup" ? part(event) : null, "end");
+  };
+  bars();
+  return { draw, bars };
+}
+
+return { still, icon, clockText, choices, BARS, barsSvg, scrubber };
+})();
+
+// ---- player.mjs
+const in_player = (() => {
+// Plays the original clip with as little as possible between the file and the phone.
+// 1. The browser streams it from Drive by itself. Nothing of ours runs while it plays.
+// 2. H.265 on Apple devices, which they refuse as it is labelled: the whole clip is fetched, relabelled, then played.
+// 3. "Play now", or a clip too big for 2: media-worker.js relabels it while it streams.
+const { videoUrl } = in_clips;
+
+const PIECE = 4 * 1024 * 1024;
+const LANES = 4; // pieces fetched at the same time
+const LARGEST = 600 * 1024 * 1024; // more than this is too much for a phone to hold
+const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
+
+const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
+
+// The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
+async function readIndex(read, size) {
+  let at = 0;
+  while (at + 16 <= size) {
+    const head = await read(at, at + 16);
+    const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+    let length = view.getUint32(0);
+    if (length === 1) length = Number(view.getBigUint64(8));
+    if (length === 0) length = size - at;
+    if (length < 8) return null;
+    if (ascii(head, 4) === "moov") return { at, bytes: await read(at, Math.min(at + length, size)) };
+    at += length;
+  }
+  return null;
+}
+
+// Apple devices refuse H.265 in an MP4 when it is labelled "hev1" and play the same video labelled "hvc1".
+// Returns where that label sits in the file, or -1.
+function hev1Offset(index) {
+  const moov = index?.bytes ?? [];
+  // "stsd", version and count (8 bytes), then the first entry's size (4 bytes) and its label
+  for (let i = 0; i + 20 <= moov.length; i++) {
+    if (moov[i] === 0x73 && ascii(moov, i) === "stsd" && ascii(moov, i + 16) === "hev1") return index.at + i + 16;
+  }
+  return -1;
+}
+
+// How busy the picture is over the clip, as count numbers from 0 to 1. The index lists the size of every frame,
+// and a fight takes more bytes than a loading screen. Null when the index doesn't say.
+function busyness(index, count) {
+  const moov = index?.bytes;
+  if (!moov) return null;
+  const view = new DataView(moov.buffer, moov.byteOffset, moov.byteLength);
+  const boxes = function* (from, to) {
+    for (let at = from; at + 8 <= to; ) {
+      const length = view.getUint32(at);
+      if (length < 8 || at + length > to) return;
+      yield { type: ascii(moov, at + 4), from: at + 8, to: at + length };
+      at += length;
+    }
+  };
+  const inside = (box, ...path) => path.reduce((found, type) => found && [...boxes(found.from, found.to)].find((one) => one.type === type), box);
+  const root = { from: 8, to: moov.length };
+  const track = [...boxes(root.from, root.to)].find((box) => {
+    const handler = box.type === "trak" && inside(box, "mdia", "hdlr");
+    return handler && handler.from + 12 <= handler.to && ascii(moov, handler.from + 8) === "vide";
+  });
+  const sizes = track && inside(track, "mdia", "minf", "stbl", "stsz");
+  if (!sizes || sizes.from + 12 > sizes.to || view.getUint32(sizes.from + 4)) return null;
+  const frames = Math.min(view.getUint32(sizes.from + 8), (sizes.to - sizes.from - 12) >> 2);
+  if (frames < count) return null;
+  const sums = Array.from({ length: count }, (_, i) => {
+    const from = Math.floor((i * frames) / count);
+    const to = Math.floor(((i + 1) * frames) / count);
+    let sum = 0;
+    for (let frame = from; frame < to; frame++) sum += view.getUint32(sizes.from + 12 + frame * 4);
+    return sum / (to - from);
+  });
+  // A few whole pictures are far bigger than the rest: they must not flatten everything else.
+  const sorted = [...sums].sort((a, b) => a - b);
+  const low = sorted[Math.floor(count * 0.03)];
+  const high = sorted[Math.floor(count * 0.97)];
+  return high > low ? sums.map((sum) => Math.max(0, Math.min(1, (sum - low) / (high - low)))) : null;
+}
+
+// Fetches the whole clip in pieces with get(start, end), which gives a Blob.
+async function download(get, size, onProgress) {
+  const pieces = new Array(Math.ceil(size / PIECE));
+  let next = 0;
+  let done = 0;
+  const lane = async () => {
+    while (next < pieces.length) {
+      const i = next++;
+      pieces[i] = await get(i * PIECE, Math.min(size, (i + 1) * PIECE));
+      done += pieces[i].size;
+      onProgress(done / size);
+    }
+  };
+  await Promise.all(Array.from({ length: LANES }, lane));
+  return new Blob(pieces);
+}
+
+async function startWorker() {
+  const sw = navigator.serviceWorker;
+  if (!sw) throw new Error("no service worker");
+  const file = "media-worker.js?3"; // raise the number with every change to it
+  await sw.register(file);
+  const late = AbortSignal.timeout(5000);
+  while (!sw.controller?.scriptURL.endsWith(file)) {
+    await new Promise((resolve, reject) => {
+      sw.addEventListener("controllerchange", resolve, { once: true });
+      late.addEventListener("abort", () => reject(new Error("the service worker did not start")));
+    });
+  }
+}
+
+// onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
+// Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
+function watch(cfg, file, video, onProgress, giveUp) {
+  const size = Number(file.size) || 0;
+  const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0 };
+  const stopped = new AbortController();
+  let attempt = new AbortController(); // the way being tried; aborted when the next one takes over
+  let blobUrl;
+
+  const range = async (start, end, signal) => {
+    const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
+    if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
+    return response;
+  };
+  const index = readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
+  const label = index.then(hev1Offset);
+
+  const play = (url) => {
+    onProgress(null);
+    video.src = url;
+    // Sound needs a tap first, so a shared link starts without it. Low Power Mode refuses that too: the play button is there.
+    video.play().catch((error) => {
+      if (error.name !== "NotAllowedError" || video.muted) return;
+      video.muted = true;
+      video.play().catch(() => {});
+    });
+  };
+  const native = () => play(videoUrl(cfg, file.id));
+  const whole = async (signal) => {
+    if (!size || size > LARGEST) throw new Error("too big to fetch first");
+    onProgress(0);
+    const began = performance.now();
+    const clip = await download(
+      async (start, end) => (await range(start, end, signal)).blob(),
+      size,
+      (part) => {
+        if (signal.aborted) return;
+        facts.fetched = part * size;
+        facts.fetchTime = (performance.now() - began) / 1000;
+        onProgress(part);
+      },
+    );
+    const at = await label;
+    if (signal.aborted) return;
+    const parts = at > 0 ? [clip.slice(0, at), "hvc1", clip.slice(at + 4)] : [clip];
+    blobUrl = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+    play(blobUrl);
+  };
+  const worker = async (signal) => {
+    onProgress(null);
+    await startWorker();
+    const query = new URLSearchParams({ size, label: await label, key: cfg.apiKey });
+    if (!signal.aborted) play(`media/${file.id}?${query}`);
+  };
+
+  const ways = { native, whole, worker };
+  const take = async (name) => {
+    attempt.abort();
+    if (stopped.signal.aborted) return;
+    const { signal } = (attempt = new AbortController());
+    facts.path = name;
+    if (name !== "native") {
+      video.removeAttribute("src"); // or the browser keeps loading the one that failed
+      video.load();
+    }
+    try {
+      await ways[name](signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      failed(name);
+    }
+  };
+  const failed = async (name) => {
+    if (name !== facts.path) return;
+    if (name === "worker") return giveUp();
+    if (name === "whole") return take("worker");
+    // H.265 that is no fault of the label: this browser can't play it, however it arrives.
+    if ((await label) > 0 && !APPLE) return giveUp();
+    if (facts.path === "native") take("whole");
+  };
+
+  const { signal } = stopped;
+  video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
+  // Some browsers play only the sound of a video they can't decode, and report no error.
+  video.addEventListener("loadedmetadata", () => video.videoWidth || failed(facts.path), { signal });
+  if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
+  take("native");
+
+  return {
+    facts,
+    index,
+    playNow: () => facts.path === "whole" && !blobUrl && take("worker"),
+    stop() {
+      stopped.abort();
+      attempt.abort();
+      video.removeAttribute("src");
+      video.load();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    },
+  };
+}
+
+return { readIndex, hev1Offset, busyness, download, watch };
+})();
+
+// ---- stats.mjs
+const in_stats = (() => {
+// Numbers for finding out why a clip doesn't play smoothly on some device. Only loaded when the address has "stats",
+// as in ?v=<id>&stats. They stay on the screen: nothing is stored or sent.
+const megabits = (bytes, seconds) => (seconds > 0 ? `${((bytes * 8) / seconds / 1e6).toFixed(0)} Mbps` : "?");
+
+function showStats(place, video, facts, signal) {
+  const box = document.createElement("div");
+  box.id = "stats";
+  box.innerHTML = '<pre></pre><button type="button">Copy the numbers</button>';
+  place.append(box);
+  const out = box.querySelector("pre");
+  box.querySelector("button").onclick = (event) =>
+    navigator.clipboard.writeText(out.textContent).then(() => (event.target.textContent = "Copied"), () => {});
+  signal.addEventListener("abort", () => box.remove());
+
+  const opened = performance.now();
+  let firstFrame = 0;
+  let stalls = 0;
+  let stalledSince = 0;
+  let stalledFor = 0;
+  const flowing = () => {
+    if (stalledSince) stalledFor += performance.now() - stalledSince;
+    stalledSince = 0;
+  };
+  video.addEventListener("waiting", () => {
+    if (!firstFrame || video.seeking || stalledSince) return;
+    stalls++;
+    stalledSince = performance.now();
+  }, { signal });
+  for (const type of ["playing", "pause", "seeking"]) video.addEventListener(type, flowing, { signal });
+  video.addEventListener("playing", () => (firstFrame ||= performance.now()), { signal });
+
+  // Frames that reached the screen against the time they cover. Waiting for data isn't counted, late frames are.
+  let shown = 0;
+  let covered = 0;
+  let late = 0;
+  let worst = 0;
+  let last;
+  const frame = (now, { mediaTime, presentedFrames }) => {
+    if (signal.aborted) return;
+    if (last && !video.seeking && mediaTime > last.mediaTime && mediaTime - last.mediaTime < 1) {
+      const gap = now - last.now;
+      shown += presentedFrames - last.presentedFrames;
+      covered += mediaTime - last.mediaTime;
+      if (gap > 50 && !stalledSince) late++;
+      if (!stalledSince) worst = Math.max(worst, gap);
+    }
+    last = { now, mediaTime, presentedFrames };
+    video.requestVideoFrameCallback(frame);
+  };
+  video.addEventListener("pause", () => (last = undefined), { signal });
+  video.addEventListener("seeking", () => (last = undefined), { signal });
+  video.requestVideoFrameCallback?.(frame);
+
+  const draw = () => {
+    const quality = video.getVideoPlaybackQuality?.();
+    let ahead = 0;
+    for (let i = 0; i < video.buffered.length; i++) {
+      if (video.buffered.start(i) <= video.currentTime + 0.1) ahead = Math.max(ahead, video.buffered.end(i) - video.currentTime);
+    }
+    const seconds = Number.isFinite(video.duration) ? video.duration : facts.seconds;
+    out.textContent = [
+      `path        ${facts.path}`,
+      `video       ${video.videoWidth} x ${video.videoHeight}, ${(facts.size / 1e6).toFixed(0)} MB, ${megabits(facts.size, seconds)}`,
+      `first frame ${firstFrame ? `${((firstFrame - opened) / 1000).toFixed(1)} s` : "not yet"}`,
+      `download    ${facts.fetched ? `${megabits(facts.fetched, facts.fetchTime)}, ${(facts.fetched / 1e6).toFixed(0)} MB fetched first` : "by the browser"}`,
+      `buffered    ${ahead.toFixed(1)} s ahead`,
+      `stalls      ${stalls}, ${((stalledFor + (stalledSince && performance.now() - stalledSince)) / 1000).toFixed(1)} s in all`,
+      `shown       ${covered ? `${(shown / covered).toFixed(1)} frames a second` : "?"}`,
+      `late        ${late} gaps over 50 ms, longest ${worst.toFixed(0)} ms`,
+      `dropped     ${quality ? `${quality.droppedVideoFrames} of ${quality.totalVideoFrames}` : "?"}`,
+      `at          ${video.currentTime.toFixed(1)} of ${seconds.toFixed(1)} s`,
+      `error       ${video.error ? `${video.error.code} ${video.error.message}` : "none"}`,
+      `device      ${screen.width} x ${screen.height} at ${devicePixelRatio}, ${/OS (\d+_\d+)|Version\/([\d.]+)|Chrome\/(\d+)/.exec(navigator.userAgent)?.[0] ?? "?"}`,
+    ].join("\n");
+  };
+  draw();
+  const timer = setInterval(draw, 1000);
+  signal.addEventListener("abort", () => clearInterval(timer));
+}
+
+return { showStats };
+})();
+
+// ---- sound.mjs
+const in_sound = (() => {
+// Takes the sound out of a clip without fetching the picture: the MP4 index says where every piece of it sits,
+// so a 200 MB clip costs about a megabyte. The clip itself is only read.
+const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
+const NEAR = 128 * 1024; // pieces closer than this are fetched as one
+const LANES = 6;
+
+// The sound track of an MP4 index: { config, pieces: [{ at, sizes }] }, or null. Only AAC, which is what OBS writes.
+function soundTrack(index) {
+  const moov = index?.bytes;
+  if (!moov) return null;
+  const view = new DataView(moov.buffer, moov.byteOffset, moov.byteLength);
+  const u32 = (at) => view.getUint32(at);
+  const boxes = (box) => {
+    const found = [];
+    for (let at = box.from; at + 8 <= box.to; ) {
+      const length = u32(at);
+      if (length < 8 || at + length > box.to) break;
+      found.push({ type: ascii(moov, at + 4), from: at + 8, to: at + length });
+      at += length;
+    }
+    return found;
+  };
+  const inside = (box, ...path) => path.reduce((found, type) => found && boxes(found).find((one) => one.type === type), box);
+
+  for (const track of boxes({ from: 8, to: moov.length })) {
+    const handler = track.type === "trak" && inside(track, "mdia", "hdlr");
+    if (!handler || ascii(moov, handler.from + 8) !== "soun") continue;
+    const table = inside(track, "mdia", "minf", "stbl");
+    const [stsd, stsz, stsc, stco, co64] = ["stsd", "stsz", "stsc", "stco", "co64"].map((type) => table && inside(table, type));
+    if (!stsd || !stsz || !stsc || !(stco || co64) || ascii(moov, stsd.from + 12) !== "mp4a") continue;
+    // In the "esds" box, tag 5 holds the decoder's settings. Its length can take one to four bytes.
+    let config;
+    for (let at = stsd.from; at + 8 < stsd.to && !config; at++) {
+      if (ascii(moov, at) !== "esds") continue;
+      for (let tag = at + 8; tag + 6 < stsd.to; tag++) {
+        if (moov[tag] !== 5) continue;
+        let from = tag + 1;
+        while (moov[from] & 0x80) from++;
+        if (moov[from] >= 2 && moov[from] < 64) {
+          config = moov.slice(from + 1, from + 1 + moov[from]);
+          break;
+        }
+      }
+    }
+    if (!config) continue;
+
+    const same = u32(stsz.from + 4);
+    const frames = u32(stsz.from + 8);
+    const places = stco ?? co64;
+    const count = u32(places.from + 4);
+    const runs = Array.from({ length: u32(stsc.from + 4) }, (_, i) => ({ first: u32(stsc.from + 8 + i * 12), frames: u32(stsc.from + 12 + i * 12) }));
+    const pieces = [];
+    let frame = 0;
+    let run = 0;
+    for (let i = 0; i < count && frame < frames; i++) {
+      while (runs[run + 1]?.first <= i + 1) run++;
+      const sizes = [];
+      for (let k = 0; k < runs[run].frames && frame < frames; k++, frame++) sizes.push(same || u32(stsz.from + 12 + frame * 4));
+      const at = stco ? u32(places.from + 8 + i * 4) : Number(view.getBigUint64(places.from + 8 + i * 8));
+      pieces.push({ at, sizes });
+    }
+    return pieces.length ? { config, pieces } : null;
+  }
+  return null;
+}
+
+// Plain AAC with a short header (ADTS) before every frame, which browsers can decode by itself.
+async function readSound(read, track) {
+  const [a, b] = track.config;
+  const type = a >> 3;
+  const rate = ((a & 7) << 1) | (b >> 7);
+  const channels = (b >> 3) & 15;
+  const groups = [];
+  for (const piece of track.pieces) {
+    const end = piece.at + piece.sizes.reduce((sum, size) => sum + size, 0);
+    const last = groups.at(-1);
+    if (last && piece.at >= last.start && piece.at - last.end < NEAR) {
+      last.end = Math.max(last.end, end);
+      last.pieces.push(piece);
+    } else {
+      groups.push({ start: piece.at, end, pieces: [piece] });
+    }
+  }
+  let next = 0;
+  await Promise.all(Array.from({ length: LANES }, async () => {
+    while (next < groups.length) {
+      const group = groups[next++];
+      group.bytes = await read(group.start, group.end);
+    }
+  }));
+  const parts = [];
+  for (const { start, bytes, pieces } of groups) {
+    for (const { at, sizes } of pieces) {
+      let from = at - start;
+      for (const size of sizes) {
+        const whole = size + 7;
+        parts.push(new Uint8Array([0xff, 0xf1, ((type - 1) << 6) | (rate << 2) | (channels >> 2), ((channels & 3) << 6) | (whole >> 11), (whole >> 3) & 255, ((whole & 7) << 5) | 31, 0xfc]));
+        parts.push(bytes.subarray(from, from + size));
+        from += size;
+      }
+    }
+  }
+  return new Blob(parts, { type: "audio/aac" });
+}
+
+// 16,000 numbers a second in one channel, which is what the speech model listens to.
+async function samples(sound) {
+  const heard = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await sound.arrayBuffer());
+  const mixed = new Float32Array(heard.length);
+  for (let c = 0; c < heard.numberOfChannels; c++) {
+    const channel = heard.getChannelData(c);
+    for (let i = 0; i < mixed.length; i++) mixed[i] += channel[i] / heard.numberOfChannels;
+  }
+  return mixed;
+}
+
+return { soundTrack, readSound, samples };
+})();
+
+// ---- subtitles.mjs
+const in_subtitles = (() => {
+// Subtitles are a WebVTT text file beside the clip in Drive, named after the clip's id, so renaming a clip keeps them.
+const NAME = /^([\w-]+)\.subtitles\.vtt$/;
+const subtitlesName = (id) => `${id}.subtitles.vtt`;
+const isSubtitles = (file) => NAME.test(file.name);
+const subtitlesOf = (files, id) => files.find((file) => file.name === subtitlesName(id));
+
+const seconds = (text) => text.split(":").reduce((sum, part) => sum * 60 + Number(part.replace(",", ".")), 0);
+const stamp = (at) => {
+  const ms = Math.round(at * 1000);
+  const two = (value) => String(value).padStart(2, "0");
+  return `${two(Math.floor(ms / 3600000))}:${two(Math.floor(ms / 60000) % 60)}:${two(Math.floor(ms / 1000) % 60)}.${String(ms % 1000).padStart(3, "0")}`;
+};
+const ESCAPE = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+
+const toVtt = (lines) => `WEBVTT\n\n${lines.map(({ from, to, text }) => `${stamp(from)} --> ${stamp(to)}\n${text.replace(/[&<>]/g, (char) => ESCAPE[char])}\n`).join("\n")}`;
+function fromVtt(text) {
+  return text.replace(/\r/g, "").split(/\n{2,}/).flatMap((block) => {
+    const rows = block.split("\n");
+    const at = rows.findIndex((row) => row.includes("-->"));
+    const [, from, to] = /([\d:.,]+)\s*-->\s*([\d:.,]+)/.exec(rows[at] ?? "") ?? [];
+    const words = rows.slice(at + 1).join("\n").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+    return from && words ? [{ from: seconds(from), to: seconds(to), text: words }] : [];
+  });
+}
+
+// For correcting by hand: one line of text for each, as in "0:03.2 behind you". The end follows by itself.
+const short = (at) => `${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}`;
+const toDraft = (lines) => lines.map(({ from, text }) => `${short(from)} ${text.replace(/\s+/g, " ")}`).join("\n");
+function fromDraft(draft, before = []) {
+  const lines = draft.split("\n").flatMap((row) => {
+    const [, at, text] = /^\s*(\d+:\d\d(?:[.,]\d+)?)\s+(\S.*)$/.exec(row) ?? [];
+    return at ? [{ from: seconds(at), text: text.trim() }] : [];
+  }).sort((a, b) => a.from - b.from);
+  return lines.map((line, i) => {
+    const kept = before.find((one) => short(one.from) === short(line.from) && one.text.replace(/\s+/g, " ") === line.text);
+    const to = kept?.to ?? line.from + Math.min(6, Math.max(1.4, line.text.length / 13));
+    return { ...line, to: Math.max(line.from + 0.2, Math.min(to, lines[i + 1]?.from ?? Infinity)) };
+  });
+}
+// Rows that aren't "time text", to point at instead of dropping them silently.
+const badRows = (draft) => draft.split("\n").filter((row) => row.trim() && !/^\s*\d+:\d\d(?:[.,]\d+)?\s+\S/.test(row));
+
+// What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
+// long sentences are cut to two short rows, and no line stays up long after it was said.
+const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
+const LONGEST = 62;
+function tidy(chunks, length = Infinity) {
+  const lines = [];
+  for (const { from, to: end, text } of chunks) {
+    const words = text.replace(/[[(*♪][^\])*♪]*[\])*♪]/g, " ").replace(/\s+/g, " ").trim();
+    if (!/[\p{L}\p{N}]/u.test(words) || MADE_UP.test(words) || from >= length) continue;
+    if (lines.at(-1)?.said === words.toLowerCase()) continue;
+    const to = Math.min(length, Math.max(from + 0.8, Math.min(end ?? from + 4, from + Math.max(2, words.length / 8))));
+    const parts = [""];
+    for (const word of words.split(" ")) {
+      if (parts.at(-1) && parts.at(-1).length + word.length + 1 > LONGEST) parts.push("");
+      parts[parts.length - 1] += (parts.at(-1) && " ") + word;
+    }
+    let at = from;
+    for (const part of parts) {
+      const until = at + ((to - from) * part.length) / words.length;
+      lines.push({ from: at, to: until, text: part, said: words.toLowerCase() });
+      at = until;
+    }
+  }
+  return lines.map(({ from, to, text }) => ({ from, to, text }));
+}
+
+// Shows them on a video. The browser says when a line starts or ends, so nothing runs in between.
+// The page draws them itself; an iPhone's own full screen draws them from the same track.
+function captions(video, host) {
+  const track = video.addTextTrack?.("captions", "Subtitles");
+  const place = host.appendChild(document.createElement("span"));
+  let on = false;
+  let native = false;
+  const draw = () => {
+    const text = on && !native ? [...(track?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
+    if (place.textContent !== text) place.textContent = text;
+    host.hidden = !text;
+  };
+  const mode = () => {
+    if (track) track.mode = !on ? "disabled" : native ? "showing" : "hidden";
+    draw();
+  };
+  track?.addEventListener("cuechange", draw);
+  video.addEventListener("webkitbeginfullscreen", () => { native = true; mode(); });
+  video.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
+  return {
+    set(lines) {
+      if (!track) return;
+      track.mode = "hidden"; // a disabled track has no list of cues
+      for (const cue of [...track.cues]) track.removeCue(cue);
+      for (const { from, to, text } of lines) track.addCue(new VTTCue(from, to, text));
+      mode();
+    },
+    show(wanted) {
+      on = wanted;
+      if (track && on) track.mode = "hidden";
+      mode();
+    },
+  };
+}
+
+return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, tidy, captions };
+})();
+
+// ---- owner.mjs
+const in_owner = (() => {
+// What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
+// every change needs a token that Google gives after the owner signs in, and Drive refuses everybody else.
+// The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
+const FILES = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const MARK = "clip-drop owner"; // only decides which buttons this browser shows
+const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
+
+const store = {
+  get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private windows can refuse */ } },
+  drop: (key) => { try { localStorage.removeItem(key); } catch { /* same */ } },
+};
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const said = (text) => Object.assign(new Error(text), { plain: true }); // a message fit for the screen
+
+// The name to give a clip in Drive for a title. The date OBS wrote stays, because the page reads the time from it.
+function nameFor(file, title) {
+  const [ending = ""] = /\.\w{2,4}$/.exec(file.name) ?? [];
+  const [stamp = ""] = /\d{4}-\d\d-\d\d[ _]\d\d-\d\d-\d\d/.exec(file.name) ?? [];
+  const words = title.replace(/\s+/g, " ").trim();
+  return `${[words || (stamp ? "Replay" : "Clip"), stamp].filter(Boolean).join(" ")}${ending}`;
+}
+
+// One PUT of an upload. Gives { status, range, text }, with status 0 when the connection broke.
+function put(url, body, range, onSent, signal) {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest(); // fetch can't tell how much has been sent
+    const done = () => resolve({ status: request.status, range: request.status ? request.getResponseHeader("Range") : null, text: request.responseText });
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Range", range);
+    if (body) request.upload.onprogress = (event) => onSent(event.loaded);
+    request.onload = request.onerror = request.onabort = done;
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(body);
+  });
+}
+
+// Sends the rest of a file through a resumable session. After a break Drive is asked what it has, and that is where it goes on.
+// Gives Drive's answer, or null when the session is gone and a new one is needed.
+async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8 } = {}) {
+  let offset = 0;
+  let broken = 0;
+  for (;;) {
+    const from = offset;
+    const answer = ask
+      ? await send(url, null, `bytes */${file.size}`, () => {}, signal)
+      : await send(url, file.slice(offset), `bytes ${offset}-${file.size - 1}/${file.size}`, (sent) => onProgress(Math.min(1, (from + sent) / file.size)), signal);
+    if (signal?.aborted) throw new DOMException("stopped", "AbortError");
+    if (answer.status === 200 || answer.status === 201) return JSON.parse(answer.text);
+    if (answer.status === 404 || answer.status === 410) return null;
+    if (answer.status === 308) {
+      offset = Number(answer.range?.split("-")[1] ?? -1) + 1; // no Range: nothing arrived
+      if (offset > from) broken = 0;
+      onProgress(offset / file.size);
+      if (ask) {
+        ask = false;
+        continue;
+      }
+    } else if (answer.status && answer.status < 500 && answer.status !== 429) {
+      throw said(answer.status === 403 ? "Google Drive refused the file. The Drive may be full." : `Google Drive refused the file (${answer.status}).`);
+    }
+    if (++broken >= tries) throw said("The connection keeps breaking.");
+    await wait(Math.min(15000, 1000 * 2 ** (broken - 1)));
+    ask = true;
+  }
+}
+
+function makeOwner(cfg) {
+  let token = null;
+  let until = 0;
+  let client;
+  let library;
+  let mine = new Set(); // files the permission covers
+
+  // Google's own sign-in code. Loaded only for the owner, before the tap that needs it: phones block a window that opens late.
+  const prepare = () => (library ??= new Promise((resolve, reject) => {
+    if (globalThis.google?.accounts?.oauth2) return resolve();
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onload = () => resolve();
+    script.onerror = () => {
+      library = undefined;
+      reject(said("Google's sign-in did not load."));
+    };
+    document.head.append(script);
+  }));
+
+  const call = async (url, init = {}) => {
+    const answer = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+    if (answer.ok) return answer;
+    if (answer.status === 401) {
+      token = null;
+      throw said("Your sign-in ran out. Sign in again.");
+    }
+    if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
+    throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
+  };
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(body) });
+
+  const owner = {
+    known: () => Boolean(cfg.clientId && store.get(MARK)),
+    signedIn: () => Boolean(token && Date.now() < until),
+    can: (id) => mine.has(id),
+    prepare,
+
+    // Call it straight from a tap, after prepare() has finished.
+    async signIn() {
+      if (owner.signedIn()) return;
+      const answer = await new Promise((resolve, reject) => {
+        client = google.accounts.oauth2.initTokenClient({
+          client_id: cfg.clientId,
+          scope: SCOPE,
+          prompt: "", // asks for consent only the first time
+          callback: resolve,
+          error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
+        });
+        client.requestAccessToken();
+      });
+      if (answer.error || !answer.access_token) throw said("Google did not let you in.");
+      if (!google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
+      token = answer.access_token;
+      until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
+      const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!folder.ok || !(await folder.json()).capabilities?.canAddChildren) {
+        token = null;
+        store.drop(MARK);
+        throw said("That Google account can't change this page. Use the one your clips are in.");
+      }
+      store.set(MARK, "1");
+      await owner.look();
+    },
+    signOut() {
+      if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
+      token = null;
+      mine = new Set();
+      store.drop(MARK);
+    },
+    // Asked with the owner's token, Drive lists only what this page may change.
+    async look() {
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false`, fields: "files(id,capabilities(canTrash))", pageSize: "1000" });
+      const { files } = await (await call(`${FILES}?${query}`)).json();
+      mine = new Set(files.filter((file) => file.capabilities?.canTrash).map((file) => file.id));
+    },
+
+    async upload(file, onProgress, signal) {
+      if (!file.size) throw said("This file is empty.");
+      const key = `${LEFT}${file.name}|${file.size}|${file.lastModified}`;
+      let session = store.get(key);
+      let made = session && (await sendAll(session, file, { onProgress, signal, ask: true }));
+      while (!made) {
+        const answer = await call(`${UPLOAD}?uploadType=resumable&fields=id`, {
+          ...json("POST", { name: file.name, parents: [cfg.folderId] }),
+          headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": file.type || "application/octet-stream", "X-Upload-Content-Length": String(file.size) },
+          signal,
+        });
+        session = answer.headers.get("Location");
+        if (!session) throw said("Google Drive did not start the upload. Try again in a minute.");
+        store.set(key, session); // good for a week, for this one file only
+        made = await sendAll(session, file, { onProgress, signal });
+      }
+      store.drop(key);
+      mine.add(made.id);
+      await owner.open(made.id);
+      return made.id;
+    },
+    // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.
+    async open(id) {
+      const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
+      if (!seen?.ok) await call(`${FILES}/${id}/permissions`, json("POST", { type: "anyone", role: "reader" }));
+    },
+    rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
+    // Drive's trash, not gone: it can be put back for 30 days.
+    trash: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: true })),
+    restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
+
+    // Subtitles are a small text file beside the clip. The clip itself is never touched.
+    async saveSubtitles(name, text, id) {
+      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "text/vtt; charset=UTF-8" }, body: text }));
+      const edge = "clip-drop-subtitles-edge";
+      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: "text/vtt" })}\r\n--${edge}\r\nContent-Type: text/vtt; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
+      const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
+      mine.add(made.id);
+      await owner.open(made.id);
+    },
+  };
+  return owner;
+}
+
+return { nameFor, put, sendAll, makeOwner };
+})();
+
+// ---- manage.mjs
+const in_manage = (() => {
+// The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
+const { clipText, escapeHtml, sizeText, videoUrl } = in_clips;
+const { nameFor } = in_owner;
+const { readIndex } = in_player;
+const { readSound, samples, soundTrack } = in_sound;
+const { badRows, fromDraft, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
+
+const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const SMALL = "onnx-community/whisper-base"; // light enough for a phone
+const BETTER = "onnx-community/whisper-small";
+
+// page: what app.mjs lends to these sheets.
+function makeTools(page) {
+  const { cfg, owner, openSheet, closeSheet, toast, reload } = page;
+
+  // then: what the owner wanted to do before being asked to sign in.
+  function signInSheet(then) {
+    const sheet = openSheet("Sign in", `<p>Sign in with the Google account your clips are in. This page can only touch files it added, or your OBS uploader did. <a href="privacy.html">Privacy</a></p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="google" disabled>Continue with Google</button></div>`);
+    const button = sheet.querySelector("#google");
+    const problem = (error) => {
+      console.error(error);
+      sheet.querySelector(".bad").textContent = inWords(error);
+      button.disabled = false;
+    };
+    owner.prepare().then(() => (button.disabled = false), problem);
+    button.onclick = async () => {
+      button.disabled = true;
+      sheet.querySelector(".bad").textContent = "";
+      try {
+        await owner.prepare(); // done already, unless it failed the first time
+        await owner.signIn();
+        page.changed();
+        if (!sheet.isConnected) return;
+        closeSheet();
+        if (then) then();
+        else toast("Signed in");
+      } catch (error) {
+        problem(error);
+      }
+    };
+  }
+  const signedIn = (then) => (owner.signedIn() ? then() : signInSheet(then));
+
+  /* ---- adding ---- */
+  const sending = []; // { file, part, state, why, id, stop }
+  let awake;
+  const working = () => sending.some((one) => one.state === "waits" || one.state === "goes");
+  // A phone that locks its screen stops the upload.
+  const stayAwake = async () => {
+    if (working()) awake ??= await navigator.wakeLock?.request("screen").catch(() => undefined);
+    else {
+      awake?.release();
+      awake = undefined;
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    awake = undefined; // the phone lets go of it when the page is out of sight
+    stayAwake();
+  });
+  addEventListener("beforeunload", (event) => working() && event.preventDefault());
+
+  const rowText = (one) => ({
+    waits: "Waiting",
+    goes: one.part < 1 ? `${Math.floor(one.part * 100)}% of ${sizeText(one.file)}` : "Finishing",
+    done: "On your page",
+    failed: one.why,
+  })[one.state];
+  function drawRows() {
+    const place = document.getElementById("sending");
+    if (!place) return;
+    if (place.children.length !== sending.length) {
+      place.innerHTML = sending.map((one, i) => `<div class="sending"><strong>${escapeHtml(one.file.name)}</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" data-row="${i}"></button></div></div>`).join("");
+    }
+    [...place.children].forEach((row, i) => {
+      const one = sending[i];
+      row.querySelector("i").style.transform = `scaleX(${one.state === "done" ? 1 : one.part})`;
+      row.querySelector("span").textContent = rowText(one);
+      const button = row.querySelector("button");
+      button.textContent = { waits: "Stop", goes: "Stop", failed: "Try again" }[one.state] ?? "";
+      button.hidden = one.state === "done";
+    });
+  }
+  let busy = false;
+  async function sendNext() {
+    if (busy) return;
+    busy = true;
+    stayAwake();
+    for (let one; (one = sending.find((some) => some.state === "waits")); ) {
+      one.state = "goes";
+      one.stop = new AbortController();
+      drawRows();
+      try {
+        one.id = await owner.upload(one.file, (part) => {
+          one.part = part;
+          drawRows();
+        }, one.stop.signal);
+        one.state = "done";
+        toast(`${one.file.name} is on your page`);
+        await reload().catch(() => {});
+      } catch (error) {
+        console.error(error);
+        one.state = "failed";
+        one.why = one.stop.signal.aborted ? "Stopped" : inWords(error);
+      }
+      drawRows();
+    }
+    busy = false;
+    stayAwake();
+  }
+  const addSheet = () => signedIn(() => {
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><button type="button" class="out" id="out">Sign out on this device</button><input type="file" id="pick" multiple hidden>`);
+    drawRows();
+    sheet.querySelector("#choose").onclick = () => sheet.querySelector("#pick").click();
+    sheet.querySelector("#out").onclick = () => {
+      if (working()) return toast("Wait until your files are up");
+      owner.signOut();
+      closeSheet();
+      page.changed();
+      toast("Signed out");
+    };
+    sheet.querySelector("#pick").onchange = (event) => {
+      for (const file of event.target.files) sending.push({ file, part: 0, state: "waits" });
+      event.target.value = "";
+      drawRows();
+      sendNext();
+    };
+    sheet.querySelector("#sending").onclick = (event) => {
+      const one = sending[event.target.dataset.row];
+      if (!one) return;
+      if (one.state === "failed") {
+        one.state = "waits";
+        signedIn(() => {
+          addSheet();
+          sendNext();
+        });
+      } else if (one.state === "waits") {
+        one.state = "failed";
+        one.why = "Stopped";
+      } else {
+        one.stop?.abort();
+      }
+      drawRows();
+    };
+  });
+
+  /* ---- deleting ---- */
+  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so only Drive can change it. <a href="https://drive.google.com/file/d/${escapeHtml(file.id)}/view">Open it there</a>.</p>`);
+  const deleteSheet = (file) => signedIn(() => {
+    const clip = String(file.mimeType).startsWith("video/");
+    const name = clip ? clipText(file).title : file.name;
+    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill press" id="keep">Keep it</button><button type="button" class="pill w press" id="gone">Delete</button></div>`);
+    const gone = sheet.querySelector("#gone");
+    gone.disabled = !owner.can(file.id);
+    sheet.querySelector("#keep").onclick = closeSheet;
+    gone.onclick = async () => {
+      gone.disabled = true;
+      try {
+        const text = page.textOf(file);
+        await owner.trash(file.id);
+        if (text && owner.can(text.id)) await owner.trash(text.id).catch(() => {}); // on its own it shows nowhere
+        closeSheet();
+        toast("Moved to your Drive trash");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        sheet.querySelector("[role=alert]").textContent = inWords(error);
+        gone.disabled = false;
+      }
+    };
+  });
+
+  /* ---- title and subtitles ---- */
+  let worker;
+  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
+  async function listen(file, language, tell, signal) {
+    tell("Getting the sound");
+    const read = async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    const track = soundTrack(await readIndex(read, Number(file.size)));
+    if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
+    const sound = await samples(await readSound(read, track));
+    const length = sound.length / 16000;
+    tell("Getting the speech model");
+    worker?.terminate();
+    worker = new Worker(new URL("./listen.js?8", import.meta.url), { type: "module" });
+    try {
+      return await new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
+        worker.onerror = () => reject(new Error("the speech model did not start"));
+        worker.onmessage = ({ data }) => {
+          if (data.step === "model") tell(`Getting the speech model, ${Math.round(data.got / 1e6)} of ${Math.round(data.of / 1e6)} MB. Only the first time.`);
+          if (data.step === "listen") tell("Listening");
+          if (data.step === "failed") reject(new Error(data.why));
+          if (data.step === "done") resolve(tidy(data.chunks, length));
+        };
+        worker.postMessage({ sound, language, model: PHONE ? SMALL : BETTER }, [sound.buffer]);
+      });
+    } finally {
+      worker.terminate(); // gives the memory back
+      worker = undefined;
+    }
+  }
+
+  const clipSheet = (file) => signedIn(async () => {
+    const { name } = clipText(file);
+    const at = page.time();
+    const sheet = openSheet("Edit this clip", `${byHand(file)}<label for="called">Title</label><input type="text" id="called" value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+<label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
+<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><p class="note bad" role="alert"></p>
+<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div>`);
+    const $ = (id) => sheet.querySelector(`#${id}`);
+    const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
+    const closed = new AbortController();
+    new MutationObserver((_, watcher) => {
+      if (sheet.isConnected) return;
+      watcher.disconnect();
+      closed.abort();
+    }).observe(document.getElementById("sheet"), { childList: true });
+    $("gone").onclick = () => deleteSheet(file);
+    $("keep").disabled = true;
+    let before = [];
+    try {
+      before = await page.linesOf(file);
+      $("draft").value = toDraft(before);
+      $("keep").disabled = false;
+    } catch (error) {
+      console.error(error);
+      return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
+    }
+    let heard = before;
+    $("listen").onclick = async () => {
+      if ($("draft").value.trim() && $("listen").dataset.sure !== "yes") {
+        $("listen").dataset.sure = "yes";
+        $("listen").textContent = "Replace these?";
+        return;
+      }
+      $("listen").disabled = $("keep").disabled = true;
+      alert("");
+      const tell = (text) => ($("step").textContent = text);
+      try {
+        const lines = await listen(file, $("tongue").value, tell, closed.signal);
+        heard = lines;
+        if (lines.length) $("draft").value = toDraft(lines);
+        tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
+      } catch (error) {
+        if (closed.signal.aborted) return;
+        console.error(error);
+        tell("");
+        alert(error.plain ? error.message : "The words could not be read from this clip. Try again, or type them.");
+      }
+      $("listen").dataset.sure = "";
+      $("listen").textContent = "Write from speech";
+      $("listen").disabled = $("keep").disabled = false;
+    };
+    $("keep").onclick = async () => {
+      const bad = badRows($("draft").value);
+      if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
+      const lines = fromDraft($("draft").value, heard);
+      const title = $("called").value.trim();
+      $("keep").disabled = true;
+      alert("");
+      try {
+        const text = page.textOf(file);
+        if (toVtt(lines) !== toVtt(before)) {
+          if (lines.length) await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id);
+          else if (text) await owner.trash(text.id);
+          before = lines;
+        }
+        if (title !== name) await owner.rename(file.id, nameFor(file, title));
+        closeSheet();
+        toast("Saved");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        alert(inWords(error));
+        $("keep").disabled = false;
+      }
+    };
+  });
+
+  return { signInSheet: () => signInSheet(), addSheet, deleteSheet, clipSheet };
+}
+
+return { makeTools };
+})();
+
+// ---- app.mjs
+const in_app = (() => {
+// build.mjs puts this and the files it imports into index.html.
+const { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
+const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
+const { makeOwner } = in_owner;
+const { makeTools } = in_manage;
+const { busyness, readIndex, watch } = in_player;
+const { captions, fromVtt, isSubtitles, subtitlesOf } = in_subtitles;
+
+window.clipsStep = "starting";
+const $ = (name) => document.getElementById(name);
+const page = document.documentElement;
+const video = $("video");
+const player = $("player");
+const stage = $("stage");
+const reel = $("reel");
+const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
+const HEAVY = 100; // Mbps
+
+let files; // the folder, as Drive lists it, without the subtitles
+let texts = []; // the subtitles in it
+let clips = []; // newest first
+let tab = "clips";
+let finding = false;
+let words = "";
+let current = null; // the open clip
+let closeClip = () => {};
+let engine; // what player.mjs gave for the open clip
+let cameFromList = false;
+let rate = 1;
+let full = false;
+
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2600);
+}
+const put = (button, name, label) => {
+  if (button.dataset.icon !== name) button.innerHTML = icon(name);
+  button.dataset.icon = name;
+  if (label) button.ariaLabel = label;
+};
+// A still that won't load leaves the plain tile behind it.
+document.addEventListener("error", (event) => event.target.matches?.("#view img") && event.target.remove(), true);
+
+/* ---- the page takes its colour from the clip ---- */
+const NEUTRAL = "#17120f";
+const looks = new Map(); // id: { colour, dark }
+const KEPT = "clip-drop still ";
+const made = new Map(); // id: a still taken from the clip itself, as a data address
+try {
+  // Kept in this browser, so the next visit has it at once.
+  for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) made.set(key.slice(KEPT.length), localStorage[key]);
+} catch { /* private windows can refuse */ }
+
+// source is a picture or canvas this page may read.
+function measure(source) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const pen = canvas.getContext("2d");
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(source, 0, 0, 1, 1);
+  const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  const top = Math.max(...rgb);
+  const dark = top < 14;
+  return { dark, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
+}
+function lookOf(file) {
+  if (!looks.has(file.id)) {
+    looks.set(file.id, new Promise((resolve) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.referrerPolicy = "no-referrer";
+      image.onerror = () => resolve({ colour: NEUTRAL, dark: false });
+      image.onload = () => {
+        try {
+          resolve(measure(image));
+        } catch {
+          image.onerror();
+        }
+      };
+      image.src = stillOf(file, 32) || "data:,";
+    }));
+  }
+  return looks.get(file.id);
+}
+const showing = () => current ?? clips[0];
+async function tint(file) {
+  const { colour } = file ? await lookOf(file) : { colour: NEUTRAL };
+  if (file !== showing()) return;
+  page.style.setProperty("--ground", colour);
+  document.querySelector("meta[name=theme-color]").content = colour;
+}
+const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
+
+// Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
+// first frame from these places that shows something. Gives a data address, or "" when the clip is dark throughout.
+const PLACES = [0.5, 0.85, 0.25, 0.97];
+function brightFrame(file) {
+  return new Promise((resolve) => {
+    const clip = document.createElement("video");
+    const canvas = document.createElement("canvas");
+    canvas.width = 960;
+    canvas.height = 540;
+    let place = 0;
+    const done = (picture = "") => {
+      clearTimeout(late);
+      clip.onerror = clip.onseeked = clip.onloadedmetadata = null;
+      clip.removeAttribute("src");
+      clip.load();
+      resolve(picture);
+    };
+    const late = setTimeout(done, 30000);
+    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done());
+    clip.crossOrigin = "anonymous";
+    clip.muted = clip.playsInline = true;
+    clip.preload = "auto";
+    clip.onerror = () => done();
+    clip.onloadedmetadata = () => (clip.videoWidth ? look() : done());
+    clip.onseeked = () => {
+      try {
+        canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
+        if (measure(canvas).dark) look();
+        else done(canvas.toDataURL("image/jpeg", 0.75));
+      } catch {
+        done();
+      }
+    };
+    clip.src = videoUrl(cfg, file.id);
+  });
+}
+
+// A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
+const shapes = new Map(); // id: the bars, or null until the clip's index has come
+const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
+async function cover(file) {
+  const place = placeOf(file);
+  if (!place) return;
+  const picture = made.get(file.id);
+  if (picture) {
+    place.querySelector(".cover")?.remove();
+    let image = place.querySelector("img");
+    if (!image) place.prepend((image = new Image()));
+    image.alt = "";
+    image.removeAttribute("srcset");
+    image.src = picture;
+    image.classList.add("seen");
+  } else if ((await lookOf(file)).dark) {
+    if (!place.isConnected || made.has(file.id)) return;
+    place.querySelector(".cover")?.remove();
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapes.get(file.id))}</span>`);
+  } else {
+    place.querySelector("img")?.classList.add("seen");
+  }
+}
+async function fixDarkStills() {
+  const dark = [];
+  for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
+  for (const file of dark.slice(0, 24)) {
+    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
+    const read = async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    const shape = readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null);
+    shapes.set(file.id, await shape);
+    cover(file);
+    const picture = await brightFrame(file);
+    if (!picture) continue;
+    made.set(file.id, picture);
+    looks.delete(file.id);
+    try {
+      localStorage[KEPT + file.id] = picture;
+    } catch { /* full, or refused: it is made again next time */ }
+    cover(file);
+    if (file === showing()) tint(file);
+  }
+  try {
+    for (const id of made.keys()) if (!clips.some((file) => file.id === id)) localStorage.removeItem(KEPT + id);
+  } catch { /* nothing was kept */ }
+}
+
+/* ---- clips, files and search ---- */
+const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
+const rows = (some) => `<div class="files">${some.map((file) => fileHtml(file, icon)).join("")}</div>`;
+
+function home() {
+  const others = files.filter(isFile);
+  $("head").textContent = finding ? "Search" : tab === "clips" ? "Cupid's clips" : "Cupid's files";
+  const view = $("view");
+  if (words.trim()) {
+    const found = find(files, words);
+    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
+    view.innerHTML = found.clips.length || found.others.length
+      ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
+      : notice(`Nothing called "${escapeHtml(words.trim())}"`, "Try a clip title, a day, or a kind of file such as audio or zip.");
+  } else if (tab === "clips") {
+    view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "Save a replay in OBS, then reload this page.");
+  } else {
+    view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
+  }
+  for (const file of clips) cover(file);
+  for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
+}
+
+let setTab = () => {};
+function dock() {
+  const place = $("dock");
+  if (!finding) {
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
+    setTab = choices(place.firstChild, [
+      { value: "clips", label: "Clips", html: `${icon("clips")}Clips` },
+      { value: "files", label: "Files", html: `${icon("files")}Files` },
+    ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
+    $("search").onclick = () => {
+      finding = true;
+      dock();
+      home();
+    };
+    if ($("add")) $("add").onclick = sheets.addSheet;
+    return;
+  }
+  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
+  $("words").value = words;
+  $("words").oninput = (event) => {
+    words = event.target.value;
+    home();
+  };
+  $("words").onkeydown = (event) => event.key === "Escape" && $("done").click();
+  $("words").focus();
+  $("done").onclick = () => {
+    finding = false;
+    words = "";
+    dock();
+    home();
+  };
+}
+
+/* ---- subtitles ---- */
+const subtitles = captions(video, $("lines"));
+let wantLines = true;
+try {
+  wantLines = localStorage["clip-drop subtitles"] !== "off";
+} catch { /* on, then */ }
+const read = new Map(); // id of a subtitles file: its lines
+async function linesOf(file) {
+  const text = subtitlesOf(texts, file.id);
+  if (!text) return [];
+  if (!read.has(text.id)) {
+    const answer = await fetch(videoUrl(cfg, text.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(text.id, fromVtt(await answer.text()));
+  }
+  return read.get(text.id);
+}
+async function showLines(file) {
+  $("cc").hidden = !subtitlesOf(texts, file.id);
+  $("cc").setAttribute("aria-pressed", wantLines);
+  $("cc").ariaLabel = wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  subtitles.set([]);
+  subtitles.show(wantLines && !$("cc").hidden);
+  setSpeed(rate); // the row has one button more or less
+  const lines = await linesOf(file).catch(() => []);
+  if (file === current) subtitles.set(lines);
+}
+$("cc").onclick = () => {
+  wantLines = !wantLines;
+  try {
+    localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
+  } catch { /* kept for this visit only */ }
+  showLines(current);
+  toast(wantLines ? "Subtitles on" : "Subtitles off");
+};
+
+/* ---- the owner's buttons. What they do is in manage.mjs ---- */
+const owner = makeOwner(cfg);
+const sheets = makeTools({
+  cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
+  time: () => video.currentTime,
+  textOf: (file) => subtitlesOf(texts, file.id),
+  changed() {
+    dock();
+    $("edit").hidden = !owner.known();
+  },
+});
+$("edit").onclick = () => {
+  video.pause();
+  sheets.clipSheet(current);
+};
+
+/* ---- the player ---- */
+const wave = scrubber($("wave"), scrub);
+const length = () => (Number.isFinite(video.duration) && video.duration) || Number(current?.videoMediaMetadata?.durationMillis) / 1000 || 0;
+const around = (step) => clips[(clips.indexOf(current) + step + clips.length) % clips.length];
+
+let sayTimer;
+function say(text, side = "", stay = false) {
+  $("say").textContent = text;
+  $("say").className = `say on ${side}`;
+  clearTimeout(sayTimer);
+  if (!stay) sayTimer = setTimeout(() => $("say").classList.remove("on"), 700);
+}
+
+function draw() {
+  if (!current) return;
+  const all = length();
+  wave.draw(all ? Math.min(1, (wanted ?? video.currentTime) / all) : 0);
+  $("now").textContent = clockText(wanted ?? video.currentTime);
+  $("length").textContent = all ? clockText(all) : "";
+  $("wave").ariaValueMax = all.toFixed(1);
+  $("wave").ariaValueNow = video.currentTime.toFixed(1);
+  $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
+}
+function buttons() {
+  const paused = video.paused || video.ended;
+  put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
+  put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
+  put($("full"), full ? "small" : "full", full ? "Leave full screen" : "Full screen");
+  $("wave").classList.toggle("run", !paused);
+}
+function ring(part) {
+  $("load").hidden = part === null;
+  $("load").classList.toggle("spin", part === undefined);
+  $("load").querySelector("circle + circle").style.strokeDashoffset = 100 - (part ?? 0.25) * 100;
+  $("loaded").textContent = part === undefined ? "" : `${Math.floor((part ?? 0) * 100)}%`;
+  $("early").hidden = part === undefined;
+}
+
+let wanted = null; // where to seek once the phone has finished the last seek
+function seekTo(seconds) {
+  const to = Math.max(0, Math.min(length() - 0.05, seconds));
+  if (!video.readyState) return;
+  if (video.seeking) wanted = to;
+  else video.currentTime = to;
+  $("wave").classList.remove("run"); // jump, don't glide
+  draw();
+}
+let playedBefore = false;
+function scrub(part, step) {
+  if (step === "start") {
+    playedBefore = !video.paused;
+    video.pause();
+  }
+  if (part !== null) {
+    wanted = null;
+    seekTo(part * length());
+    wave.draw(part);
+    $("now").textContent = clockText(part * length());
+  }
+  if (step === "end" && playedBefore) video.play().catch(() => {});
+  wake();
+}
+function skip(seconds) {
+  seekTo((wanted ?? video.currentTime) + seconds);
+  say(seconds > 0 ? "5 s ahead" : "5 s back", seconds > 0 ? "right" : "left");
+  wake();
+}
+function toggle() {
+  const heavy = $("over").querySelector("[data-heavy]");
+  if (heavy) return heavy.click();
+  if (!video.getAttribute("src")) return;
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+}
+function setRate(value) {
+  rate = Number(value);
+  video.defaultPlaybackRate = video.playbackRate = rate;
+}
+
+for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) video.addEventListener(type, () => {
+  buttons();
+  draw();
+  wake();
+});
+// Four times a second is enough for the scrubber: it glides in between, and the phone is left to the video.
+video.addEventListener("timeupdate", () => {
+  if (wanted !== null || $("wave").classList.contains("grab")) return;
+  $("wave").classList.toggle("run", !video.paused);
+  draw();
+});
+video.addEventListener("seeked", () => {
+  if (wanted === null) return;
+  const to = wanted;
+  wanted = null;
+  video.currentTime = to;
+});
+let stall;
+video.addEventListener("waiting", () => {
+  clearTimeout(stall);
+  stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
+});
+video.addEventListener("play", () => video.classList.contains("hide") && ring());
+video.addEventListener("pause", () => $("load").classList.contains("spin") && ring(null));
+video.addEventListener("playing", () => {
+  clearTimeout(stall);
+  ring(null);
+  video.classList.remove("hide");
+});
+
+function start(file, from) {
+  $("over").innerHTML = "";
+  ring();
+  const closed = new AbortController();
+  const { signal } = closed;
+  let waiting = from;
+  video.addEventListener("loadedmetadata", () => {
+    if (waiting) video.currentTime = Math.min(waiting, Math.max(0, video.duration - 1));
+  }, { signal });
+  video.addEventListener("playing", () => (waiting = 0), { signal });
+  engine = watch(cfg, file, video, (part) => {
+    ring(part ?? undefined);
+    if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
+  }, () => {
+    ring(null);
+    video.pause();
+    $("over").innerHTML = matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
+  });
+  if (video.paused) ring(null);
+  engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
+  if (wantStats) Promise.resolve(in_stats).then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  closeClip = () => {
+    closed.abort();
+    engine.stop();
+    closeClip = () => {};
+  };
+}
+
+function openClip(file, from = 0) {
+  closeClip();
+  current = file;
+  wanted = null;
+  video.pause();
+  video.classList.add("hide");
+  clearTimeout(stall);
+  ring(null);
+  setRate(rate);
+  wave.bars();
+
+  [...reel.children].forEach((pane, i) => {
+    const image = pane.firstElementChild;
+    const url = stillOf(around(i - 1), 1000);
+    if (image.getAttribute("src") !== url) url ? (image.src = url) : image.removeAttribute("src");
+  });
+  reel.style.transform = "";
+  const glows = [...player.querySelectorAll(".glow")];
+  const old = glows.find((glow) => glow.classList.contains("on"));
+  const glow = glows.find((one) => one !== old);
+  const small = stillOf(file, 32);
+  if (small) glow.src = small;
+  else glow.removeAttribute("src");
+  glow.classList.toggle("on", Boolean(small));
+  old?.classList.remove("on");
+  tint(file);
+
+  const { title, name, time, day } = clipText(file);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
+  $("save").href = downloadUrl(file.id);
+  document.title = `${title}, ${day} - Cupid's clips`;
+  buttons();
+  draw();
+  showLines(file);
+
+  const load = bitrate(file);
+  if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button><a class="pill" href="${openUrl(file.id)}">Open in Drive</a></div></div>`;
+  $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+}
+
+let stepping = false;
+async function step(by, from = 0) {
+  if (stepping || clips.length < 2) return;
+  stepping = true;
+  const file = around(by);
+  const slide = still.matches ? null : reel.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
+  await slide?.finished.catch(() => {});
+  history.replaceState(null, "", url);
+  openClip(file);
+  slide?.cancel();
+  stepping = false;
+  wake();
+}
+
+/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ---- */
+for (const area of [stage, $("info")]) {
+  let touch = null;
+  let holdTimer;
+  let held = false;
+  let tapTimer;
+  let lastTap = 0;
+  area.addEventListener("pointerdown", (event) => {
+    if (event.button || event.target.closest("button, a, iframe")) return;
+    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
+    area.setPointerCapture(event.pointerId);
+    if (area === stage) holdTimer = setTimeout(() => {
+      if (!touch || video.paused) return;
+      held = true;
+      video.playbackRate = 0.25;
+      say("Slow motion", "", true);
+    }, 380);
+  });
+  area.addEventListener("pointermove", (event) => {
+    if (!touch || held) return;
+    touch.dy = event.clientY - touch.y;
+    if (Math.abs(touch.dy) <= 10) return;
+    clearTimeout(holdTimer);
+    if (!stepping && !still.matches && clips.length > 1) reel.style.transform = `translateY(${touch.dy}px)`;
+  });
+  const end = (event) => {
+    clearTimeout(holdTimer);
+    if (!touch) return;
+    const { dy, at } = touch;
+    touch = null;
+    if (held) {
+      held = false;
+      video.playbackRate = rate;
+      $("say").classList.remove("on");
+      return;
+    }
+    if (Math.abs(dy) > 10) {
+      const far = Math.abs(dy) > 56 || Math.abs(dy) / (Date.now() - at) > 0.45;
+      if (event.type === "pointerup" && far && clips.length > 1) return step(dy < 0 ? 1 : -1, dy);
+      reel.style.transform = "";
+      if (!still.matches) reel.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      return;
+    }
+    if (area !== stage || event.type !== "pointerup") return;
+    const box = stage.getBoundingClientRect();
+    const across = (event.clientX - box.left) / box.width;
+    const side = across < 0.36 ? -1 : across > 0.64 ? 1 : 0;
+    if (side && Date.now() - lastTap < 300) {
+      clearTimeout(tapTimer);
+      lastTap = Date.now();
+      return skip(side * 5);
+    }
+    lastTap = Date.now();
+    const act = () => (player.classList.contains("idle") ? wake() : toggle());
+    if (side) tapTimer = setTimeout(act, 260);
+    else act();
+  };
+  area.addEventListener("pointerup", end);
+  area.addEventListener("pointercancel", end);
+}
+stage.addEventListener("contextmenu", (event) => event.preventDefault());
+
+/* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
+let idle;
+function wake() {
+  player.classList.remove("idle");
+  clearTimeout(idle);
+  if (full) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+}
+player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+  else video.webkitEnterFullscreen?.();
+}
+document.addEventListener("fullscreenchange", () => {
+  full = document.fullscreenElement === player;
+  player.classList.toggle("full", full);
+  buttons();
+  wake();
+  requestAnimationFrame(() => setSpeed(rate));
+});
+
+/* ---- a still grows into the player, and shrinks back to its place ---- */
+const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
+const SPRING = CSS.supports("transition-timing-function", "linear(0, 1)")
+  ? "linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1)"
+  : "cubic-bezier(.3,1.25,.5,1)";
+async function fly(card, opening) {
+  if (!card || still.matches || full) return;
+  const small = card.querySelector(".still");
+  const from = small.getBoundingClientRect();
+  const to = stage.getBoundingClientRect();
+  const scale = from.width / to.width;
+  const cut = Math.max(0, (to.height * scale - from.height) / 2);
+  const inCard = {
+    transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})`,
+    clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)`,
+  };
+  const inPlace = { transform: "none", clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` };
+  card.classList.add("out");
+  const clear = opening ? [{ backgroundColor: "transparent" }, {}] : [{}, { backgroundColor: "transparent" }];
+  const fade = opening ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }];
+  const how = { duration: opening ? 300 : 180, fill: opening ? "none" : "forwards" };
+  player.animate(clear, how);
+  for (const part of player.querySelectorAll(opening ? ".glow" : ".glow, .bar, .foot")) part.animate(fade, how);
+  await stage.animate(opening ? [inCard, inPlace] : [inPlace, inCard], { duration: opening ? 560 : 340, easing: opening ? SPRING : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" }).finished.catch(() => {});
+  card.classList.remove("out");
+}
+
+function showPlayer(file, from) {
+  const first = !current;
+  if (first) {
+    player.hidden = false;
+    page.classList.add("lock");
+    $("home").inert = $("dock").inert = true;
+  }
+  openClip(file, from);
+  if (first) {
+    setSpeed(rate);
+    fly(cardOf(file), true);
+  }
+}
+async function hidePlayer() {
+  if (!current) return;
+  const file = current;
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  closeClip();
+  current = null;
+  ring(null);
+  $("over").innerHTML = "";
+  video.classList.add("hide");
+  document.title = "Cupid's clips";
+  tint(clips[0]);
+  const card = cardOf(file);
+  const box = card?.getBoundingClientRect();
+  if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
+  await fly(card, false);
+  if (current) return;
+  player.hidden = true;
+  for (const part of [player, ...player.querySelectorAll(".glow, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  page.classList.remove("lock");
+  $("home").inert = $("dock").inert = false;
+  cameFromList = false;
+  card?.focus({ preventScroll: true });
+}
+
+/* ---- addresses: ?v=<clip>&t=<second>, ?files, or neither ---- */
+function show() {
+  closeSheet();
+  const id = selectedId(location.search);
+  const wantedTab = new URLSearchParams(location.search).has("files") ? "files" : "clips";
+  if (id) {
+    const file = clips.find((one) => one.id === id);
+    if (file) return showPlayer(file, startAt(location.search));
+    hidePlayer();
+    // The id is not repeated: anyone can put anything in a link.
+    home();
+    $("view").insertAdjacentHTML("afterbegin", notice("This clip isn't on this page", "It may have been deleted. The other clips are below."));
+    return;
+  }
+  if (wantedTab !== tab) {
+    tab = wantedTab;
+    finding = false;
+    words = "";
+    dock();
+    home();
+    scrollTo(0, 0);
+  } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
+    home();
+  }
+  hidePlayer();
+}
+function go(address) {
+  const url = new URL(address, location.origin + location.pathname);
+  if (wantStats) url.searchParams.set("stats", "");
+  history.pushState(null, "", url);
+  show();
+}
+// Clips open without loading the page again. The browser still handles new tabs and the privacy page.
+$("view").addEventListener("click", (event) => {
+  const card = event.target.closest("a[data-id]");
+  if (card && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    cameFromList = true;
+    return go(`?v=${card.dataset.id}`);
+  }
+  const file = event.target.closest("[data-file]");
+  if (file) fileSheet(files.find((one) => one.id === file.dataset.file));
+});
+addEventListener("popstate", () => files && show());
+const back = () => (cameFromList ? history.back() : go("./"));
+
+/* ---- sheets ---- */
+let sheetFrom = null;
+let leaveSheet = () => {};
+function closeSheet() {
+  leaveSheet();
+  leaveSheet = () => {};
+  $("sheet").innerHTML = "";
+  sheetFrom?.focus({ preventScroll: true });
+  sheetFrom = null;
+}
+function openSheet(title, body) {
+  sheetFrom = document.activeElement;
+  $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
+  const sheet = $("sheet").firstChild;
+  sheet.onclick = (event) => event.target === sheet && closeSheet();
+  sheet.querySelector(".x").onclick = closeSheet;
+  sheet.querySelector(".x").focus({ preventScroll: true });
+  return sheet;
+}
+
+function shareSheet() {
+  video.pause();
+  const file = current;
+  const at = Math.floor(video.currentTime);
+  let here = at > 0;
+  const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button><a class="pill press" href="${openUrl(file.id)}">Open in Drive</a></div>`);
+  const link = () => shareUrl(cfg, file.id, here ? at : 0);
+  const mark = () => {
+    for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);
+    sheet.querySelector(".url").textContent = link();
+  };
+  for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
+    here = button.dataset.from === "1";
+    mark();
+  };
+  mark();
+  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link())).then(
+    () => {
+      closeSheet();
+      toast("Link copied");
+    },
+    () => toast("Press and hold the link to copy it"),
+  );
+}
+
+function fileSheet(file) {
+  const { kind, preview } = fileKind(file);
+  const source = escapeHtml(videoUrl(cfg, file.id));
+  const picture = stillUrl(file, 1600);
+  const body = preview === "image" && picture ? `<img class="picture" src="${escapeHtml(picture)}" alt="Preview" referrerpolicy="no-referrer">`
+    : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
+    : preview === "text" ? "<pre>Loading</pre>" : "";
+  const day = dayName(new Date(file.createdTime));
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
+  if (preview === "text") {
+    const box = sheet.querySelector("pre");
+    fetch(videoUrl(cfg, file.id)).then((answer) => (answer.ok ? answer.text() : Promise.reject())).then((text) => (box.textContent = text), () => (box.textContent = "This preview did not load."));
+  }
+  if (preview === "audio") {
+    const sound = new Audio();
+    sound.preload = "metadata";
+    sound.src = videoUrl(cfg, file.id);
+    let was = false;
+    const at = () => (sound.duration ? sound.currentTime / sound.duration : 0);
+    const line = scrubber($("beat"), (part, step) => {
+      if (step === "start") {
+        was = !sound.paused;
+        sound.pause();
+      }
+      if (part !== null && sound.duration) sound.currentTime = part * sound.duration;
+      line.draw(at());
+      if (step === "end" && was) sound.play();
+    });
+    const state = () => {
+      const button = $("listen");
+      if (!button) return;
+      put(button, sound.paused ? "play" : "pause", sound.paused ? "Play" : "Pause");
+      $("beat").classList.toggle("run", !sound.paused);
+    };
+    sound.onplay = sound.onpause = state;
+    sound.ontimeupdate = () => line.draw(at());
+    sound.onerror = () => sound.getAttribute("src") && toast("This sound did not load");
+    $("listen").onclick = () => (sound.paused ? sound.play().catch(() => {}) : sound.pause());
+    $("beat").onkeydown = (event) => {
+      const by = { ArrowLeft: -5, ArrowRight: 5 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      sound.currentTime = Math.max(0, sound.currentTime + by);
+    };
+    state();
+    leaveSheet = () => {
+      sound.pause();
+      sound.removeAttribute("src");
+    };
+  }
+}
+
+/* ---- buttons and keys ---- */
+put($("back"), "back");
+put($("share"), "share");
+put($("edit"), "edit");
+put($("cc"), "cc");
+put($("prev"), "prev");
+put($("next"), "next");
+put($("rew"), "rew");
+put($("fwd"), "fwd");
+put($("save"), "down");
+buttons();
+const setSpeed = choices($("speed"), [
+  { value: 1, label: "Normal speed", html: "1×" },
+  { value: 0.5, label: "Half speed", html: "½×" },
+  { value: 0.25, label: "Quarter speed", html: "¼×" },
+], 1, (value) => {
+  setRate(value);
+  wake();
+}, true);
+$("back").onclick = () => (full ? fullscreen() : back());
+$("share").onclick = async () => {
+  if (full) await document.exitFullscreen().catch(() => {});
+  shareSheet();
+};
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("rew").onclick = () => skip(-5);
+$("fwd").onclick = () => skip(5);
+$("play").onclick = toggle;
+$("mute").onclick = () => (video.muted = !video.muted);
+$("full").onclick = fullscreen;
+$("early").onclick = () => engine?.playNow();
+
+addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const sheet = $("sheet").firstChild;
+  if (sheet) {
+    if (event.key === "Escape") closeSheet();
+    if (event.key === "Tab") {
+      const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
+      const at = stops.indexOf(document.activeElement);
+      if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
+        event.preventDefault();
+        stops.at(event.shiftKey ? -1 : 0).focus();
+      }
+    }
+    return;
+  }
+  if (!current) {
+    if (event.key === "/" && !finding && files) {
+      event.preventDefault();
+      $("search").click();
+    }
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if ((key === " " || key === "enter") && event.target.closest?.("button, a")) return;
+  const slower = () => {
+    const next = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : 1;
+    setRate(next);
+    setSpeed(next);
+    say(next === 1 ? "Normal speed" : next === 0.5 ? "Half speed" : "Quarter speed");
+  };
+  const frame = (by) => {
+    video.pause();
+    seekTo(video.currentTime + by / 60);
+  };
+  const act = {
+    " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
+    arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
+    ",": () => frame(-1), ".": () => frame(1), escape: () => $("back").click(),
+  }[key];
+  if (!act) return;
+  event.preventDefault();
+  act();
+  wake();
+});
+document.addEventListener("visibilitychange", () => document.hidden && video.pause());
+addEventListener("resize", () => {
+  if (!finding) setTab(tab);
+  setSpeed(rate);
+});
+
+/* ---- begin ---- */
+async function listing() {
+  // A clip that is still loading can hold up everything else from the same address, so the second try uses Google's other one.
+  const ways = [listUrl(cfg), listUrl(cfg).replace("//www.", "//content."), listUrl(cfg)];
+  for (let attempt = 0; ; attempt++) {
+    window.clipsStep = `asking Drive for the clips, try ${attempt + 1}`;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 7000);
+    try {
+      const response = await fetch(ways[attempt], { signal: stop.signal });
+      if (!response.ok) throw new Error(`Drive answered ${response.status}`);
+      return (await response.json()).files;
+    } catch (error) {
+      if (attempt === ways.length - 1) throw stop.signal.aborted ? new Error("Drive took too long to answer") : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+async function list() {
+  const all = await listing();
+  texts = all.filter(isSubtitles);
+  files = all.filter((file) => !isSubtitles(file));
+  clips = newestFirst(files.filter(isClip));
+}
+// After the owner changed something: the same page, with the folder as it is now.
+async function reload() {
+  await list();
+  read.clear();
+  home();
+  if (!current) return tint(clips[0]);
+  const same = clips.find((file) => file.id === current.id);
+  if (!same) return go("./");
+  current = same;
+  const { title, name, time, day } = clipText(same);
+  $("title").textContent = $("name").textContent = title;
+  $("when").textContent = name ? `${day}, ${time}` : day;
+  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  showLines(same);
+}
+
+// A shared link needs the listing too: nothing plays unless the clip is in the folder.
+async function begin() {
+  if (new URLSearchParams(location.search).has("files")) tab = "files";
+  try {
+    await list();
+  } catch (error) {
+    console.error(error);
+    window.clipsReady = true; // this says it better than the page's general notice
+    $("view").innerHTML = `${notice("Could not load the clips", "Google Drive didn't answer. Try again in a moment.")}<button type="button" class="pill w">Reload</button><p class="why">${escapeHtml(error.message)}</p>`;
+    $("view").querySelector("button").onclick = () => reloadFresh();
+    return;
+  }
+  window.clipsStep = "drawing the list";
+  $("edit").hidden = !owner.known();
+  if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
+  dock();
+  home();
+  window.clipsReady = true;
+  tint(clips[0]);
+  show();
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
+  fixDarkStills();
+}
+begin();
+
+return {  };
+})();
+</script>
 </body>
 </html>

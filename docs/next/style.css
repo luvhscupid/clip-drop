@@ -57,6 +57,8 @@ section h2{font-size:20px;margin:30px 0 14px}
 .notice{padding:48px 0;max-width:34ch}
 .notice h2{font-size:26px;margin-bottom:8px}
 .notice p{color:var(--mut)}
+.notice .pill{margin-top:18px}
+.why{margin-top:14px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
 #view{animation:in .5s var(--sp)}
 @keyframes in{from{opacity:0;transform:translateY(18px)}}
 
@@ -192,7 +194,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small button,.more:has(#cc:not([hidden])) .seg.small .copy>span{width:38px}}
 
 /* the owner's sheets */
-#manage{color:var(--mut);text-decoration:underline;min-height:44px;margin-left:10px}
+.sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
 .sheet label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
 .sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
