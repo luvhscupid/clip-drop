@@ -138,6 +138,8 @@ Subtitles are saved as a small text file next to the clip, and the clip itself i
 
 `docs/index.html` is made from other files, so don't edit it by hand. Change `docs/page.html`, `docs/style.css` or the `.mjs` files, then run `node build.mjs` and commit `docs/index.html` along with them. A new `.mjs` file also goes on the `MODULES` list in `build.mjs`.
 
+A clip somebody opens is kept in their browser, in pieces, so playing or seeking it again doesn't ask Drive. It stays as long as their tab does. The next visit clears it if they were away for more than 30 minutes. `docs/media-worker.js` does the keeping: raise the number after its name in `docs/player.mjs` with every change to it. Add `&stats` to a clip's link to see whether it came from Drive or from the browser.
+
 ## If something goes wrong
 
 - **See what happened:** run `notepad $env:APPDATA\clip-drop\log.txt`. For OBS messages, open **Tools > Scripts > Script Log**.

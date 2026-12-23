@@ -52,6 +52,7 @@ export function showStats(place, video, facts, signal) {
   video.requestVideoFrameCallback?.(frame);
 
   const draw = () => {
+    facts.count();
     const quality = video.getVideoPlaybackQuality?.();
     let ahead = 0;
     for (let i = 0; i < video.buffered.length; i++) {
@@ -60,6 +61,8 @@ export function showStats(place, video, facts, signal) {
     const seconds = Number.isFinite(video.duration) ? video.duration : facts.seconds;
     out.textContent = [
       `path        ${facts.path}`,
+      `came from   ${facts.from}`,
+      `kept here   ${Math.round(facts.kept * 100)}%`,
       `video       ${video.videoWidth} x ${video.videoHeight}, ${(facts.size / 1e6).toFixed(0)} MB, ${megabits(facts.size, seconds)}`,
       `first frame ${firstFrame ? `${((firstFrame - opened) / 1000).toFixed(1)} s` : "not yet"}`,
       `download    ${facts.fetched ? `${megabits(facts.fetched, facts.fetchTime)}, ${(facts.fetched / 1e6).toFixed(0)} MB fetched first` : "by the browser"}`,

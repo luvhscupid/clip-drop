@@ -4,7 +4,7 @@ import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
 import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, openUrl, previewHtml, previewUrl, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
-import { busyness, download, hev1Offset, keepClip, readIndex, takeKept, tidyKept } from "../docs/player.mjs";
+import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 
@@ -72,25 +72,16 @@ test("the index is found with one read when it is at the end, and by walking whe
   }
 });
 
-test("watched clips are kept until there is no room, oldest out first", async () => {
-  const held = new Map();
-  const shelf = {
-    keys: async () => [...held.keys()],
-    match: async (key) => held.get(key)?.clone(),
-    delete: async (key) => held.delete(key),
-    put: async (key, answer) => (held.delete(key), held.set(key, answer)),
-  };
-  const store = { open: async () => shelf, has: async () => true };
-  const lots = { quota: 1e12, usage: 0 };
-  const big = (letter) => Object.defineProperty(new Blob([letter]), "size", { value: 250 * 1024 * 1024 });
+test("kept clips are cleared after half an hour away, never in a tab that stayed open", async () => {
+  const now = Date.now();
+  assert.equal(isStale(undefined, undefined, now), true);
+  assert.equal(isStale(String(now - 29 * 60e3), null, now), false);
+  assert.equal(isStale(String(now - 31 * 60e3), null, now), true);
+  assert.equal(isStale(String(now - 9 * 3600e3), "1", now), false);
 
-  assert.equal(await takeKept("a", store), null);
-  assert.equal(await keepClip("a", big("a"), store, { quota: 3e8, usage: 0 }), false);
-  for (const id of ["a", "b", "c"]) assert.equal(await keepClip(id, big(id), store, lots), true);
-  assert.deepEqual([...held.keys()], ["kept/b", "kept/c"]);
-  assert.equal(await (await takeKept("c", store)).text(), "c");
-  await tidyKept(["c"], store);
-  assert.deepEqual([...held.keys()], ["kept/c"]);
+  const names = new Set(["clip-drop media a 10", "clip-drop media b 20", "something else"]);
+  await tidyKept(["b"], { keys: async () => [...names], delete: async (name) => names.delete(name) });
+  assert.deepEqual([...names], ["clip-drop media b 20", "something else"]);
 });
 
 test("a shared link can start at a second", () => {
@@ -212,45 +203,126 @@ test("busyness follows the size of the video's frames, not the sound's", async (
   assert.equal(busyness({ at: 0, bytes: new Uint8Array(40).fill(255) }, 8), null);
 });
 
-test("the media worker serves any range and changes only the label", async () => {
-  const file = clip("hev1");
-  const label = file.lastIndexOf("hev1");
-  const wanted = Buffer.from(file);
-  wanted.write("hvc1", label);
+// The worker with a pretend Drive and a pretend cache. asked lists what Drive was asked for, sent counts its bytes.
+const PIECE = 512 * 1024;
+function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
   const handlers = {};
+  const drive = { asked: [], sent: 0, refuse, breakAt };
+  const shelves = new Map();
+  const caches = {
+    keys: async () => [...shelves.keys()],
+    has: async (name) => shelves.has(name),
+    delete: async (name) => shelves.delete(name),
+    open: async (name) => {
+      if (!shelves.has(name)) shelves.set(name, new Map());
+      const shelf = shelves.get(name);
+      return { match: async (key) => shelf.get(key)?.clone(), put: async (key, answer) => shelf.set(key, answer), keys: async () => [...shelf.keys()] };
+    },
+  };
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
     location: { origin: "https://me.github.io" },
-    URL, URLSearchParams, Response, TransformStream, Number, String,
-    fetch: async (url, { headers }) => {
+    navigator: { storage: { estimate: async () => ({ quota, usage: 0 }) } },
+    URL, URLSearchParams, Response, ReadableStream, ByteLengthQueuingStrategy, AbortController, Uint8Array, Number, String, caches,
+    fetch: async (url, { headers, signal }) => {
       assert.equal(url, videoUrl(cfg, "id1"));
       const [start, end] = headers.Range.match(/\d+/g).map(Number);
-      const bytes = new Uint8Array(file.subarray(start, end + 1));
-      // three bytes at a time, so the label is cut across chunks
-      const body = new ReadableStream({
-        start(controller) {
-          for (let i = 0; i < bytes.length; i += 3) controller.enqueue(bytes.slice(i, i + 3));
-          controller.close();
+      drive.asked.push([start, end]);
+      if (drive.refuse) return new Response(null, { status: drive.refuse });
+      let i = start;
+      return new Response(new ReadableStream({
+        pull(controller) {
+          if (signal.aborted) return controller.error(new Error("aborted"));
+          if (drive.breakAt && i >= drive.breakAt) return (drive.breakAt = 0), controller.error(new Error("lost"));
+          const chunk = new Uint8Array(file.subarray(i, Math.min(end + 1, i + 40001)));
+          i += chunk.length;
+          drive.sent += chunk.length;
+          controller.enqueue(chunk);
+          if (i > end) controller.close();
         },
-      });
-      return new Response(body, { status: 206 });
+      }), { status: 206 });
     },
   });
-  const ask = async (range, path = "media/id1") => {
+  const ask = async (range, { label = 0, type = "video/webm", path = "media/id1" } = {}) => {
     let answer;
-    const request = new Request(`https://me.github.io/clip-drop/${path}?size=${file.length}&label=${label}&key=key1`, { headers: range ? { range } : {} });
-    handlers.fetch({ request, respondWith: (promise) => (answer = promise) });
+    const request = new Request(`https://me.github.io/clip-drop/${path}?${new URLSearchParams({ size: file.length, label, type, key: "key1" })}`, { headers: range ? { range } : {} });
+    handlers.fetch({ request, waitUntil() {}, respondWith: (promise) => (answer = promise) });
     return answer;
   };
+  const fill = async () => {
+    let done;
+    handlers.message({ data: { fill: `media/id1?${new URLSearchParams({ size: file.length, key: "key1" })}` }, waitUntil: (promise) => (done = promise) });
+    await done;
+  };
+  return { ask, fill, drive, shelves };
+}
+const bigClip = Buffer.from(Array.from({ length: 5 * PIECE + 777 }, (_, i) => (i * 7 + (i >> 9)) & 255));
 
-  for (const [start, end] of [[0, 1], [0, file.length - 1], [label - 1, label + 1], [label + 2, label + 9], [label + 4, label + 5]]) {
-    const response = await ask(`bytes=${start}-${end}`);
-    assert.equal(response.status, 206);
-    assert.equal(response.headers.get("content-range"), `bytes ${start}-${end}/${file.length}`);
-    assert.deepEqual(Buffer.from(await response.arrayBuffer()), wanted.subarray(start, end + 1));
+test("the media worker serves any range and changes only the label", async () => {
+  const label = 2 * PIECE - 2; // cut across two pieces
+  const wanted = Buffer.from(bigClip);
+  wanted.write("hvc1", label);
+  for (const again of [false, true]) {
+    const { ask, drive } = mediaWorker(bigClip);
+    const last = bigClip.length - 1;
+    for (const [start, end] of [[0, 1], [0, last], [label - 1, label + 1], [label + 2, label + 9], [label + 4, label + 5], [last - 5, last]]) {
+      const response = await ask(`bytes=${start}-${end}`, { label });
+      assert.equal(response.status, 206);
+      assert.equal(response.headers.get("content-range"), `bytes ${start}-${end}/${bigClip.length}`);
+      assert.ok(Buffer.from(await response.arrayBuffer()).equals(wanted.subarray(start, end + 1)), `${start}-${end} ${again}`);
+    }
+    assert.equal((await ask("bytes=99999999-")).status, 416);
+    assert.equal(await ask("", { path: "style.css" }), undefined);
+    assert.equal(drive.sent, bigClip.length);
   }
-  assert.equal((await ask("bytes=99999-")).status, 416);
-  assert.equal(await ask("", "style.css"), undefined);
+});
+
+test("nothing that has loaded comes from Drive twice", async () => {
+  const { ask, fill, drive } = mediaWorker(bigClip);
+  const read = async (range) => Buffer.from(await (await ask(range)).arrayBuffer());
+  const last = bigClip.length - 1;
+  // the start and the end at once, the way a player asks
+  const [tail, tail2, whole] = await Promise.all([read(`bytes=${last - 1000}-${last}`), read(`bytes=${last - 1000}-`), read("bytes=0-")]);
+  assert.ok(tail.equals(bigClip.subarray(-1001)) && tail2.equals(tail) && whole.equals(bigClip));
+  assert.ok(drive.sent < bigClip.length + 100000, `${drive.sent}`); // a chunk or two were under way when the end turned out to be here
+  const before = drive.asked.length;
+  assert.ok((await read("bytes=700000-")).equals(bigClip.subarray(700000)));
+  await fill();
+  assert.equal(drive.asked.length, before);
+});
+
+test("a player that leaves stops the download, and the rest can be filled in", async () => {
+  const { ask, fill, drive, shelves } = mediaWorker(bigClip);
+  const reader = (await ask("bytes=0-")).body.getReader();
+  await reader.read();
+  await reader.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.ok(drive.sent < 3 * PIECE, `${drive.sent}`);
+  await fill();
+  assert.equal([...shelves.values()][0].size, 6);
+  const before = drive.asked.length;
+  assert.ok(Buffer.from(await (await ask("bytes=0-")).arrayBuffer()).equals(bigClip));
+  assert.equal(drive.asked.length, before);
+});
+
+test("an iPhone's first two bytes don't wait for Drive", async () => {
+  const mp4 = Buffer.from(bigClip);
+  mp4.write("\0\0\0\x20ftyp", 0, "latin1");
+  const { ask, drive } = mediaWorker(mp4);
+  const answer = await ask("bytes=0-1", { type: "video/mp4" });
+  assert.deepEqual([answer.status, ...Buffer.from(await answer.arrayBuffer())], [206, 0, 0]);
+  assert.ok(Buffer.from(await (await ask("bytes=0-", { type: "video/mp4" })).arrayBuffer()).equals(mp4));
+  assert.equal(drive.sent, mp4.length);
+});
+
+test("no room, a refusal and a lost connection", async () => {
+  const full = mediaWorker(bigClip, { quota: 1000 });
+  for (let i = 0; i < 2; i++) assert.ok(Buffer.from(await (await full.ask("bytes=0-")).arrayBuffer()).equals(bigClip));
+  assert.equal(full.drive.sent, 2 * bigClip.length); // plays from Drive each time
+  assert.equal(full.shelves.size, 0);
+  assert.equal((await mediaWorker(bigClip, { refuse: 403 }).ask("bytes=0-")).status, 403);
+  const lost = mediaWorker(bigClip, { breakAt: 600000 });
+  assert.ok(Buffer.from(await (await lost.ask("bytes=0-")).arrayBuffer()).equals(bigClip));
 });
 
 test("download puts the pieces back together in order", async () => {

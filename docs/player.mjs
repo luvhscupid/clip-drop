@@ -1,7 +1,8 @@
 // Plays the original clip with as little as possible between the file and the phone.
-// 1. The browser streams it from Drive by itself. Nothing of ours runs while it plays.
+// 1. The browser streams it, by way of media-worker.js, which keeps what comes past. Where that can't run, straight
+//    from Drive.
 // 2. H.265 on Apple devices, which they refuse as it is labelled: the whole clip is fetched, relabelled, then played.
-// 3. "Play now", or a clip too big for 2: media-worker.js relabels it while it streams.
+// 3. "Play now", or a clip too big for 2: the same worker relabels it while it streams.
 import { videoUrl } from "./clips.mjs";
 
 const PIECE = 4 * 1024 * 1024;
@@ -9,6 +10,11 @@ const LANES = 4; // pieces fetched at the same time
 const LARGEST = 600 * 1024 * 1024; // more than this is too much for a phone to hold
 const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 
+// Somebody who pays for every megabyte, as far as the browser says. Safari doesn't.
+export const thrifty = () => {
+  const line = globalThis.navigator?.connection;
+  return Boolean(line?.saveData || /2g|3g/.test(line?.effectiveType ?? ""));
+};
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
 // The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
@@ -105,43 +111,63 @@ export async function download(get, size, onProgress) {
   return new Blob(pieces);
 }
 
-// H.265 on an iPhone has to come whole before it plays, often over 200 MB. Once watched it is kept in the browser, so
-// the next time starts at once and asks Drive for nothing. The oldest make room. The browser may clear all of it.
-const SHELF = "clip-drop clips";
-const ROOM = 600 * 1024 * 1024;
-const shelfKey = (id) => `kept/${id}`;
-export async function takeKept(id, store = globalThis.caches) {
-  return (await (await store?.open(SHELF))?.match(shelfKey(id)))?.blob() ?? null;
-}
-export async function keepClip(id, clip, store = globalThis.caches, room = navigator.storage?.estimate?.()) {
-  const { quota = 0, usage = 0 } = (await room) ?? {};
-  if (!store || clip.size > ROOM || quota - usage < clip.size * 2) return false;
-  const shelf = await store.open(SHELF);
-  const held = [];
-  for (const key of await shelf.keys()) held.push({ key, size: Number((await shelf.match(key)).headers.get("x-size")) || 0 });
-  let total = held.reduce((sum, one) => sum + one.size, clip.size);
-  for (const { key, size } of held) {
-    if (total <= ROOM) break;
-    await shelf.delete(key);
-    total -= size;
-  }
-  await shelf.put(shelfKey(id), new Response(clip, { headers: { "Content-Type": "video/mp4", "x-size": String(clip.size) } }));
-  return true;
+/* ---- clips that have been opened stay in this browser for the visit ----
+   media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
+   an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
+   for half an hour. The browser may clear them sooner. */
+const WORKER = "media-worker.js?4"; // raise the number with every change to it
+const SHELF = "clip-drop media ";
+const AWAY = 30 * 60 * 1000;
+export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
+
+let through = false; // the worker is there, and clips go through it
+let starting = Promise.resolve();
+export function beginVisit() {
+  let clear = true;
+  const here = () => {
+    try {
+      localStorage["clip-drop here"] = Date.now();
+    } catch { /* cleared at every visit, then */ }
+  };
+  try {
+    clear = isStale(localStorage["clip-drop here"], sessionStorage["clip-drop visit"]);
+    sessionStorage["clip-drop visit"] = "1";
+  } catch { /* see above */ }
+  here();
+  setInterval(here, 60000);
+  for (const type of ["pagehide", "visibilitychange"]) addEventListener(type, here, true);
+  addEventListener("visibilitychange", () => document.hidden && tellWorker(null), true);
+  starting = (async () => {
+    const store = globalThis.caches;
+    if (!store) return;
+    await store.delete("clip-drop clips"); // how they were kept before
+    if (clear) for (const name of await store.keys()) if (name.startsWith(SHELF)) await store.delete(name);
+    await startWorker();
+    through = true;
+  })().catch(() => {});
 }
 // Lets go of clips that are no longer in the folder.
 export async function tidyKept(ids, store = globalThis.caches) {
-  if (!(await store?.has(SHELF))) return;
-  const shelf = await store.open(SHELF);
-  for (const key of await shelf.keys()) if (!ids.includes((key.url ?? key).split("/").pop())) await shelf.delete(key);
+  for (const name of (await store?.keys()) ?? []) if (name.startsWith(SHELF) && !ids.includes(name.slice(SHELF.length).split(" ")[0])) await store.delete(name);
 }
+// How much of a clip is here, 0 to 1.
+async function shareKept(file) {
+  const name = `${SHELF}${file.id} ${Number(file.size)}`;
+  if (!(await caches.has(name))) return 0;
+  return Math.min(1, ((await (await caches.open(name)).keys()).length * 512 * 1024) / Number(file.size));
+}
+// A page can be ready before the worker is. That is worth a moment, but not more.
+export const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));
+const mediaUrl = (cfg, file, label = 0) => `media/${file.id}?${new URLSearchParams({ size: Number(file.size), label, type: file.mimeType ?? "", key: cfg.apiKey })}`;
+export const addressOf = (cfg, file) => (through && Number(file.size) ? mediaUrl(cfg, file) : videoUrl(cfg, file.id));
+const tellWorker = (fill) => navigator.serviceWorker?.controller?.postMessage({ fill });
 
 async function startWorker() {
   const sw = navigator.serviceWorker;
   if (!sw) throw new Error("no service worker");
-  const file = "media-worker.js?3"; // raise the number with every change to it
-  await sw.register(file);
+  await sw.register(WORKER);
   const late = AbortSignal.timeout(5000);
-  while (!sw.controller?.scriptURL.endsWith(file)) {
+  while (!sw.controller?.scriptURL.endsWith(WORKER)) {
     await new Promise((resolve, reject) => {
       sw.addEventListener("controllerchange", resolve, { once: true });
       late.addEventListener("abort", () => reject(new Error("the service worker did not start")));
@@ -154,17 +180,20 @@ async function startWorker() {
 // known, if this browser has read the clip's index before, is { label }.
 export function watch(cfg, file, video, onProgress, giveUp, known) {
   const size = Number(file.size) || 0;
-  const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0 };
+  const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0, from: "Drive", kept: 0 };
   const stopped = new AbortController();
   let attempt = new AbortController(); // the way being tried; aborted when the next one takes over
   let blobUrl;
 
+  const there = settled();
   const range = async (start, end, signal) => {
-    const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
+    const response = await fetch(addressOf(cfg, file), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
     if (response.status !== 206) throw Object.assign(new Error(`Drive answered ${response.status}`), { refused: response.status === 403 || response.status === 429 });
     return response;
   };
-  const index = known ? Promise.resolve(null) : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
+  // The clip's index, at its end. Also asked for when it is known: the player needs it next, and then it is here.
+  const reading = there.then(() => (known && !through ? null : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size))).catch(() => null);
+  const index = known ? Promise.resolve(null) : reading;
   const label = known ? Promise.resolve(known.label) : index.then(hev1Offset);
 
   const play = (url) => {
@@ -177,16 +206,22 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
       video.play().catch(() => {});
     });
   };
-  const native = () => play(videoUrl(cfg, file.id));
+  let direct = false; // the way through the worker failed
+  const native = async (signal) => {
+    if (!through) await there;
+    if (signal.aborted) return;
+    const url = direct ? videoUrl(cfg, file.id) : addressOf(cfg, file);
+    play(url);
+    if (url.startsWith("media/")) setTimeout(() => signal.aborted || video.readyState || video.getAttribute("src") !== url || goDirect(), 12000);
+  };
+  const goDirect = () => {
+    direct = true;
+    take("native");
+  };
   const whole = async (signal) => {
     if (!size || size > LARGEST) throw new Error("too big to fetch first");
-    const old = await takeKept(file.id).catch(() => null);
+    await there;
     if (signal.aborted) return;
-    if (old?.size === size) {
-      facts.path = "whole"; // from this browser
-      blobUrl = URL.createObjectURL(old);
-      return play(blobUrl);
-    }
     onProgress(0);
     const began = performance.now();
     const clip = await download(
@@ -205,14 +240,12 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     const ready = new Blob(parts, { type: "video/mp4" });
     blobUrl = URL.createObjectURL(ready);
     play(blobUrl);
-    // After it has played, not during: the phone needs all it has for the picture
-    video.addEventListener("ended", () => keepClip(file.id, ready).catch(() => {}), { signal: stopped.signal, once: true });
   };
   const worker = async (signal) => {
     onProgress(null);
     await startWorker();
-    const query = new URLSearchParams({ size, label: await label, key: cfg.apiKey });
-    if (!signal.aborted) play(`media/${file.id}?${query}`);
+    const at = await label;
+    if (!signal.aborted) play(mediaUrl(cfg, file, at));
   };
 
   const ways = { native, whole, worker };
@@ -240,7 +273,9 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     if (name === "whole") return take("worker");
     // H.265 that is no fault of the label: this browser can't play it, however it arrives.
     if ((await label) > 0 && !APPLE) return giveUp();
-    if (facts.path === "native") take("whole");
+    if (facts.path !== "native") return;
+    if (!((await label) > 0) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
+    else take("whole");
   };
 
   const { signal } = stopped;
@@ -252,6 +287,25 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
   take(APPLE && known?.label > 0 ? "whole" : "native");
   if (video.readyState) check();
+
+  // What the player hasn't asked for yet comes too, once it has plenty. On a phone only while nothing plays.
+  const count = (facts.count = () => shareKept(file).then((share) => (facts.kept = share), () => {}));
+  if (globalThis.caches) shareKept(file).then((share) => (facts.from = share === 1 ? "this browser" : share > 0 ? `this browser (${Math.round(share * 100)}%), then Drive` : "Drive"), () => {});
+  const plenty = () => {
+    const { buffered, currentTime, duration, paused } = video;
+    if (paused ? video.readyState < 3 : matchMedia("(pointer: coarse)").matches) return false;
+    for (let i = 0; i < buffered.length; i++) if (buffered.start(i) <= currentTime + 0.1 && buffered.end(i) > Math.min(currentTime + 10, duration - 0.3)) return true;
+    return false;
+  };
+  const top = setInterval(async () => {
+    if (!through || direct || facts.path !== "native" || document.hidden || facts.kept === 1 || thrifty() || !plenty()) return;
+    await count();
+    if (facts.kept < 1 && !signal.aborted) tellWorker(mediaUrl(cfg, file));
+  }, 2000);
+  signal.addEventListener("abort", () => {
+    clearInterval(top);
+    tellWorker(null);
+  });
 
   return {
     facts,

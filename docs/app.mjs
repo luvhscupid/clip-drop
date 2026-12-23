@@ -4,7 +4,7 @@ import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtm
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
-import { busyness, hev1Offset, readIndex, tidyKept, watch } from "./player.mjs";
+import { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
@@ -443,10 +443,6 @@ function seekTo(seconds) {
    one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
 const PHONE = matchMedia("(pointer: coarse)").matches;
-const thrifty = () => {
-  const line = navigator.connection; // Safari doesn't say
-  return Boolean(line?.saveData || /2g|3g/.test(line?.effectiveType ?? ""));
-};
 function ready(file, asked = false) {
   if (!file || file === current || spare.dataset.clip === file.id) return;
   if (!asked && thrifty()) return;
@@ -454,7 +450,9 @@ function ready(file, asked = false) {
   if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs
   spare.dataset.clip = file.id;
   spare.preload = asked ? "auto" : "metadata";
-  spare.src = videoUrl(cfg, file.id);
+  settled().then(() => {
+    if (spare.dataset.clip === file.id && !spare.getAttribute("src")) spare.src = addressOf(cfg, file);
+  });
 }
 function unready() {
   if (!spare.dataset.clip) return;
@@ -1158,4 +1156,5 @@ async function probe(file) {
     return ["", `${title}: ${error.message}`];
   }
 }
+beginVisit(); // first of all: it may have clips to clear
 begin();
