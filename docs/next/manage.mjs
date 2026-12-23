@@ -110,7 +110,7 @@ export function makeTools(page) {
     stayAwake();
   }
   const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><label class="pill w press">Choose files<input type="file" class="unseen" id="pick" multiple></label></div><button type="button" class="out" id="out">Sign out on this device</button>`);
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><label class="pill w press file">Choose files<input type="file" id="pick" multiple></label></div><button type="button" class="out" id="out">Sign out on this device</button>`);
     drawRows();
     sheet.querySelector("#out").onclick = () => {
       if (working()) return toast("Wait until your files are up");
