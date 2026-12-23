@@ -107,6 +107,11 @@ Anyone can read this key on your page. That is expected, and is why you limited 
 
 A different sound means the upload failed. These are your Windows "Asterisk" (success) and "Critical Stop" (failure) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
 
+## Titles and files
+
+- **Give a clip a title:** open the `clip-drop` folder in Google Drive and rename the video. The page shows that name. Without one, a clip is called by its time. Keep the date and time OBS wrote if you want them to stay exact, as in `Rooftop run 2026-12-22 22-18-05.mp4`.
+- **Share any file:** drop it into the same folder. It shows up under **Files**, and anyone with your page can download it.
+
 ## If something goes wrong
 
 - **See what happened:** run `notepad $env:APPDATA\clip-drop\log.txt`. For OBS messages, open **Tools > Scripts > Script Log**.

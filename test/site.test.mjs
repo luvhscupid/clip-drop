@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { cardHtml, clipText, dayName, listHtml, listUrl, moreHtml, openUrl, playerHtml, previewUrl, recordedAt, selectedId, shareUrl, stillUrl, videoUrl, viewHtml } from "../docs/clips.mjs";
-import { download, hev1Offset } from "../docs/player.mjs";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, openUrl, previewHtml, previewUrl, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { busyness, download, hev1Offset, readIndex } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
-// What the browser reads back from an attribute written with &amp;.
-const attribute = (url) => url.replaceAll("&", "&amp;");
 
 test("listUrl asks Drive for the folder's clips, newest first", () => {
   const url = new URL(listUrl(cfg));
@@ -16,7 +14,7 @@ test("listUrl asks Drive for the folder's clips, newest first", () => {
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     q: "'folder1' in parents and trashed=false",
     orderBy: "createdTime desc",
-    fields: "files(id,name,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
     pageSize: "1000",
     key: "key1",
   });
@@ -29,44 +27,70 @@ test("selectedId only accepts a plain Drive id", () => {
   }
 });
 
-test("playerHtml plays the file, falls back to Drive's player and always links to Drive", () => {
+test("a clip Drive has to play goes to Drive's player or to Drive itself", () => {
   assert.equal(videoUrl(cfg, "id1"), "https://www.googleapis.com/drive/v3/files/id1?alt=media&key=key1");
   assert.equal(previewUrl("id1"), "https://drive.google.com/file/d/id1/preview");
   assert.equal(openUrl("id1"), "https://drive.google.com/file/d/id1/view");
 
-  const video = playerHtml(cfg, "id1", false);
-  const fallback = playerHtml(cfg, "id1", true);
-  assert.ok(video.includes(`<video controls autoplay muted playsinline aria-label="Clip" src="${attribute(videoUrl(cfg, "id1"))}">`));
-  assert.ok(fallback.includes(`<iframe src="${previewUrl("id1")}"`));
-  for (const html of [video, fallback]) assert.ok(html.includes(`<a href="${openUrl("id1")}">Open in Drive</a>`));
+  assert.ok(previewHtml("id1").includes(`<iframe src="${previewUrl("id1")}"`));
+  assert.ok(driveHtml({ id: "id1" }).includes(`<a class="pill w" href="${openUrl("id1")}">`));
 });
 
-test("viewHtml plays only a clip that is in the folder listing", () => {
-  assert.equal(viewHtml(cfg, [{ id: "a" }, { id: "id1" }], "id1"), playerHtml(cfg, "id1", false));
-  for (const files of [[{ id: "a" }], []]) {
-    const html = viewHtml(cfg, files, "id1");
-    assert.ok(html.includes("This clip isn't on this page."));
-    assert.ok(html.includes('<a href="./">'));
-    assert.doesNotMatch(html, /<video|<iframe|id1/);
-  }
+test("the page checks the folder listing before it plays a shared clip", () => {
+  const app = fs.readFileSync(new URL("../docs/app.mjs", import.meta.url), "utf8");
+
+  assert.ok(app.includes("listUrl(cfg)"));
+  assert.ok(app.includes("const file = clips.find((one) => one.id === id);\n    if (file) return showPlayer("));
+  assert.ok(app.includes("This clip isn't on this page"));
 });
 
-test("the page checks the folder listing before it shows a shared clip", () => {
-  const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
-
-  assert.ok(page.includes("listUrl(cfg)"));
-  assert.ok(page.includes("viewHtml("));
-  assert.ok(!page.includes("playerHtml(cfg, id, false)"));
-});
-
-test("cardHtml has a Copy link button and escapes the clip name", () => {
-  const html = cardHtml(cfg, { id: "id1", name: `<img onerror=x> & "q".mp4`, createdTime: "2026-12-01T10:00:00.000Z" });
-
+test("a shared link can start at a second", () => {
   assert.equal(shareUrl(cfg, "id1"), "https://me.github.io/clip-drop/?v=id1");
-  assert.ok(html.includes(`data-copy="${shareUrl(cfg, "id1")}"`));
-  assert.match(html, />Copy link<\/button>/);
-  assert.ok(html.includes("&lt;img onerror=x&gt; &amp; &quot;q&quot;.mp4"));
+  assert.equal(shareUrl(cfg, "id1", 7.9), "https://me.github.io/clip-drop/?v=id1&t=7");
+  assert.equal(startAt("?v=id1&t=7"), 7);
+  for (const search of ["?v=id1", "?t=x", "?t=-3"]) assert.equal(startAt(search), 0, search);
+});
+
+test("cardHtml links to the clip and escapes its name", () => {
+  const html = cardHtml({ id: "id1", name: `<img onerror=x> & "q".mp4`, createdTime: "2026-12-01T10:00:00.000Z" });
+
+  assert.ok(html.includes('href="?v=id1"'));
+  assert.ok(html.includes("&lt;img onerror=x&gt; &amp; &quot;q&quot;"));
   assert.ok(!html.includes("<img"));
+});
+
+test("videos are clips, anything else in the folder is a file", () => {
+  const one = (mimeType, name = "a.bin", size = "100") => ({ id: "f1", name, mimeType, size, createdTime: "2026-12-01T10:00:00Z" });
+
+  assert.ok(isClip(one("video/mp4")) && !isFile(one("video/mp4")));
+  assert.ok(isFile(one("audio/mpeg")) && !isClip(one("audio/mpeg")));
+  for (const type of ["folder", "shortcut", "document"]) assert.ok(!isFile(one(`application/vnd.google-apps.${type}`)), type);
+  assert.equal(fileKind(one("image/png")).kind, "Picture");
+  assert.equal(fileKind(one("application/octet-stream", "beat.flp")).kind, "FLP");
+  assert.equal(fileKind(one("text/plain", "big.txt", "900000")).preview, "");
+
+  const html = fileHtml(one("application/zip", "<b>kit</b>.zip"), (name) => `[${name}]`);
+  assert.ok(html.includes("&lt;b&gt;kit&lt;/b&gt;.zip") && !html.includes("<b>"));
+  assert.ok(html.includes(downloadUrl("f1").replaceAll("&", "&amp;")));
+});
+
+test("sizes and bitrates read as people say them", () => {
+  assert.deepEqual(["2100", "2516582", "90177536", "4080218931"].map((size) => sizeText({ size })), ["2 KB", "2.4 MB", "86 MB", "3.8 GB"]);
+  assert.equal(Math.round(bitrate({ size: "212000000", videoMediaMetadata: { durationMillis: "16000" } })), 106);
+  assert.equal(bitrate({ size: "5" }), 0);
+});
+
+test("search looks through titles, days and files", () => {
+  const files = [
+    { id: "a", name: "Rooftop run.mp4", mimeType: "video/mp4", createdTime: "2026-12-22T15:20:00Z" },
+    { id: "b", name: "Replay 2026-12-22 19-00-00.mp4", mimeType: "video/mp4", createdTime: "2026-12-22T15:20:00Z" },
+    { id: "c", name: "Rooftop beat.mp3", mimeType: "audio/mpeg", createdTime: "2026-12-22T15:20:00Z" },
+  ];
+  const ids = (words) => { const { clips, others } = find(files, words); return [...clips, ...others].map((file) => file.id).join(); };
+
+  assert.equal(ids(" ROOF "), "a,c");
+  assert.equal(ids("audio"), "c");
+  assert.equal(ids("nothing"), "");
 });
 
 test("a clip is called by when it was recorded, or by the name it was given in Drive", () => {
@@ -78,6 +102,11 @@ test("a clip is called by when it was recorded, or by the name it was given in D
   assert.equal(text.title, text.time);
   assert.equal(text.day, "Yesterday");
   assert.equal(clipText({ ...replay, name: "Last man standing.mp4" }, now).title, "Last man standing");
+  // A title next to the time OBS wrote keeps both.
+  for (const name of ["Last man standing 2026-12-21 20-53-37.mp4", "Replay 2026-12-21 20-53-37 Last man standing.mp4", "Last man standing - Replay 2026-12-21 20-53-37.mp4"]) {
+    const both = clipText({ ...replay, name }, now);
+    assert.deepEqual([both.title, both.time, both.day], ["Last man standing", text.time, "Yesterday"], name);
+  }
   assert.equal(dayName(new Date(2026, 11, 18), now), "Friday 18 December");
 });
 
@@ -85,9 +114,9 @@ test("the list is ordered by recording time, not upload time", () => {
   const early = { id: "early", name: "Replay 2026-12-22 19-00-00.mp4", createdTime: "2026-12-22T15:20:00Z" };
   const late = { id: "late", name: "Replay 2026-12-22 22-00-00.mp4", createdTime: "2026-12-22T15:10:00Z" };
 
-  const html = listHtml(cfg, [early, late]);
+  const html = listHtml([early, late]);
   assert.ok(html.indexOf("?v=late") < html.indexOf("?v=early"));
-  assert.doesNotMatch(moreHtml(cfg, [early, late], "late"), /v=late/);
+  assert.ok(html.startsWith('<a class="clip hero" href="?v=late"'));
 });
 
 test("stills come only from Google's image host", () => {
@@ -111,11 +140,27 @@ const clip = (label) =>
   ]);
 
 test("hev1Offset finds the label only where the MP4 index holds it", async () => {
-  const find = (file) => hev1Offset(async (start, end) => new Uint8Array(file.subarray(start, end)), file.length);
+  const find = async (file) => hev1Offset(await readIndex(async (start, end) => new Uint8Array(file.subarray(start, end)), file.length));
 
   assert.equal(await find(clip("hev1")), clip("hev1").lastIndexOf("hev1"));
   assert.equal(await find(clip("avc1")), -1);
   assert.equal(await find(Buffer.alloc(64)), -1);
+});
+
+test("busyness follows the size of the video's frames, not the sound's", async () => {
+  const numbers = (...list) => Buffer.concat(list.map((n) => { const four = Buffer.alloc(4); four.writeUInt32BE(n); return four; }));
+  const track = (kind, sizes) => box("trak", box("mdia", Buffer.concat([
+    box("hdlr", Buffer.concat([Buffer.alloc(8), Buffer.from(kind), Buffer.alloc(12)])),
+    box("minf", box("stbl", box("stsz", numbers(0, 0, sizes.length, ...sizes)))),
+  ])));
+  const quietThenBusy = Array.from({ length: 80 }, (_, i) => (i < 40 ? 1000 : 9000));
+  const file = Buffer.concat([box("mdat", Buffer.alloc(30)), box("moov", Buffer.concat([track("soun", Array(80).fill(7)), track("vide", quietThenBusy)]))]);
+  const index = await readIndex(async (start, end) => new Uint8Array(file.subarray(start, end)), file.length);
+
+  assert.deepEqual(busyness(index, 8), [0, 0, 0, 0, 1, 1, 1, 1]);
+  assert.equal(busyness(index, 200), null);
+  assert.equal(busyness(null, 8), null);
+  assert.equal(busyness({ at: 0, bytes: new Uint8Array(40).fill(255) }, 8), null);
 });
 
 test("the media worker serves any range and changes only the label", async () => {
