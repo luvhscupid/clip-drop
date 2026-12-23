@@ -1,8 +1,9 @@
-// Takes the sound out of a clip without fetching the picture: the MP4 index says where every piece of it sits,
-// so a 200 MB clip costs about a megabyte. The clip itself is only read.
+// Takes the sound out of a clip: the MP4 index says where every piece of it sits. The clip itself is only read.
+// OBS cuts the sound into hundreds of pieces with picture in between, so most of the clip is fetched all the same,
+// a part at a time, and only the sound is kept.
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 const NEAR = 128 * 1024; // pieces closer than this are fetched as one
-const MOST = 240; // requests for one clip; sound cut into more pieces than that is fetched with the picture in between
+const MOST = 60; // requests for one clip: Drive is slow to start each one, so a few large ones win
 const LANES = 6;
 
 // The sound track of an MP4 index: { config, pieces: [{ at, sizes }] }, or null. Only AAC, which is what OBS writes.
@@ -66,7 +67,7 @@ export function soundTrack(index) {
 }
 
 // Plain AAC with a short header (ADTS) before every frame, which browsers can decode by itself.
-export async function readSound(read, track) {
+export async function readSound(read, track, onProgress = () => {}) {
   const [a, b] = track.config;
   const type = a >> 3;
   const rate = ((a & 7) << 1) | (b >> 7);
@@ -98,10 +99,12 @@ export async function readSound(read, track) {
   });
   const parts = new Array(groups.length);
   let next = 0;
+  let done = 0;
   await Promise.all(Array.from({ length: LANES }, async () => {
     while (next < groups.length) {
       const i = next++;
       parts[i] = headed(groups[i], await read(groups[i].start, groups[i].end));
+      onProgress(++done / groups.length);
     }
   }));
   return new Blob(parts.flat(), { type: "audio/aac" });

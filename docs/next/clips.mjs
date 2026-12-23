@@ -154,3 +154,6 @@ export function find(files, words, now) {
 // covers the picture with its controls, so there the still links out instead.
 export const previewHtml = (id) => `<iframe src="${escapeHtml(previewUrl(id))}" title="Clip in the Google Drive player" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 export const driveHtml = (file) => `<div class="heavy"><b>This browser can't play this clip</b><p>Google Drive can.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Play in Drive</a></div></div>`;
+
+// Drive stops giving out a file for a while when it was watched or downloaded too often.
+export const refusedHtml = (file) => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>It does that when a clip was opened a lot in a short time. Try again later, or open it in Drive.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a></div></div>`;

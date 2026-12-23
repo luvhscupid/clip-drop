@@ -183,7 +183,7 @@ export function makeTools(page) {
     };
     const track = soundTrack(await readIndex(read, Number(file.size)));
     if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
-    const sound = await samples(await readSound(read, track));
+    const sound = await samples(await readSound(read, track, (part) => tell(`Getting the sound, ${Math.round(part * 100)}%`)));
     const length = sound.length / 16000;
     tell("Getting the speech model");
     worker?.terminate();

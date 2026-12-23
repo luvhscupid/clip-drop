@@ -37,6 +37,7 @@
     })();
   </script>
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="config.js">
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
   <link rel="stylesheet" href="style.css">
@@ -59,7 +60,7 @@
     <div class="stage" id="stage">
       <div class="reel" id="reel">
         <div class="pane before"><img alt="" referrerpolicy="no-referrer"></div>
-        <div class="pane"><img alt="" referrerpolicy="no-referrer"><video id="video" class="hide" playsinline aria-label="Clip"></video></div>
+        <div class="pane"><img alt="" referrerpolicy="no-referrer"><video id="spare" class="hide" playsinline aria-label="Clip" aria-hidden="true"></video><video id="video" class="hide" playsinline aria-label="Clip"></video></div>
         <div class="pane after"><img alt="" referrerpolicy="no-referrer"></div>
       </div>
       <div class="load" id="load" hidden>

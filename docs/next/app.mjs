@@ -1,10 +1,10 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
-import { busyness, readIndex, watch } from "./player.mjs";
+import { busyness, hev1Offset, readIndex, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
@@ -13,7 +13,12 @@ const mark = (name) => (times[name] ??= Math.round(performance.now()));
 mark("script");
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
-const video = $("video");
+// Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
+let video = $("video");
+let spare = $("spare");
+const onVideo = (type, act) => {
+  for (const one of [video, spare]) one.addEventListener(type, (event) => event.target === video && act());
+};
 const player = $("player");
 const stage = $("stage");
 const reel = $("reel");
@@ -47,17 +52,67 @@ const put = (button, name, label) => {
 };
 document.addEventListener("load", (event) => event.target.matches?.("#view .still img") && mark("first cover"), true);
 // A still that won't load leaves the plain tile behind it.
-document.addEventListener("error", (event) => event.target.matches?.("#view img") && event.target.remove(), true);
+// Drive's links to stills run out after some hours, so one from a kept list gets a second chance with the new link.
+let broken = false;
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!image.matches?.("#view img")) return;
+  image.remove();
+  broken = true;
+}, true);
 
 /* ---- the page takes its colour from the clip ---- */
 const NEUTRAL = "#17120f";
 const looks = new Map(); // id: { colour, dark }
-const KEPT = "clip-drop still ";
+
+// Small things kept in this browser so the next visit has them at once: the list, covers and shapes.
+// A private window can refuse, and the storage can be full: then they are asked for again.
+const keep = (name, value) => {
+  try {
+    localStorage[`clip-drop ${name}`] = value;
+  } catch { /* see above */ }
+};
+const kept = (name) => {
+  try {
+    return localStorage[`clip-drop ${name}`];
+  } catch { /* see above */ }
+};
+function forgetDeleted() {
+  tidyKept(clips.map((file) => file.id)).catch(() => {});
+  try {
+    for (const key of Object.keys(localStorage)) {
+      const id = /^clip-drop (?:still|shape) (.+)$/.exec(key)?.[1];
+      if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
+    }
+  } catch { /* see above */ }
+}
+
+const BLACK = "none"; // kept in place of a picture for a clip that is black from start to end
 const made = new Map(); // id: a still taken from the clip itself, as a data address
-try {
-  // Kept in this browser, so the next visit has it at once.
-  for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) made.set(key.slice(KEPT.length), localStorage[key]);
-} catch { /* private windows can refuse */ }
+function loadStills() {
+  for (const { id } of clips) {
+    const picture = made.has(id) ? "" : kept(`still ${id}`);
+    if (picture?.startsWith("data:")) made.set(id, picture);
+  }
+}
+
+// What a clip's index says: { bars, label }. bars is its shape, or null; label is where H.265 is labelled, or -1.
+const shapes = new Map();
+function shapeOf(file) {
+  if (!shapes.has(file.id)) {
+    try {
+      const shape = JSON.parse(kept(`shape ${file.id}`));
+      if (shape) shapes.set(file.id, shape);
+    } catch { /* not read yet */ }
+  }
+  return shapes.get(file.id);
+}
+function setShape(file, index) {
+  if (!index) return;
+  const shape = { bars: busyness(index, BARS)?.map((bar) => Math.round(bar * 100) / 100) ?? null, label: hev1Offset(index) };
+  shapes.set(file.id, shape);
+  keep(`shape ${file.id}`, JSON.stringify(shape));
+}
 
 // source is a picture or canvas this page may read.
 function measure(source) {
@@ -69,7 +124,7 @@ function measure(source) {
   const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
   const top = Math.max(...rgb);
   const dark = top < 14;
-  return { dark, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
+  return { dark, top, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
 }
 function lookOf(file) {
   if (!looks.has(file.id)) {
@@ -100,10 +155,14 @@ async function tint(file) {
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
 // Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
-// first frame from these places that shows something. Gives a data address, or "" when the clip is dark throughout.
+// brightest frame from these places, or the first that is bright enough. Gives a data address, BLACK when there is
+// nothing to see anywhere, or "" when it could not look.
 const PLACES = [0.5, 0.85, 0.25, 0.97];
+const BRIGHT = 70; // of 255, the average over the picture
+let stopLooking = () => {};
 function brightFrame(file) {
   return new Promise((resolve) => {
+    let best = { top: 0, picture: BLACK };
     const clip = document.createElement("video");
     const canvas = document.createElement("canvas");
     canvas.width = 960;
@@ -118,7 +177,8 @@ function brightFrame(file) {
       resolve(picture);
     };
     const late = setTimeout(done, 30000);
-    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done());
+    stopLooking = () => done();
+    const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done(best.picture));
     clip.crossOrigin = "anonymous";
     clip.muted = clip.playsInline = true;
     clip.preload = "auto";
@@ -141,8 +201,10 @@ function brightFrame(file) {
       if (!clip.onseeked) return;
       try {
         canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
-        if (measure(canvas).dark) look();
-        else done(canvas.toDataURL("image/jpeg", 0.75));
+        const { dark, top } = measure(canvas);
+        if (!dark && top > best.top) best = { top, picture: canvas.toDataURL("image/jpeg", 0.75) };
+        if (best.top >= BRIGHT) done(best.picture);
+        else look();
       } catch {
         done();
       }
@@ -155,7 +217,6 @@ function brightFrame(file) {
 }
 
 // A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
-const shapes = new Map(); // id: the bars, or null until the clip's index has come
 const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
 async function cover(file) {
   const place = placeOf(file);
@@ -172,42 +233,51 @@ async function cover(file) {
   } else if ((await lookOf(file)).dark) {
     if (!place.isConnected || made.has(file.id)) return;
     place.querySelector(".cover")?.remove();
-    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapes.get(file.id))}</span>`);
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapeOf(file)?.bars)}</span>`);
   } else {
     place.querySelector("img")?.classList.add("seen");
   }
 }
+const closed = async () => {
+  while (current) await new Promise((resolve) => setTimeout(resolve, 1000));
+};
 async function fixDarkStills() {
   const dark = [];
   for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
   dark.length = Math.min(dark.length, 24);
-  // Every clip's shape first: it is a small read, and a frame can take a while
-  await Promise.all(dark.map(async (file) => {
+  // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
+  for (const file of dark) {
+    if (shapeOf(file)) continue;
+    await closed();
     const read = async (start, end) => {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     };
-    shapes.set(file.id, await readIndex(read, Number(file.size) || 0).then((index) => busyness(index, BARS)).catch(() => null));
+    setShape(file, await readIndex(read, Number(file.size) || 0).catch(() => null));
     cover(file);
-    mark("shapes");
-  }));
+  }
+  mark("shapes");
   for (const file of dark) {
-    while (current) await new Promise((resolve) => setTimeout(resolve, 1000)); // the open clip comes first
-    const picture = await brightFrame(file);
+    if (kept(`still ${file.id}`) === BLACK) continue;
+    let picture;
+    do {
+      await closed();
+      picture = await brightFrame(file);
+    } while (!picture && current); // a clip was opened meanwhile
     if (!picture) continue;
+    keep(`still ${file.id}`, picture);
+    if (picture === BLACK) continue;
     made.set(file.id, picture);
     mark(`made ${dark.indexOf(file) + 1}`);
     looks.delete(file.id);
-    try {
-      localStorage[KEPT + file.id] = picture;
-    } catch { /* full, or refused: it is made again next time */ }
     cover(file);
     if (file === showing()) tint(file);
   }
-  try {
-    for (const id of made.keys()) if (!clips.some((file) => file.id === id)) localStorage.removeItem(KEPT + id);
-  } catch { /* nothing was kept */ }
+}
+async function begun() {
+  await fixDarkStills();
+  if (!current && tab === "clips") ready(clips[0]);
 }
 
 /* ---- clips, files and search ---- */
@@ -365,6 +435,46 @@ function seekTo(seconds) {
   $("wave").classList.remove("run"); // jump, don't glide
   draw();
 }
+
+/* ---- a clip gets ready before it is opened ----
+   Most of the wait is Drive's: about a second for each of the first requests. So the browser may ask for the start of
+   one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
+   nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const thrifty = () => {
+  const line = navigator.connection; // Safari doesn't say
+  return Boolean(line?.saveData || /2g|3g/.test(line?.effectiveType ?? ""));
+};
+function ready(file, asked = false) {
+  if (!file || file === current || spare.dataset.clip === file.id) return;
+  if (!asked && thrifty()) return;
+  if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
+  if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs
+  spare.dataset.clip = file.id;
+  spare.preload = asked ? "auto" : "metadata";
+  spare.src = videoUrl(cfg, file.id);
+}
+function unready() {
+  if (!spare.dataset.clip) return;
+  delete spare.dataset.clip;
+  spare.removeAttribute("src");
+  spare.load();
+}
+const loaded = () => video.duration && video.buffered.length && video.buffered.end(video.buffered.length - 1) > video.duration - 0.3;
+const readyNext = () => current && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
+onVideo("ended", readyNext);
+onVideo("progress", readyNext);
+// A finger that stays on a card for a moment is a tap, not a scroll.
+let resting;
+const rest = (event) => {
+  clearTimeout(resting);
+  const card = event.target.closest?.("a[data-id]");
+  if (card) resting = setTimeout(() => ready(clips.find((file) => file.id === card.dataset.id), true), event.pointerType === "mouse" ? 120 : 60);
+};
+$("view").addEventListener("pointerdown", rest);
+$("view").addEventListener("pointerover", (event) => event.pointerType === "mouse" && rest(event));
+for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").addEventListener(type, (event) => (event.pointerType !== "mouse" || type === "pointerleave") && clearTimeout(resting));
+
 let playedBefore = false;
 function scrub(part, step) {
   if (step === "start") {
@@ -397,31 +507,31 @@ function setRate(value) {
   video.defaultPlaybackRate = video.playbackRate = rate;
 }
 
-for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) video.addEventListener(type, () => {
+for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) onVideo(type, () => {
   buttons();
   draw();
   wake();
 });
 // Four times a second is enough for the scrubber: it glides in between, and the phone is left to the video.
-video.addEventListener("timeupdate", () => {
+onVideo("timeupdate", () => {
   if (wanted !== null || $("wave").classList.contains("grab")) return;
   $("wave").classList.toggle("run", !video.paused);
   draw();
 });
-video.addEventListener("seeked", () => {
+onVideo("seeked", () => {
   if (wanted === null) return;
   const to = wanted;
   wanted = null;
   video.currentTime = to;
 });
 let stall;
-video.addEventListener("waiting", () => {
+onVideo("waiting", () => {
   clearTimeout(stall);
   stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
 });
-video.addEventListener("play", () => video.classList.contains("hide") && ring());
-video.addEventListener("pause", () => $("load").classList.contains("spin") && ring(null));
-video.addEventListener("playing", () => {
+onVideo("play", () => video.classList.contains("hide") && ring());
+onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
+onVideo("playing", () => {
   clearTimeout(stall);
   ring(null);
   video.classList.remove("hide");
@@ -433,20 +543,26 @@ function start(file, from) {
   const closed = new AbortController();
   const { signal } = closed;
   let waiting = from;
-  video.addEventListener("loadedmetadata", () => {
+  const place = () => {
     if (waiting) video.currentTime = Math.min(waiting, Math.max(0, video.duration - 1));
-  }, { signal });
+  };
+  if (video.readyState) place();
+  video.addEventListener("loadedmetadata", place, { signal });
   video.addEventListener("playing", () => (waiting = 0), { signal });
   engine = watch(cfg, file, video, (part) => {
     ring(part ?? undefined);
     if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
-  }, () => {
+  }, (refused) => {
     ring(null);
     video.pause();
-    $("over").innerHTML = matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
-  });
+    $("over").innerHTML = refused ? refusedHtml(file) : matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
+  }, shapeOf(file));
   if (video.paused) ring(null);
-  engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
+  engine.index.then((index) => {
+    if (!index) return;
+    setShape(file, index);
+    if (!signal.aborted) wave.bars(shapeOf(file).bars);
+  });
   if (wantStats) import("./stats.mjs").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
@@ -457,14 +573,25 @@ function start(file, from) {
 
 function openClip(file, from = 0) {
   closeClip();
-  current = file;
-  wanted = null;
+  clearTimeout(resting);
   video.pause();
   video.classList.add("hide");
+  if (spare.dataset.clip === file.id) {
+    [video, spare] = [spare, video];
+    video.muted = spare.muted;
+    video.volume = spare.volume;
+    video.ariaHidden = null;
+    spare.ariaHidden = "true";
+    delete video.dataset.clip;
+    video.preload = "auto";
+  } else unready();
+  current = file;
+  stopLooking(); // the open clip gets the whole line
+  wanted = null;
   clearTimeout(stall);
   ring(null);
   setRate(rate);
-  wave.bars();
+  wave.bars(shapeOf(file)?.bars);
 
   [...reel.children].forEach((pane, i) => {
     const image = pane.firstElementChild;
@@ -628,6 +755,7 @@ function showPlayer(file, from) {
   if (first) {
     player.hidden = false;
     page.classList.add("lock");
+    if (!spare.dataset.clip) spare.load(); // inside the tap, so an iPhone lets it play with sound later
     $("home").inert = $("dock").inert = true;
   }
   openClip(file, from);
@@ -638,6 +766,7 @@ function showPlayer(file, from) {
 }
 async function hidePlayer() {
   if (!current) return;
+  unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   closeClip();
@@ -907,21 +1036,19 @@ async function listing() {
   }
 }
 
-async function list() {
-  const all = await listing();
-  texts = all.filter(isSubtitles);
-  files = all.filter((file) => !isSubtitles(file));
-  clips = newestFirst(files.filter(isClip));
+// Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
+function take(list) {
+  texts = list.filter(isSubtitles);
+  files = list.filter((file) => !isSubtitles(file));
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
-  await list();
+  const fresh = await listing();
+  keep("list", JSON.stringify(fresh));
   read.clear();
-  home();
-  if (!current) return tint(clips[0]);
-  const same = clips.find((file) => file.id === current.id);
-  if (!same) return go("./");
-  current = same;
+  renew(fresh);
+  const same = current;
+  if (!same || !clips.includes(same)) return;
   const { title, name, time, day } = clipText(same);
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
@@ -933,28 +1060,68 @@ async function reload() {
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
+  // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
+  // the old list doesn't have waits for the new one.
   try {
-    await list();
+    const old = JSON.parse(kept("list") ?? "null");
+    const id = selectedId(location.search);
+    if (old?.length && (!id || old.some((file) => file.id === id))) open(old);
+  } catch { /* the new one will do */ }
+  let fresh;
+  try {
+    fresh = await listing();
     mark("list came");
   } catch (error) {
     console.error(error);
+    if (files) return toast("Couldn't check for new clips");
     window.clipsReady = true; // this says it better than the page's general notice
     $("view").innerHTML = `${notice("Could not load the clips", "Google Drive didn't answer. Try again in a moment.")}<button type="button" class="pill w">Reload</button><p class="why">${escapeHtml(error.message)}</p>`;
     $("view").querySelector("button").onclick = () => reloadFresh();
     return;
   }
+  keep("list", JSON.stringify(fresh));
+  if (files) {
+    renew(fresh);
+    if (current) showLines(current); // the old list may not have had them
+  } else open(fresh);
+  forgetDeleted();
+  begun();
+  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
+  if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+function open(list) {
   window.clipsStep = "drawing the list";
+  take(list);
   $("edit").hidden = !owner.known();
   if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
+  clips = newestFirst(files.filter(isClip));
+  loadStills();
   dock();
   home();
   window.clipsReady = true;
   mark("list drawn");
   tint(clips[0]);
   show();
-  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
-  fixDarkStills();
-  if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
+}
+// The page already shows an older list. It is only drawn again when something in it differs.
+function renew(fresh) {
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
+  const old = files;
+  take(fresh);
+  const shown = files;
+  files = old;
+  const same = facts(files) === facts(shown);
+  const before = new Map(files.map((file) => [file.id, file]));
+  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  clips = newestFirst(files.filter(isClip));
+  loadStills();
+  if (same && !broken) return;
+  broken = false;
+  looks.clear();
+  if (!finding) home();
+  if (current && !clips.includes(current)) go("./");
+  else if (current) $("count").textContent = `${clips.indexOf(current) + 1} of ${clips.length}`;
+  else tint(clips[0]);
 }
 async function probe(file) {
   const ask = async (start, end) => {

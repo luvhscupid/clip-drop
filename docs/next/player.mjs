@@ -12,7 +12,19 @@ const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
 // The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
+// OBS writes the index last, and Drive can take a second over every request, so the end of the file is read first:
+// one request in place of five.
+const TAIL = 256 * 1024;
 export async function readIndex(read, size) {
+  const from = Math.max(0, size - TAIL);
+  const tail = await read(from, size);
+  const ends = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  for (let i = tail.length - 8; i >= 4; i--) {
+    if (tail[i] !== 0x6d || ascii(tail, i) !== "moov") continue;
+    const length = ends.getUint32(i - 4);
+    // Its first box is always "mvhd": the same four letters inside the video don't have that
+    if (length > 16 && i - 4 + length <= tail.length && ascii(tail, i + 8) === "mvhd") return { at: from + i - 4, bytes: tail.slice(i - 4, i - 4 + length) };
+  }
   let at = 0;
   while (at + 16 <= size) {
     const head = await read(at, at + 16);
@@ -93,6 +105,36 @@ export async function download(get, size, onProgress) {
   return new Blob(pieces);
 }
 
+// H.265 on an iPhone has to come whole before it plays, often over 200 MB. Once watched it is kept in the browser, so
+// the next time starts at once and asks Drive for nothing. The oldest make room. The browser may clear all of it.
+const SHELF = "clip-drop clips";
+const ROOM = 600 * 1024 * 1024;
+const shelfKey = (id) => `kept/${id}`;
+export async function takeKept(id, store = globalThis.caches) {
+  return (await (await store?.open(SHELF))?.match(shelfKey(id)))?.blob() ?? null;
+}
+export async function keepClip(id, clip, store = globalThis.caches, room = navigator.storage?.estimate?.()) {
+  const { quota = 0, usage = 0 } = (await room) ?? {};
+  if (!store || clip.size > ROOM || quota - usage < clip.size * 2) return false;
+  const shelf = await store.open(SHELF);
+  const held = [];
+  for (const key of await shelf.keys()) held.push({ key, size: Number((await shelf.match(key)).headers.get("x-size")) || 0 });
+  let total = held.reduce((sum, one) => sum + one.size, clip.size);
+  for (const { key, size } of held) {
+    if (total <= ROOM) break;
+    await shelf.delete(key);
+    total -= size;
+  }
+  await shelf.put(shelfKey(id), new Response(clip, { headers: { "Content-Type": "video/mp4", "x-size": String(clip.size) } }));
+  return true;
+}
+// Lets go of clips that are no longer in the folder.
+export async function tidyKept(ids, store = globalThis.caches) {
+  if (!(await store?.has(SHELF))) return;
+  const shelf = await store.open(SHELF);
+  for (const key of await shelf.keys()) if (!ids.includes((key.url ?? key).split("/").pop())) await shelf.delete(key);
+}
+
 async function startWorker() {
   const sw = navigator.serviceWorker;
   if (!sw) throw new Error("no service worker");
@@ -109,7 +151,8 @@ async function startWorker() {
 
 // onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
 // Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
-export function watch(cfg, file, video, onProgress, giveUp) {
+// known, if this browser has read the clip's index before, is { label }.
+export function watch(cfg, file, video, onProgress, giveUp, known) {
   const size = Number(file.size) || 0;
   const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0 };
   const stopped = new AbortController();
@@ -118,15 +161,15 @@ export function watch(cfg, file, video, onProgress, giveUp) {
 
   const range = async (start, end, signal) => {
     const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
-    if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
+    if (response.status !== 206) throw Object.assign(new Error(`Drive answered ${response.status}`), { refused: response.status === 403 || response.status === 429 });
     return response;
   };
-  const index = readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
-  const label = index.then(hev1Offset);
+  const index = known ? Promise.resolve(null) : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
+  const label = known ? Promise.resolve(known.label) : index.then(hev1Offset);
 
   const play = (url) => {
     onProgress(null);
-    video.src = url;
+    if (video.getAttribute("src") !== url) video.src = url; // it may be loading already
     // Sound needs a tap first, so a shared link starts without it. Low Power Mode refuses that too: the play button is there.
     video.play().catch((error) => {
       if (error.name !== "NotAllowedError" || video.muted) return;
@@ -137,6 +180,13 @@ export function watch(cfg, file, video, onProgress, giveUp) {
   const native = () => play(videoUrl(cfg, file.id));
   const whole = async (signal) => {
     if (!size || size > LARGEST) throw new Error("too big to fetch first");
+    const old = await takeKept(file.id).catch(() => null);
+    if (signal.aborted) return;
+    if (old?.size === size) {
+      facts.path = "whole"; // from this browser
+      blobUrl = URL.createObjectURL(old);
+      return play(blobUrl);
+    }
     onProgress(0);
     const began = performance.now();
     const clip = await download(
@@ -152,8 +202,11 @@ export function watch(cfg, file, video, onProgress, giveUp) {
     const at = await label;
     if (signal.aborted) return;
     const parts = at > 0 ? [clip.slice(0, at), "hvc1", clip.slice(at + 4)] : [clip];
-    blobUrl = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+    const ready = new Blob(parts, { type: "video/mp4" });
+    blobUrl = URL.createObjectURL(ready);
     play(blobUrl);
+    // After it has played, not during: the phone needs all it has for the picture
+    video.addEventListener("ended", () => keepClip(file.id, ready).catch(() => {}), { signal: stopped.signal, once: true });
   };
   const worker = async (signal) => {
     onProgress(null);
@@ -177,7 +230,8 @@ export function watch(cfg, file, video, onProgress, giveUp) {
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      failed(name);
+      if (error.refused) giveUp(true);
+      else failed(name);
     }
   };
   const failed = async (name) => {
@@ -192,9 +246,12 @@ export function watch(cfg, file, video, onProgress, giveUp) {
   const { signal } = stopped;
   video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
-  video.addEventListener("loadedmetadata", () => video.videoWidth || failed(facts.path), { signal });
+  const check = () => video.videoWidth || failed(facts.path);
+  if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
+  video.addEventListener("loadedmetadata", check, { signal });
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
-  take("native");
+  take(APPLE && known?.label > 0 ? "whole" : "native");
+  if (video.readyState) check();
 
   return {
     facts,

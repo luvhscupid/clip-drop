@@ -2,6 +2,12 @@
 const base = new URL("../", location.href).href;
 const real = window.fetch.bind(window);
 const DAY = "2026-12-22T15:";
+// Its own storage, gone with the tab, so nothing pretend stays behind for the real page.
+Object.defineProperty(window, "localStorage", { value: Object.create({
+  getItem(key) { return this[key] ?? null; },
+  setItem(key, value) { this[key] = String(value); },
+  removeItem(key) { delete this[key]; },
+}) });
 let count = 0;
 const files = new Map();
 const add = (file) => (files.set(file.id, { createdTime: new Date().toISOString(), mine: true, ...file }), file.id);
