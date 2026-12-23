@@ -123,14 +123,27 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload.
 
 - **Add clips or files:** tap **+** and keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
-- **Rename or delete a clip:** open it and tap the pencil. For a file, open it under **Files**.
+- **Change a title:** open the clip and tap the pencil beside its title. Links you shared keep working.
+- **Subtitles, or delete a clip:** open it and tap the three dots. For a file, open it under **Files**.
 - **Deleted things** go to your Google Drive trash for 30 days, where you can restore them.
 
 The page can change what it added itself and what OBS sent. Something you dropped into the folder in Drive by hand can only be renamed or deleted in Drive. The date and time OBS wrote stay in the file's name when you rename a clip.
 
+## Drop a clip and post it
+
+Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Instagram or just your page. The copy is made on your own computer, on its graphics card where the browser can use it, and your original is only read.
+
+- **Your page** gets the original, not the copy, when you're signed in.
+- **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. The page saves the copy and opens the app's site, and you post it there.
+- **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Upload to YouTube**. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
+
+Chrome or Edge on a computer works best. HDR clips aren't supported. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
+
 ## Subtitles
 
-Open a clip, tap the pencil and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. That runs a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
+Clips you add on the page get subtitles by themselves when somebody speaks in them. You can correct them, or make them for an older clip:
+
+Open a clip, tap the three dots and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. That runs a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
 
 Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off with **CC**.
 

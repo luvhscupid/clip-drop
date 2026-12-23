@@ -4,6 +4,7 @@
 const FILES = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const YOUTUBE = "https://www.googleapis.com/auth/youtube.upload"; // asked for only when something goes to YouTube: it can add videos, not see or change others
 const MARK = "clip-drop owner"; // only decides which buttons this browser shows
 const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
 
@@ -39,7 +40,7 @@ export function put(url, body, range, onSent, signal) {
 
 // Sends the rest of a file through a resumable session. After a break Drive is asked what it has, and that is where it goes on.
 // Gives Drive's answer, or null when the session is gone and a new one is needed.
-export async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8 } = {}) {
+export async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8, to = "Google Drive" } = {}) {
   let offset = 0;
   let broken = 0;
   for (;;) {
@@ -59,7 +60,7 @@ export async function sendAll(url, file, { onProgress = () => {}, signal, ask = 
         continue;
       }
     } else if (answer.status && answer.status < 500 && answer.status !== 429) {
-      throw said(answer.status === 403 ? "Google Drive refused the file. The Drive may be full." : `Google Drive refused the file (${answer.status}).`);
+      throw said(answer.status === 403 && to === "Google Drive" ? "Google Drive refused the file. The Drive may be full." : `${to} refused the file (${answer.status}).`);
     }
     if (++broken >= tries) throw said("The connection keeps breaking.");
     await wait(Math.min(15000, 1000 * 2 ** (broken - 1)));
@@ -70,6 +71,7 @@ export async function sendAll(url, file, { onProgress = () => {}, signal, ask = 
 export function makeOwner(cfg) {
   let token = null;
   let until = 0;
+  let mayPost = false; // whether the token covers YouTube too
   let client;
   let library;
   let mine = new Set(); // files the permission covers
@@ -102,19 +104,19 @@ export function makeOwner(cfg) {
   const owner = {
     known: () => Boolean(cfg.clientId && store.get(MARK)),
     expect: () => store.set(MARK, "1"), // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
-    signedIn: () => Boolean(token && Date.now() < until),
+    signedIn: (youtube = false) => Boolean(token && Date.now() < until && (mayPost || !youtube)),
     can: (id) => mine.has(id),
     // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
     pass: (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${token}` } : {}),
     prepare,
 
-    // Call it straight from a tap, after prepare() has finished.
-    async signIn() {
-      if (owner.signedIn()) return;
+    // The one place a token comes from, for Drive and for YouTube. Call it straight from a tap, after prepare() has finished.
+    async signIn(youtube = false) {
+      if (owner.signedIn(youtube)) return;
       const answer = await new Promise((resolve, reject) => {
         client = google.accounts.oauth2.initTokenClient({
           client_id: cfg.clientId,
-          scope: SCOPE,
+          scope: youtube || mayPost ? `${SCOPE} ${YOUTUBE}` : SCOPE,
           prompt: "", // asks for consent only the first time
           callback: resolve,
           error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
@@ -123,6 +125,8 @@ export function makeOwner(cfg) {
       });
       if (answer.error || !answer.access_token) throw said("Google did not let you in.");
       if (!google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
+      if (youtube && !google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE)) throw said("Tick the YouTube box in Google's window, or this page can't upload there.");
+      mayPost = google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE);
       token = answer.access_token;
       until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
       const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${token}` } });
@@ -137,6 +141,7 @@ export function makeOwner(cfg) {
     signOut() {
       if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
       token = null;
+      mayPost = false;
       mine = new Set();
       store.drop(MARK);
     },
@@ -172,6 +177,35 @@ export function makeOwner(cfg) {
     async open(id) {
       const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
       if (!seen?.ok) await call(`${FILES}/${id}/permissions`, json("POST", { type: "anyone", role: "reader" }));
+    },
+    // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
+    note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
+    // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
+    async post(file, { title, privacy, kids }, onProgress, signal) {
+      const about = {
+        snippet: { title: title.replace(/[<>]/g, "").trim().slice(0, 100) || "Clip", categoryId: "20" }, // gaming
+        status: { privacyStatus: privacy, selfDeclaredMadeForKids: kids },
+        paidProductPlacementDetails: { hasPaidProductPlacement: false },
+      };
+      const begin = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails", {
+        ...json("POST", about),
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(file.size) },
+        signal,
+      });
+      if (!begin.ok) {
+        const why = (await begin.json().catch(() => null))?.error?.errors?.[0]?.reason;
+        if (begin.status === 401 && why !== "youtubeSignupRequired") token = null;
+        throw said({
+          youtubeSignupRequired: "That Google account has no YouTube channel yet. Make one on YouTube, then try again.",
+          uploadLimitExceeded: "YouTube takes no more uploads from this account today.",
+          quotaExceeded: "YouTube takes no more uploads from this page today.",
+          rateLimitExceeded: "YouTube takes no more uploads from this page right now.",
+        }[why] ?? (begin.status === 401 ? "Your sign-in ran out. Sign in again." : `YouTube did not start the upload (${why ?? begin.status}).`));
+      }
+      const session = begin.headers.get("Location");
+      const made = session && (await sendAll(session, file, { onProgress, signal, to: "YouTube" }));
+      if (!made?.id) throw said("YouTube lost the upload. Try again.");
+      return { id: made.id, channel: made.snippet?.channelTitle ?? "" };
     },
     rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
     // Drive's trash, not gone: it can be put back for 30 days.

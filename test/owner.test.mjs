@@ -98,10 +98,10 @@ test("a clip without readable sound gives no sound track", () => {
   assert.equal(soundTrack({ at: 0, bytes: new Uint8Array(8) }), null);
 });
 
-test("the page holds no secret and asks for the narrow permission only", () => {
+test("the page holds no secret and asks for the narrow permissions only", () => {
   const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
   for (const name of ["config.js", "index.html", "owner.mjs", "manage.mjs"]) assert.ok(!/client_secret|GOCSPX|refresh_token|ya29\./.test(read(name)), name);
-  assert.deepEqual(read("owner.mjs").match(/googleapis\.com\/auth\/[\w.]+/g), ["googleapis.com/auth/drive.file"]);
+  assert.deepEqual(read("owner.mjs").match(/googleapis\.com\/auth\/[\w.]+/g), ["googleapis.com/auth/drive.file", "googleapis.com/auth/youtube.upload"]);
 });
 
 test("subtitles follow the page when it swaps to its second video element", () => {

@@ -15,7 +15,7 @@ test("listUrl asks Drive for the folder's clips, newest first", () => {
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     q: "'folder1' in parents and trashed=false",
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties)",
     pageSize: "1000",
     key: "key1",
   });

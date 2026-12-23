@@ -6,7 +6,7 @@ export function listUrl(cfg) {
   const query = new URLSearchParams({
     q: `'${cfg.folderId}' in parents and trashed=false`,
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
     key: cfg.apiKey,
   });
@@ -72,6 +72,12 @@ export function clipLength(file) {
 export function stillUrl(file, size) {
   const link = String(file.thumbnailLink ?? "");
   return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
+}
+
+// The clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
+export function postUrl(file) {
+  const id = String(file.properties?.youtube ?? "");
+  return /^[\w-]{11}$/.test(id) ? `https://youtu.be/${id}` : "";
 }
 
 const MEGA = 1024 * 1024;

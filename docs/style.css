@@ -129,6 +129,9 @@ video.hide{opacity:0}
 .info>div:first-child{flex:1}
 .info h2{font-size:clamp(26px,7vw,34px)}
 .info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:6px}
+.named{display:flex;align-items:center;gap:6px}
+#rename{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#rename svg{width:20px;height:20px}
+.info a{color:inherit}
 .controls{padding:0 20px}
 .wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
 .wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
@@ -234,6 +237,35 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}
 footer{margin-top:56px;color:var(--mut);font-size:14px}
 .hero .cap>.go{flex:none}
+
+/* the clip fitter */
+#chip{position:fixed;z-index:15;right:max(16px,var(--sr));top:calc(16px + var(--st));font-variant-numeric:tabular-nums;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
+.dropping body::after{content:"Drop it";position:fixed;inset:14px;z-index:40;border-radius:34px;border:3px solid #fff;background:rgba(0,0,0,.55);display:grid;place-items:center;font:700 clamp(34px,8vw,64px) Archivo,sans-serif;font-stretch:125%;pointer-events:none;animation:fade .2s}
+.drop{border-radius:24px;background:rgba(0,0,0,.28);padding:34px 18px;text-align:center;margin-bottom:14px}
+.drop .pill{min-height:52px;padding:0 28px}.drop p{margin-top:12px}
+@media(pointer:coarse){.drop .wide{display:none}}
+.sheet.fits>div{width:min(620px,100%)}
+.shot{position:relative;aspect-ratio:var(--shape);width:min(100%,calc(44dvh*(var(--shape))));margin:0 auto 14px;border-radius:20px;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+.shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.shot canvas{position:absolute;inset:-6%;width:112%;height:112%;filter:blur(14px) brightness(.85)}
+.shot.unseen-film::after{content:"No preview in this browser";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
+.keep{position:absolute;top:0;bottom:0;width:calc(var(--kept)*100%);left:calc(var(--spot)*(1 - var(--kept))*100%);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 0 2px #fff;cursor:grab}
+.shot:active .keep{cursor:grabbing}.keep:focus-visible{outline-offset:-6px}
+.fits h3{font:700 21px/1.15 Archivo,-apple-system,sans-serif;font-stretch:125%;letter-spacing:-.02em;margin:4px 0 12px}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.apps button{min-height:78px;border-radius:22px;padding:12px 18px;background:rgba(255,255,255,.14)}
+.apps button:first-child{background:#fff;color:#1b0a10}
+.apps:not(:has(:nth-child(4))) button:first-child{grid-column:1/-1}
+.apps strong{display:block;font-size:18px}.apps span{font-size:14px;opacity:.8}.apps button:disabled{opacity:.4;cursor:default}
+.sheet label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;font-weight:400;font-size:15px;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:#fff;flex:none}
+.pick.three{grid-template-columns:repeat(3,1fr);margin:12px 0 0}
+.fits .pick{margin-bottom:0}.fits .sending{border:0}
+.ends{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.jobs{display:flex;gap:8px;overflow-x:auto;margin:0 -22px 14px;padding:0 22px;scrollbar-width:none}
+.jobs button{flex:none;max-width:200px;border-radius:16px;padding:9px 14px;background:rgba(255,255,255,.12)}
+.jobs [aria-pressed=true]{background:#fff;color:#1b0a10}
+.jobs strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobs span{font-size:13px;opacity:.8}
 
 /* ?stats */
 #stats{grid-column:1/-1;margin-top:14px}

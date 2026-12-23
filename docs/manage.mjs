@@ -64,10 +64,11 @@ export function makeTools(page) {
   const rowText = (one) => ({
     waits: "Waiting",
     goes: one.part < 1 ? `${Math.floor(one.part * 100)}% of ${sizeText(one.file)}` : "Finishing",
-    done: "On your page",
+    done: one.words ? `On your page. ${one.words}` : "On your page",
     failed: one.why,
   })[one.state];
   function drawRows() {
+    for (const one of sending) one.changed?.();
     const place = document.getElementById("sending");
     if (!place) return;
     if (place.children.length !== sending.length) {
@@ -99,6 +100,7 @@ export function makeTools(page) {
         one.state = "done";
         toast(`${one.file.name} is on your page`);
         await reload().catch(() => {});
+        if (one.file.type.startsWith("video/")) addWords(one);
       } catch (error) {
         console.error(error);
         one.state = "failed";
@@ -109,10 +111,47 @@ export function makeTools(page) {
     busy = false;
     stayAwake();
   }
-  const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true"><button type="button" class="out" id="out">Sign out on this device</button>`);
+  // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
+  function send(file, changed) {
+    const one = { file, part: 0, state: "waits", changed };
+    sending.push(one);
     drawRows();
-    sheet.querySelector("#out").onclick = () => {
+    sendNext();
+    return one;
+  }
+  function again(one) {
+    one.state = "waits";
+    drawRows();
+    sendNext();
+  }
+  // A new clip gets its subtitles by itself, from the file that is still at hand. Nobody speaks: no subtitles.
+  async function addWords(one) {
+    const tell = (words) => {
+      one.words = words;
+      drawRows();
+    };
+    try {
+      const lines = await listen(atHand(one.file), "", (text) => tell(`${text}${text.endsWith(".") ? "" : "."}`), new AbortController().signal);
+      if (!lines.length) return tell("No speech, so no subtitles.");
+      await owner.saveSubtitles(subtitlesName(one.id), toVtt(lines));
+      tell("Subtitles added.");
+      await reload().catch(() => {});
+    } catch (error) {
+      console.error(error);
+      tell("No subtitles could be made.");
+    }
+  }
+  const addFiles = (files) => signedIn(() => {
+    for (const file of files) sending.push({ file, part: 0, state: "waits" });
+    addSheet();
+    sendNext();
+  });
+  // Videos go on to the question of where they are going; anything else goes on the page.
+  function addSheet() {
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? '<button type="button" class="out" id="out">Sign out on this device</button>' : ""}`);
+    drawRows();
+    const out = sheet.querySelector("#out");
+    if (out) out.onclick = () => {
       if (working()) return toast("Wait until your files are up");
       owner.signOut();
       closeSheet();
@@ -122,19 +161,17 @@ export function makeTools(page) {
     const pick = sheet.querySelector("#pick");
     sheet.querySelector("#choose").onclick = () => pick.click();
     pick.onchange = (event) => {
-      for (const file of event.target.files) sending.push({ file, part: 0, state: "waits" });
+      const files = [...event.target.files];
       event.target.value = "";
-      drawRows();
-      sendNext();
+      page.take(files);
     };
     sheet.querySelector("#sending").onclick = (event) => {
       const one = sending[event.target.dataset.row];
       if (!one) return;
       if (one.state === "failed") {
-        one.state = "waits";
         signedIn(() => {
           addSheet();
-          sendNext();
+          again(one);
         });
       } else if (one.state === "waits") {
         one.state = "failed";
@@ -144,7 +181,7 @@ export function makeTools(page) {
       }
       drawRows();
     };
-  });
+  }
 
   /* ---- deleting ---- */
   const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
@@ -174,22 +211,30 @@ export function makeTools(page) {
   });
 
   /* ---- title and subtitles ---- */
-  let worker;
-  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
-  async function listen(file, language, tell, signal) {
-    tell("Getting the sound");
-    const read = async (start, end) => {
+  // Where a clip's bytes come from: Drive, or a file on this device.
+  const inDrive = (file, signal) => ({
+    size: Number(file.size),
+    async read(start, end) {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
-    };
-    const track = soundTrack(await readIndex(read, Number(file.size)));
+    },
+  });
+  const atHand = (file) => ({ size: file.size, read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer()) });
+
+  // One clip at a time: the speech model needs a lot of memory.
+  let heardAll = Promise.resolve();
+  const listen = (...about) => (heardAll = heardAll.catch(() => {}).then(() => hear(...about)));
+  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
+  async function hear({ size, read }, language, tell, signal) {
+    if (signal.aborted) throw new Error("closed");
+    tell("Getting the sound");
+    const track = soundTrack(await readIndex(read, size));
     if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
     const sound = await samples(await readSound(read, track, (part) => tell(`Getting the sound, ${Math.round(part * 100)}%`)));
     const length = sound.length / 16000;
     tell("Getting the speech model");
-    worker?.terminate();
-    worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
     try {
       return await new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
@@ -204,7 +249,6 @@ export function makeTools(page) {
       });
     } finally {
       worker.terminate(); // gives the memory back
-      worker = undefined;
     }
   }
 
@@ -246,7 +290,7 @@ export function makeTools(page) {
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
-        const lines = await listen(file, $("tongue").value, tell, closed.signal);
+        const lines = await listen(inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
         heard = lines;
         if (lines.length) $("draft").value = toDraft(lines);
         tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
@@ -287,5 +331,35 @@ export function makeTools(page) {
     };
   });
 
-  return { signInSheet: () => signInSheet(), addSheet, deleteSheet, clipSheet };
+  // Only the title: its own small sheet, so it never waits for the subtitles. Links go by the clip's id and keep working.
+  const titleSheet = (file) => signedIn(() => {
+    const { name, title } = clipText(file);
+    const sheet = openSheet("Title", `${byHand(file)}<form><input type="text" id="called" aria-label="Title" value="${escapeHtml(name)}" placeholder="${escapeHtml(title)}" maxlength="90" autocomplete="off" enterkeyhint="done"><p class="note">Links you shared keep working.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    const field = sheet.querySelector("#called");
+    const keep = sheet.querySelector("#keep");
+    keep.disabled = !owner.can(file.id);
+    field.focus();
+    field.select();
+    sheet.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      save();
+    };
+    async function save() {
+      if (field.value.trim() === name) return closeSheet();
+      keep.disabled = true;
+      try {
+        await owner.rename(file.id, nameFor(file, field.value.trim()));
+        closeSheet();
+        toast("Title changed");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        sheet.querySelector("[role=alert]").textContent = inWords(error);
+        keep.disabled = false;
+      }
+    }
+  });
+
+  return { signInSheet: () => signInSheet(), titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

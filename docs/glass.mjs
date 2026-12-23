@@ -2,6 +2,7 @@
 export const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const DRAW = {
+  more: '<circle class="f" cx="5" cy="12" r="2"/><circle class="f" cx="12" cy="12" r="2"/><circle class="f" cx="19" cy="12" r="2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   share: '<path d="M12 15V3M8 6.5L12 3l4 3.5M6 11H5v10h14V11h-1"/>',
   play: '<path class="f" d="M7 4.2v15.6a.8.8 0 001.2.7l12.6-7.8a.8.8 0 000-1.4L8.2 3.5A.8.8 0 007 4.2z"/>',

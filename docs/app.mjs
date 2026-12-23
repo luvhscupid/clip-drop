@@ -1,9 +1,10 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, postUrl, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
+import { makeFitter } from "./fitter.mjs";
 import { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
@@ -317,7 +318,7 @@ function dock() {
       dock();
       home();
     };
-    if ($("add")) $("add").onclick = sheets.addSheet;
+    if ($("add")) $("add").onclick = () => { fitter.show(); };
     return;
   }
   place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
@@ -380,14 +381,28 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
-  changed() {
-    dock();
-    $("edit").hidden = !owner.known();
+  changed,
+  take: (files) => fitter.take(files),
+});
+function changed() {
+  dock();
+  $("edit").hidden = $("rename").hidden = !owner.known();
+}
+const fitter = makeFitter({
+  owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
+  openSheet(...about) {
+    video.pause();
+    return openSheet(...about);
   },
 });
 $("edit").onclick = () => {
   video.pause();
   sheets.clipSheet(current);
+};
+
+$("rename").onclick = () => {
+  video.pause();
+  sheets.titleSheet(current);
 };
 
 /* ---- the player ---- */
@@ -614,6 +629,7 @@ function openClip(file, from = 0) {
   const { title, name, time, day } = clipText(file);
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(file);
   $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
   $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
@@ -625,6 +641,12 @@ function openClip(file, from = 0) {
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+}
+
+function showPost(file) {
+  const address = postUrl(file);
+  $("post").hidden = !address;
+  if (address) $("post").href = address;
 }
 
 let stepping = false;
@@ -846,6 +868,7 @@ function closeSheet() {
   $("sheet").innerHTML = "";
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
+  fitter.closed();
 }
 function openSheet(title, body) {
   sheetFrom = document.activeElement;
@@ -941,7 +964,8 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
-put($("edit"), "edit");
+put($("edit"), "more");
+put($("rename"), "edit");
 put($("cc"), "cc");
 put($("prev"), "prev");
 put($("next"), "next");
@@ -1057,6 +1081,7 @@ async function reload() {
   const { title, name, time, day } = clipText(same);
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(same);
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
@@ -1098,7 +1123,7 @@ function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("rename").hidden = !owner.known();
   if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
@@ -1111,7 +1136,7 @@ function open(list) {
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
-  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postUrl(file)]));
   const old = files;
   take(fresh);
   const shown = files;

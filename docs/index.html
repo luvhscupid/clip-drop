@@ -173,6 +173,9 @@ video.hide{opacity:0}
 .info>div:first-child{flex:1}
 .info h2{font-size:clamp(26px,7vw,34px)}
 .info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:6px}
+.named{display:flex;align-items:center;gap:6px}
+#rename{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#rename svg{width:20px;height:20px}
+.info a{color:inherit}
 .controls{padding:0 20px}
 .wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
 .wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
@@ -279,6 +282,35 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 footer{margin-top:56px;color:var(--mut);font-size:14px}
 .hero .cap>.go{flex:none}
 
+/* the clip fitter */
+#chip{position:fixed;z-index:15;right:max(16px,var(--sr));top:calc(16px + var(--st));font-variant-numeric:tabular-nums;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
+.dropping body::after{content:"Drop it";position:fixed;inset:14px;z-index:40;border-radius:34px;border:3px solid #fff;background:rgba(0,0,0,.55);display:grid;place-items:center;font:700 clamp(34px,8vw,64px) Archivo,sans-serif;font-stretch:125%;pointer-events:none;animation:fade .2s}
+.drop{border-radius:24px;background:rgba(0,0,0,.28);padding:34px 18px;text-align:center;margin-bottom:14px}
+.drop .pill{min-height:52px;padding:0 28px}.drop p{margin-top:12px}
+@media(pointer:coarse){.drop .wide{display:none}}
+.sheet.fits>div{width:min(620px,100%)}
+.shot{position:relative;aspect-ratio:var(--shape);width:min(100%,calc(44dvh*(var(--shape))));margin:0 auto 14px;border-radius:20px;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+.shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.shot canvas{position:absolute;inset:-6%;width:112%;height:112%;filter:blur(14px) brightness(.85)}
+.shot.unseen-film::after{content:"No preview in this browser";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
+.keep{position:absolute;top:0;bottom:0;width:calc(var(--kept)*100%);left:calc(var(--spot)*(1 - var(--kept))*100%);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 0 2px #fff;cursor:grab}
+.shot:active .keep{cursor:grabbing}.keep:focus-visible{outline-offset:-6px}
+.fits h3{font:700 21px/1.15 Archivo,-apple-system,sans-serif;font-stretch:125%;letter-spacing:-.02em;margin:4px 0 12px}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.apps button{min-height:78px;border-radius:22px;padding:12px 18px;background:rgba(255,255,255,.14)}
+.apps button:first-child{background:#fff;color:#1b0a10}
+.apps:not(:has(:nth-child(4))) button:first-child{grid-column:1/-1}
+.apps strong{display:block;font-size:18px}.apps span{font-size:14px;opacity:.8}.apps button:disabled{opacity:.4;cursor:default}
+.sheet label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;font-weight:400;font-size:15px;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:#fff;flex:none}
+.pick.three{grid-template-columns:repeat(3,1fr);margin:12px 0 0}
+.fits .pick{margin-bottom:0}.fits .sending{border:0}
+.ends{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.jobs{display:flex;gap:8px;overflow-x:auto;margin:0 -22px 14px;padding:0 22px;scrollbar-width:none}
+.jobs button{flex:none;max-width:200px;border-radius:16px;padding:9px 14px;background:rgba(255,255,255,.12)}
+.jobs [aria-pressed=true]{background:#fff;color:#1b0a10}
+.jobs strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobs span{font-size:13px;opacity:.8}
+
 /* ?stats */
 #stats{grid-column:1/-1;margin-top:14px}
 #stats pre{margin:0 0 8px;padding:14px;border-radius:14px;background:rgba(0,0,0,.5);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
@@ -330,7 +362,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
     </div>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><h2 id="title"></h2><p id="when"></p></div>
+        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p><span id="when"></span> <a id="post" target="_blank" rel="noopener" hidden>Also on YouTube</a></p></div>
         <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
         <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
       </div>
@@ -353,6 +385,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
       </div>
     </div>
   </section>
+  <button type="button" class="pill glass press" id="chip" hidden></button>
   <div id="sheet"></div>
   <div class="toast" id="toast" role="status"></div>
   <noscript><p>This page needs JavaScript to list the clips.</p></noscript>
@@ -368,7 +401,7 @@ function listUrl(cfg) {
   const query = new URLSearchParams({
     q: `'${cfg.folderId}' in parents and trashed=false`,
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis))",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
     key: cfg.apiKey,
   });
@@ -434,6 +467,12 @@ function clipLength(file) {
 function stillUrl(file, size) {
   const link = String(file.thumbnailLink ?? "");
   return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
+}
+
+// The clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
+function postUrl(file) {
+  const id = String(file.properties?.youtube ?? "");
+  return /^[\w-]{11}$/.test(id) ? `https://youtu.be/${id}` : "";
 }
 
 const MEGA = 1024 * 1024;
@@ -517,7 +556,7 @@ const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This bro
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 const refusedHtml = () => `<div class="heavy" role="alert"><b>This clip is resting</b><p>It was loaded too often today, and Google holds it back for a while. Try again later.</p><div><button type="button" class="pill w" data-again>Try again</button></div></div>`;
 
-return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, refusedHtml };
+return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, refusedHtml };
 })();
 
 // ---- glass.mjs
@@ -526,6 +565,7 @@ const in_glass = (() => {
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const DRAW = {
+  more: '<circle class="f" cx="5" cy="12" r="2"/><circle class="f" cx="12" cy="12" r="2"/><circle class="f" cx="19" cy="12" r="2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   share: '<path d="M12 15V3M8 6.5L12 3l4 3.5M6 11H5v10h14V11h-1"/>',
   play: '<path class="f" d="M7 4.2v15.6a.8.8 0 001.2.7l12.6-7.8a.8.8 0 000-1.4L8.2 3.5A.8.8 0 007 4.2z"/>',
@@ -1396,6 +1436,7 @@ const in_owner = (() => {
 const FILES = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const YOUTUBE = "https://www.googleapis.com/auth/youtube.upload"; // asked for only when something goes to YouTube: it can add videos, not see or change others
 const MARK = "clip-drop owner"; // only decides which buttons this browser shows
 const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
 
@@ -1431,7 +1472,7 @@ function put(url, body, range, onSent, signal) {
 
 // Sends the rest of a file through a resumable session. After a break Drive is asked what it has, and that is where it goes on.
 // Gives Drive's answer, or null when the session is gone and a new one is needed.
-async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8 } = {}) {
+async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8, to = "Google Drive" } = {}) {
   let offset = 0;
   let broken = 0;
   for (;;) {
@@ -1451,7 +1492,7 @@ async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, 
         continue;
       }
     } else if (answer.status && answer.status < 500 && answer.status !== 429) {
-      throw said(answer.status === 403 ? "Google Drive refused the file. The Drive may be full." : `Google Drive refused the file (${answer.status}).`);
+      throw said(answer.status === 403 && to === "Google Drive" ? "Google Drive refused the file. The Drive may be full." : `${to} refused the file (${answer.status}).`);
     }
     if (++broken >= tries) throw said("The connection keeps breaking.");
     await wait(Math.min(15000, 1000 * 2 ** (broken - 1)));
@@ -1462,6 +1503,7 @@ async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, 
 function makeOwner(cfg) {
   let token = null;
   let until = 0;
+  let mayPost = false; // whether the token covers YouTube too
   let client;
   let library;
   let mine = new Set(); // files the permission covers
@@ -1494,19 +1536,19 @@ function makeOwner(cfg) {
   const owner = {
     known: () => Boolean(cfg.clientId && store.get(MARK)),
     expect: () => store.set(MARK, "1"), // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
-    signedIn: () => Boolean(token && Date.now() < until),
+    signedIn: (youtube = false) => Boolean(token && Date.now() < until && (mayPost || !youtube)),
     can: (id) => mine.has(id),
     // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
     pass: (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${token}` } : {}),
     prepare,
 
-    // Call it straight from a tap, after prepare() has finished.
-    async signIn() {
-      if (owner.signedIn()) return;
+    // The one place a token comes from, for Drive and for YouTube. Call it straight from a tap, after prepare() has finished.
+    async signIn(youtube = false) {
+      if (owner.signedIn(youtube)) return;
       const answer = await new Promise((resolve, reject) => {
         client = google.accounts.oauth2.initTokenClient({
           client_id: cfg.clientId,
-          scope: SCOPE,
+          scope: youtube || mayPost ? `${SCOPE} ${YOUTUBE}` : SCOPE,
           prompt: "", // asks for consent only the first time
           callback: resolve,
           error_callback: ({ type }) => reject(said(type === "popup_failed_to_open" ? "Your browser blocked Google's window. Allow pop-ups for this page, then try again." : "Google's window was closed before you signed in.")),
@@ -1515,6 +1557,8 @@ function makeOwner(cfg) {
       });
       if (answer.error || !answer.access_token) throw said("Google did not let you in.");
       if (!google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw said("Tick the Google Drive box in Google's window, or this page can't add clips.");
+      if (youtube && !google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE)) throw said("Tick the YouTube box in Google's window, or this page can't upload there.");
+      mayPost = google.accounts.oauth2.hasGrantedAllScopes(answer, YOUTUBE);
       token = answer.access_token;
       until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
       const folder = await fetch(`${FILES}/${cfg.folderId}?fields=capabilities(canAddChildren)`, { headers: { Authorization: `Bearer ${token}` } });
@@ -1529,6 +1573,7 @@ function makeOwner(cfg) {
     signOut() {
       if (token) globalThis.google?.accounts?.oauth2.revoke?.(token, () => {});
       token = null;
+      mayPost = false;
       mine = new Set();
       store.drop(MARK);
     },
@@ -1564,6 +1609,35 @@ function makeOwner(cfg) {
     async open(id) {
       const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
       if (!seen?.ok) await call(`${FILES}/${id}/permissions`, json("POST", { type: "anyone", role: "reader" }));
+    },
+    // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
+    note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
+    // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
+    async post(file, { title, privacy, kids }, onProgress, signal) {
+      const about = {
+        snippet: { title: title.replace(/[<>]/g, "").trim().slice(0, 100) || "Clip", categoryId: "20" }, // gaming
+        status: { privacyStatus: privacy, selfDeclaredMadeForKids: kids },
+        paidProductPlacementDetails: { hasPaidProductPlacement: false },
+      };
+      const begin = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails", {
+        ...json("POST", about),
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(file.size) },
+        signal,
+      });
+      if (!begin.ok) {
+        const why = (await begin.json().catch(() => null))?.error?.errors?.[0]?.reason;
+        if (begin.status === 401 && why !== "youtubeSignupRequired") token = null;
+        throw said({
+          youtubeSignupRequired: "That Google account has no YouTube channel yet. Make one on YouTube, then try again.",
+          uploadLimitExceeded: "YouTube takes no more uploads from this account today.",
+          quotaExceeded: "YouTube takes no more uploads from this page today.",
+          rateLimitExceeded: "YouTube takes no more uploads from this page right now.",
+        }[why] ?? (begin.status === 401 ? "Your sign-in ran out. Sign in again." : `YouTube did not start the upload (${why ?? begin.status}).`));
+      }
+      const session = begin.headers.get("Location");
+      const made = session && (await sendAll(session, file, { onProgress, signal, to: "YouTube" }));
+      if (!made?.id) throw said("YouTube lost the upload. Try again.");
+      return { id: made.id, channel: made.snippet?.channelTitle ?? "" };
     },
     rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
     // Drive's trash, not gone: it can be put back for 30 days.
@@ -1654,10 +1728,11 @@ function makeTools(page) {
   const rowText = (one) => ({
     waits: "Waiting",
     goes: one.part < 1 ? `${Math.floor(one.part * 100)}% of ${sizeText(one.file)}` : "Finishing",
-    done: "On your page",
+    done: one.words ? `On your page. ${one.words}` : "On your page",
     failed: one.why,
   })[one.state];
   function drawRows() {
+    for (const one of sending) one.changed?.();
     const place = document.getElementById("sending");
     if (!place) return;
     if (place.children.length !== sending.length) {
@@ -1689,6 +1764,7 @@ function makeTools(page) {
         one.state = "done";
         toast(`${one.file.name} is on your page`);
         await reload().catch(() => {});
+        if (one.file.type.startsWith("video/")) addWords(one);
       } catch (error) {
         console.error(error);
         one.state = "failed";
@@ -1699,10 +1775,47 @@ function makeTools(page) {
     busy = false;
     stayAwake();
   }
-  const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true"><button type="button" class="out" id="out">Sign out on this device</button>`);
+  // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
+  function send(file, changed) {
+    const one = { file, part: 0, state: "waits", changed };
+    sending.push(one);
     drawRows();
-    sheet.querySelector("#out").onclick = () => {
+    sendNext();
+    return one;
+  }
+  function again(one) {
+    one.state = "waits";
+    drawRows();
+    sendNext();
+  }
+  // A new clip gets its subtitles by itself, from the file that is still at hand. Nobody speaks: no subtitles.
+  async function addWords(one) {
+    const tell = (words) => {
+      one.words = words;
+      drawRows();
+    };
+    try {
+      const lines = await listen(atHand(one.file), "", (text) => tell(`${text}${text.endsWith(".") ? "" : "."}`), new AbortController().signal);
+      if (!lines.length) return tell("No speech, so no subtitles.");
+      await owner.saveSubtitles(subtitlesName(one.id), toVtt(lines));
+      tell("Subtitles added.");
+      await reload().catch(() => {});
+    } catch (error) {
+      console.error(error);
+      tell("No subtitles could be made.");
+    }
+  }
+  const addFiles = (files) => signedIn(() => {
+    for (const file of files) sending.push({ file, part: 0, state: "waits" });
+    addSheet();
+    sendNext();
+  });
+  // Videos go on to the question of where they are going; anything else goes on the page.
+  function addSheet() {
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? '<button type="button" class="out" id="out">Sign out on this device</button>' : ""}`);
+    drawRows();
+    const out = sheet.querySelector("#out");
+    if (out) out.onclick = () => {
       if (working()) return toast("Wait until your files are up");
       owner.signOut();
       closeSheet();
@@ -1712,19 +1825,17 @@ function makeTools(page) {
     const pick = sheet.querySelector("#pick");
     sheet.querySelector("#choose").onclick = () => pick.click();
     pick.onchange = (event) => {
-      for (const file of event.target.files) sending.push({ file, part: 0, state: "waits" });
+      const files = [...event.target.files];
       event.target.value = "";
-      drawRows();
-      sendNext();
+      page.take(files);
     };
     sheet.querySelector("#sending").onclick = (event) => {
       const one = sending[event.target.dataset.row];
       if (!one) return;
       if (one.state === "failed") {
-        one.state = "waits";
         signedIn(() => {
           addSheet();
-          sendNext();
+          again(one);
         });
       } else if (one.state === "waits") {
         one.state = "failed";
@@ -1734,7 +1845,7 @@ function makeTools(page) {
       }
       drawRows();
     };
-  });
+  }
 
   /* ---- deleting ---- */
   const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
@@ -1764,22 +1875,30 @@ function makeTools(page) {
   });
 
   /* ---- title and subtitles ---- */
-  let worker;
-  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
-  async function listen(file, language, tell, signal) {
-    tell("Getting the sound");
-    const read = async (start, end) => {
+  // Where a clip's bytes come from: Drive, or a file on this device.
+  const inDrive = (file, signal) => ({
+    size: Number(file.size),
+    async read(start, end) {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...owner.pass(file.id) }, signal });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
-    };
-    const track = soundTrack(await readIndex(read, Number(file.size)));
+    },
+  });
+  const atHand = (file) => ({ size: file.size, read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer()) });
+
+  // One clip at a time: the speech model needs a lot of memory.
+  let heardAll = Promise.resolve();
+  const listen = (...about) => (heardAll = heardAll.catch(() => {}).then(() => hear(...about)));
+  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
+  async function hear({ size, read }, language, tell, signal) {
+    if (signal.aborted) throw new Error("closed");
+    tell("Getting the sound");
+    const track = soundTrack(await readIndex(read, size));
     if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
     const sound = await samples(await readSound(read, track, (part) => tell(`Getting the sound, ${Math.round(part * 100)}%`)));
     const length = sound.length / 16000;
     tell("Getting the speech model");
-    worker?.terminate();
-    worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
     try {
       return await new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
@@ -1794,7 +1913,6 @@ function makeTools(page) {
       });
     } finally {
       worker.terminate(); // gives the memory back
-      worker = undefined;
     }
   }
 
@@ -1836,7 +1954,7 @@ function makeTools(page) {
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
-        const lines = await listen(file, $("tongue").value, tell, closed.signal);
+        const lines = await listen(inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
         heard = lines;
         if (lines.length) $("draft").value = toDraft(lines);
         tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
@@ -1877,19 +1995,650 @@ function makeTools(page) {
     };
   });
 
-  return { signInSheet: () => signInSheet(), addSheet, deleteSheet, clipSheet };
+  // Only the title: its own small sheet, so it never waits for the subtitles. Links go by the clip's id and keep working.
+  const titleSheet = (file) => signedIn(() => {
+    const { name, title } = clipText(file);
+    const sheet = openSheet("Title", `${byHand(file)}<form><input type="text" id="called" aria-label="Title" value="${escapeHtml(name)}" placeholder="${escapeHtml(title)}" maxlength="90" autocomplete="off" enterkeyhint="done"><p class="note">Links you shared keep working.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    const field = sheet.querySelector("#called");
+    const keep = sheet.querySelector("#keep");
+    keep.disabled = !owner.can(file.id);
+    field.focus();
+    field.select();
+    sheet.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      save();
+    };
+    async function save() {
+      if (field.value.trim() === name) return closeSheet();
+      keep.disabled = true;
+      try {
+        await owner.rename(file.id, nameFor(file, field.value.trim()));
+        closeSheet();
+        toast("Title changed");
+        await reload();
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        sheet.querySelector("[role=alert]").textContent = inWords(error);
+        keep.disabled = false;
+      }
+    }
+  });
+
+  return { signInSheet: () => signInSheet(), titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
 return { makeTools };
 })();
 
+// ---- fitplan.mjs
+const in_fitplan = (() => {
+// What a copy for each app has to be, worked out from what the clip is. No side effects, so the tests can check it.
+// The limits are the apps' own (their pages for makers of tools, read Dec 23, 2026); the bitrates are our choice.
+// Never ask an encoder for more than 65 Mbps: on an RX 6700 XT, Chrome's one counts to 65,535 kbps and starts again at 0,
+// so 84 came out as 14 (measured Dec 23, 2026).
+const MB = 1e6;
+const APPS = {
+  youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600 },
+  tiktok: { name: "TikTok", tall: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600 },
+  instagram: { name: "Instagram", tall: true, mbps: 24, maxBytes: 290 * MB, minSeconds: 3, maxSeconds: 900 },
+};
+
+const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+const said = (text) => Object.assign(new Error(text), { plain: true });
+
+// Whether a clip is wide enough that a tall screen can't show it whole.
+const tooWide = (clip) => clip.w > clip.h * (9 / 16) * 1.01;
+// The part of the clip's width a crop keeps.
+const keptWidth = (clip) => Math.min(1, (clip.h * 9) / 16 / clip.w);
+
+// clip: { w, h, fps, seconds, bytes, hdr }. how: { look: "crop" | "blur", x: 0 to 1, where the crop sits, size }.
+// Gives the picture's size, the bitrate, the frame rate to hold (0: the clip's own), and where the clip goes in it.
+function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
+  const want = APPS[app];
+  if (!want) throw new Error(`no app called ${app}`);
+  if (clip.hdr) throw said("This clip is HDR, and its colours would come out wrong. Only normal (SDR) clips work here.");
+  if (want.minSeconds && clip.seconds < want.minSeconds) throw said(`${want.name} needs at least ${want.minSeconds} seconds.`);
+  if (clip.seconds > want.maxSeconds) throw said(`${want.name} takes at most ${want.maxSeconds / 60} minutes.`);
+
+  let w, h;
+  let part = [0, 0, 1, 1]; // of the clip: left, top, width, height
+  let place; // in the copy, in its pixels: left, top, width, height
+  let blur = false;
+  if (want.tall) {
+    [w, h] = [1080, 1920];
+    if (tooWide(clip) && look === "crop") {
+      // Whole pairs of pixels, so colours stay lined up with the picture.
+      const kept = 2 * Math.floor((clip.h * 9) / 32);
+      const left = 2 * Math.floor(((clip.w - kept) * Math.min(1, Math.max(0, x))) / 2);
+      part = [left / clip.w, 0, kept / clip.w, 1];
+      place = [0, 0, w, h];
+    } else {
+      const k = Math.min(w / clip.w, h / clip.h);
+      const [pw, ph] = [even(clip.w * k), even(clip.h * k)];
+      place = [(w - pw) / 2, (h - ph) / 2, pw, ph];
+      blur = pw < w || ph < h;
+    }
+  } else {
+    // Made larger, because YouTube gives a 4K upload more to work with than a smaller one. Encoders stop at 4096 across.
+    const k = Math.min(Math.max(1, size / Math.min(clip.w, clip.h)), 3840 / Math.max(clip.w, clip.h));
+    [w, h] = [even(clip.w * k), even(clip.h * k)];
+    place = [0, 0, w, h];
+  }
+
+  let fps = 0;
+  if (clip.fps > 60.5) fps = 60;
+  else if (want.tall && clip.fps < 23) fps = 30;
+  const rate = fps || clip.fps;
+
+  // The most this app gets, less for a smaller or slower picture. A clip that was small to begin with has less to keep.
+  let mbps = want.mbps * (want.tall ? 1 : (w * h) / (3840 * 2160)) * Math.max(0.6, Math.min(1, rate / 60));
+  const had = (clip.bytes * 8) / clip.seconds / 1e6;
+  mbps = Math.min(mbps, Math.max(want.tall ? 16 : 40, had * 3));
+  if (want.maxBytes) mbps = Math.min(mbps, ((want.maxBytes * 8) / clip.seconds / 1e6) * 0.95 - 0.4);
+  return { w, h, part, place, blur, fps, rate, bitrate: Math.round(mbps * 1e6), bytes: Math.round((mbps * 1e6 * clip.seconds) / 8) };
+}
+
+// The moments of a steady frame rate that a frame shown from `from` to `to` covers.
+function ticks(from, to, fps) {
+  const first = Math.ceil(from * fps - 1e-3) + 0; // never "-0"
+  const list = [];
+  for (let n = first; n < to * fps - 1e-3; n++) list.push(n / fps);
+  return list;
+}
+
+// "Replay 2026-12-23 20-53-10.mp4" becomes "Replay 2026-12-23 20-53-10 TikTok.mp4".
+const copyName = (name, app) => `${String(name).replace(/\.\w{2,4}$/, "")} ${APPS[app].name}.mp4`;
+
+return { APPS, tooWide, keptWidth, plan, ticks, copyName };
+})();
+
+// ---- fitter.mjs
+const in_fitter = (() => {
+// Drop a clip, say where it is going, and it is made ready for there. The clip itself goes on this page as it is,
+// when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
+const { clipText, escapeHtml, sizeText } = in_clips;
+const { icon } = in_glass;
+const { APPS, copyName, keptWidth, plan, tooWide } = in_fitplan;
+
+const SHELF = "clip-drop-copies"; // see fit-worker.js
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const WHERE = {
+  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post" },
+  instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it" },
+  youtube: { open: "https://studio.youtube.com/", site: "YouTube Studio", hint: "press Create there and drop the saved copy in" },
+};
+const SEEN = { unlisted: "Unlisted", public: "Public", private: "Private" };
+const VIDEO = /\.(mp4|mov|m4v|mkv|webm)$/i;
+const isVideo = (file) => file.type.startsWith("video/") || VIDEO.test(file.name);
+
+const kept = (name, fallback) => {
+  try {
+    return localStorage[`clip-drop fit ${name}`] ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const keep = (name, value) => {
+  try {
+    localStorage[`clip-drop fit ${name}`] = value;
+  } catch { /* a private window */ }
+};
+// "about 20 seconds", said roughly on purpose.
+function leftText(part, took) {
+  if (part < 0.04 || took < 2500) return "";
+  const left = (took / part - took) / 1000;
+  return left < 8 ? "a few seconds left" : left < 75 ? `about ${Math.ceil(left / 10) * 10} seconds left` : `about ${Math.round(left / 60)} ${Math.round(left / 60) === 1 ? "minute" : "minutes"} left`;
+}
+
+// page: what app.mjs lends. page.sheets: the owner's upload line, from manage.mjs.
+function makeFitter(page) {
+  const { owner, openSheet, closeSheet, toast, chip } = page;
+  const jobs = [];
+  let job; // the one on screen
+  let sheet;
+  let toPage = kept("page", "on") === "on";
+  const open = () => sheet?.isConnected;
+  const busy = () => jobs.some((one) => ["queued", "working"].includes(one.state) || one.post?.state === "goes");
+
+  // Copies stay in the browser's own storage until they are saved. What an earlier visit left there goes after some hours.
+  (async () => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(SHELF);
+    for await (const [name, handle] of folder) if (Date.now() - (await handle.getFile()).lastModified > 6 * 3600e3) await folder.removeEntry(name);
+  })().catch(() => {});
+  addEventListener("beforeunload", (event) => busy() && event.preventDefault());
+
+  /* ---- the work ---- */
+  let worker;
+  let running;
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?2", import.meta.url), { type: "module" }));
+  const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
+    const one = start();
+    one.onerror = (event) => {
+      event.preventDefault?.();
+      worker = undefined;
+      reject(new Error(event.message || "the fitter did not start"));
+    };
+    one.onmessage = ({ data }) => {
+      if (data.part !== undefined) return onPart(data);
+      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, detail: data.detail }));
+      resolve(data);
+    };
+    one.postMessage(about);
+  });
+  // Stops what is being made and clears it away.
+  async function halt() {
+    const old = worker;
+    worker = undefined;
+    if (!old) return;
+    old.onmessage = ({ data }) => data.stopped && old.terminate();
+    old.postMessage({ stop: true });
+    setTimeout(() => old.terminate(), 1500);
+  }
+  let pumping = false;
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    for (let one; (one = jobs.find((some) => some.state === "queued")); ) {
+      running = one;
+      const turn = (one.turn = {});
+      one.state = "working";
+      one.part = one.took = 0;
+      draw();
+      try {
+        const { done } = await ask({ file: one.file, app: one.app, how: { look: one.look, x: one.x } }, ({ part, took }) => {
+          one.part = part;
+          one.took = took;
+          tick();
+        });
+        if (one.turn !== turn) continue;
+        one.done = done;
+        one.copy = new File([done.copy], copyName(one.file.name, one.app), { type: "video/mp4" });
+        one.copyUrl = URL.createObjectURL(one.copy);
+        one.state = "done";
+        if (!open()) toast(`Your ${APPS[one.app].name} copy is ready`);
+      } catch (error) {
+        console.error(error.detail ?? error);
+        if (one.turn !== turn) continue;
+        one.state = "failed";
+        one.why = error.plain ? error.message : "The copy could not be made. Reload the page and try again.";
+      } finally {
+        if (running === one) running = undefined;
+      }
+      draw();
+    }
+    pumping = false;
+  }
+  // From the start again, with another crop, look or app.
+  async function make(one) {
+    if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
+    const was = one.state;
+    Object.assign(one, { copy: undefined, copyUrl: undefined, done: undefined, why: "", post: undefined, turn: undefined, state: "queued" });
+    if (was === "working") {
+      pumping = false; // the old round ends by itself: its turn is over
+      await halt();
+    }
+    draw();
+    pump();
+  }
+
+  /* ---- taking clips in ---- */
+  async function take(files) {
+    const videos = [...files].filter(isVideo);
+    const others = [...files].filter((file) => !isVideo(file));
+    if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
+    if (!videos.length) return;
+    const fresh = videos.map((file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) }));
+    // Clips that were not given a place yet make room for the new ones.
+    for (const old of jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app)) drop(old);
+    jobs.push(...fresh);
+    job = fresh[0];
+    show();
+    for (const one of fresh) {
+      try {
+        // Its own worker, so a copy that is being made goes on.
+        const reader = new Worker(new URL("./fit-worker.js?2", import.meta.url), { type: "module" });
+        const { clip, failed } = await new Promise((resolve, reject) => {
+          reader.onmessage = ({ data }) => resolve(data);
+          reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
+          reader.postMessage({ look: true, file: one.file });
+        }).finally(() => reader.terminate());
+        if (!jobs.includes(one)) continue;
+        one.clip = clip;
+        one.cant = failed; // it can still go on the page as it is
+      } catch (error) {
+        console.error(error);
+        one.cant = "This browser can't make copies. Try Chrome or Edge on a computer.";
+      }
+      one.state = "ask";
+      if (one.app) one.app === "page" ? (one.state = "kept") : one.cant ? Object.assign(one, { state: "failed", why: one.cant }) : make(one);
+      draw();
+    }
+  }
+  function drop(one) {
+    URL.revokeObjectURL(one.url);
+    if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
+    jobs.splice(jobs.indexOf(one), 1);
+  }
+  const titleOf = (one) => clipText({ name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
+
+  // The answer to the one question. It goes for every clip that was dropped with this one.
+  async function answer(app) {
+    const some = jobs.filter((one) => !one.app && ["ask", "reading"].includes(one.state));
+    for (const one of some) {
+      one.app = app;
+      one.wantsPage = owner.known() && (app === "page" || toPage);
+      if (app === "page") one.state = "kept";
+      else if (one.cant) Object.assign(one, { state: "failed", why: one.cant });
+      else if (one.clip) make(one);
+    }
+    draw();
+    if (some.some((one) => one.wantsPage)) await addToPage(some, app === "youtube");
+  }
+  // Straight from a tap, since Google's sign-in opens a window.
+  async function addToPage(some, youtube = false) {
+    const waiting = some.filter((one) => one.wantsPage && !one.up);
+    for (const one of waiting) one.pageWhy = "";
+    try {
+      if (!owner.signedIn()) await owner.signIn(youtube);
+      page.changed();
+      for (const one of waiting) one.up = page.sheets.send(one.file, () => {
+        noteLink(one);
+        tick();
+      });
+    } catch (error) {
+      console.error(error);
+      for (const one of waiting) one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+    }
+    draw();
+  }
+  // The clip on the page gets a link to its post, once both are up.
+  async function noteLink(one) {
+    if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
+    one.linked = true;
+    await owner.note(one.up.id, { youtube: one.post.id }).then(page.reload).catch((error) => {
+      console.error(error);
+      one.linked = false;
+    });
+  }
+
+  async function post(one) {
+    const about = one.post;
+    Object.assign(about, { state: "goes", part: 0, why: "", stop: new AbortController() });
+    draw();
+    try {
+      await owner.prepare();
+      await owner.signIn(true);
+      Object.assign(about, await owner.post(one.copy, about, (part) => {
+        about.part = part;
+        tick();
+      }, about.stop.signal), { state: "done" });
+      if (!open()) toast("It's on YouTube");
+      noteLink(one);
+    } catch (error) {
+      about.state = "ready";
+      if (!about.stop.signal.aborted) {
+        console.error(error);
+        about.why = error.plain ? error.message : "The upload didn't work. Check your connection and try again.";
+      }
+    }
+    draw();
+  }
+
+  /* ---- the screen ---- */
+  const frame = (one) => {
+    const wide = one.clip ? `${one.clip.w} / ${one.clip.h}` : "16 / 9";
+    const tall = APPS[one.app]?.tall;
+    const blurred = tall && one.clip && tooWide(one.clip) && one.look === "blur";
+    const cropped = tall && one.clip && tooWide(one.clip) && one.look === "crop";
+    const shape = blurred ? "9 / 16" : wide;
+    return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
+  };
+  const tweak = (one) => (APPS[one.app]?.tall && one.clip && tooWide(one.clip) && !one.post && ["queued", "working", "done"].includes(one.state)
+    ? `<div class="pick"><button type="button" data-look="crop" aria-pressed="${one.look === "crop"}">Fill the screen</button><button type="button" data-look="blur" aria-pressed="${one.look === "blur"}">Whole picture</button></div>${one.look === "crop" ? `<p class="note">Drag the bright part to choose what stays.</p>` : ""}` : "");
+  const many = () => (jobs.length > 1 ? `<div class="jobs">${jobs.map((one, i) => `<button type="button" data-job="${i}" aria-pressed="${one === job}"><strong>${escapeHtml(titleOf(one))}</strong><span></span></button>`).join("")}</div>` : "");
+  const pageLine = (one) => (one.wantsPage ? `<div class="sending" id="onpage"><strong>The original, on your page</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="again"></button></div></div>` : "");
+
+  function askBody(one) {
+    const some = jobs.filter((other) => !other.app).length;
+    const app = (id, name, text) => `<button type="button" class="press" data-app="${id}"${one.cant && id !== "page" ? " disabled" : ""}><strong>${name}</strong><span>${text}</span></button>`;
+    return `${frame(one)}<h3>Where ${some > 1 ? `are these ${some} clips` : "is it"} going?</h3>
+<div class="apps">${app("youtube", "YouTube", "Wide, up to 4K")}${app("tiktok", "TikTok", "Tall")}${app("instagram", "Instagram", "Tall")}${owner.known() ? app("page", "Just my page", "As it is") : ""}</div>
+${one.cant ? `<p class="note bad">${escapeHtml(one.cant)}</p>` : ""}
+${owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ? " checked" : ""}> Put the original on my page too</label>` : `<p class="note">The copy is made on this device. Nothing is uploaded.</p>`}`;
+  }
+  function doneBody(one) {
+    const { w, h, took, card } = one.done;
+    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}, made in ${Math.max(1, Math.round(took / 1000))} s${card ? " on your graphics card" : ""}.</p>`;
+    const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
+    if (one.app !== "youtube" || !owner.known()) {
+      const { open: address, site, hint } = WHERE[one.app];
+      const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
+      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
+    }
+    one.post ??= { state: "ready", title: titleOf(one), privacy: "unlisted", kids: false };
+    const { state, why, title, privacy, kids, id, channel } = one.post;
+    if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p><div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
+    if (state === "goes") return `<div class="sending" id="posting"><strong>Uploading to YouTube</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="stoppost">Stop</button></div></div>`;
+    return `${facts}<label for="posttitle">Title on YouTube</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(title)}" autocomplete="off">
+<div class="pick three" role="group" aria-label="Who can see it on YouTube">${Object.entries(SEEN).map(([value, name]) => `<button type="button" data-seen="${value}" aria-pressed="${privacy === value}">${name}</button>`).join("")}</div>
+<label class="tick"><input type="checkbox" id="kids"${kids ? " checked" : ""}> This video is made for kids</label>
+${why ? `<p class="note bad" role="alert">${escapeHtml(why)}</p>` : ""}
+<p class="note">By clicking "Upload to YouTube", you certify that the content you are uploading complies with the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, including its Community Guidelines. Please be sure not to violate others' copyright or privacy rights. <a href="privacy.html" target="_blank">Privacy</a></p>
+<div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
+  }
+  function body(one) {
+    if (one.state === "reading") return `${frame(one)}<p class="note">Reading the clip</p>`;
+    if (one.state === "ask") return askBody(one);
+    if (one.state === "kept") return `${frame(one)}${pageLine(one)}<div class="act"><button type="button" class="pill w press" id="more">Add another</button></div>`;
+    if (one.state === "failed") return `<p class="bad" role="alert">${escapeHtml(one.why)}</p>${pageLine(one)}<div class="act"><button type="button" class="pill w press" id="redo">Try again</button><button type="button" class="pill press" id="other">Another app</button></div>`;
+    const name = APPS[one.app].name;
+    const making = one.state !== "done";
+    return `${frame(one)}${tweak(one)}${making ? `<div class="sending" id="making"><strong>Making the ${name} copy</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div>` : doneBody(one)}${pageLine(one)}${making ? "" : `<div class="ends"><button type="button" class="out" id="other">Make it for another app</button><button type="button" class="out" id="more">Add another clip</button></div>`}`;
+  }
+
+  function show() {
+    if (!job) return choose();
+    sheet = openSheet(titleOf(job), `<div id="fit"></div>`);
+    sheet.classList.add("fits");
+    drawn = "";
+    draw();
+  }
+  let drawn = "";
+  function draw() {
+    pill();
+    if (!open() || !job || !jobs.includes(job)) return;
+    const place = sheet.querySelector("#fit");
+    if (!place) return;
+    sheet.querySelector("header h2").textContent = titleOf(job);
+    // The film keeps playing where only the words under it change.
+    const film = place.querySelector(".shot video");
+    const at = film?.currentTime;
+    const html = many() + body(job);
+    if (html === drawn) return tick();
+    const typed = place.querySelector("#posttitle")?.value;
+    drawn = html;
+    place.innerHTML = html;
+    if (typed !== undefined && place.querySelector("#posttitle")) place.querySelector("#posttitle").value = typed;
+    wire(place, at);
+    tick();
+  }
+  const pageText = (one) => {
+    if (one.pageWhy) return one.pageWhy;
+    if (!one.up) return "Waiting for your sign-in";
+    const { state, part, why, words } = one.up;
+    return { waits: "Waiting", goes: `${Math.floor(part * 100)}% of ${sizeText(one.file)}`, done: `There now. ${words ?? ""}`.trim(), failed: why }[state];
+  };
+  const stateText = (one) => ({ reading: "Reading", ask: "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
+  function tick() {
+    pill();
+    if (!open() || !job) return;
+    const fill = (id, part, text) => {
+      const row = sheet.querySelector(id);
+      if (!row) return;
+      row.querySelector("i").style.transform = `scaleX(${part})`;
+      row.querySelector("span").textContent = text;
+    };
+    fill("#making", job.part ?? 0, job.state === "queued" ? "Waiting for the one before it" : [`${Math.floor((job.part ?? 0) * 100)}%`, leftText(job.part ?? 0, job.took ?? 0)].filter(Boolean).join(", "));
+    fill("#posting", job.post?.part ?? 0, `${Math.floor((job.post?.part ?? 0) * 100)}% of ${job.copy ? sizeText(job.copy) : ""}`);
+    fill("#onpage", job.up?.state === "done" ? 1 : job.up?.part ?? 0, pageText(job));
+    const again = sheet.querySelector("#again");
+    if (again) {
+      again.hidden = !(job.pageWhy || !job.up || job.up.state === "failed");
+      again.textContent = job.up ? "Try again" : "Sign in";
+    }
+    sheet.querySelectorAll("[data-job]").forEach((button) => (button.querySelector("span").textContent = stateText(jobs[button.dataset.job])));
+  }
+  // While the sheet is closed, a small button leads back to the work.
+  function pill() {
+    const one = jobs.find((some) => some.state === "working") ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.findLast((some) => some.state === "done" && !some.seen);
+    chip.hidden = open() || !one;
+    if (chip.hidden) return;
+    chip.textContent = one.state === "working" ? `${APPS[one.app].name} copy, ${Math.floor(one.part * 100)}%` : one.post?.state === "goes" ? `YouTube, ${Math.floor(one.post.part * 100)}%` : `${APPS[one.app].name} copy is ready`;
+    chip.onclick = () => {
+      job = one;
+      show();
+    };
+  }
+
+  /* ---- what the buttons do. In braces: a handler that gives false would cancel the tap ---- */
+  function wire(place, at) {
+    const on = (id, act) => {
+      const button = place.querySelector(id);
+      if (button) button.onclick = () => { act(button); };
+    };
+    const film = place.querySelector(".shot video");
+    if (film) {
+      if (at) film.currentTime = at;
+      film.onerror = () => film.parentElement.classList.add("unseen-film");
+      // The graphics card is wanted elsewhere while a copy is made.
+      if (["queued", "working"].includes(job.state)) film.onloadeddata = () => { film.pause(); };
+      const back = place.querySelector(".shot canvas");
+      if (back) {
+        const pen = back.getContext("2d");
+        const paint = () => {
+          if (!film.isConnected) return;
+          const w = (film.videoHeight * 9) / 16;
+          if (film.videoWidth) pen.drawImage(film, (film.videoWidth - w) / 2, 0, w, film.videoHeight, 0, 0, 27, 48);
+          setTimeout(paint, film.paused ? 400 : 100);
+        };
+        paint();
+      }
+    }
+    if (job.state === "done") job.seen = true;
+    for (const button of place.querySelectorAll("[data-app]")) button.onclick = () => { answer(button.dataset.app); };
+    for (const button of place.querySelectorAll("[data-job]")) button.onclick = () => {
+      job = jobs[button.dataset.job];
+      draw();
+    };
+    for (const button of place.querySelectorAll("[data-look]")) button.onclick = () => {
+      if (job.look === button.dataset.look) return;
+      job.look = button.dataset.look;
+      keep("look", job.look);
+      make(job);
+    };
+    for (const button of place.querySelectorAll("[data-seen]")) button.onclick = () => {
+      job.post.privacy = button.dataset.seen;
+      for (const one of place.querySelectorAll("[data-seen]")) one.setAttribute("aria-pressed", one === button);
+    };
+    const too = place.querySelector("#too");
+    if (too) too.onchange = () => {
+      toPage = too.checked;
+      keep("page", toPage ? "on" : "off");
+    };
+    on("#upload", () => {
+      job.post.title = place.querySelector("#posttitle").value;
+      job.post.kids = place.querySelector("#kids").checked;
+      post(job);
+    });
+    on("#stoppost", () => job.post.stop.abort());
+    on("#share", () => navigator.share({ files: [job.copy], title: titleOf(job) }).catch(() => {}));
+    on("#go", (button) => {
+      place.querySelector("#keepit").click();
+      window.open(button.dataset.to, "_blank", "noopener");
+    });
+    on("#again", () => (job.up ? retry(job) : addToPage([job], job.app === "youtube")));
+    on("#stop", () => stop(job));
+    on("#redo", () => (job.cant ? again(job) : make(job)));
+    on("#other", () => again(job));
+    on("#more", () => {
+      job = undefined;
+      choose();
+    });
+    crop(place.querySelector(".keep"));
+  }
+  async function retry(one) {
+    try {
+      if (!owner.signedIn()) await owner.signIn(one.app === "youtube");
+      page.sheets.again(one.up);
+    } catch (error) {
+      one.pageWhy = error.plain ? error.message : "Google's sign-in didn't work.";
+      tick();
+    }
+  }
+  function stop(one) {
+    const was = one.state;
+    one.turn = undefined;
+    again(one);
+    if (was !== "working") return;
+    pumping = false;
+    halt().then(pump);
+  }
+  // Back to the question, with the same clip. What is on the page already stays there.
+  function again(one) {
+    if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
+    Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, post: undefined, seen: false, linked: false });
+    draw();
+  }
+
+  // The bright part of the picture is what a tall screen keeps.
+  function crop(part) {
+    if (!part) return;
+    const shot = part.parentElement;
+    const one = job;
+    const keptPart = keptWidth(one.clip);
+    const put = (x) => {
+      one.x = Math.min(1, Math.max(0, x));
+      if (Math.abs(one.x - 0.5) < 0.025) one.x = 0.5;
+      shot.style.setProperty("--spot", one.x);
+      part.ariaValueNow = Math.round(one.x * 100);
+    };
+    put(one.x);
+    let from = null;
+    let timer;
+    const settle = () => {
+      keep("x", one.x);
+      clearTimeout(timer);
+      timer = setTimeout(() => jobs.includes(one) && make(one), 350);
+    };
+    shot.onpointerdown = (event) => {
+      if (event.button) return;
+      const box = shot.getBoundingClientRect();
+      const under = (event.clientX - box.left) / box.width;
+      const left = one.x * (1 - keptPart);
+      // A press outside the bright part brings it there.
+      if (under < left || under > left + keptPart) put((under - keptPart / 2) / (1 - keptPart));
+      from = { at: event.clientX, x: one.x, wide: box.width * (1 - keptPart), was: left };
+      clearTimeout(timer);
+      shot.setPointerCapture(event.pointerId);
+    };
+    shot.onpointermove = (event) => {
+      if (from) put(from.x + (event.clientX - from.at) / from.wide);
+    };
+    shot.onpointerup = shot.onpointercancel = () => {
+      if (!from) return;
+      const moved = Math.abs(one.x * (1 - keptPart) - from.was) > 0.002;
+      from = null;
+      if (moved) settle();
+    };
+    part.onkeydown = (event) => {
+      const by = { ArrowLeft: -0.05, ArrowRight: 0.05 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      put(one.x + by);
+      settle();
+    };
+  }
+
+  // The empty sheet: drop or choose.
+  function choose() {
+    job = undefined;
+    page.sheets.addSheet();
+  }
+
+  /* ---- dropping, anywhere on the page ---- */
+  const over = (on) => document.documentElement.classList.toggle("dropping", on);
+  const carries = (event) => [...(event.dataTransfer?.types ?? [])].includes("Files");
+  let leaving;
+  addEventListener("dragover", (event) => {
+    if (!carries(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    over(true);
+    clearTimeout(leaving);
+    leaving = setTimeout(over, 250, false); // "dragleave" comes for every element passed
+  });
+  addEventListener("drop", (event) => {
+    if (!carries(event)) return;
+    event.preventDefault();
+    over(false);
+    take(event.dataTransfer.files);
+  });
+
+  return { take, closed: pill, show: () => (busy() || jobs.some((one) => one.state === "done" && !one.seen) ? ((job = jobs.findLast((one) => one.app) ?? jobs[0]), show()) : choose()) };
+}
+
+return { isVideo, leftText, makeFitter };
+})();
+
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
+const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, postUrl, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
+const { makeFitter } = in_fitter;
 const { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } = in_player;
 const { captions, fromVtt, isSubtitles, subtitlesOf } = in_subtitles;
 
@@ -2203,7 +2952,7 @@ function dock() {
       dock();
       home();
     };
-    if ($("add")) $("add").onclick = sheets.addSheet;
+    if ($("add")) $("add").onclick = () => { fitter.show(); };
     return;
   }
   place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
@@ -2266,14 +3015,28 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
-  changed() {
-    dock();
-    $("edit").hidden = !owner.known();
+  changed,
+  take: (files) => fitter.take(files),
+});
+function changed() {
+  dock();
+  $("edit").hidden = $("rename").hidden = !owner.known();
+}
+const fitter = makeFitter({
+  owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
+  openSheet(...about) {
+    video.pause();
+    return openSheet(...about);
   },
 });
 $("edit").onclick = () => {
   video.pause();
   sheets.clipSheet(current);
+};
+
+$("rename").onclick = () => {
+  video.pause();
+  sheets.titleSheet(current);
 };
 
 /* ---- the player ---- */
@@ -2500,6 +3263,7 @@ function openClip(file, from = 0) {
   const { title, name, time, day } = clipText(file);
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(file);
   $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
   $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
@@ -2511,6 +3275,12 @@ function openClip(file, from = 0) {
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
+}
+
+function showPost(file) {
+  const address = postUrl(file);
+  $("post").hidden = !address;
+  if (address) $("post").href = address;
 }
 
 let stepping = false;
@@ -2732,6 +3502,7 @@ function closeSheet() {
   $("sheet").innerHTML = "";
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
+  fitter.closed();
 }
 function openSheet(title, body) {
   sheetFrom = document.activeElement;
@@ -2827,7 +3598,8 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
-put($("edit"), "edit");
+put($("edit"), "more");
+put($("rename"), "edit");
 put($("cc"), "cc");
 put($("prev"), "prev");
 put($("next"), "next");
@@ -2943,6 +3715,7 @@ async function reload() {
   const { title, name, time, day } = clipText(same);
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
+  showPost(same);
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
@@ -2984,7 +3757,7 @@ function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("rename").hidden = !owner.known();
   if (owner.known()) owner.prepare().catch(() => {}); // ready before the tap that signs in
   clips = newestFirst(files.filter(isClip));
   loadStills();
@@ -2997,7 +3770,7 @@ function open(list) {
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
-  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink)]));
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postUrl(file)]));
   const old = files;
   take(fresh);
   const shown = files;
