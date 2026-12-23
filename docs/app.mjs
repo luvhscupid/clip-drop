@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { busyness, hev1Offset, readIndex, watch } from "./player.mjs";
 
@@ -10,7 +10,12 @@ const mark = (name) => (times[name] ??= Math.round(performance.now()));
 mark("script");
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
-const video = $("video");
+// Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
+let video = $("video");
+let spare = $("spare");
+const onVideo = (type, act) => {
+  for (const one of [video, spare]) one.addEventListener(type, (event) => event.target === video && act());
+};
 const player = $("player");
 const stage = $("stage");
 const reel = $("reel");
@@ -265,6 +270,10 @@ async function fixDarkStills() {
     if (file === showing()) tint(file);
   }
 }
+async function begun() {
+  await fixDarkStills();
+  if (!current && tab === "clips") ready(clips[0]);
+}
 
 /* ---- clips, files and search ---- */
 const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
@@ -368,6 +377,46 @@ function seekTo(seconds) {
   $("wave").classList.remove("run"); // jump, don't glide
   draw();
 }
+
+/* ---- a clip gets ready before it is opened ----
+   Most of the wait is Drive's: about a second for each of the first requests. So the browser may ask for the start of
+   one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
+   nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const thrifty = () => {
+  const line = navigator.connection; // Safari doesn't say
+  return Boolean(line?.saveData || /2g|3g/.test(line?.effectiveType ?? ""));
+};
+function ready(file, asked = false) {
+  if (!file || file === current || spare.dataset.clip === file.id) return;
+  if (!asked && thrifty()) return;
+  if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
+  if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs
+  spare.dataset.clip = file.id;
+  spare.preload = asked ? "auto" : "metadata";
+  spare.src = videoUrl(cfg, file.id);
+}
+function unready() {
+  if (!spare.dataset.clip) return;
+  delete spare.dataset.clip;
+  spare.removeAttribute("src");
+  spare.load();
+}
+const loaded = () => video.duration && video.buffered.length && video.buffered.end(video.buffered.length - 1) > video.duration - 0.3;
+const readyNext = () => current && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
+onVideo("ended", readyNext);
+onVideo("progress", readyNext);
+// A finger that stays on a card for a moment is a tap, not a scroll.
+let resting;
+const rest = (event) => {
+  clearTimeout(resting);
+  const card = event.target.closest?.("a[data-id]");
+  if (card) resting = setTimeout(() => ready(clips.find((file) => file.id === card.dataset.id), true), event.pointerType === "mouse" ? 120 : 60);
+};
+$("view").addEventListener("pointerdown", rest);
+$("view").addEventListener("pointerover", (event) => event.pointerType === "mouse" && rest(event));
+for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").addEventListener(type, (event) => (event.pointerType !== "mouse" || type === "pointerleave") && clearTimeout(resting));
+
 let playedBefore = false;
 function scrub(part, step) {
   if (step === "start") {
@@ -400,31 +449,31 @@ function setRate(value) {
   video.defaultPlaybackRate = video.playbackRate = rate;
 }
 
-for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) video.addEventListener(type, () => {
+for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"]) onVideo(type, () => {
   buttons();
   draw();
   wake();
 });
 // Four times a second is enough for the scrubber: it glides in between, and the phone is left to the video.
-video.addEventListener("timeupdate", () => {
+onVideo("timeupdate", () => {
   if (wanted !== null || $("wave").classList.contains("grab")) return;
   $("wave").classList.toggle("run", !video.paused);
   draw();
 });
-video.addEventListener("seeked", () => {
+onVideo("seeked", () => {
   if (wanted === null) return;
   const to = wanted;
   wanted = null;
   video.currentTime = to;
 });
 let stall;
-video.addEventListener("waiting", () => {
+onVideo("waiting", () => {
   clearTimeout(stall);
   stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
 });
-video.addEventListener("play", () => video.classList.contains("hide") && ring());
-video.addEventListener("pause", () => $("load").classList.contains("spin") && ring(null));
-video.addEventListener("playing", () => {
+onVideo("play", () => video.classList.contains("hide") && ring());
+onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
+onVideo("playing", () => {
   clearTimeout(stall);
   ring(null);
   video.classList.remove("hide");
@@ -436,17 +485,19 @@ function start(file, from) {
   const closed = new AbortController();
   const { signal } = closed;
   let waiting = from;
-  video.addEventListener("loadedmetadata", () => {
+  const place = () => {
     if (waiting) video.currentTime = Math.min(waiting, Math.max(0, video.duration - 1));
-  }, { signal });
+  };
+  if (video.readyState) place();
+  video.addEventListener("loadedmetadata", place, { signal });
   video.addEventListener("playing", () => (waiting = 0), { signal });
   engine = watch(cfg, file, video, (part) => {
     ring(part ?? undefined);
     if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
-  }, () => {
+  }, (refused) => {
     ring(null);
     video.pause();
-    $("over").innerHTML = matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
+    $("over").innerHTML = refused ? refusedHtml(file) : matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
   }, shapeOf(file));
   if (video.paused) ring(null);
   engine.index.then((index) => {
@@ -464,11 +515,21 @@ function start(file, from) {
 
 function openClip(file, from = 0) {
   closeClip();
+  clearTimeout(resting);
+  video.pause();
+  video.classList.add("hide");
+  if (spare.dataset.clip === file.id) {
+    [video, spare] = [spare, video];
+    video.muted = spare.muted;
+    video.volume = spare.volume;
+    video.ariaHidden = null;
+    spare.ariaHidden = "true";
+    delete video.dataset.clip;
+    video.preload = "auto";
+  } else unready();
   current = file;
   stopLooking(); // the open clip gets the whole line
   wanted = null;
-  video.pause();
-  video.classList.add("hide");
   clearTimeout(stall);
   ring(null);
   setRate(rate);
@@ -635,6 +696,7 @@ function showPlayer(file, from) {
   if (first) {
     player.hidden = false;
     page.classList.add("lock");
+    if (!spare.dataset.clip) spare.load(); // inside the tap, so an iPhone lets it play with sound later
     $("home").inert = $("dock").inert = true;
   }
   openClip(file, from);
@@ -645,6 +707,7 @@ function showPlayer(file, from) {
 }
 async function hidePlayer() {
   if (!current) return;
+  unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   closeClip();
@@ -937,7 +1000,7 @@ async function begin() {
   if (files) renew(fresh);
   else open(fresh);
   forgetDeleted();
-  fixDarkStills();
+  begun();
   if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
 }
 function open(list) {

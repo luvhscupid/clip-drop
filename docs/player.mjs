@@ -131,7 +131,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
 
   const range = async (start, end, signal) => {
     const response = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` }, signal });
-    if (response.status !== 206) throw new Error(`Drive answered ${response.status}`);
+    if (response.status !== 206) throw Object.assign(new Error(`Drive answered ${response.status}`), { refused: response.status === 403 || response.status === 429 });
     return response;
   };
   const index = known ? Promise.resolve(null) : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size).catch(() => null);
@@ -139,7 +139,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
 
   const play = (url) => {
     onProgress(null);
-    video.src = url;
+    if (video.getAttribute("src") !== url) video.src = url; // it may be loading already
     // Sound needs a tap first, so a shared link starts without it. Low Power Mode refuses that too: the play button is there.
     video.play().catch((error) => {
       if (error.name !== "NotAllowedError" || video.muted) return;
@@ -190,7 +190,8 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      failed(name);
+      if (error.refused) giveUp(true);
+      else failed(name);
     }
   };
   const failed = async (name) => {
@@ -205,9 +206,12 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   const { signal } = stopped;
   video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
-  video.addEventListener("loadedmetadata", () => video.videoWidth || failed(facts.path), { signal });
+  const check = () => video.videoWidth || failed(facts.path);
+  if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
+  video.addEventListener("loadedmetadata", check, { signal });
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
   take("native");
+  if (video.readyState) check();
 
   return {
     facts,
