@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>iPhone check</title>
+<style>body{background:#111;color:#eee;font:16px/1.4 -apple-system,system-ui,sans-serif;margin:16px}button{font:600 18px -apple-system,system-ui;padding:14px 28px;border:0;border-radius:30px}video{width:48%;display:inline-block;background:#000}pre{font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:10px 0}</style>
+<button id="go">Start the check</button> <span id="say"></span><pre id="out"></pre><div id="vs"></div>
+<script type="module">
+import cfg from "./config.js";
+import { readIndex, hev1Offset } from "../player.mjs";
+const $=(id)=>document.getElementById(id);
+const CLIP="1E_1ejV5dNaEZIlk_S8K0SbKzyILSDTL1",SMALL="139VB2GpkCGGLnGGgPLMTYOmYuxeqvCZq";
+const drive=(id)=>`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+const media=(id,size,label,plain)=>`media/${id}?${new URLSearchParams({size,label,type:"video/mp4",key:cfg.apiKey,...(plain&&{plain})})}`;
+const names=["1 H.264 from Drive","2 H.264 worker","3 small H.265 plain file","4 small H.265 worker","5 8:53 worker","6 8:53 worker, old way"];
+const videos=names.map(()=>{const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("muted","");$("vs").append(v);return v});
+let lines=[],asks=[];
+new BroadcastChannel("check").onmessage=(e)=>asks.push(e.data);
+const show=()=>$("out").textContent=lines.join("\n");
+const urls=(async()=>{
+  await navigator.serviceWorker.register("worker.js?1");
+  while(!navigator.serviceWorker.controller)await new Promise(r=>setTimeout(r,50));
+  const {files}=await(await fetch(`https://www.googleapis.com/drive/v3/files?q='${cfg.folderId}'+in+parents&fields=files(id,size)&key=${cfg.apiKey}`)).json();
+  const size=(id)=>Number(files.find(f=>f.id===id)?.size);
+  const big=size(CLIP);
+  const label=hev1Offset(await readIndex(async(a,b)=>new Uint8Array(await(await fetch(drive(CLIP),{headers:{Range:`bytes=${a}-${b-1}`}})).arrayBuffer()),big));
+  $("say").textContent="ready";
+  return [drive(SMALL),media(SMALL,size(SMALL),0),"hvc1.mp4",media("standin",1612969,1604189),media(CLIP,big,label),media(CLIP,big,label,1)];
+})();
+urls.catch(e=>$("say").textContent="setup failed: "+e.message);
+$("go").onclick=async()=>{
+  for(const v of videos)v.load(); // inside the tap
+  $("go").disabled=true;
+  const list=await urls;
+  lines=[`${/OS (\d+_\d+)|Chrome\/\d+/.exec(navigator.userAgent)?.[0]} ${matchMedia("(display-mode: standalone)").matches?"app":""}`];
+  for(let i=0;i<list.length;i++){
+    $("say").textContent=`${i+1} of ${list.length}`;
+    const v=videos[i],t=performance.now(),at=()=>((performance.now()-t)/1000).toFixed(1);
+    let meta="none",play="none",refused="";asks=[];
+    v.onloadedmetadata=()=>meta=at();v.onplaying=()=>play=at();
+    v.src=list[i];v.play().catch(e=>refused=" "+e.name);
+    while(performance.now()-t<9000&&!v.error&&v.currentTime<1.5)await new Promise(r=>setTimeout(r,100));
+    lines.push(`${names[i]}: ${v.currentTime>0.3?"PLAYS":"NO"} meta ${meta} start ${play} at ${v.currentTime.toFixed(1)} ${v.videoWidth}x${v.videoHeight} state ${v.readyState}/${v.networkState}${v.error?` error ${v.error.code} ${v.error.message}`:""}${refused}`);
+    if(i!==0&&i!==2)lines.push("   "+asks.slice(0,8).join(" | "));
+    show();v.pause();v.removeAttribute("src");v.load();
+  }
+  $("say").textContent="Done. Take a screenshot.";
+};
+</script>
