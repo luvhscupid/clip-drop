@@ -248,3 +248,6 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
 .text p{color:rgba(255,255,255,.88)}.text p+p{margin-top:12px}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* the video a cover is taken from: on the page, since an iPhone may not load it otherwise, but not seen */
+.peek { position: fixed; bottom: 0; left: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
