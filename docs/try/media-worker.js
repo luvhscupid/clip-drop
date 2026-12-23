@@ -32,7 +32,7 @@ function clipFrom(id, params) {
     label: Number(params.get("label")),
     type: /^video\/[\w.+-]+$/.test(type) ? type : "video/mp4",
     shelf: `${SHELF}${id} ${size}`,
-    drive: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(params.get("key"))}`,
+    drive: id.startsWith('standin') ? new URL('clip.mp4?' + id, location).href : `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(params.get("key"))}`,
   };
 }
 

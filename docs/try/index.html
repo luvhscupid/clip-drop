@@ -357,7 +357,8 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
   <div id="sheet"></div>
   <div class="toast" id="toast" role="status"></div>
   <noscript><p>This page needs JavaScript to list the clips.</p></noscript>
-  <script type="module">
+  <script>{const real=fetch;const file={id:"standin",name:"Stand in.mp4",mimeType:"video/mp4",size:"5671071",createdTime:"2026-12-22T15:20:00Z",videoMediaMetadata:{durationMillis:"12000"}};
+window.fetch=(u,o)=>String(u).includes("?q=")?Promise.resolve(Response.json({files:[file,{...file,id:"standin2",name:"Second.mp4",createdTime:"2026-12-22T14:20:00Z"}]})):real(String(u).replace(/https:..www.googleapis.com.drive.v3.files.standin2?.alt=media.*/,"clip.mp4"),o)}</script><script type="module">
 import cfg from "./config.js";
 // ---- clips.mjs
 const in_clips = (() => {
@@ -1954,12 +1955,12 @@ const looks = new Map(); // id: { colour, dark }
 // A private window can refuse, and the storage can be full: then they are asked for again.
 const keep = (name, value) => {
   try {
-    localStorage[`clip-drop ${name}`] = value;
+    localStorage[`try ${name}`] = value;
   } catch { /* see above */ }
 };
 const kept = (name) => {
   try {
-    return localStorage[`clip-drop ${name}`];
+    return localStorage[`try ${name}`];
   } catch { /* see above */ }
 };
 function forgetDeleted() {

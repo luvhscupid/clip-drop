@@ -1,0 +1,19 @@
+<!doctype html><meta name="robots" content="noindex"><title>bench</title><pre id="o">working</pre><script type="module">
+import cfg from "./config.js";
+const o=document.getElementById("o"),say=(t)=>o.textContent+="\n"+t;
+await navigator.serviceWorker.register("media-worker.js?4");
+while(!navigator.serviceWorker.controller?.scriptURL.endsWith("?4"))await new Promise(r=>setTimeout(r,50));
+const id="1E_1ejV5dNaEZIlk_S8K0SbKzyILSDTL1",list=await(await fetch(`https://www.googleapis.com/drive/v3/files?q='${cfg.folderId}'+in+parents&fields=files(id,name,size)&key=${cfg.apiKey}`)).json();
+say(list.files.map(f=>(f.size/1e6).toFixed(1)).join(" + ")+" MB");
+const size=list.files.find(f=>f.id===id).size;
+const url=`media/${id}?${new URLSearchParams({size,label:0,type:"video/mp4",key:cfg.apiKey})}`,direct=`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+const run=async(name,u,range)=>{const t=performance.now(),a=await fetch(u,{headers:{Range:range},cache:"no-store"});const r=a.body.getReader();let n=0,f;for(;;){const{done,value}=await r.read();if(done)break;f??=performance.now()-t;n+=value.length}say(`${name}: ${a.status} first ${Math.round(f)} ms, all ${Math.round(performance.now()-t)} ms, ${(n/1e6).toFixed(1)} MB`)};
+for(const name of await caches.keys())if(name.includes(id))await caches.delete(name);
+await run("Drive itself, 60 MB",direct,"bytes=0-59999999");
+await run("through worker, first time, 60 MB",url,"bytes=0-59999999");
+await run("through worker, again, 60 MB",url,"bytes=0-59999999");
+await run("through worker, whole",url,"bytes=0-");
+await run("whole again",url,"bytes=0-");
+await run("last 1000 bytes",url,"bytes=-1000");
+const e=await navigator.storage.estimate();say(`stored ${(e.usage/1e6).toFixed(0)} MB of ${(e.quota/1e6).toFixed(0)}`);say("done");
+</script>
