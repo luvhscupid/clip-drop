@@ -268,15 +268,17 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     }
   };
   let refused = false; // Drive has said no to this clip
-  const failed = async (name) => {
+  // blind: it plays, but without a picture
+  const failed = async (name, blind) => {
     if (name !== facts.path) return;
     if (refused) return giveUp(true);
     if (name === "worker") return giveUp();
     if (name === "whole") return take("worker");
     // H.265 that is no fault of the label: this browser can't play it, however it arrives.
-    if ((await label) > 0 && !APPLE) return giveUp();
+    const h265 = (await label) > 0;
     if (facts.path !== "native") return;
-    if (!((await label) > 0) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
+    if (h265 && !APPLE && (blind || direct)) return giveUp();
+    if (!(h265 && APPLE) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
     else take("whole");
   };
 
@@ -284,7 +286,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   navigator.serviceWorker?.addEventListener("message", ({ data }) => (refused ||= data?.refused === `${SHELF}${file.id} ${size}`), { signal });
   video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
-  const check = () => video.videoWidth || failed(facts.path);
+  const check = () => video.videoWidth || failed(facts.path, true);
   if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
   video.addEventListener("loadedmetadata", check, { signal });
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal

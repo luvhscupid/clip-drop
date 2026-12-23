@@ -147,7 +147,7 @@ export function makeTools(page) {
   });
 
   /* ---- deleting ---- */
-  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so only Drive can change it. <a href="https://drive.google.com/file/d/${escapeHtml(file.id)}/view">Open it there</a>.</p>`);
+  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;

@@ -14,9 +14,8 @@ export function listUrl(cfg) {
 }
 
 export const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
-export const previewUrl = (id) => `https://drive.google.com/file/d/${id}/preview`;
-export const openUrl = (id) => `https://drive.google.com/file/d/${id}/view`;
-export const downloadUrl = (id) => `https://drive.google.com/uc?export=download&id=${id}`;
+// Google answers this with a file to save, whatever its size, and shows no page of its own.
+export const downloadUrl = videoUrl;
 // at is the second to start at.
 export const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
 
@@ -134,10 +133,10 @@ export function listHtml(files, now) {
 }
 
 // icon(name) gives the drawing.
-export function fileHtml(file, icon, now) {
+export function fileHtml(cfg, file, icon, now) {
   const { kind, icon: drawing } = fileKind(file);
   const small = drawing === "picture" && stillUrl(file, 160);
-  return `<div class="file"><button type="button" class="open" data-file="${escapeHtml(file.id)}"><span class="kind">${small ? `<img src="${escapeHtml(small)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(drawing)}</span><span><strong>${escapeHtml(file.name)}</strong><span class="under">${escapeHtml([kind, sizeText(file), dayName(new Date(file.createdTime), now)].filter(Boolean).join(", "))}</span></span></button><a class="round" href="${escapeHtml(downloadUrl(file.id))}" aria-label="Download ${escapeHtml(file.name)}">${icon("down")}</a></div>`;
+  return `<div class="file"><button type="button" class="open" data-file="${escapeHtml(file.id)}"><span class="kind">${small ? `<img src="${escapeHtml(small)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(drawing)}</span><span><strong>${escapeHtml(file.name)}</strong><span class="under">${escapeHtml([kind, sizeText(file), dayName(new Date(file.createdTime), now)].filter(Boolean).join(", "))}</span></span></button><a class="round" href="${escapeHtml(downloadUrl(cfg, file.id))}" aria-label="Download ${escapeHtml(file.name)}">${icon("down")}</a></div>`;
 }
 
 export function find(files, words, now) {
@@ -150,10 +149,8 @@ export function find(files, words, now) {
   return { clips, others: files.filter(isFile).filter((file) => has(`${file.name} ${fileKind(file).kind}`)) };
 }
 
-// When the browser can't play a clip: Drive's own player on a computer. On a phone that player
-// covers the picture with its controls, so there the still links out instead.
-export const previewHtml = (id) => `<iframe src="${escapeHtml(previewUrl(id))}" title="Clip in the Google Drive player" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-export const driveHtml = (file) => `<div class="heavy"><b>This browser can't play this clip</b><p>Google Drive can.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Play in Drive</a></div></div>`;
+// When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
+export const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
-export const refusedHtml = (file) => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>It does that when a clip was opened a lot in a short time. Try again later, or open it in Drive.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a></div></div>`;
+export const refusedHtml = () => `<div class="heavy" role="alert"><b>This clip is resting</b><p>It was loaded too often today, and Google holds it back for a while. Try again later.</p><div><button type="button" class="pill w" data-again>Try again</button></div></div>`;

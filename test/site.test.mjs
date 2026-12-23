@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, openUrl, previewHtml, previewUrl, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
@@ -28,13 +28,12 @@ test("selectedId only accepts a plain Drive id", () => {
   }
 });
 
-test("a clip Drive has to play goes to Drive's player or to Drive itself", () => {
+test("nobody is sent to Google Drive's own pages", () => {
   assert.equal(videoUrl(cfg, "id1"), "https://www.googleapis.com/drive/v3/files/id1?alt=media&key=key1");
-  assert.equal(previewUrl("id1"), "https://drive.google.com/file/d/id1/preview");
-  assert.equal(openUrl("id1"), "https://drive.google.com/file/d/id1/view");
-
-  assert.ok(previewHtml("id1").includes(`<iframe src="${previewUrl("id1")}"`));
-  assert.ok(driveHtml({ id: "id1" }).includes(`<a class="pill w" href="${openUrl("id1")}">`));
+  assert.ok(cantPlayHtml(cfg, { id: "id1" }).includes(`href="${videoUrl(cfg, "id1").replace("&", "&amp;")}"`));
+  assert.ok(!refusedHtml().includes("href"));
+  const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+  assert.ok(!/(drive|docs)\.google\.com/.test(page));
 });
 
 test("the page checks the folder listing before it plays a shared clip", () => {
@@ -109,9 +108,9 @@ test("videos are clips, anything else in the folder is a file", () => {
   assert.equal(fileKind(one("application/octet-stream", "beat.flp")).kind, "FLP");
   assert.equal(fileKind(one("text/plain", "big.txt", "900000")).preview, "");
 
-  const html = fileHtml(one("application/zip", "<b>kit</b>.zip"), (name) => `[${name}]`);
+  const html = fileHtml(cfg, one("application/zip", "<b>kit</b>.zip"), (name) => `[${name}]`);
   assert.ok(html.includes("&lt;b&gt;kit&lt;/b&gt;.zip") && !html.includes("<b>"));
-  assert.ok(html.includes(downloadUrl("f1").replaceAll("&", "&amp;")));
+  assert.ok(html.includes(downloadUrl(cfg, "f1").replaceAll("&", "&amp;")));
 });
 
 test("sizes and bitrates read as people say them", () => {

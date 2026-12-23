@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
@@ -282,7 +282,7 @@ async function begun() {
 
 /* ---- clips, files and search ---- */
 const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
-const rows = (some) => `<div class="files">${some.map((file) => fileHtml(file, icon)).join("")}</div>`;
+const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, file, icon)).join("")}</div>`;
 
 function home() {
   const others = files.filter(isFile);
@@ -555,7 +555,9 @@ function start(file, from) {
   }, (refused) => {
     ring(null);
     video.pause();
-    $("over").innerHTML = refused ? refusedHtml(file) : matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
+    $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
+    const again = $("over").querySelector("[data-again]");
+    if (again) again.onclick = () => openClip(file, from);
   }, shapeOf(file));
   if (video.paused) ring(null);
   engine.index.then((index) => {
@@ -613,7 +615,7 @@ function openClip(file, from = 0) {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
-  $("save").href = downloadUrl(file.id);
+  $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
   draw();
@@ -621,7 +623,7 @@ function openClip(file, from = 0) {
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
-  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button><a class="pill" href="${openUrl(file.id)}">Open in Drive</a></div></div>`;
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
 }
 
@@ -648,7 +650,7 @@ for (const area of [stage, $("info")]) {
   let tapTimer;
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
-    if (event.button || event.target.closest("button, a, iframe")) return;
+    if (event.button || event.target.closest("button, a")) return;
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
     area.setPointerCapture(event.pointerId);
     if (area === stage) holdTimer = setTimeout(() => {
@@ -891,7 +893,7 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
   if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");

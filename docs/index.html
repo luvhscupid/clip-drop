@@ -164,7 +164,6 @@ video.hide{opacity:0}
 @keyframes spin{from{transform:rotate(0)}to{transform:rotate(1turn)}}
 #loaded{font-weight:650;font-variant-numeric:tabular-nums}#loaded:empty{display:none}
 #early{pointer-events:auto;min-height:44px;padding:0 18px}
-#over iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .heavy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(0,0,0,.66);padding:12px;cursor:default}
 .heavy b{font-size:18px}.heavy p{font-size:14px;max-width:34ch}
 .heavy div{display:flex;gap:10px}
@@ -377,9 +376,8 @@ function listUrl(cfg) {
 }
 
 const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
-const previewUrl = (id) => `https://drive.google.com/file/d/${id}/preview`;
-const openUrl = (id) => `https://drive.google.com/file/d/${id}/view`;
-const downloadUrl = (id) => `https://drive.google.com/uc?export=download&id=${id}`;
+// Google answers this with a file to save, whatever its size, and shows no page of its own.
+const downloadUrl = videoUrl;
 // at is the second to start at.
 const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
 
@@ -497,10 +495,10 @@ function listHtml(files, now) {
 }
 
 // icon(name) gives the drawing.
-function fileHtml(file, icon, now) {
+function fileHtml(cfg, file, icon, now) {
   const { kind, icon: drawing } = fileKind(file);
   const small = drawing === "picture" && stillUrl(file, 160);
-  return `<div class="file"><button type="button" class="open" data-file="${escapeHtml(file.id)}"><span class="kind">${small ? `<img src="${escapeHtml(small)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(drawing)}</span><span><strong>${escapeHtml(file.name)}</strong><span class="under">${escapeHtml([kind, sizeText(file), dayName(new Date(file.createdTime), now)].filter(Boolean).join(", "))}</span></span></button><a class="round" href="${escapeHtml(downloadUrl(file.id))}" aria-label="Download ${escapeHtml(file.name)}">${icon("down")}</a></div>`;
+  return `<div class="file"><button type="button" class="open" data-file="${escapeHtml(file.id)}"><span class="kind">${small ? `<img src="${escapeHtml(small)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(drawing)}</span><span><strong>${escapeHtml(file.name)}</strong><span class="under">${escapeHtml([kind, sizeText(file), dayName(new Date(file.createdTime), now)].filter(Boolean).join(", "))}</span></span></button><a class="round" href="${escapeHtml(downloadUrl(cfg, file.id))}" aria-label="Download ${escapeHtml(file.name)}">${icon("down")}</a></div>`;
 }
 
 function find(files, words, now) {
@@ -513,15 +511,13 @@ function find(files, words, now) {
   return { clips, others: files.filter(isFile).filter((file) => has(`${file.name} ${fileKind(file).kind}`)) };
 }
 
-// When the browser can't play a clip: Drive's own player on a computer. On a phone that player
-// covers the picture with its controls, so there the still links out instead.
-const previewHtml = (id) => `<iframe src="${escapeHtml(previewUrl(id))}" title="Clip in the Google Drive player" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-const driveHtml = (file) => `<div class="heavy"><b>This browser can't play this clip</b><p>Google Drive can.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Play in Drive</a></div></div>`;
+// When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
+const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
-const refusedHtml = (file) => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>It does that when a clip was opened a lot in a short time. Try again later, or open it in Drive.</p><div><a class="pill w" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a></div></div>`;
+const refusedHtml = () => `<div class="heavy" role="alert"><b>This clip is resting</b><p>It was loaded too often today, and Google holds it back for a while. Try again later.</p><div><button type="button" class="pill w" data-again>Try again</button></div></div>`;
 
-return { escapeHtml, listUrl, videoUrl, previewUrl, openUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, previewHtml, driveHtml, refusedHtml };
+return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, refusedHtml };
 })();
 
 // ---- glass.mjs
@@ -960,15 +956,17 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
     }
   };
   let refused = false; // Drive has said no to this clip
-  const failed = async (name) => {
+  // blind: it plays, but without a picture
+  const failed = async (name, blind) => {
     if (name !== facts.path) return;
     if (refused) return giveUp(true);
     if (name === "worker") return giveUp();
     if (name === "whole") return take("worker");
     // H.265 that is no fault of the label: this browser can't play it, however it arrives.
-    if ((await label) > 0 && !APPLE) return giveUp();
+    const h265 = (await label) > 0;
     if (facts.path !== "native") return;
-    if (!((await label) > 0) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
+    if (h265 && !APPLE && (blind || direct)) return giveUp();
+    if (!(h265 && APPLE) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
     else take("whole");
   };
 
@@ -976,7 +974,7 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   navigator.serviceWorker?.addEventListener("message", ({ data }) => (refused ||= data?.refused === `${SHELF}${file.id} ${size}`), { signal });
   video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
-  const check = () => video.videoWidth || failed(facts.path);
+  const check = () => video.videoWidth || failed(facts.path, true);
   if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
   video.addEventListener("loadedmetadata", check, { signal });
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
@@ -1739,7 +1737,7 @@ function makeTools(page) {
   });
 
   /* ---- deleting ---- */
-  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so only Drive can change it. <a href="https://drive.google.com/file/d/${escapeHtml(file.id)}/view">Open it there</a>.</p>`);
+  const byHand = (file) => (owner.can(file.id) ? "" : `<p class="note bad">This one was added in Drive by hand, so this page can't change it.</p>`);
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
@@ -1888,7 +1886,7 @@ return { makeTools };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
+const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
@@ -2170,7 +2168,7 @@ async function begun() {
 
 /* ---- clips, files and search ---- */
 const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
-const rows = (some) => `<div class="files">${some.map((file) => fileHtml(file, icon)).join("")}</div>`;
+const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, file, icon)).join("")}</div>`;
 
 function home() {
   const others = files.filter(isFile);
@@ -2443,7 +2441,9 @@ function start(file, from) {
   }, (refused) => {
     ring(null);
     video.pause();
-    $("over").innerHTML = refused ? refusedHtml(file) : matchMedia("(max-width: 50rem)").matches ? driveHtml(file) : previewHtml(file.id);
+    $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
+    const again = $("over").querySelector("[data-again]");
+    if (again) again.onclick = () => openClip(file, from);
   }, shapeOf(file));
   if (video.paused) ring(null);
   engine.index.then((index) => {
@@ -2501,7 +2501,7 @@ function openClip(file, from = 0) {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
-  $("save").href = downloadUrl(file.id);
+  $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
   draw();
@@ -2509,7 +2509,7 @@ function openClip(file, from = 0) {
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
-  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button><a class="pill" href="${openUrl(file.id)}">Open in Drive</a></div></div>`;
+  $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button></div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
 }
 
@@ -2536,7 +2536,7 @@ for (const area of [stage, $("info")]) {
   let tapTimer;
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
-    if (event.button || event.target.closest("button, a, iframe")) return;
+    if (event.button || event.target.closest("button, a")) return;
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
     area.setPointerCapture(event.pointerId);
     if (area === stage) holdTimer = setTimeout(() => {
@@ -2779,7 +2779,7 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(file.id))}">${icon("down")}Download</a><a class="pill press" href="${escapeHtml(openUrl(file.id))}">Open in Drive</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
   if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");
