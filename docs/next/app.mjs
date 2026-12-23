@@ -337,7 +337,7 @@ function dock() {
 }
 
 /* ---- subtitles ---- */
-const subtitles = captions(video, $("lines"));
+const subtitles = captions([video, spare], () => video, $("lines"));
 let wantLines = true;
 try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";

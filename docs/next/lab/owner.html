@@ -1298,34 +1298,36 @@ function tidy(chunks, length = Infinity) {
 
 // Shows them on a video. The browser says when a line starts or ends, so nothing runs in between.
 // The page draws them itself; an iPhone's own full screen draws them from the same track.
-function captions(video, host) {
-  const track = video.addTextTrack?.("captions", "Subtitles");
+function captions(videos, now, host) {
+  const tracks = new Map(videos.filter((one) => one.addTextTrack).map((one) => [one, one.addTextTrack("captions", "Subtitles")]));
   const place = host.appendChild(document.createElement("span"));
   let on = false;
   let native = false;
   const draw = () => {
-    const text = on && !native ? [...(track?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
+    const text = on && !native ? [...(tracks.get(now())?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
     if (place.textContent !== text) place.textContent = text;
     host.hidden = !text;
   };
   const mode = () => {
-    if (track) track.mode = !on ? "disabled" : native ? "showing" : "hidden";
+    for (const track of tracks.values()) track.mode = !on ? "disabled" : native ? "showing" : "hidden";
     draw();
   };
-  track?.addEventListener("cuechange", draw);
-  video.addEventListener("webkitbeginfullscreen", () => { native = true; mode(); });
-  video.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
+  for (const [one, track] of tracks) {
+    track.addEventListener("cuechange", draw);
+    one.addEventListener("webkitbeginfullscreen", () => { native = true; mode(); });
+    one.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
+  }
   return {
     set(lines) {
-      if (!track) return;
-      track.mode = "hidden"; // a disabled track has no list of cues
-      for (const cue of [...track.cues]) track.removeCue(cue);
-      for (const { from, to, text } of lines) track.addCue(new VTTCue(from, to, text));
+      for (const track of tracks.values()) {
+        track.mode = "hidden"; // a disabled track has no list of cues
+        for (const cue of [...track.cues]) track.removeCue(cue);
+        for (const { from, to, text } of lines) track.addCue(new VTTCue(from, to, text));
+      }
       mode();
     },
     show(wanted) {
       on = wanted;
-      if (track && on) track.mode = "hidden";
       mode();
     },
   };
@@ -2166,7 +2168,7 @@ function dock() {
 }
 
 /* ---- subtitles ---- */
-const subtitles = captions(video, $("lines"));
+const subtitles = captions([video, spare], () => video, $("lines"));
 let wantLines = true;
 try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";
