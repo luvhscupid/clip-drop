@@ -105,6 +105,36 @@ export async function download(get, size, onProgress) {
   return new Blob(pieces);
 }
 
+// H.265 on an iPhone has to come whole before it plays, often over 200 MB. Once watched it is kept in the browser, so
+// the next time starts at once and asks Drive for nothing. The oldest make room. The browser may clear all of it.
+const SHELF = "clip-drop clips";
+const ROOM = 600 * 1024 * 1024;
+const shelfKey = (id) => `kept/${id}`;
+export async function takeKept(id, store = globalThis.caches) {
+  return (await (await store?.open(SHELF))?.match(shelfKey(id)))?.blob() ?? null;
+}
+export async function keepClip(id, clip, store = globalThis.caches, room = navigator.storage?.estimate?.()) {
+  const { quota = 0, usage = 0 } = (await room) ?? {};
+  if (!store || clip.size > ROOM || quota - usage < clip.size * 2) return false;
+  const shelf = await store.open(SHELF);
+  const held = [];
+  for (const key of await shelf.keys()) held.push({ key, size: Number((await shelf.match(key)).headers.get("x-size")) || 0 });
+  let total = held.reduce((sum, one) => sum + one.size, clip.size);
+  for (const { key, size } of held) {
+    if (total <= ROOM) break;
+    await shelf.delete(key);
+    total -= size;
+  }
+  await shelf.put(shelfKey(id), new Response(clip, { headers: { "Content-Type": "video/mp4", "x-size": String(clip.size) } }));
+  return true;
+}
+// Lets go of clips that are no longer in the folder.
+export async function tidyKept(ids, store = globalThis.caches) {
+  if (!(await store?.has(SHELF))) return;
+  const shelf = await store.open(SHELF);
+  for (const key of await shelf.keys()) if (!ids.includes((key.url ?? key).split("/").pop())) await shelf.delete(key);
+}
+
 async function startWorker() {
   const sw = navigator.serviceWorker;
   if (!sw) throw new Error("no service worker");
@@ -150,6 +180,13 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   const native = () => play(videoUrl(cfg, file.id));
   const whole = async (signal) => {
     if (!size || size > LARGEST) throw new Error("too big to fetch first");
+    const old = await takeKept(file.id).catch(() => null);
+    if (signal.aborted) return;
+    if (old?.size === size) {
+      facts.path = "whole"; // from this browser
+      blobUrl = URL.createObjectURL(old);
+      return play(blobUrl);
+    }
     onProgress(0);
     const began = performance.now();
     const clip = await download(
@@ -165,8 +202,11 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     const at = await label;
     if (signal.aborted) return;
     const parts = at > 0 ? [clip.slice(0, at), "hvc1", clip.slice(at + 4)] : [clip];
-    blobUrl = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+    const ready = new Blob(parts, { type: "video/mp4" });
+    blobUrl = URL.createObjectURL(ready);
     play(blobUrl);
+    // After it has played, not during: the phone needs all it has for the picture
+    video.addEventListener("ended", () => keepClip(file.id, ready).catch(() => {}), { signal: stopped.signal, once: true });
   };
   const worker = async (signal) => {
     onProgress(null);
@@ -210,7 +250,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
   video.addEventListener("loadedmetadata", check, { signal });
   if (APPLE) label.then((at) => at > 0 && failed("native")); // no need to wait for the refusal
-  take("native");
+  take(APPLE && known?.label > 0 ? "whole" : "native");
   if (video.readyState) check();
 
   return {

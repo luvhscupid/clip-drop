@@ -4,7 +4,7 @@ import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
 import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, openUrl, previewHtml, previewUrl, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
-import { busyness, download, hev1Offset, readIndex } from "../docs/player.mjs";
+import { busyness, download, hev1Offset, keepClip, readIndex, takeKept, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 
@@ -70,6 +70,27 @@ test("the index is found with one read when it is at the end, and by walking whe
     assert.deepEqual(Buffer.from(index.bytes), moov);
     assert.ok(reads <= most, `${reads} reads`);
   }
+});
+
+test("watched clips are kept until there is no room, oldest out first", async () => {
+  const held = new Map();
+  const shelf = {
+    keys: async () => [...held.keys()],
+    match: async (key) => held.get(key)?.clone(),
+    delete: async (key) => held.delete(key),
+    put: async (key, answer) => (held.delete(key), held.set(key, answer)),
+  };
+  const store = { open: async () => shelf, has: async () => true };
+  const lots = { quota: 1e12, usage: 0 };
+  const big = (letter) => Object.defineProperty(new Blob([letter]), "size", { value: 250 * 1024 * 1024 });
+
+  assert.equal(await takeKept("a", store), null);
+  assert.equal(await keepClip("a", big("a"), store, { quota: 3e8, usage: 0 }), false);
+  for (const id of ["a", "b", "c"]) assert.equal(await keepClip(id, big(id), store, lots), true);
+  assert.deepEqual([...held.keys()], ["kept/b", "kept/c"]);
+  assert.equal(await (await takeKept("c", store)).text(), "c");
+  await tidyKept(["c"], store);
+  assert.deepEqual([...held.keys()], ["kept/c"]);
 });
 
 test("a shared link can start at a second", () => {

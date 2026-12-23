@@ -2,7 +2,7 @@
 import cfg from "./config.js";
 import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
-import { busyness, hev1Offset, readIndex, watch } from "./player.mjs";
+import { busyness, hev1Offset, readIndex, tidyKept, watch } from "./player.mjs";
 
 window.clipsStep = "starting";
 const times = {}; // what ?stats shows: milliseconds since the page was asked for
@@ -74,6 +74,7 @@ const kept = (name) => {
   } catch { /* see above */ }
 };
 function forgetDeleted() {
+  tidyKept(clips.map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
       const id = /^clip-drop (?:still|shape) (.+)$/.exec(key)?.[1];
