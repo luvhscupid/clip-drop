@@ -6,7 +6,7 @@ let count = 0;
 const files = new Map();
 const add = (file) => (files.set(file.id, { createdTime: new Date().toISOString(), mine: true, ...file }), file.id);
 window.fakeDrive = { files, log: [], breakAt: 0 };
-const ready = real("lab/sample.mp4").then((r) => r.blob()).then((blob) => {
+const ready = real("lab/sample.mp4?3").then((r) => r.blob()).then((blob) => {
   add({ id: "clipA", name: "Replay 2026-12-22 22-18-47.mp4", mimeType: "video/mp4", blob, createdTime: DAY + "19:00Z", videoMediaMetadata: { durationMillis: "16000" } });
   add({ id: "clipB", name: "By hand 2026-12-22 20-53-37.mp4", mimeType: "video/mp4", blob, createdTime: DAY + "13:00Z", mine: false, videoMediaMetadata: { durationMillis: "16000" } });
   add({ id: "clipA_vtt", name: "clipA.subtitles.vtt", mimeType: "text/vtt", blob: new Blob(["WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nThe first saved line, long enough to need two rows on a narrow phone screen\n\n00:00:05.500 --> 00:00:15.000\nSecond line\n"]) });
