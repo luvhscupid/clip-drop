@@ -195,7 +195,8 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 
 /* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
-.sheet label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.sheet label.pill{position:relative;cursor:pointer}.sheet label.pill:focus-within{outline:3px solid #fff;outline-offset:3px}
+.sheet label:not(.pill){display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
 .sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
 .sheet .row{display:flex;gap:8px;margin-top:8px}.sheet .row>*{flex:1}

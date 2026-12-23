@@ -926,6 +926,7 @@ async function reload() {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
 }
 

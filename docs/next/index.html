@@ -238,7 +238,8 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 
 /* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
-.sheet label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.sheet label.pill{position:relative;cursor:pointer}.sheet label.pill:focus-within{outline:3px solid #fff;outline-offset:3px}
+.sheet label:not(.pill){display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
 .sheet textarea{min-height:150px;line-height:1.6;resize:vertical;display:block}
 .sheet .row{display:flex;gap:8px;margin-top:8px}.sheet .row>*{flex:1}
@@ -1572,9 +1573,8 @@ function makeTools(page) {
     stayAwake();
   }
   const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><button type="button" class="out" id="out">Sign out on this device</button><input type="file" id="pick" multiple hidden>`);
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><label class="pill w press">Choose files<input type="file" class="unseen" id="pick" multiple></label></div><button type="button" class="out" id="out">Sign out on this device</button>`);
     drawRows();
-    sheet.querySelector("#choose").onclick = () => sheet.querySelector("#pick").click();
     sheet.querySelector("#out").onclick = () => {
       if (working()) return toast("Wait until your files are up");
       owner.signOut();
@@ -1612,7 +1612,7 @@ function makeTools(page) {
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
-    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill press" id="keep">Keep it</button><button type="button" class="pill w press" id="gone">Delete</button></div>`);
+    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
     const gone = sheet.querySelector("#gone");
     gone.disabled = !owner.can(file.id);
     sheet.querySelector("#keep").onclick = closeSheet;
@@ -2683,6 +2683,7 @@ async function reload() {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
+  document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
 }
 

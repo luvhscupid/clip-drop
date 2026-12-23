@@ -110,9 +110,8 @@ export function makeTools(page) {
     stayAwake();
   }
   const addSheet = () => signedIn(() => {
-    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><button type="button" class="pill w press" id="choose">Choose files</button></div><button type="button" class="out" id="out">Sign out on this device</button><input type="file" id="pick" multiple hidden>`);
+    const sheet = openSheet("Add clips or files", `<p>Anyone with your page can see what you add. Keep the page open until it's done.</p><div id="sending"></div><div class="act"><label class="pill w press">Choose files<input type="file" class="unseen" id="pick" multiple></label></div><button type="button" class="out" id="out">Sign out on this device</button>`);
     drawRows();
-    sheet.querySelector("#choose").onclick = () => sheet.querySelector("#pick").click();
     sheet.querySelector("#out").onclick = () => {
       if (working()) return toast("Wait until your files are up");
       owner.signOut();
@@ -150,7 +149,7 @@ export function makeTools(page) {
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
-    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill press" id="keep">Keep it</button><button type="button" class="pill w press" id="gone">Delete</button></div>`);
+    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
     const gone = sheet.querySelector("#gone");
     gone.disabled = !owner.can(file.id);
     sheet.querySelector("#keep").onclick = closeSheet;
