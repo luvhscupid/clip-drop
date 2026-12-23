@@ -14,8 +14,8 @@ let lines=[],asks=[];
 new BroadcastChannel("check").onmessage=(e)=>asks.push(e.data);
 const show=()=>$("out").textContent=lines.join("\n");
 const urls=(async()=>{
-  await navigator.serviceWorker.register("worker.js?1");
-  while(!navigator.serviceWorker.controller)await new Promise(r=>setTimeout(r,50));
+  await navigator.serviceWorker.register("worker.js?2");
+  while(!navigator.serviceWorker.controller?.scriptURL.endsWith("?2"))await new Promise(r=>setTimeout(r,50));
   const {files}=await(await fetch(`https://www.googleapis.com/drive/v3/files?q='${cfg.folderId}'+in+parents&fields=files(id,size)&key=${cfg.apiKey}`)).json();
   const size=(id)=>Number(files.find(f=>f.id===id)?.size);
   const big=size(CLIP);
@@ -37,7 +37,7 @@ $("go").onclick=async()=>{
     v.src=list[i];v.play().catch(e=>refused=" "+e.name);
     while(performance.now()-t<9000&&!v.error&&v.currentTime<1.5)await new Promise(r=>setTimeout(r,100));
     lines.push(`${names[i]}: ${v.currentTime>0.3?"PLAYS":"NO"} meta ${meta} start ${play} at ${v.currentTime.toFixed(1)} ${v.videoWidth}x${v.videoHeight} state ${v.readyState}/${v.networkState}${v.error?` error ${v.error.code} ${v.error.message}`:""}${refused}`);
-    if(i!==0&&i!==2)lines.push("   "+asks.slice(0,8).join(" | "));
+    if(i!==0&&i!==2)lines.push("   "+asks.slice(0,new URLSearchParams(location.search).has("all")?60:8).join(" | "));
     show();v.pause();v.removeAttribute("src");v.load();
   }
   $("say").textContent="Done. Take a screenshot.";

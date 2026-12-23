@@ -48,7 +48,8 @@ async function keep(clip, p, bytes) {
   if (refused.has(clip.shelf)) return;
   try {
     await (await caches.open(clip.shelf)).put(nameOf(p), new Response(bytes));
-  } catch {
+  } catch (error) {
+    log(`full ${error}`);
     refused.add(clip.shelf);
   }
 }
@@ -72,13 +73,14 @@ async function makeRoom(clip) {
     let free = quota - usage;
     while (total > CAP || free < clip.size * 1.2) {
       const oldest = others.shift();
-      if (!oldest) return void refused.add(clip.shelf);
+      if (!oldest) return log(`no room ${quota} ${usage}`), void refused.add(clip.shelf);
       total -= sizeOf(oldest);
       free += sizeOf(oldest);
       await caches.delete(oldest);
     }
     await caches.open(clip.shelf); // from here on it counts
-  } catch {
+  } catch (error) {
+    log(`full ${error}`);
     refused.add(clip.shelf);
   }
 }
@@ -127,6 +129,7 @@ function connect(clip, until) {
           at += mine.length;
           failures = 0;
         } catch (error) {
+          log(`take ${at} ${error} over ${over}`);
           hangUp();
           if (over || error.status || ++failures > 2) throw error;
         }
@@ -230,6 +233,7 @@ async function serve(event, clip) {
       if (gone) over();
     } catch (error) {
       refusal = error;
+      log(`step ${start} p${p} gone ${gone}: ${error?.stack ?? error}`.slice(0, 300));
       begun();
       over();
       if (!gone) throw error;
@@ -239,7 +243,8 @@ async function serve(event, clip) {
   const body = new ReadableStream({
     start: step,
     pull: step,
-    cancel() {
+    cancel(why) {
+      log(`cancel ${start} p${p} busy ${busy} ${why}`);
       gone = true;
       if (!busy) over();
     },
