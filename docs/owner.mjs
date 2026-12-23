@@ -101,6 +101,7 @@ export function makeOwner(cfg) {
 
   const owner = {
     known: () => Boolean(cfg.clientId && store.get(MARK)),
+    expect: () => store.set(MARK, "1"), // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
     signedIn: () => Boolean(token && Date.now() < until),
     can: (id) => mine.has(id),
     // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
