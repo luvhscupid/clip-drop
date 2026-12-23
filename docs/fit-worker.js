@@ -5,6 +5,7 @@ import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarg
 import { plan, ticks } from "./fitplan.mjs?2";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
+const FIREFOX = navigator.userAgent.includes("Firefox");
 const SHELF = "clip-drop-copies"; // a folder only this page can see, in the browser's own storage
 
 /* ---- the picture ---- */
@@ -145,6 +146,7 @@ async function read(file) {
     video.getDisplayWidth(), video.getDisplayHeight(), video.computeDuration(), video.computePacketStats(240), video.hasHighDynamicRange(), video.canDecode(), video.getCodec(),
   ]);
   const names = { avc: "H.264", hevc: "H.265", av1: "AV1", vp9: "VP9", vp8: "VP8" };
+  if (!can && FIREFOX) throw said(`Firefox can't open ${names[codec] ?? "this kind of"} video for a copy. Open this page in Chrome for that.`);
   if (!can) throw said(`This browser can't open ${names[codec] ?? "this kind of"} video. Chrome or Edge on a computer with a graphics card usually can. Recording in H.264 works everywhere.`);
   return { input, video, audio, clip: { w, h, seconds, fps: stats.averagePacketRate, hdr, bytes: file.size, codec: names[codec] ?? codec, sound: Boolean(audio) } };
 }
@@ -160,22 +162,72 @@ async function shelf() {
   }
 }
 
+// Firefox can say yes to a setting and then fail, or mix up the colours, so there it has to show it first: one green
+// picture, made and opened again. Gives "ok", "no", or "colours" when green has the wrong brightness (BT.601 instead of BT.709).
+async function tryOut(config) {
+  const board = new OffscreenCanvas(config.width, config.height);
+  const pen = board.getContext("2d", { alpha: false });
+  pen.fillStyle = "#0f0";
+  pen.fillRect(0, 0, board.width, board.height);
+  let encoder;
+  let decoder;
+  const work = (async () => {
+    const chunks = [];
+    let about;
+    await new Promise((resolve, reject) => {
+      encoder = new VideoEncoder({ output: (chunk, meta) => { chunks.push(chunk); about ??= meta?.decoderConfig; }, error: reject });
+      encoder.configure(config);
+      for (const n of [0, 1]) {
+        const frame = new VideoFrame(board, { timestamp: n * 16667, duration: 16667, alpha: "discard" });
+        encoder.encode(frame, { keyFrame: n === 0 });
+        frame.close();
+      }
+      encoder.flush().then(resolve, reject);
+    });
+    if (chunks.length !== 2 || !about) return "no";
+    // Only raw brightness settles it. Where the browser gives none, the copy goes ahead.
+    const light = await new Promise((resolve) => {
+      decoder = new VideoDecoder({
+        output: async (frame) => {
+          const raw = ["I420", "NV12"].includes(frame.format) && new Uint8Array(frame.allocationSize());
+          const [plane] = raw ? await frame.copyTo(raw) : [];
+          frame.close();
+          resolve(plane && raw[plane.offset + plane.stride * 40 + 40]);
+        },
+        error: () => resolve(),
+      });
+      decoder.configure(about);
+      decoder.decode(chunks[0]);
+      decoder.flush().then(() => setTimeout(resolve, 500), () => resolve());
+    });
+    return light && Math.abs(light - 173) > 8 ? "colours" : "ok"; // 173 in BT.709, 145 in BT.601
+  })().catch(() => "no");
+  const answer = await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 10000, "no"))]);
+  for (const one of [encoder, decoder]) if (one && one.state !== "closed") one.close();
+  return answer;
+}
+
 let going; // the output being made, to stop it
 async function fit(file, app, how) {
   const { input, video, audio, clip } = await read(file);
   const sizes = app === "youtube" ? [2160, 1440, 0] : [0];
   let encoding;
   let goal;
+  let mixed = false;
   for (const size of sizes) {
     goal = plan(clip, app, { ...how, size });
     for (const hardwareAcceleration of ["prefer-hardware", "no-preference"]) {
       const config = { codec: level(goal), width: goal.w, height: goal.h, bitrate: goal.bitrate, framerate: goal.rate, hardwareAcceleration, latencyMode: "quality", bitrateMode: "variable" };
       if (!(await VideoEncoder.isConfigSupported(config).catch(() => ({}))).supported) continue;
+      const shown = FIREFOX ? await tryOut(config) : "ok";
+      if (shown === "colours") mixed = true;
+      if (shown !== "ok") continue;
       encoding = { codec: "avc", fullCodecString: config.codec, bitrate: goal.bitrate, bitrateMode: "variable", latencyMode: "quality", hardwareAcceleration, keyFrameInterval: 1 };
       break;
     }
     if (encoding) break;
   }
+  if (!encoding && FIREFOX) throw said(mixed ? "Firefox would change the colours of your clip here. Open this page in Chrome to make the copy." : "Firefox can't make this video on your PC. Open this page in Chrome for that.");
   if (!encoding) throw said("This browser can't make H.264 video. Try Chrome or Edge on a computer.");
 
   const place = await shelf();
@@ -310,6 +362,6 @@ onmessage = async ({ data }) => {
     postMessage({ done: await fit(data.file, data.app, data.how) });
   } catch (error) {
     if (!error?.plain) console.error(error);
-    postMessage({ failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : "The copy could not be made. Close other heavy programs and try again.", detail: String(error?.stack ?? error) });
+    postMessage({ failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
   }
 };
