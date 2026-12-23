@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { build } from "../build.mjs";
 import vm from "node:vm";
 import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, openUrl, previewHtml, previewUrl, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
 import { busyness, download, hev1Offset, readIndex } from "../docs/player.mjs";
@@ -42,6 +43,14 @@ test("the page checks the folder listing before it plays a shared clip", () => {
   assert.ok(app.includes("listUrl(cfg)"));
   assert.ok(app.includes("const file = clips.find((one) => one.id === id);\n    if (file) return showPlayer("));
   assert.ok(app.includes("This clip isn't on this page"));
+});
+
+test("index.html is one file, made from the files as they are now", () => {
+  const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+
+  assert.ok(page === build(), "run `node build.mjs` and commit docs/index.html");
+  const loads = [...page.matchAll(/(?:from |import\(|<script[^>]*src=|<link rel="stylesheet" href=)"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(loads, ["./config.js"]);
 });
 
 test("a shared link can start at a second", () => {

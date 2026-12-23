@@ -1,9 +1,10 @@
-// ?8: raise it everywhere when a file changes, or browsers mix old and new files for ten minutes.
+// build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs?8";
-import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs?8";
-import { busyness, readIndex, watch } from "./player.mjs?8";
+import { bitrate, cardHtml, clipText, dayName, downloadUrl, driveHtml, escapeHtml, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, newestFirst, openUrl, previewHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "./clips.mjs";
+import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
+import { busyness, readIndex, watch } from "./player.mjs";
 
+window.clipsStep = "starting";
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
 const video = $("video");
@@ -362,7 +363,7 @@ function start(file, from) {
   });
   if (video.paused) ring(null);
   engine.index.then((index) => signal.aborted || wave.bars(busyness(index, BARS)));
-  if (wantStats) import("./stats.mjs?8").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
+  if (wantStats) import("./stats.mjs").then(({ showStats }) => signal.aborted || showStats(player.querySelector(".controls"), video, engine.facts, signal));
   closeClip = () => {
     closed.abort();
     engine.stop();
@@ -799,19 +800,44 @@ addEventListener("resize", () => {
 });
 
 /* ---- begin ---- */
+async function listing() {
+  // A clip that is still loading can hold up everything else from the same address, so the second try uses Google's other one.
+  const ways = [listUrl(cfg), listUrl(cfg).replace("//www.", "//content."), listUrl(cfg)];
+  for (let attempt = 0; ; attempt++) {
+    window.clipsStep = `asking Drive for the clips, try ${attempt + 1}`;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 7000);
+    try {
+      const response = await fetch(ways[attempt], { signal: stop.signal });
+      if (!response.ok) throw new Error(`Drive answered ${response.status}`);
+      return (await response.json()).files;
+    } catch (error) {
+      if (attempt === ways.length - 1) throw stop.signal.aborted ? new Error("Drive took too long to answer") : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
-try {
+async function begin() {
   if (new URLSearchParams(location.search).has("files")) tab = "files";
-  const response = await fetch(listUrl(cfg));
-  if (!response.ok) throw new Error(`Drive answered ${response.status}`);
-  ({ files } = await response.json());
+  try {
+    files = await listing();
+  } catch (error) {
+    console.error(error);
+    window.clipsReady = true; // this says it better than the page's general notice
+    $("view").innerHTML = `${notice("Could not load the clips", "Google Drive didn't answer. Try again in a moment.")}<button type="button" class="pill w">Reload</button><p class="why">${escapeHtml(error.message)}</p>`;
+    $("view").querySelector("button").onclick = () => reloadFresh();
+    return;
+  }
+  window.clipsStep = "drawing the list";
   clips = newestFirst(files.filter(isClip));
   dock();
   home();
+  window.clipsReady = true;
   tint(clips[0]);
   show();
   fixDarkStills();
-} catch (error) {
-  console.error(error);
-  $("view").innerHTML = notice("Could not load the clips", "Reload the page in a minute.");
 }
+begin();
