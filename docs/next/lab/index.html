@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Subtitle test</title><h1>Subtitle test</h1><p id="s">idle</p>
+<select id="m"><option>onnx-community/whisper-base</option><option>onnx-community/whisper-small</option><option>onnx-community/whisper-large-v3-turbo</option></select>
+<select id="l"><option value="">auto</option><option>id</option><option>en</option></select><select id="d"><option>wasm</option><option>webgpu</option></select>
+<select id="w"><option value="own">sample with speech</option><option value="real">real clips</option></select><button id="go">Run on every clip</button><pre id="o" style="white-space:pre-wrap"></pre>
+<script type="module">
+import cfg from "../config.js"; import { listUrl, videoUrl, isClip } from "../clips.mjs?8"; import { tidy } from "../subtitles.mjs?8"; import { readIndex } from "../player.mjs?8"; import { soundTrack, readSound, samples } from "../sound.mjs?8";
+const $ = (n) => document.getElementById(n), say = (t) => ($("o").textContent += t + "\n");
+addEventListener("unhandledrejection", (e) => say("failed: " + e.reason?.message));
+$("go").onclick = async () => {
+  say(`== ${$("m").value} ${$("l").value || "auto"} ${$("d").value}, gpu ${!!navigator.gpu}, ${navigator.hardwareConcurrency} cores`);
+  const own = $("w").value === "own";
+  const files = own ? [{ name: "sample", url: "sample.mp4", size: (await (await fetch("sample.mp4")).blob()).size }] : (await (await fetch(listUrl(cfg))).json()).files.filter(isClip);
+
+  const worker = new Worker("../listen.js?8", { type: "module" }); worker.onerror = (e) => say("worker error " + e.message);
+  for (const file of files) try {
+    let bytes = 0, asks = 0; const t0 = performance.now();
+    const read = async (a, b) => { const r = await fetch(file.url ?? videoUrl(cfg, file.id), { headers: { Range: `bytes=${a}-${b - 1}` } }); if (r.status !== 206) throw new Error(r.status); const u = new Uint8Array(await r.arrayBuffer()); bytes += u.length; asks++; $("s").textContent = `${file.name}: ${asks} requests, ${bytes} bytes, last ${a}`; return u; };
+    say(file.name + " " + file.size); const track = file.wav ? { pieces: [{ at: 0 }] } : soundTrack(await readIndex(read, Number(file.size)));
+    if (!track) { say(file.name + ": no sound track"); continue; }
+    say(`  ${track.pieces.length} pieces, first at ${track.pieces[0].at}`); const sound = await samples(file.wav ? await (await fetch(file.wav)).blob() : await readSound(read, track));
+    let peak = 0, sq = 0; for (const x of sound) { peak = Math.max(peak, Math.abs(x)); sq += x * x; }
+    const t1 = performance.now();
+    say(`${file.name}: ${(sound.length / 16000).toFixed(1)} s, peak ${peak.toFixed(3)}, rms ${Math.sqrt(sq / sound.length).toFixed(4)}, fetched ${(bytes / 1e6).toFixed(2)} of ${(file.size / 1e6).toFixed(0)} MB in ${asks} requests, ${((t1 - t0) / 1000).toFixed(1)} s`);
+    const out = await new Promise((ok, no) => { worker.onmessage = ({ data }) => { $("s").textContent = JSON.stringify({ ...data, chunks: undefined }); if (data.step === "done") ok(data); if (data.step === "failed") no(new Error(data.why)); }; worker.postMessage({ sound, model: $("m").value, language: $("l").value }); });
+    say(`  ${((performance.now() - t1) / 1000).toFixed(1)} s, ${out.guesses.map((g) => `silent ${g.silent.toFixed(3)}: ` + g.languages.map((n) => n.name + " " + n.chance.toFixed(2)).join(", ")).join(" / ")}`);
+    for (const c of out.chunks) say(`    [${c.from}-${c.to}] ${c.text}`);
+    for (const c of tidy(out.chunks, sound.length / 16000)) say(`    tidy ${c.from.toFixed(1)}-${c.to.toFixed(1)} ${c.text}`);
+  } catch (e) { say(file.name + ": " + e.message); }
+  $("s").textContent = "finished"; worker.terminate();
+};
+</script>
