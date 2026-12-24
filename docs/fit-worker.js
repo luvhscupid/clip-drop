@@ -1,8 +1,8 @@
 // Makes the copy, away from the page so the page stays smooth. The clip is read piece by piece and never written to.
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
-import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacketSink, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { plan, ticks } from "./fitplan.mjs?2";
+import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
+import { cutAt, plan, ticks } from "./fitplan.mjs?3";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const FIREFOX = navigator.userAgent.includes("Firefox");
@@ -218,8 +218,8 @@ async function tryOut(config) {
 }
 
 let going; // the output being made, to stop it
-async function fit(file, app, how) {
-  const { input, video, audio, clip } = await read(file);
+// The picture this app gets, and an encoder here that can make it.
+async function choose(clip, app, how) {
   const sizes = app === "youtube" ? [2160, 1440, 0] : [0];
   let encoding;
   let goal;
@@ -239,19 +239,64 @@ async function fit(file, app, how) {
   }
   if (!encoding && FIREFOX) throw said(mixed ? "Firefox would change the colours of your clip here. Open this page in Chrome to make the copy." : "Firefox can't make this video on your PC. Open this page in Chrome for that.");
   if (!encoding) throw said("This browser can't make H.264 video. Try Chrome or Edge on a computer.");
+  return { goal, encoding };
+}
+const picturesFor = ({ goal, encoding }, onPacket = () => {}) => new VideoSampleSource({
+  ...encoding,
+  onEncoderConfig: (config) => (config.framerate = goal.rate), // taken for 30 otherwise, and the copy comes out twice as big
+  onEncodedPacket: (packet, meta) => {
+    if (meta?.decoderConfig) nameColours(meta.decoderConfig);
+    onPacket(packet, meta?.decoderConfig);
+  },
+});
+// Everything starts together at 0, however the clip counts its time.
+const zeroOf = async (video, audio) => Math.max(0, Math.min(await video.getFirstTimestamp(), audio ? await audio.getFirstTimestamp() : Infinity));
 
+// Draws the clip's pictures from one time to another and gives them to the encoder. Gives how many it made, and from how many.
+async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime }) {
+  const paint = painter(clip, goal);
+  const turned = (await video.getRotation()) !== 0 || (await video.getFlip()) ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+  let frames = 0;
+  let shown = 0;
+  const add = async (image, time, duration) => {
+    const sample = new VideoSample(paint(image, time, duration));
+    try {
+      await picture.add(sample);
+    } finally {
+      sample.close();
+    }
+    frames++;
+    onTime(time);
+  };
+  for await (const sample of new VideoSampleSink(video).samples(from)) {
+    let image;
+    try {
+      if (sample.timestamp < from - NEAR) continue;
+      if (sample.timestamp >= to - NEAR) break;
+      shown++;
+      const at = sample.timestamp - zero;
+      const times = goal.fps ? ticks(Math.max(0, at), at + sample.duration, goal.fps) : at < 0 ? [] : [at];
+      if (!times.length) continue;
+      if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
+      else image = sample.toVideoFrame();
+      for (const time of times) await add(image ?? turned.canvas, time, goal.fps ? 1 / goal.fps : sample.duration);
+    } finally {
+      image?.close();
+      sample.close();
+    }
+  }
+  return { frames, shown };
+}
+const NEAR = 1e-4; // two times closer than this are the same
+
+// Where the copy is put together. AAC goes over untouched, so it loses nothing and stays exactly in time. Anything else is made into AAC.
+async function start({ clip, goal, audio, picture, zero }) {
   const place = await shelf();
   const target = place ? new StreamTarget(place.writable, { chunked: true, chunkSize: 4 * 1024 * 1024 }) : new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "reserve" }), target });
   going = { output, place };
-  const picture = new VideoSampleSource({
-    ...encoding,
-    onEncoderConfig: (config) => (config.framerate = goal.rate), // taken for 30 otherwise, and the copy comes out twice as big
-    onEncodedPacket: (_, meta) => meta?.decoderConfig && nameColours(meta.decoderConfig),
-  });
   output.addVideoTrack(picture, { maximumPacketCount: Math.ceil(clip.seconds * Math.max(goal.rate, 60) * 1.33) + 100 });
 
-  // AAC goes over untouched, so it loses nothing and stays exactly in time. Anything else is made into AAC.
   let sound;
   if (audio) {
     const copy = (await audio.getCodec()) === "aac";
@@ -262,42 +307,6 @@ async function fit(file, app, how) {
   }
   await output.start();
 
-  // Everything starts together at 0, however the clip counts its time.
-  const zero = Math.max(0, Math.min(await video.getFirstTimestamp(), audio ? await audio.getFirstTimestamp() : Infinity));
-  const paint = painter(clip, goal);
-  const turned = (await video.getRotation()) !== 0 || (await video.getFlip()) ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
-  let frames = 0;
-  let told = 0;
-  const began = performance.now();
-  const add = async (image, time, duration) => {
-    const sample = new VideoSample(paint(image, time, duration));
-    try {
-      await picture.add(sample);
-    } finally {
-      sample.close();
-    }
-    frames++;
-    if (performance.now() - told < 150) return;
-    told = performance.now();
-    postMessage({ part: Math.min(1, time / clip.seconds), took: told - began });
-  };
-  const pictures = async () => {
-    for await (const sample of new VideoSampleSink(video).samples()) {
-      let image;
-      try {
-        const from = sample.timestamp - zero;
-        const times = goal.fps ? ticks(Math.max(0, from), from + sample.duration, goal.fps) : from < 0 ? [] : [from];
-        if (!times.length) continue;
-        if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
-        else image = sample.toVideoFrame();
-        for (const time of times) await add(image ?? turned.canvas, time, goal.fps ? 1 / goal.fps : sample.duration);
-      } finally {
-        image?.close();
-        sample.close();
-      }
-    }
-    picture.close();
-  };
   const sounds = async () => {
     if (!sound) return;
     if (sound.copy) {
@@ -312,16 +321,21 @@ async function fit(file, app, how) {
     }
     sound.close();
   };
-  try {
-    await Promise.all([pictures(), sounds()]);
-    await output.finalize();
-  } catch (error) {
-    await output.cancel().catch(() => {});
-    await place?.drop();
-    throw error;
-  }
-  const copy = place ? await place.handle.getFile() : new Blob([target.buffer], { type: "video/mp4" });
-  // Read back before anyone is told it is ready.
+  // pictures: what fills the picture. Gives how many there are.
+  return async (pictures) => {
+    try {
+      const [frames] = await Promise.all([pictures().then((made) => (picture.close(), made)), sounds()]);
+      await output.finalize();
+      return { frames, copy: place ? await place.handle.getFile() : new Blob([target.buffer], { type: "video/mp4" }), drop: async () => place?.drop() };
+    } catch (error) {
+      await output.cancel().catch(() => {});
+      await place?.drop();
+      throw error;
+    }
+  };
+}
+// Read back before anyone is told it is ready.
+async function checked({ copy, frames, drop, clip, goal, video, zero }) {
   const check = new Input({ source: new BlobSource(copy), formats: ALL_FORMATS });
   const made = await check.getPrimaryVideoTrack();
   const { packetCount } = await made.computePacketStats();
@@ -329,15 +343,149 @@ async function fit(file, app, how) {
   // A decoder can also skip the opening of a clip without a word. Then the copy would start with nothing to see.
   const [first, inClip] = [await made.getFirstTimestamp(), goal.fps ? 0 : (await video.computePacketStats()).packetCount];
   if (first > Math.max(0, (await video.getFirstTimestamp()) - zero) + 0.3 || frames < inClip * 0.85) {
-    await place?.drop();
+    await drop();
     throw said("This browser couldn't read all of the clip, so the copy was thrown away. Try Chrome on your PC.");
   }
   if (packetCount !== frames || Math.abs(seconds - (clip.seconds - zero)) > 0.5) {
-    await place?.drop();
+    await drop();
     throw said("The copy came out with frames missing, so it was thrown away. Try again.");
   }
+  return { copy, w: goal.w, h: goal.h, frames, seconds };
+}
+const teller = (seconds) => {
+  const began = performance.now();
+  let told = 0;
+  return (time) => {
+    if (performance.now() - told < 150) return;
+    told = performance.now();
+    postMessage({ part: Math.max(0, Math.min(1, time / seconds)), took: told - began });
+  };
+};
+const onCard = ({ encoding }) => encoding.hardwareAcceleration === "prefer-hardware";
+
+// All of it in one go: the way on a computer.
+async function fit(file, app, how) {
+  const { input, video, audio, clip } = await read(file);
+  const chosen = await choose(clip, app, how);
+  const { goal } = chosen;
+  const zero = await zeroOf(video, audio);
+  const picture = picturesFor(chosen);
+  const began = performance.now();
+  const whole = await (await start({ clip, goal, audio, picture, zero }))(async () => (await draw({ video, clip, goal, zero, picture, onTime: teller(clip.seconds) })).frames);
+  const done = await checked({ ...whole, clip, goal, video, zero });
   input.dispose?.();
-  return { copy, w: goal.w, h: goal.h, frames, seconds, took: performance.now() - began, card: encoding.hardwareAcceleration === "prefer-hardware" };
+  return { ...done, took: performance.now() - began, card: onCard(chosen) };
+}
+
+/* ---- the way on a phone: in short pieces, each in a worker of its own ----
+   Whatever a browser holds on to while it works is given back when that worker ends, so it can't pile up over a clip.
+   Every piece is put away at once, so a page that gets closed halfway goes on from the last one. */
+const LONG = 2; // seconds
+const pieceName = (key, n) => `piece ${key} ${n}`;
+const folderOf = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(SHELF, { create: true });
+async function putAway(folder, name, fill) {
+  const file = await (await folder.getFileHandle(name, { create: true })).createSyncAccessHandle();
+  try {
+    file.truncate(0);
+    await fill(file);
+    file.flush();
+  } finally {
+    file.close();
+  }
+}
+async function piece(folder, key, n) {
+  try {
+    const about = JSON.parse(await (await (await folder.getFileHandle(pieceName(key, n))).getFile()).text());
+    const bytes = await (await folder.getFileHandle(about.name)).getFile();
+    return bytes.size === about.size ? { ...about, bytes } : null;
+  } catch {
+    return null; // not made yet, or cut off while it was written
+  }
+}
+
+async function planPieces(file, app, how) {
+  const { input, video, audio, clip } = await read(file);
+  const chosen = await choose(clip, app, how);
+  const folder = await folderOf();
+  if (!("createSyncAccessHandle" in FileSystemFileHandle.prototype)) throw new Error("no way to put pieces away");
+  const packets = [];
+  for await (const packet of new EncodedPacketSink(video).packets(undefined, undefined, { metadataOnly: true })) packets.push({ at: packet.timestamp, key: packet.type === "key" });
+  packets.sort((a, b) => a.at - b.at);
+  const cuts = cutAt(packets, LONG).map((from, i, all) => ({ from, to: all[i + 1] ?? null, count: packets.filter(({ at }) => at >= from - NEAR && at < (all[i + 1] ?? Infinity) - NEAR).length }));
+  // The same clip for the same place is the same work, whatever its file is called this time.
+  const words = JSON.stringify([VERSION, file.size, clip, chosen]);
+  const key = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)))].slice(0, 8).map((n) => n.toString(16).padStart(2, "0")).join("");
+  const made = await Promise.all(cuts.map(async (_, n) => Boolean(await piece(folder, key, n))));
+  const zero = await zeroOf(video, audio);
+  input.dispose?.();
+  return { clip, chosen, zero, key, cuts, made };
+}
+const VERSION = 1; // of what a piece holds and how it is drawn
+
+async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
+  const { video } = await read(file);
+  const { from, to, count } = cuts[n];
+  const folder = await folderOf();
+  const name = `${pieceName(key, n)} ${crypto.randomUUID()}`; // an earlier try may still hold on to its file
+  const packets = [];
+  let config;
+  let at = 0;
+  let frames;
+  await putAway(folder, name, async (out) => {
+    const picture = picturesFor(chosen, (packet, about) => {
+      if (about) config ??= { ...about, description: about.description && [...new Uint8Array(about.description)] };
+      at += out.write(packet.data, { at });
+      packets.push([packet.data.byteLength, packet.type === "key" ? 1 : 0, packet.timestamp, packet.duration]);
+    });
+    // The encoder is used as it is for a whole clip. Only what comes out of it goes here instead of into a film.
+    const output = new Output({ format: new Mp4OutputFormat({ fastStart: "reserve" }), target: new StreamTarget(new WritableStream({})) });
+    output.addVideoTrack(picture, { maximumPacketCount: count * 4 + 100 });
+    await output.start();
+    const tell = teller((to ?? clip.seconds + zero) - from);
+    const made = await draw({ video, clip, goal: chosen.goal, zero, picture, from, to: to ?? Infinity, onTime: (time) => tell(time + zero - from) });
+    if (made.shown !== count) throw new Error(`piece ${n} has ${made.shown} of ${count} pictures`);
+    picture.close();
+    await output.finalize();
+    frames = made.frames;
+  });
+  if (packets.length !== frames || (frames && !packets[0][1])) throw new Error(`piece ${n} came out with ${packets.length} of ${frames}`);
+  await putAway(folder, pieceName(key, n), (out) => void out.write(new TextEncoder().encode(JSON.stringify({ name, size: at, frames, config, packets }))));
+  return true;
+}
+
+async function joinPieces(file, { clip, chosen, zero, key, cuts }) {
+  const { input, video, audio } = await read(file);
+  const folder = await folderOf();
+  const { goal } = chosen;
+  const picture = new EncodedVideoPacketSource("avc");
+  let config;
+  const whole = await (await start({ clip, goal, audio, picture, zero }))(async () => {
+    let frames = 0;
+    for (let n = 0; n < cuts.length; n++) {
+      const one = await piece(folder, key, n);
+      if (!one) throw new Error(`piece ${n} is gone`);
+      if (!one.frames) continue;
+      if (config && JSON.stringify(config) !== JSON.stringify(one.config)) throw Object.assign(new Error("the pieces don't fit together"), { apart: true });
+      config ??= one.config;
+      const meta = { decoderConfig: { ...config, description: config.description && new Uint8Array(config.description) } };
+      const bytes = new Uint8Array(await one.bytes.arrayBuffer());
+      let at = 0;
+      for (const [size, first, timestamp, duration] of one.packets) {
+        await picture.add(new EncodedPacket(bytes.subarray(at, (at += size)), first ? "key" : "delta", timestamp, duration), meta);
+        frames++;
+      }
+    }
+    return frames;
+  });
+  const done = await checked({ ...whole, clip, goal, video, zero });
+  input.dispose?.();
+  await dropPieces(folder, key);
+  return { ...done, card: onCard(chosen) };
+}
+async function dropPieces(folder, key) {
+  const names = [];
+  for await (const name of folder.keys()) if (name.startsWith(`piece ${key} `)) names.push(name);
+  for (const name of names) await folder.removeEntry(name).catch(() => {});
 }
 
 // The page's canvas calls its colours sRGB, but the numbers in it are the clip's own (BT.709), and an app that goes by
@@ -375,9 +523,12 @@ onmessage = async ({ data }) => {
       await going?.place?.drop();
       return postMessage({ stopped: true });
     }
+    if (data.plan) return postMessage({ plan: await planPieces(data.file, data.app, data.how) });
+    if (data.piece !== undefined) return postMessage({ made: await makePiece(data.file, data.work, data.piece) });
+    if (data.join) return postMessage({ done: await joinPieces(data.file, data.work) });
     postMessage({ done: await fit(data.file, data.app, data.how) });
   } catch (error) {
     if (!error?.plain) console.error(error);
-    postMessage({ failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
+    postMessage({ plain: Boolean(error?.plain || error?.name === "QuotaExceededError"), failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
   }
 };

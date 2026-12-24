@@ -2,7 +2,7 @@
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 import { clipText, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
 import { icon } from "./glass.mjs";
-import { copyStarts } from "./turns.mjs";
+import { copyStarts, fitting } from "./turns.mjs";
 import { APPS, copyName, keptWidth, plan, tooWide } from "./fitplan.mjs";
 
 const SHELF = "clip-drop-copies"; // see fit-worker.js
@@ -66,6 +66,7 @@ export function makeFitter(page) {
   let unlock;
   let wrote = 0;
   const forWork = () => {
+    fitting(jobs.some((one) => ["queued", "working"].includes(one.state)));
     if (!busy()) {
       quiet?.();
       unlock?.();
@@ -76,6 +77,8 @@ export function makeFitter(page) {
     if (!quiet) {
       quiet = copyStarts();
       wrote = 0;
+      // A closed page comes back from what the browser has stored for its address, and that can be a very old page.
+      fetch(location.href, { cache: "reload" }).catch(() => {});
       navigator.locks?.request(LOCK, () => new Promise((resolve) => (busy() ? (unlock = resolve) : resolve()))).catch(() => {});
     }
     if (Date.now() - wrote < 1500) return;
@@ -100,8 +103,8 @@ export function makeFitter(page) {
     const doing = { drive: "getting it from Drive", fit: "compressing", up: "uploading it to YouTube" }[was.leg];
     const { clip } = was;
     const cut = openSheet("Your clip was cut off", `<p>${PHONE ? "Your phone" : "The browser"} closed the page at ${Math.floor(was.part * 100)}%, while it was ${doing}: "${escapeHtml(was.title)}". That mostly happens when the memory runs out.</p>
-<p>${was.leg === "up" ? "It may be on YouTube already, so look there first." : "Nothing was posted."} Your original is untouched.${times > 1 ? ` This was time ${times} for this clip. A computer has more room for it.` : ""}</p>
-<div class="act"><button type="button" class="pill w press" id="afresh">${source ? "Start again" : "Choose it"}</button><button type="button" class="pill press" id="leave">Not now</button></div>
+<p>${was.leg === "up" ? "It may be on YouTube already, so look there first." : "Nothing was posted."} Your original is untouched.${PHONE && was.leg === "fit" && was.part > 0 ? ` ${source ? "It" : "Choose the same clip and it"} goes on from there.` : ""}${times > 1 ? ` This was time ${times} for this clip. A computer has more room for it.` : ""}</p>
+<div class="act"><button type="button" class="pill w press" id="afresh">${source ? "Go on" : "Choose it"}</button><button type="button" class="pill press" id="leave">Not now</button></div>
 <p class="note">${[clip ? `${clip.w} × ${clip.h}, ${Math.round(clip.fps)} fps` : "", was.size ? sizeText({ size: was.size }) : "", APPS[was.app]?.name].filter(Boolean).join(", ")}</p>`);
     cut.querySelector("#leave").onclick = closeSheet;
     cut.querySelector("#afresh").onclick = () => {
@@ -122,7 +125,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -132,11 +135,53 @@ export function makeFitter(page) {
     };
     one.onmessage = ({ data }) => {
       if (data.part !== undefined) return onPart(data);
-      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, detail: data.detail }));
+      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, known: data.plain, detail: data.detail }));
       resolve(data);
     };
     one.postMessage(about);
   });
+  // On a phone a copy is made in short pieces, each by a worker of its own, so nothing piles up in memory. A piece that
+  // is done stays in the browser's storage: the same clip goes on from there, also after the page was closed.
+  const alone = (about, onPart) => ask(about, onPart).finally(() => {
+    worker?.terminate();
+    worker = undefined;
+  });
+  async function copyOf(one, onPart, over) {
+    const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
+    if (!PHONE) return (await ask(about, onPart)).done;
+    try {
+      const { plan: work } = await alone({ ...about, plan: true });
+      const all = work.cuts.length;
+      const had = work.made.filter(Boolean).length;
+      const began = performance.now();
+      const tell = (n, part) => {
+        const at = (n + part) / all;
+        onPart({ part: at * 0.98, took: at > had / all ? ((performance.now() - began) * at) / (at - had / all) : 0 });
+      };
+      tell(had, 0);
+      for (let n = 0, ready = had; n < all; n++) {
+        if (work.made[n]) continue;
+        for (let tries = 1; ; tries++) {
+          try {
+            await alone({ file: one.file, work, piece: n }, ({ part }) => tell(ready, part));
+            break;
+          } catch (error) {
+            if (error.known || tries > 1) throw error;
+            console.error(error.detail ?? error);
+          }
+        }
+        ready++;
+        await new Promise((resolve) => setTimeout(resolve, 60)); // the browser takes the memory back
+        if (over()) return undefined; // stopped in between
+      }
+      const { done } = await alone({ file: one.file, work, join: true });
+      return { ...done, took: performance.now() - began };
+    } catch (error) {
+      if (error.known) throw error;
+      console.error(error.detail ?? error);
+      return (await ask(about, onPart)).done; // in one go, as on a computer
+    }
+  }
   // Stops what is being made and clears it away.
   async function halt() {
     const old = worker;
@@ -157,11 +202,12 @@ export function makeFitter(page) {
       one.part = one.took = 0;
       draw();
       try {
-        const { done } = await ask({ file: one.file, app: one.app, how: { look: one.look, x: one.x } }, ({ part, took }) => {
+        const done = await copyOf(one, ({ part, took }) => {
+          if (one.turn !== turn) return;
           one.part = part;
           one.took = took;
           tick();
-        });
+        }, () => one.turn !== turn);
         if (one.turn !== turn) continue;
         one.done = done;
         one.copy = new File([done.copy], copyName(one.file.name, one.app), { type: "video/mp4" });
@@ -222,7 +268,7 @@ export function makeFitter(page) {
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));

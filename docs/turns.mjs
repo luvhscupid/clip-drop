@@ -17,6 +17,18 @@ export function copyStarts() {
   };
 }
 
+// While a copy is being compressed, a phone sends nothing else up either.
+let fits = false;
+let fitted = Promise.resolve();
+let made = () => {};
+export function fitting(on) {
+  if (on === fits) return;
+  fits = on;
+  if (on) fitted = new Promise((resolve) => (made = resolve));
+  else made();
+}
+export const afterFitting = () => fitted;
+
 // work gets a signal that says "stop, a copy needs the room", and is called again once that copy is made.
 export async function whenQuiet(work) {
   for (;;) {

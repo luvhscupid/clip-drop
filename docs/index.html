@@ -699,7 +699,26 @@ const tubeWhy = (code) => ({ 100: "YouTube doesn't have it, or it's private", 10
 // Too many loads is the clip's own limit. For anything else Google may only be turning this visitor away.
 const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "This browser doesn't get it right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? TO_TUBE : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
 
-return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml };
+/* ---- pages from before December 23 ----
+   A browser that closed the page to save memory can bring back a stored copy of it, days old. Such a page asks for this
+   file and for names that are long gone, and stayed bare without them. Now it gets the names, and then a new page. */
+const driveHtml = () => "";
+const moreHtml = () => "";
+const playerHtml = () => "";
+const viewHtml = () => "";
+if (globalThis.document && !globalThis.reloadFresh) {
+  let times = 3;
+  try {
+    times = Number(sessionStorage.oldPage ?? 0) + 1;
+    sessionStorage.oldPage = times;
+  } catch { /* one try, at an address the browser has nothing stored for */ }
+  const fresh = new URL(location.href);
+  fresh.searchParams.set("fresh", Date.now());
+  const go = () => (times < 3 ? location.reload() : location.replace(fresh));
+  if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
+}
+
+return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -1823,6 +1842,18 @@ function copyStarts() {
   };
 }
 
+// While a copy is being compressed, a phone sends nothing else up either.
+let fits = false;
+let fitted = Promise.resolve();
+let made = () => {};
+function fitting(on) {
+  if (on === fits) return;
+  fits = on;
+  if (on) fitted = new Promise((resolve) => (made = resolve));
+  else made();
+}
+const afterFitting = () => fitted;
+
 // work gets a signal that says "stop, a copy needs the room", and is called again once that copy is made.
 async function whenQuiet(work) {
   for (;;) {
@@ -1840,7 +1871,7 @@ async function whenQuiet(work) {
   }
 }
 
-return { copying, copyStarts, whenQuiet };
+return { copying, copyStarts, fitting, afterFitting, whenQuiet };
 })();
 
 // ---- passkey.mjs
@@ -2429,7 +2460,7 @@ const { addressOf, readIndex, settled } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
 const { COMMENT, NOTE, notesName, secondsOf, tidyNotes } = in_notes;
 const { videoIn } = in_tube;
-const { copying, whenQuiet } = in_turns;
+const { afterFitting, copying, whenQuiet } = in_turns;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
@@ -2535,6 +2566,10 @@ function makeTools(page) {
     busy = true;
     stayAwake();
     for (let one; (one = sending.find((some) => some.state === "waits")); ) {
+      if (PHONE) {
+        await afterFitting();
+        if (one.state !== "waits") continue;
+      }
       one.state = "goes";
       one.stop = new AbortController();
       drawRows();
@@ -3009,7 +3044,24 @@ function ticks(from, to, fps) {
 // "Replay 2026-12-23 20-53-10.mp4" becomes "Replay 2026-12-23 20-53-10 TikTok.mp4".
 const copyName = (name, app) => `${String(name).replace(/\.\w{2,4}$/, "")} ${APPS[app].name}.mp4`;
 
-return { APPS, tooWide, keptWidth, plan, ticks, copyName };
+// Where a clip is cut into pieces of about `long` seconds. packets: { at, key } in order of time. A cut goes to a picture
+// that stands on its own where one is near, because a piece has to be read from there.
+function cutAt(packets, long) {
+  const cuts = [];
+  for (let i = 0; i < packets.length; ) {
+    const from = packets[i].at;
+    cuts.push(from);
+    const near = (low, high, key) => packets.findIndex((one, n) => n > i && one.at >= from + low && one.at <= from + high && (!key || one.key));
+    let next = near(long * 0.75, long * 1.5, true);
+    if (next < 0) next = near(long, Infinity, false);
+    // No crumbs at the end.
+    if (next < 0 || packets.at(-1).at - packets[next].at < long * 0.4) break;
+    i = next;
+  }
+  return cuts;
+}
+
+return { APPS, tooWide, keptWidth, plan, ticks, copyName, cutAt };
 })();
 
 // ---- fitter.mjs
@@ -3018,7 +3070,7 @@ const in_fitter = (() => {
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 const { clipText, escapeHtml, postId, recordedAt, sizeText } = in_clips;
 const { icon } = in_glass;
-const { copyStarts } = in_turns;
+const { copyStarts, fitting } = in_turns;
 const { APPS, copyName, keptWidth, plan, tooWide } = in_fitplan;
 
 const SHELF = "clip-drop-copies"; // see fit-worker.js
@@ -3082,6 +3134,7 @@ function makeFitter(page) {
   let unlock;
   let wrote = 0;
   const forWork = () => {
+    fitting(jobs.some((one) => ["queued", "working"].includes(one.state)));
     if (!busy()) {
       quiet?.();
       unlock?.();
@@ -3092,6 +3145,8 @@ function makeFitter(page) {
     if (!quiet) {
       quiet = copyStarts();
       wrote = 0;
+      // A closed page comes back from what the browser has stored for its address, and that can be a very old page.
+      fetch(location.href, { cache: "reload" }).catch(() => {});
       navigator.locks?.request(LOCK, () => new Promise((resolve) => (busy() ? (unlock = resolve) : resolve()))).catch(() => {});
     }
     if (Date.now() - wrote < 1500) return;
@@ -3116,8 +3171,8 @@ function makeFitter(page) {
     const doing = { drive: "getting it from Drive", fit: "compressing", up: "uploading it to YouTube" }[was.leg];
     const { clip } = was;
     const cut = openSheet("Your clip was cut off", `<p>${PHONE ? "Your phone" : "The browser"} closed the page at ${Math.floor(was.part * 100)}%, while it was ${doing}: "${escapeHtml(was.title)}". That mostly happens when the memory runs out.</p>
-<p>${was.leg === "up" ? "It may be on YouTube already, so look there first." : "Nothing was posted."} Your original is untouched.${times > 1 ? ` This was time ${times} for this clip. A computer has more room for it.` : ""}</p>
-<div class="act"><button type="button" class="pill w press" id="afresh">${source ? "Start again" : "Choose it"}</button><button type="button" class="pill press" id="leave">Not now</button></div>
+<p>${was.leg === "up" ? "It may be on YouTube already, so look there first." : "Nothing was posted."} Your original is untouched.${PHONE && was.leg === "fit" && was.part > 0 ? ` ${source ? "It" : "Choose the same clip and it"} goes on from there.` : ""}${times > 1 ? ` This was time ${times} for this clip. A computer has more room for it.` : ""}</p>
+<div class="act"><button type="button" class="pill w press" id="afresh">${source ? "Go on" : "Choose it"}</button><button type="button" class="pill press" id="leave">Not now</button></div>
 <p class="note">${[clip ? `${clip.w} × ${clip.h}, ${Math.round(clip.fps)} fps` : "", was.size ? sizeText({ size: was.size }) : "", APPS[was.app]?.name].filter(Boolean).join(", ")}</p>`);
     cut.querySelector("#leave").onclick = closeSheet;
     cut.querySelector("#afresh").onclick = () => {
@@ -3138,7 +3193,7 @@ function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -3148,11 +3203,53 @@ function makeFitter(page) {
     };
     one.onmessage = ({ data }) => {
       if (data.part !== undefined) return onPart(data);
-      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, detail: data.detail }));
+      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, known: data.plain, detail: data.detail }));
       resolve(data);
     };
     one.postMessage(about);
   });
+  // On a phone a copy is made in short pieces, each by a worker of its own, so nothing piles up in memory. A piece that
+  // is done stays in the browser's storage: the same clip goes on from there, also after the page was closed.
+  const alone = (about, onPart) => ask(about, onPart).finally(() => {
+    worker?.terminate();
+    worker = undefined;
+  });
+  async function copyOf(one, onPart, over) {
+    const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
+    if (!PHONE) return (await ask(about, onPart)).done;
+    try {
+      const { plan: work } = await alone({ ...about, plan: true });
+      const all = work.cuts.length;
+      const had = work.made.filter(Boolean).length;
+      const began = performance.now();
+      const tell = (n, part) => {
+        const at = (n + part) / all;
+        onPart({ part: at * 0.98, took: at > had / all ? ((performance.now() - began) * at) / (at - had / all) : 0 });
+      };
+      tell(had, 0);
+      for (let n = 0, ready = had; n < all; n++) {
+        if (work.made[n]) continue;
+        for (let tries = 1; ; tries++) {
+          try {
+            await alone({ file: one.file, work, piece: n }, ({ part }) => tell(ready, part));
+            break;
+          } catch (error) {
+            if (error.known || tries > 1) throw error;
+            console.error(error.detail ?? error);
+          }
+        }
+        ready++;
+        await new Promise((resolve) => setTimeout(resolve, 60)); // the browser takes the memory back
+        if (over()) return undefined; // stopped in between
+      }
+      const { done } = await alone({ file: one.file, work, join: true });
+      return { ...done, took: performance.now() - began };
+    } catch (error) {
+      if (error.known) throw error;
+      console.error(error.detail ?? error);
+      return (await ask(about, onPart)).done; // in one go, as on a computer
+    }
+  }
   // Stops what is being made and clears it away.
   async function halt() {
     const old = worker;
@@ -3173,11 +3270,12 @@ function makeFitter(page) {
       one.part = one.took = 0;
       draw();
       try {
-        const { done } = await ask({ file: one.file, app: one.app, how: { look: one.look, x: one.x } }, ({ part, took }) => {
+        const done = await copyOf(one, ({ part, took }) => {
+          if (one.turn !== turn) return;
           one.part = part;
           one.took = took;
           tick();
-        });
+        }, () => one.turn !== turn);
         if (one.turn !== turn) continue;
         one.done = done;
         one.copy = new File([done.copy], copyName(one.file.name, one.app), { type: "video/mp4" });
@@ -3238,7 +3336,7 @@ function makeFitter(page) {
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));

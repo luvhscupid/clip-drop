@@ -74,3 +74,20 @@ export function ticks(from, to, fps) {
 
 // "Replay 2026-12-23 20-53-10.mp4" becomes "Replay 2026-12-23 20-53-10 TikTok.mp4".
 export const copyName = (name, app) => `${String(name).replace(/\.\w{2,4}$/, "")} ${APPS[app].name}.mp4`;
+
+// Where a clip is cut into pieces of about `long` seconds. packets: { at, key } in order of time. A cut goes to a picture
+// that stands on its own where one is near, because a piece has to be read from there.
+export function cutAt(packets, long) {
+  const cuts = [];
+  for (let i = 0; i < packets.length; ) {
+    const from = packets[i].at;
+    cuts.push(from);
+    const near = (low, high, key) => packets.findIndex((one, n) => n > i && one.at >= from + low && one.at <= from + high && (!key || one.key));
+    let next = near(long * 0.75, long * 1.5, true);
+    if (next < 0) next = near(long, Infinity, false);
+    // No crumbs at the end.
+    if (next < 0 || packets.at(-1).at - packets[next].at < long * 0.4) break;
+    i = next;
+  }
+  return cuts;
+}

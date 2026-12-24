@@ -6,7 +6,7 @@ import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
 import { COMMENT, NOTE, notesName, secondsOf, tidyNotes } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
-import { copying, whenQuiet } from "./turns.mjs";
+import { afterFitting, copying, whenQuiet } from "./turns.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
@@ -112,6 +112,10 @@ export function makeTools(page) {
     busy = true;
     stayAwake();
     for (let one; (one = sending.find((some) => some.state === "waits")); ) {
+      if (PHONE) {
+        await afterFitting();
+        if (one.state !== "waits") continue;
+      }
       one.state = "goes";
       one.stop = new AbortController();
       drawRows();

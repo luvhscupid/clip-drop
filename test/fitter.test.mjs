@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import test from "node:test";
-import { APPS, copyName, plan, ticks } from "../docs/fitplan.mjs";
+import { APPS, copyName, cutAt, plan, ticks } from "../docs/fitplan.mjs";
 
 const clip = { w: 2560, h: 1440, fps: 60, seconds: 29, bytes: 474e6, hdr: false };
 
@@ -58,4 +58,13 @@ test("a steady frame rate drops or repeats frames without gaps", () => {
 
 test("a copy is named after its clip and its app", () => {
   assert.equal(copyName("Replay 2026-12-23 20-53-10.mp4", "tiktok"), "Replay 2026-12-23 20-53-10 TikTok.mp4");
+});
+
+test("a clip is cut into pieces where it can be read from, and no picture is left out", () => {
+  const film = (seconds, every) => Array.from({ length: seconds * 60 }, (_, i) => ({ at: i / 60, key: i % every === 0 }));
+  assert.deepEqual(cutAt(film(7, 120), 2), [0, 2, 4, 6]);
+  assert.deepEqual(cutAt(film(6.5, 120), 2), [0, 2, 4]); // no crumbs
+  assert.deepEqual(cutAt(film(10, 600), 2), [0, 2, 4, 6, 8]); // one picture to read from in all of it
+  assert.deepEqual(cutAt(film(1, 60), 2), [0]);
+  assert.deepEqual(cutAt([], 2), []);
 });

@@ -179,3 +179,22 @@ export const tubeWhy = (code) => ({ 100: "YouTube doesn't have it, or it's priva
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 // Too many loads is the clip's own limit. For anything else Google may only be turning this visitor away.
 export const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "This browser doesn't get it right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? TO_TUBE : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
+
+/* ---- pages from before December 23 ----
+   A browser that closed the page to save memory can bring back a stored copy of it, days old. Such a page asks for this
+   file and for names that are long gone, and stayed bare without them. Now it gets the names, and then a new page. */
+export const driveHtml = () => "";
+export const moreHtml = () => "";
+export const playerHtml = () => "";
+export const viewHtml = () => "";
+if (globalThis.document && !globalThis.reloadFresh) {
+  let times = 3;
+  try {
+    times = Number(sessionStorage.oldPage ?? 0) + 1;
+    sessionStorage.oldPage = times;
+  } catch { /* one try, at an address the browser has nothing stored for */ }
+  const fresh = new URL(location.href);
+  fresh.searchParams.set("fresh", Date.now());
+  const go = () => (times < 3 ? location.reload() : location.replace(fresh));
+  if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
+}
