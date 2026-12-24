@@ -161,7 +161,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 .player>:not(.glows){position:relative}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.stage{width:min(100%,max(280px,calc((100dvh - 372px - var(--more,0px))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
+.stage{width:min(100%,max(280px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
 .reel{position:absolute;inset:0}
 .pane{position:absolute;left:0;width:100%;height:100%}
 .pane img,.pane video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -217,7 +217,7 @@ video.hide{opacity:0}
 /* wide */
 @media(min-width:800px){
 .player{padding-bottom:22px}
-.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px))*16/9)));margin:auto;border-radius:24px}
+.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)));margin:auto;border-radius:24px}
 .info,.controls{width:min(1180px,calc(100vw - 48px));margin-inline:auto;padding-inline:0}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:20px}
 .wave,.time{grid-column:1/-1}.keys{grid-column:2;margin:8px 0 0}.more{grid-column:3;justify-content:flex-end}
@@ -243,7 +243,7 @@ video.hide{opacity:0}
 
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
 @media(min-width:800px){.player{--more:48px}.player.tubed.worded{--more:86px}
-.info>div:has(#sides:not([hidden])){display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:center}.info>div>#sides{grid-area:1/2/3/3;margin:0}}
+.info>div:has(#sides:not([hidden])){display:grid;grid-template-columns:minmax(0,max-content) max-content;column-gap:28px;align-items:center}.info>div>#sides{grid-area:1/2/4/3;margin:0}}
 #sides{margin-top:10px;width:max-content}
 #sides .seg.small{--tab:92px}
 #sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
@@ -253,7 +253,7 @@ video.hide{opacity:0}
 .tubed #sharp{font-size:11.5px;display:grid;place-items:center}
 .tubed #say,.tubed #load{display:none}
 .tubed .stage{border-radius:0}
-@media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px))*16/9)))}}
+@media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)))}}
 .tubed #lines{position:static;display:none;flex:none}
 .tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
 .tubed #lines span{background:none;padding:0}
@@ -282,6 +282,23 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
 @media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small{--tab:38px}.tubed .more{gap:3px}.tubed .more .round{width:39px;height:44px}.tubed .more .seg.small{--tab:34px}}
+
+/* the owner's note under the title, and comments on the play bar */
+.info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.under{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px}
+#mine button{padding:9px 8px;margin:-9px 0;font-size:14px;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.45)}
+.marks{position:absolute;inset:0;pointer-events:none}
+.marks i{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;color:#1b0a10;box-shadow:0 0 0 2px var(--ground);font:800 11px/20px Unbounded,sans-serif;text-align:center;transition:scale .3s var(--sp)}
+.marks i.on{scale:1.3;z-index:1}
+.time{position:relative}
+#said{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere}
+.full .marks i{bottom:-1px;width:16px;height:16px;margin-left:-8px;font-size:9px;line-height:16px}
+.full.tubed #said{top:auto;bottom:0}
+.talks{display:grid;gap:8px;margin-top:12px}
+.talks:empty{display:none}
+.talks>div{display:grid;grid-template-columns:86px 1fr 44px;gap:6px}
+.sheet .talks input,.sheet .say-now input{padding:11px 10px}
+.talks button{display:grid;place-items:center}
 
 /* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
@@ -407,13 +424,13 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
     </div>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p><span id="when"></span></p><div id="sides" hidden></div></div>
+        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p id="note" hidden></p><p class="under"><span id="when"></span><span id="mine" hidden><button type="button" id="noted">Add a note</button><button type="button" id="talk">Comment here</button></span></p><div id="sides" hidden></div></div>
         <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
         <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
       </div>
       <div class="controls">
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
-        <div class="time"><span id="now">0:00</span><span id="length"></span></div>
+        <div class="time"><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p></div>
         <div class="keys">
           <button type="button" class="round glass press" id="rew" aria-label="Back 5 seconds"></button>
           <button type="button" class="round big glass press" id="play" aria-label="Play"></button>
@@ -726,7 +743,7 @@ const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectR
 // seek(part, "start" | "move" | "end"); part is null when the finger was lost.
 // Everything that moves during playback is a transform, so the phone's graphics chip does it.
 function scrubber(place, seek) {
-  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div>';
+  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div>';
   const [dim, done, loupe] = place.children;
   const played = done.firstChild;
   const mag = loupe.firstChild;
@@ -1491,6 +1508,50 @@ function captions(videos, now, host) {
 return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromDraft, badRows, phrases, tidy, captions };
 })();
 
+// ---- notes.mjs
+const in_notes = (() => {
+// What the owner writes at a clip: a note under its title, and comments at moments on the play bar.
+// Both are one small file beside the clip, like the subtitles: { note, comments: [{ at, text }] }.
+const NOTES_FILE = /^[\w-]+\.notes\.json$/;
+const NOTE = 200;
+const COMMENT = 120;
+const STAYS = 4; // seconds a comment stays when playback has reached it
+const notesName = (id) => `${id}.notes.json`;
+const isNotes = (file) => NOTES_FILE.test(file.name);
+const notesOf = (files, id) => files.find((file) => file.name === notesName(id));
+
+const oneLine = (text, most) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
+// Whatever is in the file, what comes out is safe to show.
+function tidyNotes(notes) {
+  const comments = (Array.isArray(notes?.comments) ? notes.comments : [])
+    .map((one) => ({ at: Math.round(Number(one?.at) * 10) / 10, text: oneLine(one?.text, COMMENT) }))
+    .filter(({ at, text }) => at >= 0 && at < 1e6 && text)
+    .sort((a, b) => a.at - b.at);
+  return { note: oneLine(notes?.note, NOTE), comments: comments.slice(0, 200) };
+}
+const readNotes = (text) => tidyNotes(JSON.parse(text));
+
+// The comment that playback is at. Of two close together, the later one, once it is reached.
+const commentAt = (comments, now) => comments.findLast(({ at }) => at <= now + 0.05 && now < at + STAYS);
+// The comment whose mark is closest to a place on the bar, no more than reach pixels away.
+function commentNear(comments, part, length, width, reach = 11) {
+  let best;
+  let least = reach;
+  for (const one of comments) {
+    const far = Math.abs((one.at / length - part) * width);
+    if (far <= least) [best, least] = [one, far];
+  }
+  return best;
+}
+// "0:07", "1:02.5" or "7" in seconds, NaN for anything else.
+function secondsOf(text) {
+  const found = /^(?:(\d+):)?(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());
+  return found ? Number(found[1] ?? 0) * 60 + Number(found[2].replace(",", ".")) : NaN;
+}
+
+return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, tidyNotes, readNotes, commentAt, commentNear, secondsOf };
+})();
+
 // ---- tube.mjs
 const in_tube = (() => {
 // The YouTube version of a clip, in YouTube's own player. Nothing of YouTube is loaded before somebody asks for it.
@@ -2203,10 +2264,10 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
     },
-    // Subtitles are a small text file beside the clip. The clip itself is never touched.
-    async saveSubtitles(name, text, id) {
-      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "text/vtt; charset=UTF-8" }, body: text }));
-      await owner.make(name, "text/vtt", text);
+    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched.
+    async saveSubtitles(name, text, id, type = "text/vtt") {
+      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text }));
+      await owner.make(name, type, text);
     },
     // A small text file in the folder, seen by whoever sees the clips.
     async make(name, type, text) {
@@ -2227,9 +2288,11 @@ return { nameFor, put, sendAll, makeOwner };
 const in_manage = (() => {
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
 const { clipText, escapeHtml, postId, sizeText, videoUrl } = in_clips;
+const { clockText, icon } = in_glass;
 const { nameFor } = in_owner;
 const { addressOf, readIndex, settled } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
+const { COMMENT, NOTE, notesName, secondsOf, tidyNotes } = in_notes;
 const { videoIn } = in_tube;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
 
@@ -2450,9 +2513,9 @@ function makeTools(page) {
     gone.onclick = async () => {
       gone.disabled = true;
       try {
-        const text = page.textOf(file);
+        const beside = [page.textOf(file), page.notesOf(file), page.linkOf(file)];
         await owner.trash(file.id);
-        if (text && owner.can(text.id)) await owner.trash(text.id).catch(() => {}); // on its own it shows nowhere
+        for (const one of beside) if (one && owner.can(one.id)) await owner.trash(one.id).catch(() => {}); // on its own it shows nowhere
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -2675,8 +2738,65 @@ function makeTools(page) {
     }
   });
 
+  /* ---- the note and the comments ---- */
+  async function saveNotes(file, notes) {
+    const old = page.notesOf(file);
+    const { note, comments } = tidyNotes(notes);
+    if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
+    else if (old) await owner.trash(old.id);
+    await reload();
+  }
+  // What is there is read before anything can be written over it.
+  const withNotes = (act) => (file, at) => signedIn(async () => {
+    try {
+      act(file, await page.readNotes(file), at);
+    } catch (error) {
+      console.error(error);
+      toast("Your notes did not load. Try again");
+    }
+  });
+  // take() gives the notes to save, or a line that says what is wrong.
+  function saver(sheet, file, done, take) {
+    sheet.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
+      const notes = take();
+      if (typeof notes === "string") return alert(notes);
+      const keep = sheet.querySelector("#keep");
+      keep.disabled = true;
+      alert("");
+      try {
+        await saveNotes(file, notes);
+        if (sheet.isConnected) closeSheet();
+        toast(done);
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        alert(inWords(error));
+        keep.disabled = false;
+      }
+    };
+  }
+  const noteSheet = withNotes((file, notes) => {
+    const sheet = openSheet("Note", `<form><input type="text" id="said-note" aria-label="Note" value="${escapeHtml(notes.note)}" placeholder="A line under the title" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done"><p class="note">Everyone who opens this clip can read it.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    const field = sheet.querySelector("#said-note");
+    field.focus();
+    saver(sheet, file, "Note saved", () => ({ ...notes, note: field.value }));
+  });
+  const talkSheet = withNotes((file, notes, at) => {
+    const row = ({ at: when, text }) => `<div><input type="text" inputmode="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
+    const sheet = openSheet(`Comment at ${clockText(at)}`, `<form><div class="say-now"><input type="text" id="fresh" aria-label="Comment" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done"></div><div class="talks">${notes.comments.map(row).join("")}</div><p class="note">Everyone who opens this clip can read your comments.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    sheet.querySelector("#fresh").focus();
+    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
+    saver(sheet, file, "Comments saved", () => {
+      const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
+      if (comments.some((one) => !(one.at >= 0))) return "Write the time like 0:07.";
+      return { ...notes, comments: [...comments, { at, text: sheet.querySelector("#fresh").value }] };
+    });
+  });
+
   const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
 return { makeTools };
@@ -3298,6 +3418,7 @@ const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
 const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
+const { commentAt, commentNear, isNotes, notesOf, readNotes } = in_notes;
 const { tubeDeck } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
@@ -3326,6 +3447,7 @@ const HEAVY = 100; // Mbps
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
+let noted = []; // the notes and comments in it
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
 let tab = "clips";
@@ -3708,6 +3830,8 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
+  notesOf: (file) => notesOf(noted, file.id),
+  readNotes: (file) => notesFor(file),
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
@@ -3717,7 +3841,7 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = $("rename").hidden = !owner.known();
+  $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
@@ -3734,6 +3858,73 @@ $("edit").onclick = () => {
 $("rename").onclick = () => {
   video.pause();
   sheets.titleSheet(current);
+};
+
+/* ---- the owner's note, and comments on the play bar ---- */
+let comments = [];
+let pointed = null; // the comment under the mouse
+async function notesFor(file) {
+  const beside = notesOf(noted, file.id);
+  if (!beside) return { note: "", comments: [] };
+  if (!read.has(beside.id)) {
+    const answer = await fetch(videoUrl(cfg, beside.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(beside.id, readNotes(await answer.text()));
+  }
+  return read.get(beside.id);
+}
+async function showNotes(file, fresh = true) {
+  const put = (notes) => {
+    comments = notes.comments;
+    pointed = null;
+    $("note").textContent = notes.note;
+    $("note").hidden = !notes.note;
+    $("mine").hidden = !owner.known();
+    $("noted").textContent = notes.note ? "Edit note" : "Add a note";
+    marked = 0;
+    player.style.setProperty("--note", `${notes.note ? $("note").offsetHeight + 6 : 0}px`);
+    speak();
+  };
+  if (fresh) put({ note: "", comments: [] }); // not the last clip's
+  const notes = await notesFor(file).catch(() => null);
+  if (notes && file === current) put(notes);
+}
+let marked = 0; // the length that the marks were placed for
+function speak() {
+  const all = length();
+  const marks = $("wave").querySelector(".marks");
+  if (all !== marked) {
+    marked = all;
+    marks.innerHTML = all ? comments.filter(({ at }) => at <= all).map(({ at }) => `<i style="left:${(at / all) * 100}%">C</i>`).join("") : "";
+  }
+  const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
+  const said = $("said");
+  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+  said.hidden = !one || !all;
+  if (said.hidden) return;
+  if (said.textContent !== one.text) said.textContent = one.text;
+  const room = said.parentNode.clientWidth;
+  said.style.left = `${Math.max(0, Math.min(room - said.offsetWidth, (one.at / all) * room - 18))}px`;
+}
+$("wave").addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse") return;
+  const box = $("wave").getBoundingClientRect();
+  pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
+  speak();
+});
+$("wave").addEventListener("pointerleave", () => {
+  pointed = null;
+  if (current) speak();
+});
+$("noted").onclick = () => {
+  if (Date.now() - switched < 500) return;
+  video.pause();
+  sheets.noteSheet(current);
+};
+$("talk").onclick = () => {
+  if (Date.now() - switched < 500) return;
+  video.pause();
+  sheets.talkSheet(current, Math.round(video.currentTime * 10) / 10);
 };
 
 /* ---- the player ---- */
@@ -3758,6 +3949,7 @@ function draw() {
   $("wave").ariaValueMax = all.toFixed(1);
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
   $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
+  speak();
 }
 function buttons() {
   const paused = video.paused || video.ended;
@@ -3822,7 +4014,14 @@ $("view").addEventListener("pointerover", (event) => event.pointerType === "mous
 for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").addEventListener(type, (event) => (event.pointerType !== "mouse" || type === "pointerleave") && clearTimeout(resting));
 
 let playedBefore = false;
+let caught = null; // a tap on a comment's mark goes to its moment; a finger that moves on is free again
 function scrub(part, step) {
+  if (step === "start") {
+    const one = commentNear(comments, part, length(), $("wave").clientWidth);
+    caught = one && { part, to: one.at / length() };
+  }
+  if (caught && part !== null && Math.abs(part - caught.part) * $("wave").clientWidth < 8) part = caught.to;
+  else caught = null;
   if (step === "start") {
     playedBefore = !video.paused;
     video.pause();
@@ -3974,6 +4173,7 @@ function openClip(file, from = 0) {
   buttons();
   draw();
   showLines(file);
+  showNotes(file);
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
@@ -3990,10 +4190,12 @@ const setSide = choices($("sides"), [
   { value: "drive", label: "The original, from Google Drive", html: "Original" },
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
 ], "drive", (side) => {
+  switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
   if (side === "drive" && on) openClip(current, video.currentTime);
 }, true);
+let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
 const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
 function showPost(file) {
   $("sides").hidden = !postId(file);
@@ -4479,7 +4681,8 @@ async function listing() {
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
-  files = list.filter((file) => !isSubtitles(file) && !isLink(file)).map((file) => withLink(file, links));
+  noted = list.filter(isNotes);
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isLink(file)).map((file) => withLink(file, links));
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
@@ -4493,6 +4696,7 @@ async function reload() {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(same);
+  showNotes(same, false);
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);

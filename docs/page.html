@@ -75,13 +75,13 @@
     </div>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p><span id="when"></span></p><div id="sides" hidden></div></div>
+        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p id="note" hidden></p><p class="under"><span id="when"></span><span id="mine" hidden><button type="button" id="noted">Add a note</button><button type="button" id="talk">Comment here</button></span></p><div id="sides" hidden></div></div>
         <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
         <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
       </div>
       <div class="controls">
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
-        <div class="time"><span id="now">0:00</span><span id="length"></span></div>
+        <div class="time"><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p></div>
         <div class="keys">
           <button type="button" class="round glass press" id="rew" aria-label="Back 5 seconds"></button>
           <button type="button" class="round big glass press" id="play" aria-label="Play"></button>

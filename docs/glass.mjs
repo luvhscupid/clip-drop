@@ -106,7 +106,7 @@ export const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserve
 // seek(part, "start" | "move" | "end"); part is null when the finger was lost.
 // Everything that moves during playback is a transform, so the phone's graphics chip does it.
 export function scrubber(place, seek) {
-  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div>';
+  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div>';
   const [dim, done, loupe] = place.children;
   const played = done.firstChild;
   const mag = loupe.firstChild;

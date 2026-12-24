@@ -1,8 +1,10 @@
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
 import { clipText, escapeHtml, postId, sizeText, videoUrl } from "./clips.mjs";
+import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
+import { COMMENT, NOTE, notesName, secondsOf, tidyNotes } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
@@ -223,9 +225,9 @@ export function makeTools(page) {
     gone.onclick = async () => {
       gone.disabled = true;
       try {
-        const text = page.textOf(file);
+        const beside = [page.textOf(file), page.notesOf(file), page.linkOf(file)];
         await owner.trash(file.id);
-        if (text && owner.can(text.id)) await owner.trash(text.id).catch(() => {}); // on its own it shows nowhere
+        for (const one of beside) if (one && owner.can(one.id)) await owner.trash(one.id).catch(() => {}); // on its own it shows nowhere
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -448,6 +450,63 @@ export function makeTools(page) {
     }
   });
 
+  /* ---- the note and the comments ---- */
+  async function saveNotes(file, notes) {
+    const old = page.notesOf(file);
+    const { note, comments } = tidyNotes(notes);
+    if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
+    else if (old) await owner.trash(old.id);
+    await reload();
+  }
+  // What is there is read before anything can be written over it.
+  const withNotes = (act) => (file, at) => signedIn(async () => {
+    try {
+      act(file, await page.readNotes(file), at);
+    } catch (error) {
+      console.error(error);
+      toast("Your notes did not load. Try again");
+    }
+  });
+  // take() gives the notes to save, or a line that says what is wrong.
+  function saver(sheet, file, done, take) {
+    sheet.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
+      const notes = take();
+      if (typeof notes === "string") return alert(notes);
+      const keep = sheet.querySelector("#keep");
+      keep.disabled = true;
+      alert("");
+      try {
+        await saveNotes(file, notes);
+        if (sheet.isConnected) closeSheet();
+        toast(done);
+      } catch (error) {
+        console.error(error);
+        if (!sheet.isConnected) return toast(inWords(error));
+        alert(inWords(error));
+        keep.disabled = false;
+      }
+    };
+  }
+  const noteSheet = withNotes((file, notes) => {
+    const sheet = openSheet("Note", `<form><input type="text" id="said-note" aria-label="Note" value="${escapeHtml(notes.note)}" placeholder="A line under the title" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done"><p class="note">Everyone who opens this clip can read it.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    const field = sheet.querySelector("#said-note");
+    field.focus();
+    saver(sheet, file, "Note saved", () => ({ ...notes, note: field.value }));
+  });
+  const talkSheet = withNotes((file, notes, at) => {
+    const row = ({ at: when, text }) => `<div><input type="text" inputmode="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
+    const sheet = openSheet(`Comment at ${clockText(at)}`, `<form><div class="say-now"><input type="text" id="fresh" aria-label="Comment" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done"></div><div class="talks">${notes.comments.map(row).join("")}</div><p class="note">Everyone who opens this clip can read your comments.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
+    sheet.querySelector("#fresh").focus();
+    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
+    saver(sheet, file, "Comments saved", () => {
+      const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
+      if (comments.some((one) => !(one.at >= 0))) return "Write the time like 0:07.";
+      return { ...notes, comments: [...comments, { at, text: sheet.querySelector("#fresh").value }] };
+    });
+  });
+
   const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

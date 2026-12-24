@@ -148,6 +148,10 @@ To correct them, open a clip, tap the three dots and write lines like `0:03.2 Be
 
 Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off with **CC**.
 
+## Your note and comments
+
+On the owner page, **Add a note** under a clip's title writes a line that everybody sees there. **Comment here** pins a comment to the moment the clip is at: it gets a mark on the play bar, and its words show when playback gets there, or when somebody points at the mark or taps it. The same button lists your comments, to change or remove them. Only you can write them, and everybody with the page can read them. Both are in one small file next to the clip.
+
 ## The YouTube version
 
 A clip that is on YouTube too gets a switch under its title: **Original** plays your file from Google Drive, **YouTube** plays the post. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.

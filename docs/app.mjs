@@ -2,6 +2,7 @@
 import cfg from "./config.js";
 import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
+import { commentAt, commentNear, isNotes, notesOf, readNotes } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
@@ -30,6 +31,7 @@ const HEAVY = 100; // Mbps
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
+let noted = []; // the notes and comments in it
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
 let tab = "clips";
@@ -412,6 +414,8 @@ const sheets = makeTools({
   cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
+  notesOf: (file) => notesOf(noted, file.id),
+  readNotes: (file) => notesFor(file),
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
@@ -421,7 +425,7 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = $("rename").hidden = !owner.known();
+  $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
@@ -438,6 +442,73 @@ $("edit").onclick = () => {
 $("rename").onclick = () => {
   video.pause();
   sheets.titleSheet(current);
+};
+
+/* ---- the owner's note, and comments on the play bar ---- */
+let comments = [];
+let pointed = null; // the comment under the mouse
+async function notesFor(file) {
+  const beside = notesOf(noted, file.id);
+  if (!beside) return { note: "", comments: [] };
+  if (!read.has(beside.id)) {
+    const answer = await fetch(videoUrl(cfg, beside.id), { cache: "no-cache" });
+    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+    read.set(beside.id, readNotes(await answer.text()));
+  }
+  return read.get(beside.id);
+}
+async function showNotes(file, fresh = true) {
+  const put = (notes) => {
+    comments = notes.comments;
+    pointed = null;
+    $("note").textContent = notes.note;
+    $("note").hidden = !notes.note;
+    $("mine").hidden = !owner.known();
+    $("noted").textContent = notes.note ? "Edit note" : "Add a note";
+    marked = 0;
+    player.style.setProperty("--note", `${notes.note ? $("note").offsetHeight + 6 : 0}px`);
+    speak();
+  };
+  if (fresh) put({ note: "", comments: [] }); // not the last clip's
+  const notes = await notesFor(file).catch(() => null);
+  if (notes && file === current) put(notes);
+}
+let marked = 0; // the length that the marks were placed for
+function speak() {
+  const all = length();
+  const marks = $("wave").querySelector(".marks");
+  if (all !== marked) {
+    marked = all;
+    marks.innerHTML = all ? comments.filter(({ at }) => at <= all).map(({ at }) => `<i style="left:${(at / all) * 100}%">C</i>`).join("") : "";
+  }
+  const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
+  const said = $("said");
+  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+  said.hidden = !one || !all;
+  if (said.hidden) return;
+  if (said.textContent !== one.text) said.textContent = one.text;
+  const room = said.parentNode.clientWidth;
+  said.style.left = `${Math.max(0, Math.min(room - said.offsetWidth, (one.at / all) * room - 18))}px`;
+}
+$("wave").addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse") return;
+  const box = $("wave").getBoundingClientRect();
+  pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
+  speak();
+});
+$("wave").addEventListener("pointerleave", () => {
+  pointed = null;
+  if (current) speak();
+});
+$("noted").onclick = () => {
+  if (Date.now() - switched < 500) return;
+  video.pause();
+  sheets.noteSheet(current);
+};
+$("talk").onclick = () => {
+  if (Date.now() - switched < 500) return;
+  video.pause();
+  sheets.talkSheet(current, Math.round(video.currentTime * 10) / 10);
 };
 
 /* ---- the player ---- */
@@ -462,6 +533,7 @@ function draw() {
   $("wave").ariaValueMax = all.toFixed(1);
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
   $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
+  speak();
 }
 function buttons() {
   const paused = video.paused || video.ended;
@@ -526,7 +598,14 @@ $("view").addEventListener("pointerover", (event) => event.pointerType === "mous
 for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").addEventListener(type, (event) => (event.pointerType !== "mouse" || type === "pointerleave") && clearTimeout(resting));
 
 let playedBefore = false;
+let caught = null; // a tap on a comment's mark goes to its moment; a finger that moves on is free again
 function scrub(part, step) {
+  if (step === "start") {
+    const one = commentNear(comments, part, length(), $("wave").clientWidth);
+    caught = one && { part, to: one.at / length() };
+  }
+  if (caught && part !== null && Math.abs(part - caught.part) * $("wave").clientWidth < 8) part = caught.to;
+  else caught = null;
   if (step === "start") {
     playedBefore = !video.paused;
     video.pause();
@@ -678,6 +757,7 @@ function openClip(file, from = 0) {
   buttons();
   draw();
   showLines(file);
+  showNotes(file);
 
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
@@ -694,10 +774,12 @@ const setSide = choices($("sides"), [
   { value: "drive", label: "The original, from Google Drive", html: "Original" },
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
 ], "drive", (side) => {
+  switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
   if (side === "drive" && on) openClip(current, video.currentTime);
 }, true);
+let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
 const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
 function showPost(file) {
   $("sides").hidden = !postId(file);
@@ -1183,7 +1265,8 @@ async function listing() {
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
-  files = list.filter((file) => !isSubtitles(file) && !isLink(file)).map((file) => withLink(file, links));
+  noted = list.filter(isNotes);
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isLink(file)).map((file) => withLink(file, links));
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
@@ -1197,6 +1280,7 @@ async function reload() {
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(same);
+  showNotes(same, false);
   $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);

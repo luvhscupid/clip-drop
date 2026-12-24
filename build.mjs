@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url), "utf8");
-const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "tube.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "app.mjs"]; // each one after those it imports
+const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "tube.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "app.mjs"]; // each one after those it imports
 const LOCAL = /^import (\{[^}]+\}) from "\.\/([\w-]+)\.mjs";$/gm;
 
 // A module becomes a function that gives its exports, so names in different files can't clash.
