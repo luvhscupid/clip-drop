@@ -1,5 +1,5 @@
 // The YouTube version of a clip, in YouTube's own player. Nothing of YouTube is loaded before somebody asks for it.
-// Its rules want the player left alone: nothing over it, its own buttons, its own captions.
+// Its rules: nothing over the player, no change to it that its documentation doesn't name. Hiding its buttons is named.
 let library;
 const load = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.YT?.Player) return resolve();
@@ -16,30 +16,135 @@ const load = () => (library ??= new Promise((resolve, reject) => {
 // The id in an address of a YouTube video, or in an id by itself. "" when there is none.
 export const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)))?([\w-]{11})(?:[?&#/].*)?$/.exec(text.trim())?.[1] ?? "";
 
-// Puts the player in place. fail is called when it can't play. Returns { time, stop }.
-export function tube(place, id, { at = 0, captions = true, fail }) {
-  let player;
+// What YouTube calls the quality it plays. The page can't choose it: YouTube goes by the size of the player and the
+// connection, and has ignored every wish of a page since 2019. It does tell what it picked.
+export const sharpness = (name) => ({ tiny: "144p", small: "240p", medium: "360p", large: "480p", hd720: "720p", hd1080: "1080p", hd1440: "1440p", hd2160: "4K", hd2880: "5K", highres: "8K" })[name] ?? "";
+
+// YouTube's player behind the same names as a <video>, so the page's own buttons work it.
+// They stay beside the player: nothing may lie over it.
+export function tubeDeck(place) {
+  const deck = new EventTarget();
+  const tell = (...types) => types.forEach((type) => deck.dispatchEvent(new Event(type)));
+  let player; // once it answers
+  let run = 0; // which opening this is: a late answer for an earlier one is dropped
+  let playing = false;
   let over = false;
-  const spot = place.appendChild(document.createElement("div"));
-  load().then(() => {
-    if (over) return;
-    player = new YT.Player(spot, {
-      host: "https://www.youtube-nocookie.com",
-      width: "100%",
-      height: "100%",
-      videoId: id,
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
-      events: { onError: ({ data }) => over || fail(data) },
-    });
-  }).catch(() => over || fail());
-  return {
-    time: () => player?.getCurrentTime?.() || at,
+  let quiet = false;
+  let quietAt = 0;
+  let rate = 1;
+  let from = 0;
+  let aim = null; // where it was sent, until it gets there: it tells the old place for a moment
+  let sent = 0;
+  let later;
+  let clock;
+  let beat = 0;
+  const seek = () => {
+    clearTimeout(later);
+    if (!player || !aim) return;
+    const rest = sent + 150 - Date.now(); // a finger on the scrubber asks far more often than YouTube likes
+    if (rest > 0) return void (later = setTimeout(seek, rest));
+    sent = Date.now();
+    player.seekTo(aim.to, true);
+  };
+  const tick = () => {
+    if (Date.now() - quietAt > 1000 && player.isMuted() !== quiet) {
+      quiet = !quiet; // with YouTube's own buttons
+      tell("volumechange");
+    }
+    tell("tick");
+    if (++beat % 2 === 0) tell("timeupdate");
+  };
+  return Object.assign(Object.defineProperties(deck, {
+    currentTime: {
+      get() {
+        const now = player?.getCurrentTime() ?? from;
+        if (aim && (Math.abs(now - aim.to) < 0.7 || Date.now() - aim.at > 2000)) aim = null;
+        return aim?.to ?? now;
+      },
+      set(to) {
+        aim = { to, at: Date.now() };
+        over = false;
+        seek();
+      },
+    },
+    duration: { get: () => player?.getDuration() || NaN },
+    paused: { get: () => !playing },
+    ended: { get: () => over },
+    readyState: { get: () => (player ? 4 : 0) },
+    muted: {
+      get: () => quiet,
+      set(value) {
+        quiet = value;
+        quietAt = Date.now();
+        value ? player?.mute() : player?.unMute();
+        tell("volumechange");
+      },
+    },
+    playbackRate: {
+      get: () => rate,
+      set(value) {
+        rate = value;
+        player?.setPlaybackRate(value);
+      },
+    },
+  }), {
+    seeking: false,
+    buffered: { length: 0 },
+    classList: { add() {}, remove() {}, contains: () => false },
+    getAttribute: () => "youtube",
+    async play() {
+      player?.playVideo();
+    },
+    pause: () => player?.pauseVideo(),
+    // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
+    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
+      deck.stop();
+      const mine = run;
+      from = at;
+      const spot = place.appendChild(document.createElement("div"));
+      load().then(() => {
+        if (mine !== run) return;
+        const mineOnly = (act) => (event) => mine === run && act(event);
+        const made = new YT.Player(spot, {
+          host: "https://www.youtube-nocookie.com",
+          width: "100%",
+          height: "100%",
+          videoId: id,
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          events: {
+            onReady: mineOnly(() => {
+              player = made;
+              if (quiet) player.mute();
+              player.setPlaybackRate(rate);
+              clock = setInterval(tick, 125);
+              tell("loadedmetadata");
+              seek();
+            }),
+            onStateChange: mineOnly(({ data }) => {
+              if (data === 3) return; // it loads, and goes on as it was
+              playing = data === 1;
+              over = data === 0;
+              tell(...(playing ? ["play", "playing"] : over ? ["pause", "ended"] : ["pause"]));
+            }),
+            onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
+            onAutoplayBlocked: mineOnly(blocked),
+            onError: mineOnly(({ data }) => fail(data)),
+          },
+        });
+        deck.made = made;
+      }).catch(() => mine === run && fail());
+    },
     stop() {
-      over = true;
+      run++;
+      clearInterval(clock);
+      clearTimeout(later);
       try {
-        player?.destroy?.();
+        deck.made?.destroy();
       } catch { /* it never got ready */ }
+      deck.made = player = undefined;
+      playing = over = false;
+      aim = null;
       place.replaceChildren();
     },
-  };
+  });
 }

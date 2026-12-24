@@ -161,7 +161,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 .player>:not(.glows){position:relative}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.stage{width:min(100%,max(280px,calc((100dvh - 372px)*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
+.stage{width:min(100%,max(280px,calc((100dvh - 372px - var(--more,0px))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
 .reel{position:absolute;inset:0}
 .pane{position:absolute;left:0;width:100%;height:100%}
 .pane img,.pane video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -217,7 +217,7 @@ video.hide{opacity:0}
 /* wide */
 @media(min-width:800px){
 .player{padding-bottom:22px}
-.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px)*16/9)));margin:auto;border-radius:24px}
+.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px))*16/9)));margin:auto;border-radius:24px}
 .info,.controls{width:min(1180px,calc(100vw - 48px));margin-inline:auto;padding-inline:0}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:20px}
 .wave,.time{grid-column:1/-1}.keys{grid-column:2;margin:8px 0 0}.more{grid-column:3;justify-content:flex-end}
@@ -241,13 +241,35 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
-/* the YouTube version: its own player with its own buttons, so ours go */
+/* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
+@media(min-width:800px){.player{--more:48px}.player.tubed.worded{--more:86px}
+.info>div:has(#sides:not([hidden])){display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:center}.info>div>#sides{grid-area:1/2/3/3;margin:0}}
 #sides{margin-top:10px;width:max-content}
 #sides .seg.small{--tab:92px}
 #sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
 #tube{position:absolute;inset:0;background:#000}
 #tube iframe{display:block;width:100%;height:100%;border:0}
-.tubed #lines,.tubed .wave,.tubed .time,.tubed .keys,.tubed .more,.tubed .hint{display:none}
+#sharp{display:none;font-size:13px;font-weight:700}
+.tubed #sharp{font-size:11.5px;display:grid;place-items:center}
+.tubed #say,.tubed #load{display:none}
+.tubed .stage{border-radius:0}
+@media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px))*16/9)))}}
+.tubed #lines{position:static;display:none;flex:none}
+.tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
+.tubed #lines span{background:none;padding:0}
+.lost .controls{display:none}
+.full.tubed.player{display:flex;flex-direction:column}
+.full.tubed .bar{display:none}
+.full.tubed .stage{position:relative;inset:auto;width:100%;flex:1;min-height:0;height:auto}
+.full.tubed .foot{position:static;background:#000;padding:4px max(16px,var(--sb)) max(8px,env(safe-area-inset-bottom))}
+@media(min-width:640px){
+.full.tubed .controls{grid-template-columns:auto 1fr auto}
+.full.tubed .keys{grid-area:1/1;gap:10px}.full.tubed .wave{grid-area:1/2}.full.tubed .more{grid-area:1/3}
+.full.tubed .time{grid-area:1/2;align-self:end;font-size:11px;pointer-events:none}
+.full.tubed .round,.full.tubed .keys .round,.full.tubed .keys .round.big,.full.tubed .more .round{width:44px;height:44px}
+}
+@media(max-height:690px) and (max-width:799px){.tubed.worded #lines{height:42px;font-size:13px}#sides{margin-top:6px}.tubed .bar{margin-bottom:0}.tubed .keys{margin:0 0 6px}.tubed .keys .round.big{width:60px;height:60px}.tubed .keys .round{width:50px;height:50px}.tubed .info{padding:4px 20px 0}.tubed .info h2{line-height:1.1}.tubed .info p{margin-top:0}.tubed .named button{height:32px}.tubed .wave{height:54px}.tubed .wave svg{height:38px}.tubed .loupe{height:54px}}
+@media(max-height:480px){.full.tubed.worded #lines{height:32px;font-size:13px}}
 #cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}
 @keyframes hears{to{opacity:.35}}
 
@@ -259,7 +281,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 #cc[aria-pressed=true]{background:#fff;color:var(--ground)}
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
-@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small{--tab:38px}}
+@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small{--tab:38px}.tubed .more{gap:3px}.tubed .more .round{width:39px;height:44px}.tubed .more .seg.small{--tab:34px}}
 
 /* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
@@ -399,6 +421,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
         </div>
         <div class="more">
           <div id="speed"></div>
+          <button type="button" class="round glass press" id="sharp"></button>
           <a class="round glass press" id="save" aria-label="Download clip"></a>
           <button type="button" class="round glass press" id="cc" hidden></button>
           <button type="button" class="round glass press" id="mute"></button>
@@ -1426,8 +1449,15 @@ function captions(videos, now, host) {
   const place = host.appendChild(document.createElement("span"));
   let on = false;
   let native = false;
+  let all = []; // for YouTube's player, which has no tracks
+  const due = () => {
+    const track = tracks.get(now());
+    if (track) return [...(track.activeCues ?? [])];
+    const at = now().currentTime;
+    return all.filter(({ from, to }) => from <= at && at < to);
+  };
   const draw = () => {
-    const text = on && !native ? [...(tracks.get(now())?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
+    const text = on && !native ? due().map((cue) => cue.text).join("\n") : "";
     if (place.textContent !== text) place.textContent = text;
     host.hidden = !text;
   };
@@ -1441,7 +1471,9 @@ function captions(videos, now, host) {
     one.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
   }
   return {
+    draw,
     set(lines) {
+      all = lines;
       for (const track of tracks.values()) {
         track.mode = "hidden"; // a disabled track has no list of cues
         for (const cue of [...track.cues]) track.removeCue(cue);
@@ -1462,7 +1494,7 @@ return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, toDraft, fromD
 // ---- tube.mjs
 const in_tube = (() => {
 // The YouTube version of a clip, in YouTube's own player. Nothing of YouTube is loaded before somebody asks for it.
-// Its rules want the player left alone: nothing over it, its own buttons, its own captions.
+// Its rules: nothing over the player, no change to it that its documentation doesn't name. Hiding its buttons is named.
 let library;
 const load = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.YT?.Player) return resolve();
@@ -1479,35 +1511,140 @@ const load = () => (library ??= new Promise((resolve, reject) => {
 // The id in an address of a YouTube video, or in an id by itself. "" when there is none.
 const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)))?([\w-]{11})(?:[?&#/].*)?$/.exec(text.trim())?.[1] ?? "";
 
-// Puts the player in place. fail is called when it can't play. Returns { time, stop }.
-function tube(place, id, { at = 0, captions = true, fail }) {
-  let player;
+// What YouTube calls the quality it plays. The page can't choose it: YouTube goes by the size of the player and the
+// connection, and has ignored every wish of a page since 2019. It does tell what it picked.
+const sharpness = (name) => ({ tiny: "144p", small: "240p", medium: "360p", large: "480p", hd720: "720p", hd1080: "1080p", hd1440: "1440p", hd2160: "4K", hd2880: "5K", highres: "8K" })[name] ?? "";
+
+// YouTube's player behind the same names as a <video>, so the page's own buttons work it.
+// They stay beside the player: nothing may lie over it.
+function tubeDeck(place) {
+  const deck = new EventTarget();
+  const tell = (...types) => types.forEach((type) => deck.dispatchEvent(new Event(type)));
+  let player; // once it answers
+  let run = 0; // which opening this is: a late answer for an earlier one is dropped
+  let playing = false;
   let over = false;
-  const spot = place.appendChild(document.createElement("div"));
-  load().then(() => {
-    if (over) return;
-    player = new YT.Player(spot, {
-      host: "https://www.youtube-nocookie.com",
-      width: "100%",
-      height: "100%",
-      videoId: id,
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
-      events: { onError: ({ data }) => over || fail(data) },
-    });
-  }).catch(() => over || fail());
-  return {
-    time: () => player?.getCurrentTime?.() || at,
+  let quiet = false;
+  let quietAt = 0;
+  let rate = 1;
+  let from = 0;
+  let aim = null; // where it was sent, until it gets there: it tells the old place for a moment
+  let sent = 0;
+  let later;
+  let clock;
+  let beat = 0;
+  const seek = () => {
+    clearTimeout(later);
+    if (!player || !aim) return;
+    const rest = sent + 150 - Date.now(); // a finger on the scrubber asks far more often than YouTube likes
+    if (rest > 0) return void (later = setTimeout(seek, rest));
+    sent = Date.now();
+    player.seekTo(aim.to, true);
+  };
+  const tick = () => {
+    if (Date.now() - quietAt > 1000 && player.isMuted() !== quiet) {
+      quiet = !quiet; // with YouTube's own buttons
+      tell("volumechange");
+    }
+    tell("tick");
+    if (++beat % 2 === 0) tell("timeupdate");
+  };
+  return Object.assign(Object.defineProperties(deck, {
+    currentTime: {
+      get() {
+        const now = player?.getCurrentTime() ?? from;
+        if (aim && (Math.abs(now - aim.to) < 0.7 || Date.now() - aim.at > 2000)) aim = null;
+        return aim?.to ?? now;
+      },
+      set(to) {
+        aim = { to, at: Date.now() };
+        over = false;
+        seek();
+      },
+    },
+    duration: { get: () => player?.getDuration() || NaN },
+    paused: { get: () => !playing },
+    ended: { get: () => over },
+    readyState: { get: () => (player ? 4 : 0) },
+    muted: {
+      get: () => quiet,
+      set(value) {
+        quiet = value;
+        quietAt = Date.now();
+        value ? player?.mute() : player?.unMute();
+        tell("volumechange");
+      },
+    },
+    playbackRate: {
+      get: () => rate,
+      set(value) {
+        rate = value;
+        player?.setPlaybackRate(value);
+      },
+    },
+  }), {
+    seeking: false,
+    buffered: { length: 0 },
+    classList: { add() {}, remove() {}, contains: () => false },
+    getAttribute: () => "youtube",
+    async play() {
+      player?.playVideo();
+    },
+    pause: () => player?.pauseVideo(),
+    // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
+    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
+      deck.stop();
+      const mine = run;
+      from = at;
+      const spot = place.appendChild(document.createElement("div"));
+      load().then(() => {
+        if (mine !== run) return;
+        const mineOnly = (act) => (event) => mine === run && act(event);
+        const made = new YT.Player(spot, {
+          host: "https://www.youtube-nocookie.com",
+          width: "100%",
+          height: "100%",
+          videoId: id,
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          events: {
+            onReady: mineOnly(() => {
+              player = made;
+              if (quiet) player.mute();
+              player.setPlaybackRate(rate);
+              clock = setInterval(tick, 125);
+              tell("loadedmetadata");
+              seek();
+            }),
+            onStateChange: mineOnly(({ data }) => {
+              if (data === 3) return; // it loads, and goes on as it was
+              playing = data === 1;
+              over = data === 0;
+              tell(...(playing ? ["play", "playing"] : over ? ["pause", "ended"] : ["pause"]));
+            }),
+            onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
+            onAutoplayBlocked: mineOnly(blocked),
+            onError: mineOnly(({ data }) => fail(data)),
+          },
+        });
+        deck.made = made;
+      }).catch(() => mine === run && fail());
+    },
     stop() {
-      over = true;
+      run++;
+      clearInterval(clock);
+      clearTimeout(later);
       try {
-        player?.destroy?.();
+        deck.made?.destroy();
       } catch { /* it never got ready */ }
+      deck.made = player = undefined;
+      playing = over = false;
+      aim = null;
       place.replaceChildren();
     },
-  };
+  });
 }
 
-return { videoIn, tube };
+return { videoIn, sharpness, tubeDeck };
 })();
 
 // ---- passkey.mjs
@@ -3161,7 +3298,7 @@ const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
 const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
-const { tube } = in_tube;
+const { tubeDeck } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
 const { makeFitter } = in_fitter;
@@ -3177,8 +3314,9 @@ const page = document.documentElement;
 // Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
 let video = $("video");
 let spare = $("spare");
+const deck = tubeDeck($("tube")); // YouTube's player, which takes the place of the open one
 const onVideo = (type, act) => {
-  for (const one of [video, spare]) one.addEventListener(type, (event) => event.target === video && act());
+  for (const one of [video, spare, deck]) one.addEventListener(type, (event) => event.target === video && act());
 };
 const player = $("player");
 const stage = $("stage");
@@ -3529,6 +3667,7 @@ let wantLines = true;
 try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";
 } catch { /* on, then */ }
+deck.addEventListener("tick", subtitles.draw);
 const read = new Map(); // id of a subtitles file: its lines
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
@@ -3548,6 +3687,7 @@ async function showLines(file) {
   $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
   subtitles.show(wantLines && has);
+  player.classList.toggle("worded", wantLines && has);
   setSpeed(rate); // the row has one button more or less
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
@@ -3852,39 +3992,69 @@ const setSide = choices($("sides"), [
 ], "drive", (side) => {
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, tubeTime());
+  if (side === "drive" && on) openClip(current, video.currentTime);
 }, true);
 const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
-let tubeTime = () => 0;
 function showPost(file) {
   $("sides").hidden = !postId(file);
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
+// The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
+let ownButtons = false;
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
-  video.pause();
+  const kept = video;
+  kept.pause();
   ring(null);
   $("over").innerHTML = "";
   $("tube").hidden = false;
+  deck.muted = kept.muted;
+  video = deck;
+  wanted = null;
+  setRate(rate);
+  const lines = $("lines");
+  stage.after(lines);
   player.classList.add("tubed");
   const id = postId(file);
-  const shown = tube($("tube"), id, {
-    at,
-    captions: wantLines,
-    fail() {
-      noTube.add(file.id);
-      shown.stop();
-      $("over").innerHTML = noTubeHtml(id);
-      $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
-    },
-  });
-  tubeTime = shown.time;
-  closeClip = () => {
-    shown.stop();
-    $("tube").hidden = true;
-    player.classList.remove("tubed");
-    closeClip = () => {};
+  const open = (from) => {
+    $("sharp").textContent = "HD";
+    $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
+    $("sharp").setAttribute("aria-pressed", ownButtons);
+    deck.open(id, {
+      at: from,
+      own: ownButtons,
+      captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
+      sharp: (label) => ($("sharp").textContent = label || "HD"),
+      blocked: () => toast("Tap the video to start it"),
+      fail() {
+        noTube.add(file.id);
+        deck.stop();
+        player.classList.add("lost");
+        $("over").innerHTML = noTubeHtml(id);
+        $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+      },
+    });
+    buttons();
+    draw();
   };
+  $("sharp").onclick = () => {
+    ownButtons = !ownButtons;
+    open(deck.currentTime);
+    if (ownButtons) toast("Pick the quality under the gear in the video");
+  };
+  closeClip = () => {
+    closeClip = () => {};
+    deck.stop();
+    if (full && !document.fullscreenElement) setFull(false);
+    video = kept;
+    video.muted = deck.muted;
+    $("tube").hidden = true;
+    $("over").before(lines);
+    player.classList.remove("tubed", "lost");
+  };
+  showLines(file);
+  wake();
+  open(at);
 }
 
 let stepping = false;
@@ -3969,21 +4139,23 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+  else if (video === deck) setFull(!full); // an iPhone gives the whole screen to its own videos only: YouTube's fills the page
   else video.webkitEnterFullscreen?.();
 }
-document.addEventListener("fullscreenchange", () => {
-  full = document.fullscreenElement === player;
+function setFull(on) {
+  full = on;
   player.classList.toggle("full", full);
   buttons();
   wake();
   requestAnimationFrame(() => setSpeed(rate));
-});
+}
+document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === player));
 
 /* ---- a still grows into the player, and shrinks back to its place ---- */
 const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
@@ -4267,7 +4439,6 @@ addEventListener("keydown", (event) => {
     video.pause();
     seekTo(video.currentTime + by / 60);
   };
-  if (player.classList.contains("tubed") && !["arrowdown", "arrowup", "escape"].includes(key)) return; // YouTube's player has keys of its own
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,

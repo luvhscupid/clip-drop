@@ -2,7 +2,7 @@
 import cfg from "./config.js";
 import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
-import { tube } from "./tube.mjs";
+import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -18,8 +18,9 @@ const page = document.documentElement;
 // Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
 let video = $("video");
 let spare = $("spare");
+const deck = tubeDeck($("tube")); // YouTube's player, which takes the place of the open one
 const onVideo = (type, act) => {
-  for (const one of [video, spare]) one.addEventListener(type, (event) => event.target === video && act());
+  for (const one of [video, spare, deck]) one.addEventListener(type, (event) => event.target === video && act());
 };
 const player = $("player");
 const stage = $("stage");
@@ -370,6 +371,7 @@ let wantLines = true;
 try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";
 } catch { /* on, then */ }
+deck.addEventListener("tick", subtitles.draw);
 const read = new Map(); // id of a subtitles file: its lines
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
@@ -389,6 +391,7 @@ async function showLines(file) {
   $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
   subtitles.show(wantLines && has);
+  player.classList.toggle("worded", wantLines && has);
   setSpeed(rate); // the row has one button more or less
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
@@ -693,39 +696,69 @@ const setSide = choices($("sides"), [
 ], "drive", (side) => {
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, tubeTime());
+  if (side === "drive" && on) openClip(current, video.currentTime);
 }, true);
 const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
-let tubeTime = () => 0;
 function showPost(file) {
   $("sides").hidden = !postId(file);
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
+// The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
+let ownButtons = false;
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
-  video.pause();
+  const kept = video;
+  kept.pause();
   ring(null);
   $("over").innerHTML = "";
   $("tube").hidden = false;
+  deck.muted = kept.muted;
+  video = deck;
+  wanted = null;
+  setRate(rate);
+  const lines = $("lines");
+  stage.after(lines);
   player.classList.add("tubed");
   const id = postId(file);
-  const shown = tube($("tube"), id, {
-    at,
-    captions: wantLines,
-    fail() {
-      noTube.add(file.id);
-      shown.stop();
-      $("over").innerHTML = noTubeHtml(id);
-      $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
-    },
-  });
-  tubeTime = shown.time;
-  closeClip = () => {
-    shown.stop();
-    $("tube").hidden = true;
-    player.classList.remove("tubed");
-    closeClip = () => {};
+  const open = (from) => {
+    $("sharp").textContent = "HD";
+    $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
+    $("sharp").setAttribute("aria-pressed", ownButtons);
+    deck.open(id, {
+      at: from,
+      own: ownButtons,
+      captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
+      sharp: (label) => ($("sharp").textContent = label || "HD"),
+      blocked: () => toast("Tap the video to start it"),
+      fail() {
+        noTube.add(file.id);
+        deck.stop();
+        player.classList.add("lost");
+        $("over").innerHTML = noTubeHtml(id);
+        $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+      },
+    });
+    buttons();
+    draw();
   };
+  $("sharp").onclick = () => {
+    ownButtons = !ownButtons;
+    open(deck.currentTime);
+    if (ownButtons) toast("Pick the quality under the gear in the video");
+  };
+  closeClip = () => {
+    closeClip = () => {};
+    deck.stop();
+    if (full && !document.fullscreenElement) setFull(false);
+    video = kept;
+    video.muted = deck.muted;
+    $("tube").hidden = true;
+    $("over").before(lines);
+    player.classList.remove("tubed", "lost");
+  };
+  showLines(file);
+  wake();
+  open(at);
 }
 
 let stepping = false;
@@ -810,21 +843,23 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+  else if (video === deck) setFull(!full); // an iPhone gives the whole screen to its own videos only: YouTube's fills the page
   else video.webkitEnterFullscreen?.();
 }
-document.addEventListener("fullscreenchange", () => {
-  full = document.fullscreenElement === player;
+function setFull(on) {
+  full = on;
   player.classList.toggle("full", full);
   buttons();
   wake();
   requestAnimationFrame(() => setSpeed(rate));
-});
+}
+document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === player));
 
 /* ---- a still grows into the player, and shrinks back to its place ---- */
 const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
@@ -1108,7 +1143,6 @@ addEventListener("keydown", (event) => {
     video.pause();
     seekTo(video.currentTime + by / 60);
   };
-  if (player.classList.contains("tubed") && !["arrowdown", "arrowup", "escape"].includes(key)) return; // YouTube's player has keys of its own
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,

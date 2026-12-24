@@ -89,8 +89,15 @@ export function captions(videos, now, host) {
   const place = host.appendChild(document.createElement("span"));
   let on = false;
   let native = false;
+  let all = []; // for YouTube's player, which has no tracks
+  const due = () => {
+    const track = tracks.get(now());
+    if (track) return [...(track.activeCues ?? [])];
+    const at = now().currentTime;
+    return all.filter(({ from, to }) => from <= at && at < to);
+  };
   const draw = () => {
-    const text = on && !native ? [...(tracks.get(now())?.activeCues ?? [])].map((cue) => cue.text).join("\n") : "";
+    const text = on && !native ? due().map((cue) => cue.text).join("\n") : "";
     if (place.textContent !== text) place.textContent = text;
     host.hidden = !text;
   };
@@ -104,7 +111,9 @@ export function captions(videos, now, host) {
     one.addEventListener("webkitendfullscreen", () => { native = false; mode(); });
   }
   return {
+    draw,
     set(lines) {
+      all = lines;
       for (const track of tracks.values()) {
         track.mode = "hidden"; // a disabled track has no list of cues
         for (const cue of [...track.cues]) track.removeCue(cue);

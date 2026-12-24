@@ -150,7 +150,11 @@ Subtitles are saved as a small text file next to the clip, and the clip itself i
 
 ## The YouTube version
 
-A clip that is on YouTube too gets a switch under its title: **Original** plays your file from Google Drive, **YouTube** plays the post in YouTube's own player, with YouTube's quality and captions. When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots and paste its **YouTube link**. The video has to be public or unlisted.
+A clip that is on YouTube too gets a switch under its title: **Original** plays your file from Google Drive, **YouTube** plays the post. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
+
+YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. The button that says **HD**, **1440p** or **4K** shows what YouTube plays, and opens YouTube's own quality menu. A new upload starts in low quality until YouTube has made the rest.
+
+When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots and paste its **YouTube link**. The video has to be public or unlisted.
 
 ## Changing the page
 
