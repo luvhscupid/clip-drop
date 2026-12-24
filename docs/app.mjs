@@ -317,14 +317,29 @@ function home() {
 }
 
 let setTab = () => {};
+let docked = ""; // what the bar was built for
 function dock() {
   const place = $("dock");
+  const now = finding ? "" : `bar ${owner.known()}`;
+  if (now && now === docked) return setTab(tab); // the same glass stays, so the lens can glide
+  docked = now;
   if (!finding) {
     place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
       { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
     ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
+    // How far a tab's picture is from the middle of it, for when the bar is small.
+    const middle = () => {
+      const one = place.querySelector(".lens .on");
+      place.style.setProperty("--mid", `${(one.lastChild.offsetWidth + parseFloat(getComputedStyle(one).columnGap)) / 2}px`);
+    };
+    const move = setTab;
+    setTab = (to) => {
+      move(to);
+      middle();
+    };
+    middle();
     $("search").onclick = () => {
       finding = true;
       dock();
@@ -353,7 +368,14 @@ function dock() {
 }
 
 // On a phone the bar gets small on the way down and comes back on the way up, at the top, or at a touch.
-const shrink = (small) => $("dock").classList.toggle("tiny", small);
+let sizing;
+function shrink(small) {
+  if ($("dock").classList.contains("tiny") === small) return;
+  $("dock").classList.add("sizing"); // the lens keeps step with the glass around it
+  $("dock").classList.toggle("tiny", small);
+  clearTimeout(sizing);
+  sizing = setTimeout(() => $("dock").classList.remove("sizing"), 460);
+}
 if (matchMedia("(pointer: coarse)").matches) {
   let turned = 0; // where the last change of direction was
   let last = 0;
@@ -1038,8 +1060,8 @@ function teach() {
 }
 
 /* ---- the gear: what is needed now and then ---- */
+const geared = () => player.classList.contains("geared");
 function showGears(on) {
-  $("gears").hidden = !on;
   $("gear").setAttribute("aria-expanded", on);
   player.classList.toggle("geared", on);
   if (on) setSpeed(rate);
@@ -1048,7 +1070,7 @@ function showGears(on) {
 }
 // A tap beside it only puts it away.
 player.addEventListener("pointerdown", (event) => {
-  if ($("gears").hidden || event.target.closest("#gears, #gear, #sheet")) return;
+  if (!geared() || event.target.closest("#gears, #gear, #sheet")) return;
   if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
   if (full && video === deck) return;
   swiped = Date.now();
@@ -1074,7 +1096,7 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && $("gears").hidden && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !geared() && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
@@ -1088,7 +1110,7 @@ function setFull(on) {
   player.classList.toggle("full", full);
   showGears(false);
   // A computer in full screen shows only what is inside the player.
-  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("toast"));
+  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("leaving"), $("toast"));
   buttons();
   wake();
   fit();
@@ -1215,14 +1237,27 @@ let leaveSheet = () => {};
 function closeSheet() {
   leaveSheet();
   leaveSheet = () => {};
+  sendOff($("sheet").firstChild);
   $("sheet").innerHTML = "";
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
   fitter.closed();
 }
+// The sheet itself is gone at once. What is seen leaving is a copy that nothing can touch.
+function sendOff(sheet) {
+  if (!sheet || still.matches) return;
+  const copy = sheet.cloneNode(true);
+  const every = (one, kind) => [...one.querySelectorAll(kind)];
+  every(sheet, "input, textarea, select").forEach((field, i) => field.type !== "file" && (every(copy, "input, textarea, select")[i].value = field.value));
+  every(sheet, "canvas").forEach((canvas, i) => canvas.width && canvas.height && every(copy, "canvas")[i].getContext("2d").drawImage(canvas, 0, 0));
+  $("leaving").replaceChildren(copy);
+  copy.firstChild.scrollTop = sheet.firstChild.scrollTop;
+  setTimeout(() => copy.remove(), 240);
+}
 function openSheet(title, body) {
   showGears(false);
   sheetFrom = document.activeElement;
+  $("leaving").replaceChildren();
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
   // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
@@ -1341,7 +1376,7 @@ $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
 $("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
-$("gear").onclick = () => showGears($("gears").hidden);
+$("gear").onclick = () => showGears(!geared());
 $("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
 $("early").onclick = () => engine?.playNow();
@@ -1383,7 +1418,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => ($("gears").hidden ? $("back").click() : showGears(false)),
+    ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
   }[key];
   if (!act) return;
   event.preventDefault();

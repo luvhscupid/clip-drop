@@ -45,9 +45,11 @@
 /* The page takes its colour from the clip, and glass is only on things that float.
    Nothing blurred or animated sits on a playing video: the phone needs all it has for the picture. */
 @font-face{font-family:Archivo;src:url("fonts/archivo.woff2") format("woff2");font-weight:700;font-stretch:125%;font-display:swap}
-:root{color-scheme:dark;--ground:#17120f;--mut:rgba(255,255,255,.72);--sp:cubic-bezier(.3,1.35,.5,1);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+:root{color-scheme:dark;--ground:#17120f;--mut:rgba(255,255,255,.72);--sp:cubic-bezier(.3,1.4,.5,1);--mo:cubic-bezier(.3,.8,.3,1);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
 --rim:inset 0 0 0 .5px rgba(255,255,255,.22),inset 1.2px 1.4px 1px -.6px rgba(255,255,255,.85),inset -1.2px -1.4px 1px -.6px rgba(255,255,255,.5),inset 0 -8px 14px -10px rgba(255,255,255,.35),0 8px 28px rgba(0,0,0,.28)}
-@supports (transition-timing-function:linear(0,1)){:root{--sp:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077 20.4%,1.121,1.149 24.3%,1.159,1.163 27%,1.154,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}}
+/* --sp moves things. It has to stay a cubic-bezier: Safari hands those moves to the graphics chip, but does a linear() curve
+   itself, at 30 frames a second when the phone saves power. --mo is for sizes, which no browser can hand over anyway. */
+@supports (transition-timing-function:linear(0,1)){:root{--mo:linear(0,.038,.128,.242,.363,.48,.586,.678,.756,.819,.869,.909,.938,.96,.976,.988,.995,1,1.003,1.005,1.005,1.005,1.004,1.002,1)}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html{background:var(--ground);transition:background-color .5s;-webkit-text-size-adjust:100%}
@@ -121,32 +123,41 @@ section h2{font-size:20px;margin:30px 0 14px}
 /* floating tab bar */
 #dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
 #dock>*{pointer-events:auto}
-#dock .round{width:60px;height:60px;transition:width .5s var(--sp),height .5s var(--sp),transform .55s var(--sp),background-color .2s}
+#dock .round{width:60px;height:60px;transition:width .42s var(--mo),height .42s var(--mo),transform .55s var(--sp),background-color .2s}
 /* As wide as fits: both choices, the search button and, for the owner, the add button. */
-#dock .seg{--tab:min(112px,(100vw - 110px)/2)}
-#dock:not(.tiny):has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
-#dock .seg b{font-weight:inherit;max-width:70px;transition:max-width .5s var(--sp),opacity .25s}
-@media(max-width:350px){#dock .seg button,#dock .seg .copy>span{font-size:14px;gap:5px}}
-/* Scrolled down on a phone: only the tab you're on is left, as a circle. A tap brings the rest back. */
+#dock .seg{--tab:min(112px,(100vw - 110px)/2);height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
+#dock:has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
+#dock .seg b{font-weight:inherit;transition:opacity .16s .16s}
+@media(max-width:350px){#dock .seg .run>span{font-size:14px;gap:5px}#dock:has(#add) .seg .run>span{font-size:13px;gap:3px}#dock:has(#add) .seg svg{width:20px;height:20px}}
+/* Scrolled down on a phone: only the tab you're on is left, as a circle. A tap brings the rest back.
+   The words keep their places and fade before the glass closes over them; the picture of the tab goes to the middle. */
 #dock.tiny .round{width:48px;height:48px}
-#dock.tiny .seg{--tab:40px;--at:0!important}
-#dock.tiny .seg button,#dock.tiny .seg .copy>span{height:40px;gap:0}
-#dock.tiny .seg button[aria-pressed=false],#dock.tiny .seg .copy>span:not(.on){width:0;opacity:0;overflow:hidden}
-#dock.tiny .seg b{max-width:0;opacity:0;overflow:hidden}
+#dock.tiny .seg{--lx:0px;--lw:40px;width:48px;height:48px}
+#dock.tiny .stops{transform:translateX(calc(-1*var(--at)*var(--tab)));pointer-events:none}
+#dock.tiny .seg b{opacity:0;transition:opacity .09s}
+#dock .words .run>span{transition:opacity .16s .16s}
+#dock.tiny .words .run>span{opacity:0;transition:opacity .09s}
+#dock .words .on{transition:opacity 0s .42s}#dock.tiny .words .on{transition:none}
+#dock.tiny .lens .run{transform:translateX(calc(var(--lw)/2 - 1.1*(var(--to) + var(--tab)/2 - var(--mid,0px)))) scale(1.1)}
+#dock.sizing .lens,#dock.sizing .run,#dock.sizing .side{transition-duration:.42s;transition-timing-function:var(--mo)}
 /* darker than the rest: bright clips slide under it */
 #dock .glass{-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
-.seg{--tab:112px;--to:calc(var(--at,0)*var(--tab));display:flex;flex:none;border-radius:99px;padding:4px;touch-action:none;user-select:none;-webkit-user-select:none}
-.seg button,.seg .copy>span{height:52px;width:var(--tab);transition:width .5s var(--sp),height .5s var(--sp),opacity .25s;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;flex:none}
-/* The labels are cut out under the lens, so only its larger copy shows there. */
-@property --x{syntax:"<length>";inherits:true;initial-value:0px}
-.seg .under-lens{--x:var(--to);display:flex;-webkit-mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--tab)),#000 0);mask-image:linear-gradient(90deg,#000 var(--x),transparent 0,transparent calc(var(--x) + var(--tab)),#000 0);transition:--x .6s var(--sp)}
-.seg.grab .under-lens{transition-duration:.12s}
-.lens{position:absolute;left:4px;top:4px;width:var(--tab);translate:var(--to);height:calc(100% - 8px);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .6s var(--sp),scale .5s var(--sp),width .6s var(--sp)}
-.lens .copy{position:absolute;inset:0 auto 0 0;width:max-content;transform:translateX(calc(-1*var(--to))) scale(1.1);transform-origin:calc(var(--to) + var(--tab)/2) 50%;display:flex;align-items:center;transition:transform .6s var(--sp)}
+/* --to: where the choice is. --lx and --lw: where the lens is and how wide. They only differ while the bar is small. */
+.seg{--tab:112px;--to:calc(var(--at,0)*var(--tab));--lx:var(--to);--lw:var(--tab);--all:calc(var(--n)*var(--tab));flex:none;width:calc(var(--all) + 8px);height:60px;border-radius:99px;touch-action:none;user-select:none;-webkit-user-select:none}
+.stops,.words{position:absolute;inset:4px;border-radius:99px}
+.stops{display:flex}.stops button{flex:none;width:var(--tab);border-radius:99px}
+.words{overflow:hidden;pointer-events:none}
+.side{position:absolute;inset:0 auto 0 0;width:var(--all);overflow:hidden;transition:transform .5s var(--sp)}
+.run{position:absolute;inset:0 auto 0 0;display:flex;transform-origin:0 50%;transition:transform .5s var(--sp)}
+.run>span{flex:none;width:var(--tab);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px}
+.side.l{transform:translateX(calc(var(--lx) - var(--all)))}.side.l .run{transform:translateX(calc(var(--all) - var(--lx)))}
+.side.r{transform:translateX(calc(var(--lx) + var(--tab)))}.side.r .run{transform:translateX(calc(-1*var(--lx) - var(--tab)))}
+.lens{position:absolute;left:4px;top:4px;bottom:4px;width:var(--lw);translate:var(--lx);border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1.2px 1px -.4px #fff,inset -1px -1.2px 1px -.4px rgba(255,255,255,.7),0 3px 12px rgba(0,0,0,.2);transition:translate .5s var(--sp),scale .5s var(--sp),width .5s var(--sp),background-color .2s}
+.lens .run{transform:translateX(calc(var(--lw)/2 - 1.1*(var(--to) + var(--tab)/2))) scale(1.1)}
 .seg.grab .lens{scale:1.1 1.16;background:rgba(255,255,255,.12)}
-.seg.grab .lens,.seg.grab .copy{transition-duration:.12s}
-.seg.small{--tab:46px}
-.seg.small button,.seg.small .copy>span{height:44px;font-size:15px}
+.seg.grab .lens,.seg.grab .run,.seg.grab .side{transition-duration:.12s}
+.seg.small{--tab:46px;height:52px}
+.seg.small .run>span{font-size:15px}
 .find{display:flex;align-items:center;gap:10px;border-radius:99px;height:60px;width:min(440px,100%);padding:0 6px 0 20px;animation:grow .5s var(--sp)}
 @keyframes grow{from{width:60px;opacity:.4}}
 .find input{flex:1;background:none;border:0;outline:0;font-size:17px;height:100%}
@@ -158,7 +169,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 .glow{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.5);transition:opacity .6s;opacity:0;pointer-events:none}
 .glow.on{opacity:1}
 .glows{position:absolute;inset:0;overflow:hidden}
-.player>:not(.glows,.toast){position:relative}
+.player>:not(.glows,.toast,#leaving){position:relative}
 .player{--rest:430px;touch-action:none}.player.tall{touch-action:pan-y}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -243,7 +254,7 @@ video.hide{opacity:0}
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
 #sides{justify-self:start}
 #sides .seg.small{--tab:90px}
-#sides .seg.small button,#sides .seg.small .copy>span{height:40px;font-size:14px}
+#sides .seg.small{height:48px}#sides .seg.small .run>span{font-size:14px}
 #tube{position:absolute;inset:0;background:#000}
 #tube iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
 .player:not(.tubed) #sharp{display:none}
@@ -281,7 +292,7 @@ video.hide{opacity:0}
 }
 .more .two{gap:8px}
 /* the sound button is there only while the sound is off */
-@media(max-width:389px){.more:has(#loud:not([hidden])) #sides .seg.small{--tab:62px}.more:has(#loud:not([hidden])) #sides .seg.small :is(button,.copy>span){font-size:12.5px}.more:has(#loud:not([hidden])) .round{width:44px;height:44px}.more:has(#loud:not([hidden])) .two{gap:6px}}
+@media(max-width:389px){.more:has(#loud:not([hidden])) #sides .seg.small{--tab:62px}.more:has(#loud:not([hidden])) #sides .seg.small .run>span{font-size:12.5px}.more:has(#loud:not([hidden])) .round{width:44px;height:44px}.more:has(#loud:not([hidden])) .two{gap:6px}}
 @media(max-width:899px){.full.tubed .more>#sides{display:none}}
 @media(max-width:799px){.tubed.worded #lines,#asks{height:44px;font-size:14px}#asks{font-size:15px}}
 @media(max-width:799px) and (max-height:770px){.keys .round.big{width:82px;height:82px}.keys .round{width:58px;height:58px}.keys{margin:2px 0 10px}.wave{height:66px;margin-top:2px}.wave svg{height:50px}.loupe{height:66px}.loupe .mag{top:-17px}.info{padding-top:10px}}
@@ -302,7 +313,8 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 
 /* the gear's sheet lies over the buttons, never over the picture */
-#gears{position:absolute;z-index:4;right:16px;left:16px;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border-radius:30px;background:rgba(46,34,38,.72);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--rim);animation:up .5s var(--sp)}
+#gears{position:absolute;z-index:4;right:16px;left:16px;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border-radius:30px;background:rgba(46,34,38,.72);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--rim);transform-origin:calc(100% - 80px) 100%;visibility:hidden;opacity:0;scale:.86;transition:scale .2s ease-in,opacity .18s,visibility 0s .2s}
+.geared #gears{visibility:visible;opacity:1;scale:1;transition:scale .42s var(--sp),opacity .16s}
 #gears #speed{grid-column:1/-1}#gears .seg.small{--tab:calc((100cqw - 8px)/3)}#speed{container-type:inline-size}
 .tile{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 14px;border-radius:18px;background:rgba(255,255,255,.12);font-size:15px;font-weight:600;text-decoration:none}
 .tile::after{content:attr(data-word)}
@@ -314,7 +326,8 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @media(min-width:800px){#gears{left:auto;width:380px;bottom:4px;right:max(0px,calc((100vw - 1180px)/2 - 0px));right:max(24px,calc((100vw - 1180px)/2))}}
 @media(min-width:800px) and (hover:hover){#gears .hint{display:block}}
 .full #gears{bottom:auto;top:auto;bottom:calc(100% + 10px)}
-.full.tubed #gears{position:static;width:auto;grid-column:1/-1;display:flex;justify-content:center;gap:8px;padding:4px 0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+.full.tubed #gears{position:static;width:auto;grid-column:1/-1;display:flex;justify-content:center;gap:8px;padding:4px 0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none}
+.full.tubed:not(.geared) #gears{display:none}
 .full.tubed #gears #speed{container-type:normal}.full.tubed #gears .seg.small{--tab:44px}
 .full.tubed .tile{min-height:44px;padding:0 12px;font-size:13px}.full.tubed #gears .hint{display:none}
 @media(max-width:760px){.full.tubed .tile::after,.full.tubed #sharp::before{content:none}}
@@ -349,9 +362,17 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .sending .tail button{min-height:44px;text-decoration:underline;flex:none}
 
 /* sheets */
-.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);padding:12px 12px calc(12px + var(--sb));animation:fade .25s}
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + var(--sb))}
+/* the shade is a layer of its own: glass inside something half see-through loses its blur until the end */
+.sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);animation:fade .25s}
 @keyframes fade{from{opacity:0}}
 .sheet>div{width:min(480px,100%);max-height:86dvh;overflow:auto;border-radius:34px;padding:22px;animation:up .6s var(--sp);background:rgba(38,22,30,.5);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
+/* a closed sheet is only a picture of itself, on its way out */
+#leaving{pointer-events:none}
+#leaving .sheet::before{animation:fade .22s ease-in reverse forwards}
+#leaving .sheet>div{animation:down .22s ease-in forwards}
+@keyframes down{to{transform:translateY(40%) scale(.94);opacity:0}}
+@media(min-width:800px){@keyframes down{to{transform:translateY(30px) scale(.94);opacity:0}}}
 @keyframes up{from{transform:translateY(70%) scale(.92)}}
 @media(min-width:800px){.sheet{align-items:center}}
 .sheet header{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
@@ -416,7 +437,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
 .text h3{margin:30px 0 6px;font-size:18px}
 .text p{color:rgba(255,255,255,.88)}.text p+p{margin-top:12px}
 
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;transition-delay:0s!important}}
 
 /* the video a cover is taken from: on the page, since an iPhone may not load it otherwise, but not seen */
 .peek { position: fixed; bottom: 0; left: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
@@ -477,7 +498,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
             <button type="button" class="round glass press" id="full"></button>
           </span>
         </div>
-        <div id="gears" role="group" aria-label="Playback" hidden>
+        <div id="gears" role="group" aria-label="Playback">
           <div id="speed"></div>
           <button type="button" class="tile press" id="cc" hidden></button>
           <button type="button" class="tile press" id="mute"></button>
@@ -490,6 +511,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
   </section>
   <button type="button" class="pill glass press" id="chip" hidden></button>
   <div id="sheet"></div>
+  <div id="leaving" aria-hidden="true" inert></div>
   <div class="toast" id="toast" role="status"></div>
   <noscript><p>This page needs JavaScript to list the clips.</p></noscript>
   <script type="module">
@@ -723,19 +745,22 @@ const clockText = (seconds) => {
 const between = (low, value, high) => Math.max(low, Math.min(high, value));
 
 // items: [{ value, label, html }]. The lens holds a larger copy of the labels, so it magnifies in every browser.
-// Returns a function that moves it to a value.
+// The labels beside it are seen through two windows that end where it begins, so none shows twice. Lens, windows and labels
+// only ever move by transform, which a phone's graphics chip does by itself, also while the page is busy with its list.
+// The buttons are there for the keyboard and screen readers. Returns a function that moves the lens to a value.
 function choices(host, items, value, pick, small = false) {
-  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group"><span class="under-lens">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}</span><span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
+  const run = `<span class="run">${items.map((item) => `<span>${item.html}</span>`).join("")}</span>`;
+  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group" style="--n:${items.length}"><span class="stops">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}"></button>`).join("")}</span><span class="words" aria-hidden="true"><span class="side l">${run}</span><span class="side r">${run}</span></span><span class="lens" aria-hidden="true">${run}</span></div>`;
   const row = host.firstChild;
   const buttons = [...row.querySelectorAll("button")];
-  const copies = [...row.querySelector(".copy").children];
+  const runs = [...row.querySelectorAll(".run")].map((one) => [...one.children]);
   const width = () => buttons[0].offsetWidth;
 
   // The style sheet puts the lens on choice number --at, whatever the width of a choice is. --to is the finger's place.
   const set = (wanted) => {
     const at = Math.max(0, items.findIndex((item) => String(item.value) === String(wanted)));
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === at));
-    copies.forEach((one, i) => one.classList.toggle("on", i === at));
+    for (const one of runs) one.forEach((label, i) => label.classList.toggle("on", i === at));
     row.style.setProperty("--at", at);
     row.style.removeProperty("--to");
   };
@@ -3950,14 +3975,29 @@ function home() {
 }
 
 let setTab = () => {};
+let docked = ""; // what the bar was built for
 function dock() {
   const place = $("dock");
+  const now = finding ? "" : `bar ${owner.known()}`;
+  if (now && now === docked) return setTab(tab); // the same glass stays, so the lens can glide
+  docked = now;
   if (!finding) {
     place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
       { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
     ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
+    // How far a tab's picture is from the middle of it, for when the bar is small.
+    const middle = () => {
+      const one = place.querySelector(".lens .on");
+      place.style.setProperty("--mid", `${(one.lastChild.offsetWidth + parseFloat(getComputedStyle(one).columnGap)) / 2}px`);
+    };
+    const move = setTab;
+    setTab = (to) => {
+      move(to);
+      middle();
+    };
+    middle();
     $("search").onclick = () => {
       finding = true;
       dock();
@@ -3986,7 +4026,14 @@ function dock() {
 }
 
 // On a phone the bar gets small on the way down and comes back on the way up, at the top, or at a touch.
-const shrink = (small) => $("dock").classList.toggle("tiny", small);
+let sizing;
+function shrink(small) {
+  if ($("dock").classList.contains("tiny") === small) return;
+  $("dock").classList.add("sizing"); // the lens keeps step with the glass around it
+  $("dock").classList.toggle("tiny", small);
+  clearTimeout(sizing);
+  sizing = setTimeout(() => $("dock").classList.remove("sizing"), 460);
+}
 if (matchMedia("(pointer: coarse)").matches) {
   let turned = 0; // where the last change of direction was
   let last = 0;
@@ -4671,8 +4718,8 @@ function teach() {
 }
 
 /* ---- the gear: what is needed now and then ---- */
+const geared = () => player.classList.contains("geared");
 function showGears(on) {
-  $("gears").hidden = !on;
   $("gear").setAttribute("aria-expanded", on);
   player.classList.toggle("geared", on);
   if (on) setSpeed(rate);
@@ -4681,7 +4728,7 @@ function showGears(on) {
 }
 // A tap beside it only puts it away.
 player.addEventListener("pointerdown", (event) => {
-  if ($("gears").hidden || event.target.closest("#gears, #gear, #sheet")) return;
+  if (!geared() || event.target.closest("#gears, #gear, #sheet")) return;
   if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
   if (full && video === deck) return;
   swiped = Date.now();
@@ -4707,7 +4754,7 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && $("gears").hidden && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !geared() && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
@@ -4721,7 +4768,7 @@ function setFull(on) {
   player.classList.toggle("full", full);
   showGears(false);
   // A computer in full screen shows only what is inside the player.
-  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("toast"));
+  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("leaving"), $("toast"));
   buttons();
   wake();
   fit();
@@ -4848,14 +4895,27 @@ let leaveSheet = () => {};
 function closeSheet() {
   leaveSheet();
   leaveSheet = () => {};
+  sendOff($("sheet").firstChild);
   $("sheet").innerHTML = "";
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
   fitter.closed();
 }
+// The sheet itself is gone at once. What is seen leaving is a copy that nothing can touch.
+function sendOff(sheet) {
+  if (!sheet || still.matches) return;
+  const copy = sheet.cloneNode(true);
+  const every = (one, kind) => [...one.querySelectorAll(kind)];
+  every(sheet, "input, textarea, select").forEach((field, i) => field.type !== "file" && (every(copy, "input, textarea, select")[i].value = field.value));
+  every(sheet, "canvas").forEach((canvas, i) => canvas.width && canvas.height && every(copy, "canvas")[i].getContext("2d").drawImage(canvas, 0, 0));
+  $("leaving").replaceChildren(copy);
+  copy.firstChild.scrollTop = sheet.firstChild.scrollTop;
+  setTimeout(() => copy.remove(), 240);
+}
 function openSheet(title, body) {
   showGears(false);
   sheetFrom = document.activeElement;
+  $("leaving").replaceChildren();
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
   // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
@@ -4974,7 +5034,7 @@ $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
 $("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
-$("gear").onclick = () => showGears($("gears").hidden);
+$("gear").onclick = () => showGears(!geared());
 $("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
 $("early").onclick = () => engine?.playNow();
@@ -5016,7 +5076,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => ($("gears").hidden ? $("back").click() : showGears(false)),
+    ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
   }[key];
   if (!act) return;
   event.preventDefault();

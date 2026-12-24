@@ -38,19 +38,22 @@ export const clockText = (seconds) => {
 const between = (low, value, high) => Math.max(low, Math.min(high, value));
 
 // items: [{ value, label, html }]. The lens holds a larger copy of the labels, so it magnifies in every browser.
-// Returns a function that moves it to a value.
+// The labels beside it are seen through two windows that end where it begins, so none shows twice. Lens, windows and labels
+// only ever move by transform, which a phone's graphics chip does by itself, also while the page is busy with its list.
+// The buttons are there for the keyboard and screen readers. Returns a function that moves the lens to a value.
 export function choices(host, items, value, pick, small = false) {
-  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group"><span class="under-lens">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}">${item.html}</button>`).join("")}</span><span class="lens" aria-hidden="true"><span class="copy">${items.map((item) => `<span>${item.html}</span>`).join("")}</span></span></div>`;
+  const run = `<span class="run">${items.map((item) => `<span>${item.html}</span>`).join("")}</span>`;
+  host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group" style="--n:${items.length}"><span class="stops">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}"></button>`).join("")}</span><span class="words" aria-hidden="true"><span class="side l">${run}</span><span class="side r">${run}</span></span><span class="lens" aria-hidden="true">${run}</span></div>`;
   const row = host.firstChild;
   const buttons = [...row.querySelectorAll("button")];
-  const copies = [...row.querySelector(".copy").children];
+  const runs = [...row.querySelectorAll(".run")].map((one) => [...one.children]);
   const width = () => buttons[0].offsetWidth;
 
   // The style sheet puts the lens on choice number --at, whatever the width of a choice is. --to is the finger's place.
   const set = (wanted) => {
     const at = Math.max(0, items.findIndex((item) => String(item.value) === String(wanted)));
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === at));
-    copies.forEach((one, i) => one.classList.toggle("on", i === at));
+    for (const one of runs) one.forEach((label, i) => label.classList.toggle("on", i === at));
     row.style.setProperty("--at", at);
     row.style.removeProperty("--to");
   };
