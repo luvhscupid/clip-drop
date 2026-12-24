@@ -204,7 +204,7 @@ video.hide{opacity:0}
 #sides .seg.small{--tab:92px}
 #sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
 #tube{position:absolute;inset:0;background:#000}
-#tube iframe{display:block;width:100%;height:100%;border:0}
+#tube iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
 #sharp{display:none;font-size:13px;font-weight:700}
 .tubed #sharp{font-size:11.5px;display:grid;place-items:center}
 .tubed #say,.tubed #load{display:none}
@@ -214,6 +214,14 @@ video.hide{opacity:0}
 .tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
 .tubed #lines span{background:none;padding:0}
 .lost .controls{display:none}
+/* where to tap, when the browser wants a tap in YouTube's picture itself */
+#asks{display:none;flex:none;align-items:center;justify-content:center;gap:8px;margin:0;height:56px;padding:0 12px;font-size:16px;font-weight:700}
+.awaits #asks{display:flex}
+#asks .i{width:17px;height:17px;padding:5px 9px;box-sizing:content-box;border-radius:8px;background:#f03;color:#fff}
+#asks button{display:none;min-height:44px;padding:0 8px;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+.big #asks button{display:block}
+.awaits.tubed.worded #lines,.awaits.tubed #lines{display:none}
+.big .controls{opacity:.35}
 .full.tubed.player{display:flex;flex-direction:column}
 .full.tubed .bar{display:none}
 .full.tubed .stage{position:relative;inset:auto;width:100%;flex:1;min-height:0;height:auto}
@@ -232,7 +240,7 @@ video.hide{opacity:0}
 .full.tubed .time{grid-area:1/2;align-self:end;font-size:11px;pointer-events:none}
 .full.tubed .round,.full.tubed .keys .round,.full.tubed .keys .round.big,.full.tubed .more .round{width:44px;height:44px}
 }
-@media(max-height:780px) and (max-width:799px){.tubed.worded #lines{height:42px;font-size:13px}#sides{margin-top:6px}.tubed .bar{margin-bottom:0}.tubed .keys{margin:0 0 6px}.tubed .keys .round.big{width:60px;height:60px}.tubed .keys .round{width:50px;height:50px}.tubed .info{padding:4px 20px 0}.tubed .info h2{line-height:1.1}.tubed .info p{margin-top:0}.tubed .named button{height:32px}.tubed .wave{height:54px}.tubed .wave svg{height:38px}.tubed .loupe{height:54px}.tubed .loupe .mag{top:-23px}.tubed .wave .loupe .mag svg{top:27px;height:46px}.full.tubed .wave,.full.tubed .loupe{height:52px}.full.tubed .loupe .mag{top:-24px}}
+@media(max-height:780px) and (max-width:799px){.tubed.worded #lines,#asks{height:42px;font-size:13px}#asks{font-size:15px}#sides{margin-top:6px}.tubed .bar{margin-bottom:0}.tubed .keys{margin:0 0 6px}.tubed .keys .round.big{width:60px;height:60px}.tubed .keys .round{width:50px;height:50px}.tubed .info{padding:4px 20px 0}.tubed .info h2{line-height:1.1}.tubed .info p{margin-top:0}.tubed .named button{height:32px}.tubed .wave{height:54px}.tubed .wave svg{height:38px}.tubed .loupe{height:54px}.tubed .loupe .mag{top:-23px}.tubed .wave .loupe .mag svg{top:27px;height:46px}.full.tubed .wave,.full.tubed .loupe{height:52px}.full.tubed .loupe .mag{top:-24px}}
 @media(max-width:760px) and (orientation:landscape){.full.tubed .more>#speed,.full.tubed .more>#save{display:none}.full.tubed .keys{margin:0}}
 @media(max-height:480px){.full.tubed.worded #lines{height:32px;font-size:13px}}
 #cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}

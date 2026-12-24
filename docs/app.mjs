@@ -808,20 +808,28 @@ function showTube(file, at = 0) {
   player.classList.add("tubed");
   const id = postId(file);
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
-  // and comes back to ours at the first touch on this page: until then nobody can tell whether it is still up there.
+  // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
+  // button is such a tap and loads nothing anew, so on an iPhone YouTube's buttons are always on.
+  const wait = (whole) => {
+    player.classList.toggle("awaits", whole !== false);
+    player.classList.toggle("big", whole === true);
+    $("tap").textContent = whole ? "in the video for full screen" : "in the video";
+    player.querySelector(".controls").inert = whole === true;
+  };
   const open = (from, { play = true, whole = false } = {}) => {
     away = whole;
+    wait(false);
     $("sharp").textContent = "HD";
     $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
     $("sharp").setAttribute("aria-pressed", ownButtons);
     deck.open(id, {
       at: from,
-      own: ownButtons,
+      own: ownButtons || !canFill(),
       play,
       whole,
       captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
-      blocked: () => toast(whole ? "Tap play in the video for full screen" : "Tap the video to start it"),
+      blocked: () => wait(whole ? true : undefined),
       fail() {
         noTube.add(file.id);
         deck.stop();
@@ -834,29 +842,35 @@ function showTube(file, at = 0) {
     draw();
   };
   $("sharp").onclick = () => {
+    if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
     if (ownButtons) toast("Pick the quality under the gear in the video");
   };
+  // It asks for its tap in one place, and only Cancel takes the big player away again: a fresh one costs a tap more.
   let begun = false; // it has played up there
   fillPhone = () => {
-    const going = !deck.paused;
+    if (away && begun) return deck.play(); // it has had its tap, so it goes up again by itself
     begun = false;
     open(deck.currentTime, { whole: true });
-    fillPhone.going = going;
-    toast("If it doesn't open, use the full screen button in the video");
+    wait(true);
   };
   const closed = new AbortController();
-  deck.addEventListener("playing", () => (begun = away), { signal: closed.signal });
-  player.addEventListener("pointerdown", (event) => {
-    if (!away || event.target.closest("#stage")) return;
-    open(deck.currentTime, { play: !begun && fillPhone.going && !event.target.closest("#play") });
+  deck.addEventListener("playing", () => {
+    begun = away;
+    wait(false);
+  }, { signal: closed.signal });
+  $("small").onclick = () => open(deck.currentTime);
+  // Back from up there, our own buttons need the small player.
+  player.querySelector(".controls").addEventListener("pointerdown", (event) => {
+    if (away && begun && !event.target.closest("#full")) open(deck.currentTime, { play: false });
   }, { capture: true, signal: closed.signal });
   const sideways = () => canFill() || setFull(SIDEWAYS.matches);
   SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
     closeClip = () => {};
     closed.abort();
+    wait(false);
     away = false;
     deck.stop();
     if (full && !document.fullscreenElement) setFull(false);
@@ -1191,6 +1205,7 @@ put($("back"), "back");
 put($("share"), "share");
 put($("edit"), "more");
 put($("rename"), "edit");
+$("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
 put($("prev"), "prev");
 put($("next"), "next");
