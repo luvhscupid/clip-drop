@@ -4950,8 +4950,8 @@ function showPost(file) {
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu, and
-// only for the clip that is open. They don't go by themselves once a quality is picked: that takes a new player, and
-// nothing in YouTube's documentation says that a new one keeps the choice.
+// only for the clip that is open. They go again when the mouse leaves the picture after using them. That takes a
+// new player, and YouTube keeps the picked quality for it (seen in Chrome on Dec 24, 2026; its documentation doesn't say).
 let ownButtons = false;
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
@@ -5025,9 +5025,29 @@ function showTube(file, at = 0) {
     if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
-    if (ownButtons) toast("Pick it under the gear in the video. The next clip is clean again");
+    if (ownButtons) toast("Pick it under the gear in the video. Then it is clean again");
   };
   deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
+  // The page can't see what is pressed in YouTube's picture, only that something was, and that the mouse has left.
+  let done = false;
+  let tidying;
+  const tidy = () => {
+    clearTimeout(tidying);
+    if (ownButtons && done && !deck.paused) tidying = setTimeout(() => {
+      if (closed.signal.aborted || deck.paused) return;
+      ownButtons = done = false;
+      open(deck.currentTime);
+    }, 1200);
+  };
+  $("tube").addEventListener("pointerleave", (event) => {
+    done = event.pointerType === "mouse" && ownButtons && document.activeElement?.parentNode === $("tube");
+    tidy();
+  }, { signal: closed.signal });
+  $("tube").addEventListener("pointerenter", () => {
+    done = false;
+    clearTimeout(tidying);
+  }, { signal: closed.signal });
+  deck.addEventListener("playing", tidy, { signal: closed.signal });
   const sideways = () => canFill() || setFull(SIDEWAYS.matches);
   SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
