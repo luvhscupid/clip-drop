@@ -330,7 +330,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .tile::after{content:attr(data-word)}
 .tile[aria-pressed=true]{background:#fff;color:#1b0a10}
 .player:not(.tubed) #save{grid-column:1/-1;justify-content:center}
-#sharp{gap:6px}#sharp::before{content:"Quality"}
+#sharp{gap:6px}#sharp::before{content:"Quality"}#sharp[aria-pressed=true]::before{content:"Clean view"}
 #gears .hint{grid-column:1/-1;display:none;font-size:13px;line-height:1.5;color:rgba(255,255,255,.8);text-align:center;text-wrap:balance}
 #gear[aria-expanded=true]{background:rgba(255,255,255,.34)}
 @media(min-width:800px){#gears{left:auto;width:380px;bottom:4px;right:max(0px,calc((100vw - 1180px)/2 - 0px));right:max(24px,calc((100vw - 1180px)/2))}}
@@ -1839,8 +1839,8 @@ function tubeDeck(place) {
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
-    // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
-    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
+    // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. fail: it can't play. blocked: the browser wants a tap first.
+    open(id, { at = 0, captions = false, own = false, wide = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
       from = at;
@@ -1855,7 +1855,7 @@ function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
@@ -4949,12 +4949,15 @@ function showPost(file) {
   $("sides").hidden = !postId(file) || player.classList.contains("tubed");
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
-// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
+// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu, and
+// only for the clip that is open. They don't go by themselves once a quality is picked: that takes a new player, and
+// nothing in YouTube's documentation says that a new one keeps the choice.
 let ownButtons = false;
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
+  ownButtons = false; // every clip starts with a clean picture
   $("sides").hidden = true;
   const kept = video;
   kept.pause();
@@ -4986,6 +4989,7 @@ function showTube(file, at = 0) {
     deck.open(id, {
       at: from,
       own: ownButtons || !canFill(),
+      wide: !canFill(),
       captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
       blocked() {
@@ -5021,7 +5025,7 @@ function showTube(file, at = 0) {
     if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
-    if (ownButtons) toast("Pick the quality under the gear in the video");
+    if (ownButtons) toast("Pick it under the gear in the video. The next clip is clean again");
   };
   deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
   const sideways = () => canFill() || setFull(SIDEWAYS.matches);

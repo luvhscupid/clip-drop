@@ -961,12 +961,15 @@ function showPost(file) {
   $("sides").hidden = !postId(file) || player.classList.contains("tubed");
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
-// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
+// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu, and
+// only for the clip that is open. They don't go by themselves once a quality is picked: that takes a new player, and
+// nothing in YouTube's documentation says that a new one keeps the choice.
 let ownButtons = false;
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
+  ownButtons = false; // every clip starts with a clean picture
   $("sides").hidden = true;
   const kept = video;
   kept.pause();
@@ -998,6 +1001,7 @@ function showTube(file, at = 0) {
     deck.open(id, {
       at: from,
       own: ownButtons || !canFill(),
+      wide: !canFill(),
       captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
       blocked() {
@@ -1033,7 +1037,7 @@ function showTube(file, at = 0) {
     if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
-    if (ownButtons) toast("Pick the quality under the gear in the video");
+    if (ownButtons) toast("Pick it under the gear in the video. The next clip is clean again");
   };
   deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
   const sideways = () => canFill() || setFull(SIDEWAYS.matches);

@@ -286,7 +286,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .tile::after{content:attr(data-word)}
 .tile[aria-pressed=true]{background:#fff;color:#1b0a10}
 .player:not(.tubed) #save{grid-column:1/-1;justify-content:center}
-#sharp{gap:6px}#sharp::before{content:"Quality"}
+#sharp{gap:6px}#sharp::before{content:"Quality"}#sharp[aria-pressed=true]::before{content:"Clean view"}
 #gears .hint{grid-column:1/-1;display:none;font-size:13px;line-height:1.5;color:rgba(255,255,255,.8);text-align:center;text-wrap:balance}
 #gear[aria-expanded=true]{background:rgba(255,255,255,.34)}
 @media(min-width:800px){#gears{left:auto;width:380px;bottom:4px;right:max(0px,calc((100vw - 1180px)/2 - 0px));right:max(24px,calc((100vw - 1180px)/2))}}

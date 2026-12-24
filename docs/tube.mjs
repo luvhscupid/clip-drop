@@ -107,8 +107,8 @@ export function tubeDeck(place) {
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
-    // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
-    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
+    // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. fail: it can't play. blocked: the browser wants a tap first.
+    open(id, { at = 0, captions = false, own = false, wide = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
       from = at;
@@ -123,7 +123,7 @@ export function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
