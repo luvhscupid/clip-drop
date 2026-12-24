@@ -178,7 +178,7 @@ export function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one and press its three dots to send it to YouTube or TikTok.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -314,9 +314,9 @@ export function makeTools(page) {
   // Drive says no for a day when a clip was loaded too often. The file it came from does as well.
   function heldSheet(file) {
     const sheet = openSheet("Drive holds this clip back", `<p>It was loaded too often, so Google doesn't hand it over for a while, and there is nothing to listen to. If you still have the clip on this device, choose it. It isn't uploaded again.</p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="here">Choose the file</button></div>`);
-    sheet.querySelector("#here").onclick = () => fileFor(file, (text) => (sheet.querySelector("[role=alert]").textContent = text), (from) => {
+    sheet.querySelector("#here").onclick = () => fileFor(file, (text) => (sheet.querySelector("[role=alert]").textContent = text), (one) => {
       closeSheet();
-      makeLines(file, from);
+      makeLines(file, atHand(one));
     });
   }
   function fileFor(file, wrong, then) {
@@ -325,7 +325,7 @@ export function makeTools(page) {
       const [one] = input.files;
       if (!one) return;
       if (one.size !== Number(file.size)) return wrong(`That's another video. This clip has ${sizeText(file)}, that file ${sizeText(one)}.`);
-      then(atHand(one));
+      then(one);
     };
     input.click();
   }
@@ -333,7 +333,7 @@ export function makeTools(page) {
   const clipSheet = (file) => signedIn(async () => {
     const { name } = clipText(file);
     const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<button type="button" class="pill w press" id="send">Send to YouTube or TikTok</button><label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
 <label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
@@ -349,6 +349,7 @@ export function makeTools(page) {
       closed.abort();
     }).observe(document.getElementById("sheet"), { childList: true });
     $("gone").onclick = () => deleteSheet(file);
+    $("send").onclick = () => { page.pass(file); };
     $("keep").disabled = true;
     let before = [];
     try {
@@ -362,7 +363,7 @@ export function makeTools(page) {
     let heard = before;
     let from; // the clip's own file, where Drive holds it back
     $("here").onclick = () => fileFor(file, alert, (one) => {
-      from = one;
+      from = atHand(one);
       $("listen").click();
     });
     $("listen").onclick = async () => {
@@ -508,5 +509,5 @@ export function makeTools(page) {
   });
 
   const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

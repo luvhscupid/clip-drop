@@ -422,13 +422,14 @@ const sheets = makeTools({
   busy: (file) => file === current && showLines(file),
   changed,
   take: (files) => fitter.take(files),
+  pass: (file) => fitter.pass(file),
 });
 function changed() {
   dock();
   $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
 }
 const fitter = makeFitter({
-  owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"),
+  owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
   openSheet(...about) {
     video.pause();
     return openSheet(...about);

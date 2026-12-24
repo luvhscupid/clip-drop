@@ -336,7 +336,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
 @media(pointer:coarse){.drop .wide{display:none}}
 .sheet.fits>div{width:min(620px,100%)}
 .shot{position:relative;aspect-ratio:var(--shape);width:min(100%,calc(44dvh*(var(--shape))));margin:0 auto 14px;border-radius:20px;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
-.shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.shot video,.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .shot canvas{position:absolute;inset:-6%;width:112%;height:112%;filter:blur(14px) brightness(.85)}
 .shot.unseen-film::after{content:"No preview in this browser";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
 .keep{position:absolute;top:0;bottom:0;width:calc(var(--kept)*100%);left:calc(var(--spot)*(1 - var(--kept))*100%);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 0 2px #fff;cursor:grab}

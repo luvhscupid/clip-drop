@@ -1,10 +1,11 @@
 // Drop a clip, say where it is going, and it is made ready for there. The clip itself goes on this page as it is,
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
-import { clipText, escapeHtml, sizeText } from "./clips.mjs";
+import { clipText, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
 import { icon } from "./glass.mjs";
 import { APPS, copyName, keptWidth, plan, tooWide } from "./fitplan.mjs";
 
 const SHELF = "clip-drop-copies"; // see fit-worker.js
+const PART = 8 * 1024 * 1024; // of a clip that comes from Drive
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const WHERE = {
   tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post" },
@@ -42,7 +43,16 @@ export function makeFitter(page) {
   let sheet;
   let toPage = kept("page", "on") === "on";
   const open = () => sheet?.isConnected;
-  const busy = () => jobs.some((one) => ["queued", "working"].includes(one.state) || one.post?.state === "goes");
+  const coming = (one) => Boolean(one.state === "reading" && one.source && one.app);
+  const busy = () => jobs.some((one) => ["queued", "working"].includes(one.state) || coming(one) || one.post?.state === "goes");
+  // A phone that locks its screen stops all of it.
+  let awake;
+  const stayAwake = () => {
+    if (busy() && !document.hidden) return void (awake ??= navigator.wakeLock?.request("screen").catch(() => undefined));
+    awake?.then((lock) => lock?.release());
+    awake = undefined;
+  };
+  document.addEventListener("visibilitychange", stayAwake);
 
   // Copies stay in the browser's own storage until they are saved. What an earlier visit left there goes after some hours.
   (async () => {
@@ -134,44 +144,119 @@ export function makeFitter(page) {
     if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map((file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) }));
     // Clips that were not given a place yet make room for the new ones.
-    for (const old of jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app)) drop(old);
+    clear();
     jobs.push(...fresh);
     job = fresh[0];
     show();
-    for (const one of fresh) {
+    for (const one of fresh) await look(one);
+  }
+  const clear = () => jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app).forEach(drop);
+  async function look(one) {
+    try {
+      // Its own worker, so a copy that is being made goes on.
+      const reader = new Worker(new URL("./fit-worker.js?3", import.meta.url), { type: "module" });
+      const { clip, failed } = await new Promise((resolve, reject) => {
+        reader.onmessage = ({ data }) => resolve(data);
+        reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
+        reader.postMessage({ look: true, file: one.file });
+      }).finally(() => reader.terminate());
+      if (!jobs.includes(one)) return;
+      one.clip = clip;
+      one.cant = failed; // it can still go on the page as it is
+    } catch (error) {
+      console.error(error);
+      one.cant = "This browser can't make copies. Try Chrome or Edge on a computer.";
+    }
+    one.state = "ask";
+    if (one.app) one.app === "page" ? (one.state = "kept") : one.cant ? Object.assign(one, { state: "failed", why: one.cant }) : make(one);
+    draw();
+  }
+
+  /* ---- a clip that is on the page already ---- */
+  function pass(file) {
+    job = jobs.find((one) => one.source?.id === file.id);
+    if (!job) {
+      clear();
+      job = { source: file, state: "ask", look: kept("look", "crop"), x: Number(kept("x", 0.5)), up: { id: file.id, state: "done", part: 1 } };
+      jobs.push(job);
+    }
+    job.source = file; // as it is now
+    show();
+  }
+  // It comes to this device first, in parts. They go to the browser's storage: a phone has no memory for a whole clip.
+  async function pull(one) {
+    const { signal } = (one.stop = new AbortController());
+    Object.assign(one, { state: "reading", part: 0, why: "", held: false });
+    draw();
+    const { source } = one;
+    const type = source.mimeType || "video/mp4";
+    try {
+      const { size, read } = page.sheets.inDrive(source, signal);
+      const name = `from-drive ${source.id}`;
+      const folder = await navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(SHELF, { create: true })).catch(() => null);
+      const handle = await folder?.getFileHandle(name, { create: true }).catch(() => null);
+      const out = await handle?.createWritable?.().catch(() => null);
+      const parts = [];
       try {
-        // Its own worker, so a copy that is being made goes on.
-        const reader = new Worker(new URL("./fit-worker.js?3", import.meta.url), { type: "module" });
-        const { clip, failed } = await new Promise((resolve, reject) => {
-          reader.onmessage = ({ data }) => resolve(data);
-          reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
-          reader.postMessage({ look: true, file: one.file });
-        }).finally(() => reader.terminate());
-        if (!jobs.includes(one)) continue;
-        one.clip = clip;
-        one.cant = failed; // it can still go on the page as it is
+        for (let at = 0, broken = 0; at < size; ) {
+          let bytes;
+          try {
+            bytes = await read(at, Math.min(size, at + PART));
+            if (!bytes.length) throw new Error("nothing came");
+          } catch (error) {
+            if (signal.aborted || error.held || ++broken > 5) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 1000 * broken));
+            continue;
+          }
+          broken = 0;
+          if (out) await out.write(bytes);
+          else parts.push(new Blob([bytes]));
+          at += bytes.length;
+          one.part = at / size;
+          tick();
+          if (signal.aborted) throw new Error("stopped");
+        }
+        await out?.close();
       } catch (error) {
-        console.error(error);
-        one.cant = "This browser can't make copies. Try Chrome or Edge on a computer.";
+        await out?.abort().catch(() => {});
+        await folder?.removeEntry(name).catch(() => {});
+        throw error;
       }
-      one.state = "ask";
-      if (one.app) one.app === "page" ? (one.state = "kept") : one.cant ? Object.assign(one, { state: "failed", why: one.cant }) : make(one);
+      if (out) one.drop = () => folder.removeEntry(name).catch(() => {});
+      await arrived(one, new File(out ? [await handle.getFile()] : parts, source.name, { type, lastModified: Number(recordedAt(source)) }));
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      Object.assign(one, { state: "failed", held: Boolean(error.held), why: error.held
+        ? "Google Drive won't hand over this clip right now, because it was loaded too often. If you still have it on this device, choose it. Otherwise try again tomorrow."
+        : error.name === "QuotaExceededError" ? "There isn't enough free space on this device for this clip." : "The clip didn't come through from Drive. Check your connection and try again." });
       draw();
     }
   }
+  async function arrived(one, file) {
+    Object.assign(one, { file, url: URL.createObjectURL(file), state: "reading", part: 1, held: false });
+    draw();
+    await look(one);
+  }
   function drop(one) {
-    URL.revokeObjectURL(one.url);
+    one.stop?.abort();
+    one.drop?.();
+    if (one.url) URL.revokeObjectURL(one.url);
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     jobs.splice(jobs.indexOf(one), 1);
   }
-  const titleOf = (one) => clipText({ name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
+  const titleOf = (one) => clipText(one.source ?? { name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
 
   // The answer to the one question. It goes for every clip that was dropped with this one.
   async function answer(app) {
     const some = jobs.filter((one) => !one.app && ["ask", "reading"].includes(one.state));
     for (const one of some) {
       one.app = app;
-      one.wantsPage = owner.known() && (app === "page" || toPage);
+      if (one.source && !one.file) {
+        pull(one);
+        continue;
+      }
+      one.wantsPage = !one.source && owner.known() && (app === "page" || toPage);
       if (app === "page") one.state = "kept";
       else if (one.cant) Object.assign(one, { state: "failed", why: one.cant });
       else if (one.clip) make(one);
@@ -240,7 +325,7 @@ export function makeFitter(page) {
     const blurred = tall && one.clip && tooWide(one.clip) && one.look === "blur";
     const cropped = tall && one.clip && tooWide(one.clip) && one.look === "crop";
     const shape = blurred ? "9 / 16" : wide;
-    return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
+    return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}${one.url ? `<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>` : one.source && page.still(one.source, 800) ? `<img src="${escapeHtml(page.still(one.source, 800))}" alt="">` : ""}${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
   };
   const tweak = (one) => (APPS[one.app]?.tall && one.clip && tooWide(one.clip) && !one.post && ["queued", "working", "done"].includes(one.state)
     ? `<div class="pick"><button type="button" data-look="crop" aria-pressed="${one.look === "crop"}">Fill the screen</button><button type="button" data-look="blur" aria-pressed="${one.look === "blur"}">Whole picture</button></div>${one.look === "crop" ? `<p class="note">Drag the bright part to choose what stays.</p>` : ""}` : "");
@@ -251,9 +336,9 @@ export function makeFitter(page) {
     const some = jobs.filter((other) => !other.app).length;
     const app = (id, name, text) => `<button type="button" class="press" data-app="${id}"${one.cant && id !== "page" ? " disabled" : ""}><strong>${name}</strong><span>${text}</span></button>`;
     return `${frame(one)}<h3>Where ${some > 1 ? `are these ${some} clips` : "is it"} going?</h3>
-<div class="apps">${app("youtube", "YouTube", "Wide, up to 4K")}${app("tiktok", "TikTok", "Tall")}${app("instagram", "Instagram", "Tall")}${owner.known() ? app("page", "Just my page", "As it is") : ""}</div>
+<div class="apps">${app("youtube", "YouTube", "Wide, up to 4K")}${app("tiktok", "TikTok", "Tall")}${app("instagram", "Instagram", "Tall")}${owner.known() && !one.source ? app("page", "Just my page", "As it is") : ""}</div>
 ${one.cant ? `<p class="note bad">${escapeHtml(one.cant)}</p>` : ""}
-${owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ? " checked" : ""}> Put the original on my page too</label>` : `<p class="note">The copy is made on this device. Nothing is uploaded.</p>`}`;
+${one.source ? `<p class="note">${one.file ? "" : `First ${sizeText(one.source)} come from Drive to this device${PHONE ? ", so use Wi-Fi and keep this page open" : ""}. `}The original stays as it is.${postId(one.source) ? " It is on YouTube already: a new upload takes that one's place in the player." : ""}</p>` : owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ? " checked" : ""}> Put the original on my page too</label>` : `<p class="note">The copy is made on this device. Nothing is uploaded.</p>`}`;
   }
   function doneBody(one) {
     const { w, h, took, card } = one.done;
@@ -276,10 +361,11 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
 <div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
   }
   function body(one) {
+    if (coming(one)) return `${frame(one)}<div class="sending" id="making"><strong>Getting the clip from Drive</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div>`;
     if (one.state === "reading") return `${frame(one)}<p class="note">Reading the clip</p>`;
     if (one.state === "ask") return askBody(one);
     if (one.state === "kept") return `${frame(one)}${pageLine(one)}<div class="act"><button type="button" class="pill w press" id="more">Add another</button></div>`;
-    if (one.state === "failed") return `<p class="bad" role="alert">${escapeHtml(one.why)}</p>${pageLine(one)}<div class="act"><button type="button" class="pill w press" id="redo">Try again</button><button type="button" class="pill press" id="other">Another app</button></div>`;
+    if (one.state === "failed") return `<p class="bad" role="alert">${escapeHtml(one.why)}</p>${pageLine(one)}<div class="act">${one.held ? `<button type="button" class="pill w press" id="here">Choose the file</button>` : ""}<button type="button" class="pill${one.held ? "" : " w"} press" id="redo">Try again</button><button type="button" class="pill press" id="other">Another app</button></div>`;
     const name = APPS[one.app].name;
     const making = one.state !== "done";
     return `${frame(one)}${tweak(one)}${making ? `<div class="sending" id="making"><strong>Making the ${name} copy</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div>` : doneBody(one)}${pageLine(one)}${making ? "" : `<div class="ends"><button type="button" class="out" id="other">Make it for another app</button><button type="button" class="out" id="more">Add another clip</button></div>`}`;
@@ -317,7 +403,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     const { state, part, why, words } = one.up;
     return { waits: "Waiting", goes: `${Math.floor(part * 100)}% of ${sizeText(one.file)}`, done: `There now. ${words ?? ""}`.trim(), failed: why }[state];
   };
-  const stateText = (one) => ({ reading: "Reading", ask: "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
+  const stateText = (one) => ({ reading: coming(one) ? `From Drive ${Math.floor((one.part ?? 0) * 100)}%` : "Reading", ask: "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
   function tick() {
     pill();
     if (!open() || !job) return;
@@ -327,9 +413,9 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
       row.querySelector("i").style.transform = `scaleX(${part})`;
       row.querySelector("span").textContent = text;
     };
-    fill("#making", job.part ?? 0, job.state === "queued" ? "Waiting for the one before it" : [`${Math.floor((job.part ?? 0) * 100)}%`, leftText(job.part ?? 0, job.took ?? 0)].filter(Boolean).join(", "));
+    fill("#making", job.part ?? 0, coming(job) ? `${Math.floor((job.part ?? 0) * 100)}% of ${sizeText(job.source)}` : job.state === "queued" ? "Waiting for the one before it" : [`${Math.floor((job.part ?? 0) * 100)}%`, leftText(job.part ?? 0, job.took ?? 0)].filter(Boolean).join(", "));
     fill("#posting", job.post?.part ?? 0, `${Math.floor((job.post?.part ?? 0) * 100)}% of ${job.copy ? sizeText(job.copy) : ""}`);
-    fill("#onpage", job.up?.state === "done" ? 1 : job.up?.part ?? 0, pageText(job));
+    fill("#onpage", job.up?.state === "done" ? 1 : job.up?.part ?? 0, job.wantsPage ? pageText(job) : "");
     const again = sheet.querySelector("#again");
     if (again) {
       again.hidden = !(job.pageWhy || !job.up || job.up.state === "failed");
@@ -339,10 +425,11 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
   }
   // While the sheet is closed, a small button leads back to the work.
   function pill() {
-    const one = jobs.find((some) => some.state === "working") ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.findLast((some) => some.state === "done" && !some.seen);
+    stayAwake();
+    const one = jobs.find((some) => some.state === "working") ?? jobs.find(coming) ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.findLast((some) => some.state === "done" && !some.seen);
     chip.hidden = open() || !one;
     if (chip.hidden) return;
-    chip.textContent = one.state === "working" ? `${APPS[one.app].name} copy, ${Math.floor(one.part * 100)}%` : one.post?.state === "goes" ? `YouTube, ${Math.floor(one.post.part * 100)}%` : `${APPS[one.app].name} copy is ready`;
+    chip.textContent = coming(one) ? `From Drive, ${Math.floor((one.part ?? 0) * 100)}%` : one.state === "working" ? `${APPS[one.app].name} copy, ${Math.floor(one.part * 100)}%` : one.post?.state === "goes" ? `YouTube, ${Math.floor(one.post.part * 100)}%` : `${APPS[one.app].name} copy is ready`;
     chip.onclick = () => {
       job = one;
       show();
@@ -407,8 +494,12 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     });
     on("#again", () => (job.pageKeys ? toKeys(job) : job.up ? retry(job) : addToPage([job], job.app === "youtube")));
     on("#stop", () => stop(job));
-    on("#redo", () => (job.cant ? again(job) : make(job)));
+    on("#redo", () => (job.source && !job.file ? pull(job) : job.cant ? again(job) : make(job)));
     on("#other", () => again(job));
+    on("#here", () => {
+      const one = job;
+      page.sheets.fileFor(one.source, (text) => (place.querySelector("[role=alert]").textContent = text), (file) => arrived(one, file));
+    });
     on("#more", () => {
       job = undefined;
       choose();
@@ -433,6 +524,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
   function stop(one) {
     const was = one.state;
     one.turn = undefined;
+    one.stop?.abort();
     again(one);
     if (was !== "working") return;
     pumping = false;
@@ -519,5 +611,5 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     take(event.dataTransfer.files);
   });
 
-  return { take, closed: pill, show: () => (busy() || jobs.some((one) => one.state === "done" && !one.seen) ? ((job = jobs.findLast((one) => one.app) ?? jobs[0]), show()) : choose()) };
+  return { take, pass, closed: pill, show: () => (busy() || jobs.some((one) => one.state === "done" && !one.seen) ? ((job = jobs.findLast((one) => one.app) ?? jobs[0]), show()) : choose()) };
 }

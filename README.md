@@ -138,6 +138,8 @@ Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Ins
 - **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. The page saves the copy and opens the app's site, and you post it there.
 - **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Upload to YouTube**. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
 
+A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it, tap the three dots and press **Send to YouTube or TikTok**. The clip comes to your device first, the copy is made there, and the original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
+
 Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. HDR clips aren't supported. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
 
 ## Subtitles
