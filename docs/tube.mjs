@@ -46,7 +46,16 @@ export function tubeDeck(place) {
     sent = Date.now();
     player.seekTo(aim.to, true);
   };
+  const turned = (state) => {
+    if (state === 3) return; // it loads, and goes on as it was
+    const was = [playing, over].join();
+    playing = state === 1;
+    over = state === 0;
+    if (was !== [playing, over].join()) tell(...(playing ? ["play", "playing"] : over ? ["pause", "ended"] : ["pause"]));
+  };
   const tick = () => {
+    const state = player.getPlayerState();
+    if (state === 0 || state === 2) turned(state); // in case its word about the end got lost
     if (Date.now() - quietAt > 1000 && player.isMuted() !== quiet) {
       quiet = !quiet; // with YouTube's own buttons
       tell("volumechange");
@@ -120,12 +129,7 @@ export function tubeDeck(place) {
               tell("loadedmetadata");
               seek();
             }),
-            onStateChange: mineOnly(({ data }) => {
-              if (data === 3) return; // it loads, and goes on as it was
-              playing = data === 1;
-              over = data === 0;
-              tell(...(playing ? ["play", "playing"] : over ? ["pause", "ended"] : ["pause"]));
-            }),
+            onStateChange: mineOnly(({ data }) => turned(data)),
             onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
             onAutoplayBlocked: mineOnly(blocked),
             onError: mineOnly(({ data }) => fail(data)),

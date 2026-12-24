@@ -28,6 +28,7 @@ test("YouTube's player answers like a video, and late answers for a closed clip 
     getCurrentTime() { return this.now; }
     getDuration() { return 30; }
     isMuted() { return true; }
+    getPlayerState() { return 1; }
     mute() { this.sent.push("mute"); }
     setPlaybackRate(rate) { this.sent.push(rate); }
     seekTo(to) { this.sent.push(to); }

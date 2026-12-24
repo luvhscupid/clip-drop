@@ -118,8 +118,11 @@ export function scrubber(place, seek) {
     const x = part * width;
     done.style.transform = `translateX(${x - width}px)`;
     played.style.transform = `translateX(${width - x}px)`;
-    loupe.style.translate = `${x}px`;
-    mag.style.transform = `translateX(${22 - x * 1.7}px) scaleX(1.7)`;
+    // At the ends the glass stays on the bar, and its line moves inside it.
+    const glass = between(20, x, Math.max(20, width - 20));
+    loupe.style.translate = `${glass}px`;
+    loupe.style.setProperty("--off", `${x - glass}px`);
+    mag.style.transform = `translateX(${22 + x - glass - x * 1.7}px) scaleX(1.7)`;
   };
   const bars = (heights) => {
     dim.innerHTML = played.innerHTML = mag.innerHTML = barsSvg(heights);
