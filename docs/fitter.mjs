@@ -519,7 +519,7 @@ export function makeFitter(page) {
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
-    await page.sheets.tie(one.up.id, one.post.id, one.file).then(() => one.direct && finish(one)).then(page.reload).catch((error) => {
+    await page.sheets.tie(one.up.id, one.post.id, one.file, one.post.tubed).then(() => one.direct && finish(one)).then(page.reload).catch((error) => {
       console.error(error);
       one.linked = false;
     });
@@ -535,7 +535,7 @@ export function makeFitter(page) {
       Object.assign(about, await owner.post(one.copy, about, (part) => {
         about.part = part;
         tick();
-      }, about.stop.signal), { state: "done" });
+      }, about.stop.signal), { state: "done", ...(Math.max(one.done.w, one.done.h) >= 3840 && { tubed: String(Date.now()) }) });
       if (!open()) toast("It's on YouTube");
       if (one.direct) landed(one);
       else noteLink(one);
@@ -576,7 +576,7 @@ export function makeFitter(page) {
     const title = one.form?.title.trim() || titleOf(one);
     const named = title === titleOf(one) ? file.name : nameFor(file, title);
     Object.assign(one, { direct: true, key, app: "youtube", auto: true, wantsPage: true, legs: ["fit", "up"], why: "" });
-    one.post = { title, description: "", privacy: how.privacy, kids: how.kids, state: "ready", ...(was && { title: was.title, privacy: was.privacy, kids: was.kids, id: was.youtube }) };
+    one.post = { title, description: "", privacy: how.privacy, kids: how.kids, state: "ready", ...(was && { title: was.title, privacy: was.privacy, kids: was.kids, id: was.youtube, tubed: was.tubed }) };
     if (twin && postId(twin) && !was) return void Object.assign(one, { state: "kept", landed: true, finished: true, entry: twin.id });
     const name = was?.name ?? named;
     if (name !== file.name) one.file = new File([file], name, { type: file.type, lastModified: file.lastModified });
@@ -618,9 +618,9 @@ export function makeFitter(page) {
     } else make(one);
   }
   async function landed(one) {
-    wentOn(one, { youtube: one.post.id });
+    wentOn(one, { youtube: one.post.id, tubed: one.post.tubed });
     try {
-      one.entry ??= await page.sheets.begin(one.file, one.post.id);
+      one.entry ??= await page.sheets.begin(one.file, one.post.id, one.post.tubed);
       if (one.entry) {
         one.linked = true;
         wentOn(one, { page: one.entry });
@@ -695,7 +695,7 @@ export function makeFitter(page) {
     } else if (what) post(one);
     else copyLink(saidOf(one).id);
   }
-  const copyLink = (id) => navigator.clipboard.writeText(page.link(id)).then(() => toast("Link copied"), () => toast("Your browser didn't let me copy it"));
+  const copyLink = (id) => navigator.clipboard.writeText(page.link(id)).then(() => toast(page.rough(id) ? "Link copied. The sharp version may need a few more minutes" : "Link copied"), () => toast("Your browser didn't let me copy it"));
 
   /* ---- the screen ---- */
   // While a phone works on a clip, one picture of it takes the place of the film, which would need a decoder and its memory.
@@ -756,7 +756,7 @@ ${whyHtml(whyNot)}
   // All that went straight up, one under the other.
   const upsBody = () => {
     const ups = jobs.filter((one) => one.direct);
-    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? "All done. Your friends can watch now, and YouTube needs a few minutes for 4K." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
+    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
   };
   function askBody(one) {
     const some = jobs.filter((other) => !other.app).length;

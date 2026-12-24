@@ -62,3 +62,17 @@ test("YouTube's player answers like a video, and late answers for a closed clip 
   delete globalThis.document;
   delete globalThis.location;
 });
+
+test("a new upload is called rough only while its 4K version can still be on its way", async () => {
+  const { maybeRough, withLink } = await import("../docs/clips.mjs");
+  const { hasSharp } = await import("../docs/tube.mjs");
+  const now = 1e12;
+  const clip = (tubed) => ({ id: "a", properties: { youtube: "abcdefghijk", tubed } });
+  assert.ok(maybeRough(clip(String(now - 5 * 60e3)), now));
+  assert.ok(!maybeRough(clip(String(now - 61 * 60e3)), now), "never for long");
+  assert.ok(!maybeRough(clip(undefined), now), "older clips say nothing");
+  assert.ok(!maybeRough({ properties: { tubed: String(now) } }, now), "not on YouTube");
+  assert.ok(!maybeRough({}, now));
+  assert.ok(maybeRough(withLink({ id: "a" }, [{ name: "a.youtube.abcdefghijk.txt", properties: { tubed: String(now) } }]), now));
+  assert.deepEqual([["hd1080", "auto"], ["hd2160", "hd1080"], [], undefined].map(hasSharp), [false, true, null, null]);
+});

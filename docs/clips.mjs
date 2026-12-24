@@ -96,6 +96,9 @@ export function postId(file) {
   const id = String(file.properties?.youtube ?? "");
   return /^[\w-]{11}$/.test(id) ? id : "";
 }
+// Whether YouTube can still be making the 4K version: it shows a new video in low quality first. properties.tubed says when a
+// 4K copy got there. It took a few minutes the one time it was watched, and after an hour the page stops saying so.
+export const maybeRough = (file, now = Date.now()) => Boolean(postId(file)) && now - Number(file.properties.tubed || NaN) < 3600e3;
 // The page may not write on a clip that was put in the folder by hand. Its post is told by the name of a small file beside it.
 const LINK = /^([\w-]+)\.youtube\.([\w-]{11})\.txt$/;
 export const linkName = (id, post) => `${id}.youtube.${post}.txt`;
@@ -103,7 +106,7 @@ export const isLink = (file) => LINK.test(file.name);
 export const linkOf = (links, id) => links.find((file) => LINK.exec(file.name)?.[1] === id);
 export const withLink = (file, links) => {
   const link = linkOf(links, file.id);
-  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2] } } : file;
+  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2], tubed: link.properties?.tubed } } : file;
 };
 
 const MEGA = 1024 * 1024;

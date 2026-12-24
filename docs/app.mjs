@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
@@ -583,6 +583,7 @@ const fitter = makeFitter({
   original: (file, ask) => desk.original(file, ask),
   moved: () => desk.moved(),
   link: (id) => shareUrl(cfg, id),
+  rough: (id) => clips.some((one) => one.id === id && maybeRough(one)),
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
   openSheet(...about) {
     video.pause();
@@ -1122,6 +1123,27 @@ function showTube(file, at = 0) {
     if (ownButtons) toast("Pick it under the gear in the video. Then it is clean again");
   };
   deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
+  // A new video is rough until YouTube has made its 4K version. A player only knows what was there when it was opened,
+  // so looking again takes a new one.
+  let looks = false;
+  const rough = () => {
+    const there = deck.sharpThere();
+    const soon = maybeRough(file) && !there;
+    if ($("soon").hidden === soon) {
+      $("soon").hidden = !soon;
+      fit();
+    }
+    if (looks && there !== null) {
+      looks = false;
+      toast(there ? "The sharp version is there. Pick 4K under the gear" : "Not yet. Give it a few more minutes");
+    }
+  };
+  deck.addEventListener("loadedmetadata", rough, { signal: closed.signal });
+  deck.addEventListener("playing", rough, { signal: closed.signal });
+  $("soon").querySelector("button").onclick = () => {
+    looks = true;
+    open(deck.currentTime);
+  };
   // The page can't see what is pressed in YouTube's picture, only that something was, and that the mouse has left.
   let done = false;
   let tidying;
@@ -1155,6 +1177,7 @@ function showTube(file, at = 0) {
     video.muted = deck.muted;
     $("tube").hidden = true;
     $("over").before(lines);
+    $("soon").hidden = true;
     player.classList.remove("tubed", "lost");
     fit();
   };

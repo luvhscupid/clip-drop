@@ -320,6 +320,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .two{display:flex;gap:10px}
 
 /* the owner's note under the title, and comments on the play bar */
+.info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 
 /* the gear's sheet lies over the buttons, never over the picture */
@@ -560,6 +561,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
       <div class="info" id="info">
         <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
         <p id="note" hidden></p><p id="when"></p>
+        <p id="soon" role="status" hidden>YouTube is still making the sharp version. <button type="button">Check again</button></p>
         <button type="button" class="unseen" id="prev">Previous clip</button>
         <button type="button" class="unseen" id="next">Next clip</button>
       </div>
@@ -700,6 +702,9 @@ function postId(file) {
   const id = String(file.properties?.youtube ?? "");
   return /^[\w-]{11}$/.test(id) ? id : "";
 }
+// Whether YouTube can still be making the 4K version: it shows a new video in low quality first. properties.tubed says when a
+// 4K copy got there. It took a few minutes the one time it was watched, and after an hour the page stops saying so.
+const maybeRough = (file, now = Date.now()) => Boolean(postId(file)) && now - Number(file.properties.tubed || NaN) < 3600e3;
 // The page may not write on a clip that was put in the folder by hand. Its post is told by the name of a small file beside it.
 const LINK = /^([\w-]+)\.youtube\.([\w-]{11})\.txt$/;
 const linkName = (id, post) => `${id}.youtube.${post}.txt`;
@@ -707,7 +712,7 @@ const isLink = (file) => LINK.test(file.name);
 const linkOf = (links, id) => links.find((file) => LINK.exec(file.name)?.[1] === id);
 const withLink = (file, links) => {
   const link = linkOf(links, file.id);
-  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2] } } : file;
+  return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2], tubed: link.properties?.tubed } } : file;
 };
 
 const MEGA = 1024 * 1024;
@@ -820,7 +825,7 @@ if (globalThis.document && !globalThis.reloadFresh) {
   if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
 }
 
-return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
+return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -1810,6 +1815,9 @@ const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|yout
 // connection, and has ignored every wish of a page since 2019. It does tell what it picked.
 const sharpness = (name) => ({ tiny: "144p", small: "240p", medium: "360p", large: "480p", hd720: "720p", hd1080: "1080p", hd1440: "1440p", hd2160: "4K", hd2880: "5K", highres: "8K" })[name] ?? "";
 
+// Whether its 4K version is there, from the list the player gives. null: it hasn't said yet.
+const hasSharp = (levels) => (levels?.length ? levels.some((name) => ["hd2160", "hd2880", "highres"].includes(name)) : null);
+
 // YouTube's player behind the same names as a <video>, so the page's own buttons work it.
 // They stay beside the player: nothing may lie over it.
 function tubeDeck(place) {
@@ -1897,6 +1905,7 @@ function tubeDeck(place) {
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
+    sharpThere: () => hasSharp(player?.getAvailableQualityLevels?.()),
     // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. fail: it can't play. blocked: the browser wants a tap first.
     open(id, { at = 0, captions = false, own = false, wide = false, fail, blocked, sharp }) {
       deck.stop();
@@ -1949,7 +1958,7 @@ function tubeDeck(place) {
   });
 }
 
-return { videoIn, sharpness, tubeDeck };
+return { videoIn, sharpness, hasSharp, tubeDeck };
 })();
 
 // ---- turns.mjs
@@ -2529,8 +2538,8 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       return made.id;
     },
     // A clip that is on YouTube is on the page before its file is in Drive: empty at first, and upload() fills it. Gives its id.
-    async begin(file, post) {
-      const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post } }))).json();
+    async begin(file, post, tubed) {
+      const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post, ...(tubed && { tubed }) } }))).json();
       mine.add(made.id);
       await owner.open(made.id);
       return made.id;
@@ -2584,10 +2593,11 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
     // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
-    async tie(id, post, link, bars) {
-      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, ...(bars && { bars }) }));
+    // tubed: when a 4K copy got there, see maybeRough.
+    async tie(id, post, link, bars, tubed) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, tubed: tubed || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
-      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, bars ? { bars } : undefined);
+      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, { ...(bars && { bars }), ...(tubed && { tubed }) });
     },
     // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
@@ -2771,7 +2781,7 @@ function makeTools(page) {
     return one;
   }
   // Gives the id of the new entry, or nothing when the clip itself is on the page already.
-  const begin = (file, post) => (page.twin(file) ? undefined : owner.begin(file, post));
+  const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
   function again(one) {
     one.state = "waits";
     drawRows();
@@ -3133,9 +3143,9 @@ function makeTools(page) {
     return mine;
   }
 
-  const tie = async (id, post, video) => {
+  const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
-    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
+    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
   return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
@@ -3780,7 +3790,7 @@ function makeFitter(page) {
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
-    await page.sheets.tie(one.up.id, one.post.id, one.file).then(() => one.direct && finish(one)).then(page.reload).catch((error) => {
+    await page.sheets.tie(one.up.id, one.post.id, one.file, one.post.tubed).then(() => one.direct && finish(one)).then(page.reload).catch((error) => {
       console.error(error);
       one.linked = false;
     });
@@ -3796,7 +3806,7 @@ function makeFitter(page) {
       Object.assign(about, await owner.post(one.copy, about, (part) => {
         about.part = part;
         tick();
-      }, about.stop.signal), { state: "done" });
+      }, about.stop.signal), { state: "done", ...(Math.max(one.done.w, one.done.h) >= 3840 && { tubed: String(Date.now()) }) });
       if (!open()) toast("It's on YouTube");
       if (one.direct) landed(one);
       else noteLink(one);
@@ -3837,7 +3847,7 @@ function makeFitter(page) {
     const title = one.form?.title.trim() || titleOf(one);
     const named = title === titleOf(one) ? file.name : nameFor(file, title);
     Object.assign(one, { direct: true, key, app: "youtube", auto: true, wantsPage: true, legs: ["fit", "up"], why: "" });
-    one.post = { title, description: "", privacy: how.privacy, kids: how.kids, state: "ready", ...(was && { title: was.title, privacy: was.privacy, kids: was.kids, id: was.youtube }) };
+    one.post = { title, description: "", privacy: how.privacy, kids: how.kids, state: "ready", ...(was && { title: was.title, privacy: was.privacy, kids: was.kids, id: was.youtube, tubed: was.tubed }) };
     if (twin && postId(twin) && !was) return void Object.assign(one, { state: "kept", landed: true, finished: true, entry: twin.id });
     const name = was?.name ?? named;
     if (name !== file.name) one.file = new File([file], name, { type: file.type, lastModified: file.lastModified });
@@ -3879,9 +3889,9 @@ function makeFitter(page) {
     } else make(one);
   }
   async function landed(one) {
-    wentOn(one, { youtube: one.post.id });
+    wentOn(one, { youtube: one.post.id, tubed: one.post.tubed });
     try {
-      one.entry ??= await page.sheets.begin(one.file, one.post.id);
+      one.entry ??= await page.sheets.begin(one.file, one.post.id, one.post.tubed);
       if (one.entry) {
         one.linked = true;
         wentOn(one, { page: one.entry });
@@ -3956,7 +3966,7 @@ function makeFitter(page) {
     } else if (what) post(one);
     else copyLink(saidOf(one).id);
   }
-  const copyLink = (id) => navigator.clipboard.writeText(page.link(id)).then(() => toast("Link copied"), () => toast("Your browser didn't let me copy it"));
+  const copyLink = (id) => navigator.clipboard.writeText(page.link(id)).then(() => toast(page.rough(id) ? "Link copied. The sharp version may need a few more minutes" : "Link copied"), () => toast("Your browser didn't let me copy it"));
 
   /* ---- the screen ---- */
   // While a phone works on a clip, one picture of it takes the place of the film, which would need a decoder and its memory.
@@ -4017,7 +4027,7 @@ ${whyHtml(whyNot)}
   // All that went straight up, one under the other.
   const upsBody = () => {
     const ups = jobs.filter((one) => one.direct);
-    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? "All done. Your friends can watch now, and YouTube needs a few minutes for 4K." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
+    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
   };
   function askBody(one) {
     const some = jobs.filter((other) => !other.app).length;
@@ -4872,7 +4882,7 @@ return { games, visit, gameName, makeDesk };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
+const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } = in_notes;
 const { tubeDeck } = in_tube;
@@ -5455,6 +5465,7 @@ const fitter = makeFitter({
   original: (file, ask) => desk.original(file, ask),
   moved: () => desk.moved(),
   link: (id) => shareUrl(cfg, id),
+  rough: (id) => clips.some((one) => one.id === id && maybeRough(one)),
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
   openSheet(...about) {
     video.pause();
@@ -5994,6 +6005,27 @@ function showTube(file, at = 0) {
     if (ownButtons) toast("Pick it under the gear in the video. Then it is clean again");
   };
   deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
+  // A new video is rough until YouTube has made its 4K version. A player only knows what was there when it was opened,
+  // so looking again takes a new one.
+  let looks = false;
+  const rough = () => {
+    const there = deck.sharpThere();
+    const soon = maybeRough(file) && !there;
+    if ($("soon").hidden === soon) {
+      $("soon").hidden = !soon;
+      fit();
+    }
+    if (looks && there !== null) {
+      looks = false;
+      toast(there ? "The sharp version is there. Pick 4K under the gear" : "Not yet. Give it a few more minutes");
+    }
+  };
+  deck.addEventListener("loadedmetadata", rough, { signal: closed.signal });
+  deck.addEventListener("playing", rough, { signal: closed.signal });
+  $("soon").querySelector("button").onclick = () => {
+    looks = true;
+    open(deck.currentTime);
+  };
   // The page can't see what is pressed in YouTube's picture, only that something was, and that the mouse has left.
   let done = false;
   let tidying;
@@ -6027,6 +6059,7 @@ function showTube(file, at = 0) {
     video.muted = deck.muted;
     $("tube").hidden = true;
     $("over").before(lines);
+    $("soon").hidden = true;
     player.classList.remove("tubed", "lost");
     fit();
   };

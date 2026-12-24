@@ -156,7 +156,7 @@ export function makeTools(page) {
     return one;
   }
   // Gives the id of the new entry, or nothing when the clip itself is on the page already.
-  const begin = (file, post) => (page.twin(file) ? undefined : owner.begin(file, post));
+  const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
   function again(one) {
     one.state = "waits";
     drawRows();
@@ -518,9 +518,9 @@ export function makeTools(page) {
     return mine;
   }
 
-  const tie = async (id, post, video) => {
+  const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
-    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
+    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
   return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

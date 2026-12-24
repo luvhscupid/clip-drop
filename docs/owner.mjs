@@ -236,8 +236,8 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       return made.id;
     },
     // A clip that is on YouTube is on the page before its file is in Drive: empty at first, and upload() fills it. Gives its id.
-    async begin(file, post) {
-      const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post } }))).json();
+    async begin(file, post, tubed) {
+      const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post, ...(tubed && { tubed }) } }))).json();
       mine.add(made.id);
       await owner.open(made.id);
       return made.id;
@@ -291,10 +291,11 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
     // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
-    async tie(id, post, link, bars) {
-      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, ...(bars && { bars }) }));
+    // tubed: when a 4K copy got there, see maybeRough.
+    async tie(id, post, link, bars, tubed) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, tubed: tubed || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
-      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, bars ? { bars } : undefined);
+      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, { ...(bars && { bars }), ...(tubed && { tubed }) });
     },
     // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {

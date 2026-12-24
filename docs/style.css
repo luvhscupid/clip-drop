@@ -276,6 +276,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .two{display:flex;gap:10px}
 
 /* the owner's note under the title, and comments on the play bar */
+.info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 
 /* the gear's sheet lies over the buttons, never over the picture */

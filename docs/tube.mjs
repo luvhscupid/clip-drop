@@ -20,6 +20,9 @@ export const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be
 // connection, and has ignored every wish of a page since 2019. It does tell what it picked.
 export const sharpness = (name) => ({ tiny: "144p", small: "240p", medium: "360p", large: "480p", hd720: "720p", hd1080: "1080p", hd1440: "1440p", hd2160: "4K", hd2880: "5K", highres: "8K" })[name] ?? "";
 
+// Whether its 4K version is there, from the list the player gives. null: it hasn't said yet.
+export const hasSharp = (levels) => (levels?.length ? levels.some((name) => ["hd2160", "hd2880", "highres"].includes(name)) : null);
+
 // YouTube's player behind the same names as a <video>, so the page's own buttons work it.
 // They stay beside the player: nothing may lie over it.
 export function tubeDeck(place) {
@@ -107,6 +110,7 @@ export function tubeDeck(place) {
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
+    sharpThere: () => hasSharp(player?.getAvailableQualityLevels?.()),
     // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. fail: it can't play. blocked: the browser wants a tap first.
     open(id, { at = 0, captions = false, own = false, wide = false, fail, blocked, sharp }) {
       deck.stop();
