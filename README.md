@@ -1,6 +1,6 @@
 # clip-drop
 
-Press your replay hotkey while you play. OBS saves the clip on your PC, a 4K copy of it goes to your YouTube by itself, and two short sounds say that the link is ready to paste. Your own web page plays it from YouTube, and the original is kept in your Google Drive. If you'd rather choose first, tick **Only save** and share the good ones from the page after the game.
+Drag your videos onto your own web page and press **Upload** once. Each one is compressed on your device, goes to your YouTube, and plays on your page from there. The original is kept in your Google Drive. OBS can save the clips while you play, and one click on the page uploads the good ones afterwards.
 
 **Everyone with a link can watch.** That includes your mic and voice chat, and everyone with your page sees every clip on it.
 
@@ -109,35 +109,34 @@ Use the same Google Cloud project as in step 3, or the page can't change the cli
    - **Video Encoder:** an H.264 one (x264 counts). **Audio Encoder:** AAC.
    - Tick **Enable Replay Buffer** and set **Maximum Replay Time** to 30 seconds.
 2. Click **OK**, open **Settings > Hotkeys** and set a key for **Save Replay**.
-3. Install ffmpeg, which makes the copies: `winget install --id Gyan.FFmpeg -e`. Open a new window afterwards.
-4. Try this PC out with one of your clips: `node uploader/post.mjs --check "C:\path\to\clip.mp4"`. It says which encoder works and how fast it is, and sends nothing.
-5. Open **Tools > Scripts**, click **+** and choose `obs\clip-drop.lua` in this folder. Read the text beside it, and choose there who can watch on YouTube, what the title begins with, and whether your clips are made for kids.
+3. Open **Tools > Scripts**, click **+** and choose `obs\clip-drop.lua` in this folder. It only saves, and opens your page after the game. The script is optional: without it your replay key saves clips just the same, without the sound and the page.
 
 ## 8. Use it
 
 1. Before you play, click **Start Replay Buffer** in OBS. Do this each time you open OBS.
 2. Press your Save Replay key when something good happens. **One sound** says the clip is on your PC.
-3. **Two sounds** say it's on YouTube, and the link to it on your page is on your clipboard. YouTube shows a new video in low quality first and needs some minutes for 4K.
+3. When you stop the replay buffer or close OBS, your page opens at **My PC** if there are new clips. Nothing was uploaded: you pick there.
 
-**Another sound** means something went wrong. The clip is still on your PC, and the original goes to Drive all the same if it can. These are your Windows "Asterisk" and "Critical Stop" sounds, so you hear nothing if those are muted or set to none.
+**Another sound** means OBS gave no clip. These are your Windows "Asterisk" and "Critical Stop" sounds, so you hear nothing if those are muted or set to none.
 
-What happens after the key, in this order:
+### Or let every clip post itself
 
-- **The copy:** 4K, with the clip's own frame rate and sound, on your graphics card if it can. Without ffmpeg, or for an HDR clip, the clip itself is posted.
-- **YouTube:** unlisted, unless you chose something else. YouTube takes up to 100 uploads a day from this app, and may take fewer from your channel.
-- **Drive:** the original, whole, for keeping. The page has the clip before this is done, so the link works right away.
+This is off until you switch it on. The PC then makes the copy itself, while you play.
 
-One clip is worked on at a time, and a new clip's YouTube copy goes before an older one's original. If the connection drops it goes on from where it was. What isn't finished when you shut Windows down goes on when you open OBS again, and YouTube is tried for three days.
+1. Install ffmpeg: `winget install --id Gyan.FFmpeg -e`. Open a new window afterwards.
+2. Try this PC out with one of your clips: `node uploader/post.mjs --check "C:\path\to\clip.mp4"`. It says which encoder works and how fast it is, and sends nothing.
+3. In **Tools > Scripts**, pick `clip-drop.lua` and read the text beside it. Choose who can watch on YouTube, what the title begins with and whether your clips are made for kids, and tick **Post every clip by itself**.
 
-**To post nothing by itself**, open **Tools > Scripts**, pick `clip-drop.lua` and tick **Only save**. Then your page opens at **My PC** when you stop the replay buffer or close OBS, if there are new clips.
+**Two sounds** then say it's on YouTube, and its link on your page is on your clipboard. The 4K copy goes to YouTube first and the original to Drive after it. Without ffmpeg, or for an HDR clip, the clip itself is posted. One clip is worked on at a time, a dropped connection goes on from where it was, and what isn't finished when you shut Windows down goes on when you open OBS again. YouTube takes up to 100 uploads a day from this app, and may take fewer from your channel.
 
 ## Pick your clips
 
 **My PC** is there for you alone, on a computer where you're signed in. The first time, choose the folder OBS saves in: **Settings > Output** shows it. The page only reads that folder. It never changes, moves or deletes anything in it.
 
 - **New clips come first**, game by game: a break of an hour and a half starts another game. What was made since your last visit says **New**, and a clip that is on your page already says so.
-- **Click a clip** to watch it from your disk and give it a title. **Next** goes on to the next one in the list. The title goes along to your page and to YouTube.
-- **Tick the ones you like and press Share.** The next question is where they go.
+- **Click a clip** to watch it from your disk and give it a title. **Next** goes on to the next one in the list. The title goes along to your page and to YouTube. **Upload** is there as well.
+- **Tick the ones you like and press Upload.** It says beside the button who can watch, and changes that for the next ones too. Each clip shows how far it is, then a link to copy. **Other apps** makes copies for TikTok and Instagram, or puts a clip on your page only.
+- **If the page is closed halfway,** the next visit offers to go on. What is on YouTube already isn't sent again.
 
 Chrome and Edge remember the folder. On a later visit they ask once more: choose **Allow on every visit**, and from then on the clips are there at once. Firefox has no way to remember a folder, so there you choose it on every visit. Firefox may call that an upload, but nothing is sent.
 
@@ -151,19 +150,27 @@ Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip
 
 The page can change what it added itself and what OBS sent. Something you dropped into the folder in Drive by hand can only be renamed or deleted in Drive. The date and time OBS wrote stay in the file's name when you rename a clip.
 
-## Drop a clip and post it
+## Drop your videos
 
-Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Instagram or just your page. The copy is made on your own computer, on its graphics card where the browser can use it, and your original is only read.
+Drop one or more videos anywhere on the page, or tap **+** and choose them, also on a phone. Check the title and who can watch, and press **Upload** once. From there nothing is asked:
 
-- **Your page** gets the original, not the copy, when you're signed in.
+1. The copy is made on your own device, scaled up to 4K, on its graphics card where the browser can use it.
+2. It goes to your YouTube, and the clip is on your page from that moment.
+3. When all copies are up, the originals go to Drive, whole, for downloads and for when YouTube can't play.
+
+Keep the page open until it's done. Every video has its own line, with a link to copy at the end. If the page is closed halfway, the next visit names what is missing: choose the same files again and they go on, and nothing is sent to YouTube twice. An HDR clip, or one your browser can't open, goes to YouTube as it is. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
+
+**Other apps** is the way to TikTok, Instagram, a private YouTube video, or just your page:
+
+- **Just my page** gets the original, and nothing goes to YouTube.
 - **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. That background is a still picture, so the app spends what little it gives a clip on the game. The page saves the copy and opens the app's site, and you post it there.
-- **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Compress and upload to YouTube** once: the copy is made and posted by itself. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
+- **YouTube** there also has a description, and **Private**.
 
 A clip that already is what the app wants keeps its picture untouched: nothing is compressed, it only gets a new wrapper. For TikTok and Instagram that is a tall 9:16 one of at least 1080 × 1920, for YouTube a 4K one, because smaller clips look better there once they are made 4K. AAC sound is never compressed again either. Every other copy made on a computer is checked against your clip, and the page says how close it came in decibels: from 40 up the two are very hard to tell apart. That is before the app compresses it once more, which no copy can avoid.
 
 A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it and tap the pencil and press **Compress and post**. On a PC where you chose your clip folder under **My PC**, the copy is made from the original there when it's the same recording, and nothing comes from Drive. The sheet says which one it uses. Otherwise the clip comes to your device first and the copy is made there. The original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
 
-Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. HDR clips aren't supported. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
+Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. TikTok and Instagram copies can't be made from HDR clips. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
 
 ## Subtitles
 
@@ -200,7 +207,7 @@ A clip somebody opens is kept in their browser, in pieces, so playing or seeking
 - **See what happened:** open **Tools > Scripts > Script Log** in OBS. It names every clip that was saved. **Open the log** beside the script tells what happened to each one after that.
 - **Send a clip without the page:** run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. It goes to Drive only, and its link lands on your clipboard.
 - **The log says "run login again":** run `node uploader/upload.mjs login`. What is waiting goes on when you save the next clip or open OBS.
-- **It slows your game down:** run the `--check` from step 7 and look at the speed. Or tick **Only save** and share after the game.
+- **It slows your game down:** run the `--check` from step 7 and look at the speed. Or untick **Post every clip by itself** and upload after the game.
 - **The page cannot load the clips:** check the three values in `docs/config.js` and the website limit on your key. Google can take a few minutes to apply a change.
 - **You moved this folder:** remove the script in OBS and add it again.
 

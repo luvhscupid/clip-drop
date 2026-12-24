@@ -1,9 +1,9 @@
-// The clips on the owner's PC, before any of them is shared: watch, pick, name, and hand them to the fitter's sheet.
-// The folder is only ever read, and nothing leaves the PC from here. Chrome and Edge remember it; other browsers are asked each time.
+// The clips on the owner's PC, before any of them is shared: watch, name and pick them, and one press on Upload does the rest.
+// The folder is only ever read, and nothing leaves the PC before that press. Chrome and Edge remember it; other browsers are asked each time.
 import { clipText, dayName, escapeHtml, postId, recordedAt, sameClip, sizeText } from "./clips.mjs";
 import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
-import { isVideo } from "./fitter.mjs";
+import { isVideo, putRow } from "./fitter.mjs";
 
 const BREAK = 90 * 60e3; // this long without a clip, and the next one is from another game
 const AWAY = 30 * 60e3; // after this long, coming back is a new visit
@@ -102,9 +102,10 @@ function coverOf(file) {
   });
 }
 
-// page: what app.mjs lends. twin(file): the same clip on the page, if it is there. take(files): the sheet that asks where they go.
+// page: what app.mjs lends. twin(file): the same clip on the page, if it is there. fitter: does the uploads. take(files):
+// its sheet, for the other apps.
 export function makeDesk(page) {
-  const { openSheet, toast, twin, take } = page;
+  const { openSheet, closeSheet, toast, twin, take, fitter } = page;
   const here = !matchMedia("(pointer: coarse)").matches;
   const remembers = "showDirectoryPicker" in globalThis;
   const root = Object.assign(document.createElement("div"), { className: "desk" });
@@ -118,6 +119,9 @@ export function makeDesk(page) {
   let limit = MANY;
   const picked = new Set(); // of keys
   const titles = small("titles") ?? {}; // by file name
+  let elsewhere = false; // another tab is at them
+  let entering = false;
+  let wrong = null; // { text, keys }: why the uploads didn't start
   const covers = new Map(); // key: { picture, length }, or null for a clip this browser can't show
 
   const shared = (clip) => twin(clip.file);
@@ -146,8 +150,10 @@ export function makeDesk(page) {
   // Again when the owner comes back to the page: there may be new clips.
   let looking;
   const look = () => (looking ??= (async () => {
-    const before = `${state} ${since.before} ${clips.map((clip) => clip.key)}`;
+    const now = () => `${state} ${since.before} ${cut().length} ${clips.map((clip) => clip.key)}`;
+    const before = now();
     try {
+      elsewhere = await fitter.elsewhere();
       folder ??= await read("folder");
       if (!folder) state = clips.length ? state : "choose";
       else if ((await folder.queryPermission({ mode: "read" })) !== "granted") state = "ask";
@@ -159,7 +165,7 @@ export function makeDesk(page) {
       console.error(error);
       state = "gone";
     }
-    if (`${state} ${since.before} ${clips.map((clip) => clip.key)}` !== before) draw();
+    if (now() !== before) draw();
   })().finally(() => (looking = undefined)));
 
   async function choose() {
@@ -185,13 +191,72 @@ export function makeDesk(page) {
     await look();
   }
 
+  /* ---- uploading: a copy to YouTube, where the page plays it from, and the clip itself to Drive ---- */
+  const cut = () => (elsewhere ? [] : clips.filter((clip) => fitter.isLeft(clip.file) && !fitter.jobOf(clip.file)));
+  const wrongHtml = () => (wrong ? `<p class="bad" role="alert">${escapeHtml(wrong.text)}${wrong.keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : "");
+  // The title goes along as the file's name, where the page and every app take it from.
+  const named = (clip, name = titles[clip.name] ? nameFor({ name: clip.name }, titles[clip.name]) : clip.name) => new File([clip.file], name, { type: clip.file.type || "video/mp4", lastModified: clip.file.lastModified });
+  const done = (clip) => Boolean(shared(clip) && postId(shared(clip)));
+  // Each clip goes up once. One that was cut off goes on where it was.
+  async function upload(some) {
+    if (entering) return;
+    const fresh = some.filter((clip) => !fitter.jobOf(clip.file) && (fitter.isLeft(clip.file) || !done(clip)));
+    if (!fresh.length) {
+      clear();
+      return toast(some.length === 1 ? "That one is there already" : "Those are there already");
+    }
+    entering = true;
+    wrong = null;
+    drawBar();
+    try {
+      await page.signIn(); // on the PC nothing shows
+      for (const clip of fresh) if (picked.has(clip.key)) pick(clip, false);
+      fitter.upload(fresh.map((clip) => ({ file: named(clip), key: `${clip.name}|${clip.file.size}` })));
+    } catch (error) {
+      console.error(error);
+      wrong = { text: error.plain ? error.message : "The sign-in didn't work.", keys: page.wantsKeys(error) };
+    } finally {
+      entering = false;
+      drawBar();
+    }
+  }
+  async function goOn() {
+    await upload(cut());
+    if (wrong) toast(wrong.text);
+    draw();
+  }
+  function forget() {
+    for (const clip of cut()) fitter.leave(clip.file);
+    draw();
+  }
+  function howSheet() {
+    const sheet = openSheet("How they go on YouTube", `${fitter.howHtml()}<p class="note">Unlisted plays for everyone with your page or a link. Public can be found on YouTube as well.</p><div class="act"><button type="button" class="pill w press" id="fine">Done</button></div>`);
+    fitter.wireHow(sheet, drawBar);
+    sheet.querySelector("#fine").onclick = closeSheet;
+  }
+
   /* ---- the list ---- */
+  function moved() {
+    if (!visible) return;
+    for (const clip of shownGames.flat()) {
+      const spot = place(clip);
+      const job = fitter.jobOf(clip.file);
+      if (spot && Boolean(job) !== Boolean(spot.querySelector(".sending"))) spot.outerHTML = card(clip);
+      if (job) putRow(place(clip).querySelector(".sending"), fitter.saidOf(job));
+    }
+  }
+  function redraw(clip) {
+    const old = place(clip);
+    if (old) old.outerHTML = card(clip);
+    moved();
+  }
   const card = (clip) => {
+    const job = fitter.jobOf(clip.file);
     const cover = covers.get(clip.key);
     const other = shared(clip);
     const title = escapeHtml(titleOf(clip));
     const facts = [sizeText(clip.file), other && (postId(other) ? "on your page and YouTube" : "on your page")].filter(Boolean).join(", ");
-    return `<div class="clip" data-key="${escapeHtml(clip.key)}"><button type="button" class="watch" aria-label="Watch ${title}"><span class="still">${cover ? `<img class="seen" src="${cover.picture}" alt="">` : cover === null ? `<span class="cover">No preview here</span>` : ""}${clip.at > since.before && !other ? `<span class="new">New</span>` : ""}${cover ? `<span class="len">${clockText(cover.length)}</span>` : ""}</span><strong>${title}</strong><span class="under">${facts}</span></button><button type="button" class="tick press" aria-pressed="${picked.has(clip.key)}" aria-label="Pick ${title}">${icon("tick")}</button></div>`;
+    return `<div class="clip" data-key="${escapeHtml(clip.key)}"><button type="button" class="watch" aria-label="Watch ${title}"><span class="still">${cover ? `<img class="seen" src="${cover.picture}" alt="">` : cover === null ? `<span class="cover">No preview here</span>` : ""}${clip.at > since.before && !other ? `<span class="new">New</span>` : ""}${cover ? `<span class="len">${clockText(cover.length)}</span>` : ""}</span><strong>${title}</strong><span class="under">${facts}</span></button>${job ? '<div class="sending"><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" class="does"></button></div></div>' : other ? '<button type="button" class="does">Copy link</button>' : ""}${job ? "" : `<button type="button" class="tick press" aria-pressed="${picked.has(clip.key)}" aria-label="Pick ${title}">${icon("tick")}</button>`}</div>`;
   };
   const picker = remembers ? "" : '<input type="file" id="pcfolder" webkitdirectory hidden>';
   const says = (title, text, id, press) => `<div class="notice"><h2>${title}</h2><p>${text}</p><button type="button" class="pill w press" id="${id}">${press}</button>${picker}</div>`;
@@ -199,7 +264,7 @@ export function makeDesk(page) {
   function draw() {
     if (state === "start") root.innerHTML = '<div class="waiting"></div>';
     else if (state === "choose") {
-      root.innerHTML = says("Pick after you play", `Choose the folder OBS saves your clips in. This page only looks, and nothing goes online until you share it.${remembers ? "" : " This browser forgets the folder, so it asks on every visit, and it may call it an upload. Chrome and Edge remember it."}`, "folder", "Choose the folder");
+      root.innerHTML = says("Pick after you play", `Choose the folder OBS saves your clips in. This page only looks, and nothing goes online until you press Upload.${remembers ? "" : " This browser forgets the folder, so it asks on every visit, and it may call it an upload. Chrome and Edge remember it."}`, "folder", "Choose the folder");
     } else if (state === "ask") {
       root.innerHTML = says("Your clips are here", `Your browser asks if this page may look in "${escapeHtml(folder.name)}". Pick <b>Allow on every visit</b>, and next time they show by themselves.`, "allow", "Show my clips");
     } else if (state === "gone") {
@@ -210,7 +275,7 @@ export function makeDesk(page) {
       let count = 0;
       shownGames = games(clips).filter((game) => count < limit && (count += game.length));
       const fresh = clips.filter((clip) => clip.at > since.before && !shared(clip)).length;
-      root.innerHTML = `<p class="from">${fresh ? `${fresh} new. ` : ""}Only you see these. Tick the ones to share. <button type="button" id="folder">Another folder</button>${picker}</p>${shownGames.map((game) => `<section><h2>${escapeHtml(gameName(game))}</h2><div class="grid">${game.map(card).join("")}</div></section>`).join("")}${count < clips.length ? '<button type="button" class="pill press" id="older">Show older clips</button>' : ""}`;
+      root.innerHTML = `<p class="from">${fresh ? `${fresh} new. ` : ""}Only you see these. Tick the good ones and press Upload. <button type="button" id="folder">Another folder</button>${picker}</p>${cut().length ? `<div class="glass cut"><span>${cut().length === 1 ? "1 upload was" : `${cut().length} uploads were`} cut off before the end.</span><button type="button" class="pill w press" id="goon">Go on</button><button type="button" class="pill press" id="forget">Forget</button></div>` : ""}${shownGames.map((game) => `<section><h2>${escapeHtml(gameName(game))}</h2><div class="grid">${game.map(card).join("")}</div></section>`).join("")}${count < clips.length ? '<button type="button" class="pill press" id="older">Show older clips</button>' : ""}`;
     }
     const files = root.querySelector("#pcfolder");
     if (files) files.onchange = async () => {
@@ -220,6 +285,7 @@ export function makeDesk(page) {
       draw();
     };
     drawBar();
+    moved();
     paint();
   }
   const place = (clip) => root.querySelector(`[data-key="${CSS.escape(clip.key)}"]`);
@@ -237,7 +303,7 @@ export function makeDesk(page) {
         }
         covers.set(clip.key, cover);
         const old = place(clip);
-        if (old && !old.contains(document.activeElement)) old.outerHTML = card(clip);
+        if (old && !old.contains(document.activeElement)) redraw(clip);
         else if (old) old.querySelector(".still").outerHTML = Object.assign(document.createElement("div"), { innerHTML: card(clip) }).querySelector(".still").outerHTML;
       }
     } finally {
@@ -251,7 +317,7 @@ export function makeDesk(page) {
     const some = clips.filter((clip) => picked.has(clip.key));
     bar.hidden = !visible || !some.length;
     if (bar.hidden) return;
-    bar.innerHTML = `<span><b>${some.length} ${some.length === 1 ? "clip" : "clips"}</b> ${sizeText({ size: some.reduce((sum, clip) => sum + clip.file.size, 0) })}</span><button type="button" class="pill press" id="none">Clear</button><button type="button" class="pill w press" id="share-picked">Share</button>`;
+    bar.innerHTML = `<div><span><b>${some.length} ${some.length === 1 ? "clip" : "clips"}</b> ${sizeText({ size: some.reduce((sum, clip) => sum + clip.file.size, 0) })}</span><button type="button" class="out" id="none">Clear</button><button type="button" class="out" id="others">Other apps</button><button type="button" class="pill press" id="how" aria-label="On YouTube: ${fitter.howText()}. Change">${fitter.howText()}</button><button type="button" class="pill w press" id="upload-picked"${entering ? " disabled" : ""}>${entering ? "One moment" : "Upload"}</button></div>${wrongHtml()}${fitter.certify("Upload")}`;
   }
   function pick(clip, on = !picked.has(clip.key)) {
     if (on) picked.add(clip.key);
@@ -262,10 +328,9 @@ export function makeDesk(page) {
   const clear = () => {
     for (const key of [...picked]) if (find(key)) pick(find(key), false);
   };
-  // In the order they were made. The title goes along as the file's name, where the page and every app take it from.
+  const chosen = () => clips.filter((clip) => picked.has(clip.key)).reverse(); // in the order they were made
   function share() {
-    const some = clips.filter((clip) => picked.has(clip.key)).reverse();
-    take(some.map(({ file, name }) => new File([file], titles[name] ? nameFor({ name }, titles[name]) : name, { type: file.type || "video/mp4", lastModified: file.lastModified })));
+    take(chosen().map((clip) => named(clip)));
     // The ticks stay until the clips are on their way, so closing that sheet loses nothing.
     const sheet = document.getElementById("sheet");
     new MutationObserver((_, watcher) => {
@@ -277,14 +342,23 @@ export function makeDesk(page) {
 
   /* ---- watching ---- */
   function watch(clip) {
-    const sheet = openSheet(titleOf(clip), `<video class="film" controls playsinline></video><p class="note bad" role="alert"></p><form><label for="pcname">Title</label><input type="text" id="pcname" maxlength="90" autocomplete="off" enterkeyhint="done"></form><div class="act"><button type="button" class="pill press" id="before">Previous</button><button type="button" class="pill w press" id="pcpick"></button><button type="button" class="pill press" id="after">Next</button></div>`);
+    const sheet = openSheet(titleOf(clip), `<video class="film" controls playsinline></video><p class="note bad" role="alert"></p><form><label for="pcname">Title</label><input type="text" id="pcname" maxlength="90" autocomplete="off" enterkeyhint="done"></form><div class="act"><button type="button" class="pill press" id="before">Previous</button><button type="button" class="pill press" id="pcpick"></button><button type="button" class="pill w press" id="pcup"></button><button type="button" class="pill press" id="after">Next</button></div><div class="note" id="pchow"></div>`);
     sheet.classList.add("films");
     const $ = (id) => sheet.querySelector(`#${id}`);
     const film = sheet.querySelector(".film");
-    const wrong = sheet.querySelector("[role=alert]");
-    const cannot = () => (wrong.textContent = "This browser can't play this clip. You can still share it.");
+    const alert = sheet.querySelector("[role=alert]");
+    const wrongly = () => (alert.innerHTML = wrongHtml().replace(/^<p[^>]*>|<\/p>$/g, ""));
+    const cannot = () => (alert.textContent = "This browser can't play this clip. You can still upload it.");
     let address;
-    const word = () => ($("pcpick").textContent = picked.has(clip.key) ? "Picked" : "Pick this one");
+    const word = () => {
+      const going = Boolean(fitter.jobOf(clip.file));
+      $("pcpick").textContent = picked.has(clip.key) ? "Picked" : "Pick this one";
+      $("pcpick").disabled = going;
+      $("pcup").textContent = going ? "On its way" : done(clip) ? "On your page" : "Upload";
+      $("pcup").disabled = going || done(clip);
+      $("pcname").disabled = going;
+      $("pchow").innerHTML = going || done(clip) ? "" : `On YouTube: ${fitter.howText().toLowerCase()}.${fitter.certify("Upload")}`;
+    };
     const to = (step) => clips[clips.indexOf(find(clip.key)) + step];
     function put(next) {
       clip = next;
@@ -292,7 +366,7 @@ export function makeDesk(page) {
       film.src = address = URL.createObjectURL(clip.file);
       URL.revokeObjectURL(old);
       film.play().catch(() => {});
-      wrong.textContent = "";
+      alert.textContent = "";
       $("pcname").value = titles[clip.name] ?? "";
       $("pcname").placeholder = titleOf(clip);
       sheet.querySelector("h2").textContent = titleOf(clip);
@@ -313,11 +387,21 @@ export function makeDesk(page) {
     };
     sheet.querySelector("form").onsubmit = (event) => {
       event.preventDefault();
+      if ($("pcpick").disabled) return;
       pick(clip, true);
       word();
     };
     $("pcpick").onclick = () => {
       pick(clip);
+      word();
+    };
+    $("pcup").onclick = async () => {
+      $("pcup").disabled = true;
+      $("pcup").textContent = "One moment";
+      const sent = clip;
+      await upload([sent]);
+      if (!sheet.isConnected) return;
+      if (wrong && clip === sent) wrongly();
       word();
     };
     $("before").onclick = () => { put(to(-1)); };
@@ -335,7 +419,12 @@ export function makeDesk(page) {
   root.onclick = (event) => {
     const button = event.target.closest("button");
     const clip = find(button?.closest("[data-key]")?.dataset.key);
-    if (clip) button.matches(".tick") ? pick(clip) : watch(clip);
+    if (clip && button.matches(".does")) {
+      const job = fitter.jobOf(clip.file);
+      job ? fitter.act(job) : fitter.copyLink(shared(clip).id);
+    } else if (clip) button.matches(".tick") ? pick(clip) : watch(clip);
+    else if (button?.id === "goon") goOn();
+    else if (button?.id === "forget") forget();
     else if (button?.id === "folder") choose();
     else if (button?.id === "allow") open();
     else if (button?.id === "older") {
@@ -345,7 +434,9 @@ export function makeDesk(page) {
   };
   bar.onclick = (event) => {
     if (event.target.id === "none") clear();
-    if (event.target.id === "share-picked") share();
+    if (event.target.id === "others") share();
+    if (event.target.id === "how") howSheet();
+    if (event.target.id === "upload-picked") upload(chosen());
   };
   const back = () => visible && !document.hidden && folder && look();
   addEventListener("focus", back);
@@ -379,6 +470,7 @@ export function makeDesk(page) {
   return {
     here, // a phone has no folder to look in
     original,
+    moved, // something changed in the uploads
     // Puts the list in its place, or draws it again there: what is on the page may have changed.
     show(view) {
       visible = true;

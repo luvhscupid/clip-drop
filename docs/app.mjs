@@ -581,12 +581,25 @@ function changed() {
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
   original: (file, ask) => desk.original(file, ask),
+  moved: () => desk.moved(),
+  link: (id) => shareUrl(cfg, id),
+  twin: (file) => clips.find((one) => Number(one.size) === file.size),
   openSheet(...about) {
     video.pause();
     return openSheet(...about);
   },
 });
-const desk = makeDesk({ openSheet, toast, twin: (file) => clips.find((one) => Number(one.size) === file.size), take: (some) => fitter.take(some) });
+const desk = makeDesk({
+  openSheet, closeSheet, toast,
+  twin: (file) => clips.find((one) => Number(one.size) === file.size),
+  fitter,
+  take: (some) => fitter.take(some, undefined, "tiktok"),
+  wantsKeys: (error) => owner.wantsKeys(error),
+  async signIn() {
+    await owner.signIn(true);
+    changed();
+  },
+});
 $("edit").onclick = () => {
   video.pause();
   sheets.clipSheet(current, Math.round(video.currentTime * 10) / 10); // a comment belongs to this moment

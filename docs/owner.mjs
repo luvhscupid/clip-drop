@@ -213,14 +213,15 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       mine = new Set(files.filter((file) => file.capabilities?.canTrash).map((file) => file.id));
     },
 
-    async upload(file, onProgress, signal) {
+    // into: the entry that begin() made for it.
+    async upload(file, onProgress, signal, into = "") {
       if (!file.size) throw said("This file is empty.");
-      const key = `${LEFT}${file.name}|${file.size}|${file.lastModified}`;
+      const key = `${LEFT}${file.name}|${file.size}|${file.lastModified}${into && `|${into}`}`;
       let session = store.get(key);
       let made = session && (await sendAll(session, file, { onProgress, signal, ask: true }));
       while (!made) {
-        const answer = await call(`${UPLOAD}?uploadType=resumable&fields=id`, {
-          ...json("POST", { name: file.name, parents: [cfg.folderId] }),
+        const answer = await call(`${UPLOAD}${into && `/${into}`}?uploadType=resumable&fields=id`, {
+          ...(into ? json("PATCH", {}) : json("POST", { name: file.name, parents: [cfg.folderId] })),
           headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": file.type || "application/octet-stream", "X-Upload-Content-Length": String(file.size) },
           signal,
         });
@@ -234,6 +235,13 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       await owner.open(made.id);
       return made.id;
     },
+    // A clip that is on YouTube is on the page before its file is in Drive: empty at first, and upload() fills it. Gives its id.
+    async begin(file, post) {
+      const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post } }))).json();
+      mine.add(made.id);
+      await owner.open(made.id);
+      return made.id;
+    },
     // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.
     async open(id) {
       const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
@@ -242,14 +250,22 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
     note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
     // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
-    async post(file, { title, description = "", privacy, kids }, onProgress, signal) {
-      const about = {
+    // about.session is what a broken try left: it may have arrived after all, and a second one would be a second video.
+    async post(file, about, onProgress, signal) {
+      const { title, description = "", privacy, kids } = about;
+      const sent = (made) => ({ id: made.id, channel: made.snippet?.channelTitle ?? "" });
+      const had = about.session && (await sendAll(about.session, file, { onProgress, signal, ask: true, to: "YouTube" }).catch((error) => {
+        if (signal?.aborted || error.message === "The connection keeps breaking.") throw error;
+      }));
+      if (had?.id) return sent(had);
+      about.session = undefined;
+      const facts = {
         snippet: { title: title.replace(/[<>]/g, "").trim().slice(0, 100) || "Clip", description: description.replace(/[<>]/g, ""), categoryId: "20" }, // gaming
         status: { privacyStatus: privacy, selfDeclaredMadeForKids: kids },
         paidProductPlacementDetails: { hasPaidProductPlacement: false },
       };
       const begin = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails", {
-        ...json("POST", about),
+        ...json("POST", facts),
         headers: { Authorization: `Bearer ${await pass()}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(file.size) },
         signal,
       });
@@ -264,9 +280,10 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
         }[why] ?? (begin.status === 401 ? "Your sign-in ran out. Sign in again." : `YouTube did not start the upload (${why ?? begin.status}).`));
       }
       const session = begin.headers.get("Location");
+      about.session = session;
       const made = session && (await sendAll(session, file, { onProgress, signal, to: "YouTube" }));
       if (!made?.id) throw said("YouTube lost the upload. Try again.");
-      return { id: made.id, channel: made.snippet?.channelTitle ?? "" };
+      return sent(made);
     },
     rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
     // Drive's trash, not gone: it can be put back for 30 days.

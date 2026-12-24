@@ -123,7 +123,7 @@ export function makeTools(page) {
         one.id = await owner.upload(one.file, (part) => {
           one.part = part;
           drawRows();
-        }, one.stop.signal);
+        }, one.stop.signal, one.into);
         one.state = "done";
         toast(`${one.file.name} is on your page`);
         await reload().catch(() => {});
@@ -140,8 +140,9 @@ export function makeTools(page) {
   }
   // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
   // A clip that is on the page already isn't sent twice. It gets its subtitles, if it has none.
-  function send(file, changed) {
-    const one = { file, part: 0, state: "waits", changed };
+  // into: the empty entry that is on the page for it.
+  function send(file, changed, into) {
+    const one = { file, part: 0, state: "waits", changed, into };
     sending.push(one);
     const twin = page.twin(file);
     if (twin) {
@@ -154,6 +155,8 @@ export function makeTools(page) {
     sendNext();
     return one;
   }
+  // Gives the id of the new entry, or nothing when the clip itself is on the page already.
+  const begin = (file, post) => (page.twin(file) ? undefined : owner.begin(file, post));
   function again(one) {
     one.state = "waits";
     drawRows();
@@ -183,7 +186,7 @@ export function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one, tap the pencil and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -519,5 +522,5 @@ export function makeTools(page) {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
   };
-  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

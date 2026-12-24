@@ -160,3 +160,35 @@ test("the page asks the door for a token at each request, and a refused one gets
     globalThis.fetch = real;
   }
 });
+
+test("a video whose answer was lost is asked for, not sent a second time", async () => {
+  const { makeOwner } = await import("../docs/owner.mjs");
+  const door = { signedIn: () => true, canYouTube: () => true, signIn: async () => {}, pass: async () => "t", signOut() {} };
+  const owner = makeOwner({ clientId: "c", folderId: "f", apiKey: "k" }, door);
+  const [fetchWas, requestWas] = [globalThis.fetch, globalThis.XMLHttpRequest];
+  const asked = [];
+  let begun = 0;
+  globalThis.fetch = async () => (begun++, new Response("{}", { headers: { Location: "https://up/new" } }));
+  globalThis.XMLHttpRequest = class {
+    upload = {};
+    open(_, url) { this.url = url; }
+    setRequestHeader(_, range) { asked.push(`${this.url} ${range}`); }
+    getResponseHeader() { return null; }
+    send() {
+      this.status = this.url === "https://up/gone" ? 404 : 200;
+      this.responseText = '{"id":"v1"}';
+      this.onload();
+    }
+  };
+  try {
+    const file = new Blob(["12345"]);
+    assert.equal((await owner.post(file, { title: "a", privacy: "unlisted", kids: false, session: "https://up/old" })).id, "v1");
+    assert.deepEqual([begun, asked], [0, ["https://up/old bytes */5"]]);
+    const about = { title: "a", privacy: "unlisted", kids: false, session: "https://up/gone" };
+    await owner.post(file, about);
+    assert.equal(begun, 1, "a session that is gone: from the start");
+    assert.equal(about.session, "https://up/new");
+  } finally {
+    [globalThis.fetch, globalThis.XMLHttpRequest] = [fetchWas, requestWas];
+  }
+});

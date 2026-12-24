@@ -1,5 +1,5 @@
--- clip-drop: a saved replay is posted on your YouTube and your clip page by uploader/post.mjs, without a window.
--- With "Only save" ticked nothing is uploaded from here, and after the game it opens the page where you pick what to share.
+-- clip-drop: a saved replay stays on this PC, and after the game your clip page opens, where you pick what to upload.
+-- With "Post every clip by itself" ticked, uploader/post.mjs posts each one right away, without a window.
 obs = obslua
 local ffi = require("ffi")
 
@@ -18,7 +18,7 @@ local user32 = ffi.load("user32")
 
 local fresh = 0 -- clips saved since the page was last opened from here
 local open_after = true
-local only_save = false
+local post_all = false -- nothing leaves this PC until the box is ticked
 local privacy = "unlisted"
 local title = ""
 local kids = false
@@ -72,7 +72,7 @@ local function replay_saved()
     libobs.bfree(pointer)
     fresh = fresh + 1
     user32.MessageBeep(0x40) -- the Windows "Asterisk" sound: the clip is safe
-    if only_save then
+    if not post_all then
         obs.script_log(obs.LOG_INFO, "clip-drop: saved on this PC, not uploaded: " .. clip)
         return
     end
@@ -85,26 +85,26 @@ local function replay_saved()
 end
 
 local function game_over()
-    if only_save and open_after and fresh > 0 then open_page() end
+    if not post_all and open_after and fresh > 0 then open_page() end
     fresh = 0
 end
 
 function script_description()
-    return [[Your replay key saves the clip on this PC, makes the YouTube copy here, and posts it on your YouTube by itself. One sound: it's saved. Two sounds: the link is ready to paste. Another sound: something went wrong, and the log below says what.
+    return [[Your replay key saves the clip on this PC, and a sound says so. Nothing is uploaded. After the game your page opens at My PC: tick the good ones there and press Upload.
 
-With this switched on you ask for every clip you save to be posted. You certify that each one complies with the YouTube Terms of Service (www.youtube.com/t/terms), including its Community Guidelines, and that you don't violate others' copyright or privacy rights.]]
+Or tick the box below, and every clip is posted on your YouTube by itself. One sound: it's saved. Two sounds: the link is ready to paste. Another sound: something went wrong, and the log says what. With the box ticked you ask for every clip you save to be posted. You certify that each one complies with the YouTube Terms of Service (www.youtube.com/t/terms), including its Community Guidelines, and that you don't violate others' copyright or privacy rights.]]
 end
 
 function script_properties()
     local all = obs.obs_properties_create()
+    obs.obs_properties_add_bool(all, "open_after", "Open my page when I stop the replay buffer or close OBS, if there are new clips")
+    obs.obs_properties_add_bool(all, "post_all", "Post every clip by itself, right after it is saved")
     local who = obs.obs_properties_add_list(all, "privacy", "Who can watch on YouTube", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
     obs.obs_property_list_add_string(who, "Anyone with the link (unlisted)", "unlisted")
     obs.obs_property_list_add_string(who, "Everyone (public)", "public")
     obs.obs_property_list_add_string(who, "Only me (private)", "private")
     obs.obs_properties_add_text(all, "title", "Title, followed by the date and time", obs.OBS_TEXT_DEFAULT)
     obs.obs_properties_add_bool(all, "kids", "My clips are made for kids")
-    obs.obs_properties_add_bool(all, "only_save", "Only save: post nothing, I pick on my page afterwards")
-    obs.obs_properties_add_bool(all, "open_after", "With Only save: open my page when I stop the replay buffer or close OBS")
     obs.obs_properties_add_button(all, "open_now", "Open my clip page", function()
         open_page()
         return false
@@ -118,20 +118,21 @@ end
 
 function script_defaults(settings)
     obs.obs_data_set_default_bool(settings, "open_after", true)
+    obs.obs_data_set_default_bool(settings, "post_all", false)
     obs.obs_data_set_default_string(settings, "privacy", "unlisted")
     obs.obs_data_set_default_string(settings, "title", "Clip")
 end
 
 function script_update(settings)
     open_after = obs.obs_data_get_bool(settings, "open_after")
-    only_save = obs.obs_data_get_bool(settings, "only_save")
+    post_all = obs.obs_data_get_bool(settings, "post_all")
     kids = obs.obs_data_get_bool(settings, "kids")
     title = obs.obs_data_get_string(settings, "title")
     local who = obs.obs_data_get_string(settings, "privacy")
     privacy = (who == "public" or who == "private") and who or "unlisted"
 end
 
-function script_load()
+function script_load(settings)
     if not pcall(function() return frontend.obs_frontend_get_last_replay end) then
         return warn("needs OBS 29 or newer. Replays are saved, but without the sound and the page")
     end
@@ -139,7 +140,7 @@ function script_load()
         if event == obs.OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED then replay_saved() end
         if event == obs.OBS_FRONTEND_EVENT_REPLAY_BUFFER_STOPPED then game_over() end
     end)
-    start_uploader("--resume") -- what was left when Windows was shut down or the connection was gone
+    if obs.obs_data_get_bool(settings, "post_all") then start_uploader("--resume") end -- what was left when Windows was shut down or the connection was gone
 end
 
 -- Also when OBS closes, which may end the script before it hears that the buffer stopped.
