@@ -1,8 +1,8 @@
 # clip-drop
 
-Press your replay hotkey in OBS. The clip goes to your Google Drive, shows up on your own web page, and its link lands on your clipboard.
+Press your replay hotkey while you play, and OBS saves the clip on your PC. After the game, look through the new clips on your own web page and share the ones you like: on the page, YouTube, TikTok or Instagram.
 
-**Every clip is public.** Anyone who has your page or a clip link can watch it, including your mic and voice chat.
+Nothing goes online until you pick it. **What you share is public.** Anyone who has your page or a clip link can watch it, including your mic and voice chat.
 
 You need Windows, OBS Studio 29 or newer, a Google account and a GitHub account. Setup is done once. In the steps below, replace `YOUR_USER` with your GitHub user name.
 
@@ -12,7 +12,7 @@ You need Windows, OBS Studio 29 or newer, a Google account and a GitHub account.
 2. If OBS is open, close it and open it again.
 3. Open this `clip-drop` folder in File Explorer, click the address bar, type `powershell` and press Enter. Type every command below in that window.
 
-Keep the folder where it is. OBS runs the uploader from here.
+Keep the folder where it is. OBS runs its script from here.
 
 ## 2. Put the folder on GitHub
 
@@ -90,9 +90,9 @@ In your GitHub repository, open **Settings > Pages**. Under "Source" choose **De
 
 Anyone can read this key on your page. That is expected, and is why you limited it in step 3. Never copy anything from `%APPDATA%\clip-drop` into this folder.
 
-### Add and delete from the page (optional)
+### Add and delete from the page
 
-This lets you, and only you, add, rename and delete clips on the page itself. Google checks every change, so a friend with the same address can't change anything.
+This lets you, and only you, pick clips on your PC, and add, rename and delete clips on the page itself. Google checks every change, so a friend with the same address can't change anything.
 
 1. In Google Cloud, with the `clip-drop` project selected, open **Google Auth platform > Clients** and click **Create client**. Choose **Web application**.
 2. Under **Authorized JavaScript origins** add `https://YOUR_USER.github.io`, then click **Create**.
@@ -114,10 +114,22 @@ Use the same Google Cloud project as in step 3, or the page can't change the cli
 ## 8. Use it
 
 1. Before you play, click **Start Replay Buffer** in OBS. Do this each time you open OBS.
-2. Press your Save Replay key.
-3. Wait for the sound, then paste the link. A 150 MB clip on a 10 Mbps upload takes about 2 minutes.
+2. Press your Save Replay key when something good happens. A sound says the clip is on your PC. It isn't uploaded.
+3. When you're done, click **Stop Replay Buffer** or close OBS. If there are new clips your page opens at **My PC**. Tick the clips you want and press **Share**.
 
-A different sound means the upload failed. These are your Windows "Asterisk" (success) and "Critical Stop" (failure) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
+A different sound means the clip wasn't saved. These are your Windows "Asterisk" (saved) and "Critical Stop" (not saved) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
+
+To stop the page from opening by itself, open **Tools > Scripts**, pick `clip-drop.lua` and untick the box there. The button under it opens the page whenever you like.
+
+## Pick your clips
+
+**My PC** is there for you alone, on a computer where you're signed in. The first time, choose the folder OBS saves in: **Settings > Output** shows it. The page only reads that folder. It never changes, moves or deletes anything in it.
+
+- **New clips come first**, game by game: a break of an hour and a half starts another game. What was made since your last visit says **New**, and a clip that is on your page already says so.
+- **Click a clip** to watch it from your disk and give it a title. **Next** goes on to the next one in the list. The title goes along to your page and to YouTube.
+- **Tick the ones you like and press Share.** The next question is where they go.
+
+Chrome and Edge remember the folder. On a later visit they ask once more: choose **Allow on every visit**, and from then on the clips are there at once. Firefox has no way to remember a folder, so there you choose it on every visit. Firefox may call that an upload, but nothing is sent.
 
 ## Add, rename and delete on the page
 
@@ -175,8 +187,8 @@ A clip somebody opens is kept in their browser, in pieces, so playing or seeking
 
 ## If something goes wrong
 
-- **See what happened:** run `notepad $env:APPDATA\clip-drop\log.txt`. For OBS messages, open **Tools > Scripts > Script Log**.
-- **Send a clip again:** your clip is still on your PC. Run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. The log shows the path.
+- **See what happened:** open **Tools > Scripts > Script Log** in OBS. It names every clip that was saved. For the command below, run `notepad $env:APPDATA\clip-drop\log.txt`.
+- **Send a clip without the page:** run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. It goes up at once, and its link lands on your clipboard.
 - **The log says "run login again":** run `node uploader/upload.mjs login`, then send the clip again.
 - **The page cannot load the clips:** check the three values in `docs/config.js` and the website limit on your key. Google can take a few minutes to apply a change.
 - **You moved this folder:** remove the script in OBS and add it again.

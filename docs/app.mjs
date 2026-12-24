@@ -7,6 +7,7 @@ import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
+import { makeDesk } from "./desk.mjs";
 import { APPLE, addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
@@ -34,7 +35,7 @@ let texts = []; // the subtitles in it
 let noted = []; // the notes and comments in it
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
-let tab = "clips";
+let tab = "clips"; // or "files", or "new": the clips on the owner's PC
 let finding = false;
 let words = "";
 let current = null; // the open clip
@@ -332,7 +333,8 @@ const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, fi
 let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
-  $("head").textContent = finding ? "Search" : tab === "clips" ? "Cupid's clips" : "Cupid's files";
+  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", files: "Cupid's files", new: "On your PC" }[tab];
+  if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
   if (words.trim()) {
     const found = find(files, words);
@@ -344,7 +346,9 @@ function home() {
       ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
       : notice(`Nothing called "${escapeHtml(words.trim())}"`, "Try a clip title, a day, or a kind of file such as audio or zip.");
   } else if (tab === "clips") {
-    view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "Save a replay in OBS, then reload this page.");
+    view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "They show up here once they're shared.");
+  } else if (tab === "new") {
+    desk.show(view);
   } else {
     view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
   }
@@ -368,7 +372,13 @@ function dock() {
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
       { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
-    ], tab, (wanted) => wanted !== tab && go(wanted === "files" ? "?files" : "./"));
+      ...(owner.known() && desk.here ? [{ value: "new", label: "Clips on your PC", html: `${icon("pc")}<b>My PC</b>` }] : []),
+    ], tab, (wanted) => {
+      if (wanted === tab) return;
+      if (wanted !== "new") return go(wanted === "files" ? "?files" : "./");
+      if (!owner.signedIn()) setTab(tab); // it goes there once the owner is in
+      sheets.signedIn(() => go("?new"));
+    });
     // How far a tab's picture is from the middle of it, for when the bar is small.
     const middle = () => {
       const one = place.querySelector(".lens .on");
@@ -506,6 +516,7 @@ const sheets = makeTools({
 function changed() {
   dock();
   $("edit").hidden = $("talk").hidden = !owner.known();
+  if (tab === "new" && !owner.known()) go("./");
   if (current) {
     showPost(current);
     showLines(current);
@@ -518,6 +529,7 @@ const fitter = makeFitter({
     return openSheet(...about);
   },
 });
+const desk = makeDesk({ openSheet, toast, twin: (file) => clips.find((one) => Number(one.size) === file.size), take: (some) => fitter.take(some) });
 $("edit").onclick = () => {
   video.pause();
   sheets.clipSheet(current, Math.round(video.currentTime * 10) / 10); // a comment belongs to this moment
@@ -1331,11 +1343,12 @@ async function hidePlayer() {
   card?.focus({ preventScroll: true });
 }
 
-/* ---- addresses: ?v=<clip>&t=<second>, ?files, or neither ---- */
+/* ---- addresses: ?v=<clip>&t=<second>, ?files, ?new for the owner, or none ---- */
 function show() {
   closeSheet();
   const id = selectedId(location.search);
-  const wantedTab = new URLSearchParams(location.search).has("files") ? "files" : "clips";
+  const asked = new URLSearchParams(location.search);
+  const wantedTab = asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
   if (id) {
     const file = clips.find((one) => one.id === id);
     if (file) return showPlayer(file, startAt(location.search));
@@ -1346,6 +1359,7 @@ function show() {
     return;
   }
   if (wantedTab !== tab) {
+    const side = ["clips", "files", "new"].indexOf(wantedTab) > ["clips", "files", "new"].indexOf(tab) ? 44 : -44;
     tab = wantedTab;
     finding = false;
     words = "";
@@ -1353,7 +1367,7 @@ function show() {
     home();
     scrollTo(0, 0);
     // The page goes the way the lens went.
-    for (const one of [$("head"), $("view")]) move(one, [{ transform: `translateX(${tab === "files" ? 44 : -44}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
+    for (const one of [$("head"), $("view")]) move(one, [{ transform: `translateX(${side}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
   } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
     home();
   }
@@ -1695,6 +1709,7 @@ async function begin() {
   begun();
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
+  if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further
   if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
 }
 function open(list) {
