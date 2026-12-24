@@ -179,7 +179,7 @@ Swipe up or down for the next or the previous clip. With a mouse, scroll below t
 
 ## Your note and comments
 
-On the owner page, the pencil beside a clip's title opens both. The note is a line under the title. A comment belongs to the moment the clip was at when you tapped the pencil: it gets a mark on the play bar, and its words show when playback gets there, or when somebody points at the mark or taps it. The same sheet lists your comments, to change or remove them. Only you can write them, and everybody with the page can read them. Both are in one small file next to the clip.
+On the owner page, the pencil beside a clip's title opens both. The note is a line under the title. A comment belongs to the moment the clip was at when you tapped the pencil: it gets a mark on the play bar, and its words show when playback gets there, or when somebody points at the mark or taps it. The same sheet lists your comments, to change or remove them. Only you can write them, and everybody with the page can read them. Both are in one small file next to the clip. Its words are repeated in the file's description, which comes with the list of files, because Google sometimes stops handing over the contents of files to a browser for a while. On a computer, **Comment** under the play bar puts one at this moment, also in full screen, and **C** on the keyboard does the same.
 
 ## The YouTube version
 

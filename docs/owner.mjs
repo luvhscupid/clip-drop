@@ -1,7 +1,7 @@
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
 // every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
-import { linkName } from "./clips.mjs";
+import { WORDS, linkName } from "./clips.mjs";
 import { makeDoor } from "./passkey.mjs";
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
@@ -9,6 +9,7 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const YOUTUBE = "https://www.googleapis.com/auth/youtube.upload"; // asked for only when something goes to YouTube: it can add videos, not see or change others
 const MARK = "clip-drop owner"; // only decides which buttons this browser shows
+const BEFORE = "clip-drop owner was here"; // the owner signed out: shows where to come back in
 const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
 
 const store = {
@@ -160,11 +161,21 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
     throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
   };
+  // A file's facts and what is in it, in one request.
+  const both = (facts, type, text) => {
+    const edge = "clip-drop-edge";
+    return { headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body: `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(facts)}\r\n--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--` };
+  };
   const json = (method, body) => ({ method, headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(body) });
 
+  const mark = () => (store.set(MARK, "1"), store.set(BEFORE, "1"));
+  if (store.get(MARK)) store.set(BEFORE, "1");
+  const repeat = (text) => ({ description: text.length <= WORDS ? text : "" });
+
   const owner = {
+    before: () => Boolean(cfg.clientId && store.get(BEFORE)),
     known: () => Boolean(cfg.clientId && store.get(MARK)),
-    expect: () => store.set(MARK, "1"), // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
+    expect: mark, // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
     by, // the way in: "pc", "phone" or "google"
     signedIn: () => inside && (by === "pc" || door.signedIn()),
     wantsKeys: (error) => by !== "google" && TO_KEYS.includes(error?.code),
@@ -181,7 +192,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
           await door.signIn(youtube);
           await owner.look();
           inside = true;
-          store.set(MARK, "1");
+          mark();
         })().finally(() => (entering = undefined)));
       }
       if (youtube) {
@@ -266,19 +277,19 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     async tie(id, post, link, bars) {
       if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
-      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
+      if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, bars ? { bars } : undefined);
     },
     // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
       if (!id) return owner.make(name, type, text);
-      await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text });
+      await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id`, { method: "PATCH", ...both(repeat(text), type, text) });
       return id;
     },
+    // For a file from before its words were in its description too.
+    repeat: (id, text) => call(`${FILES}/${id}?fields=id`, json("PATCH", repeat(text))),
     // A small text file in the folder, seen by whoever sees the clips.
-    async make(name, type, text) {
-      const edge = "clip-drop-edge";
-      const body = `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [cfg.folderId], mimeType: type })}\r\n--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--`;
-      const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
+    async make(name, type, text, properties) {
+      const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", ...both({ name, parents: [cfg.folderId], mimeType: type, properties, ...repeat(text) }, type, text) })).json();
       mine.add(made.id);
       await owner.open(made.id);
       return made.id;

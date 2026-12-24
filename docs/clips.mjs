@@ -6,7 +6,7 @@ export function listUrl(cfg) {
   const query = new URLSearchParams({
     q: `'${cfg.folderId}' in parents and trashed=false`,
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties)",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
     key: cfg.apiKey,
   });
@@ -14,6 +14,16 @@ export function listUrl(cfg) {
 }
 
 export const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+export const factsUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?fields=size,description&key=${cfg.apiKey}`;
+// What a small text file says, when its description repeats it. Google can stop handing over the contents of any file
+// to a browser for a while, and the comments were gone from the play bar then (seen Dec 24, 2026). It keeps answering for
+// the list of files, so the words travel with that. null: read the file itself, as an older page may have written it.
+export function wordsOf(file) {
+  if (!file?.description) return null;
+  const more = Number(file.size) - new TextEncoder().encode(file.description).length;
+  return more >= 0 && more <= 2 ? file.description : null; // a line's end at the end can get lost
+}
+export const WORDS = 6000; // the longest text that is repeated
 // Google answers this with a file to save, whatever its size, and shows no page of its own.
 export const downloadUrl = videoUrl;
 // at is the second to start at.

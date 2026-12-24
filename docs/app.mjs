@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
@@ -153,8 +153,9 @@ function setShape(file, index) {
 
 // The shape is also kept with the clip, a letter for each bar, so that a clip on YouTube needs nothing from its video in Drive.
 const barsText = (file) => shapeOf(file)?.bars?.map((bar) => Math.round(bar * 35).toString(36)).join("") ?? "";
+const savedBars = (file) => String(file.properties?.bars ?? linkOf(links, file.id)?.properties?.bars ?? "");
 function barsOf(file) {
-  const text = String(file.properties?.bars ?? "");
+  const text = savedBars(file);
   return shapeOf(file)?.bars ?? (text.length === BARS && /^[0-9a-z]+$/.test(text) ? [...text].map((one) => parseInt(one, 36) / 35) : undefined);
 }
 
@@ -322,6 +323,7 @@ async function fixDarkStills() {
   }
 }
 async function begun() {
+  if (owner.known() && owner.by === "pc") mend();
   await fixDarkStills();
   if (!current && tab === "clips") ready(clips[0]);
 }
@@ -455,13 +457,60 @@ try {
 } catch { /* on, then */ }
 deck.addEventListener("tick", subtitles.draw);
 const read = new Map(); // id of a subtitles file: its lines
+// What a small text file in the folder says. fresh: as it is now, and not when the list was read.
+async function textIn(file, fresh = false) {
+  let about = file;
+  if (fresh) about = await fetch(factsUrl(cfg, file.id), { cache: "no-cache" }).then((answer) => (answer.ok ? answer.json() : file), () => file);
+  const words = wordsOf(about);
+  if (words !== null) return words;
+  // The owner has more room at Google than the page's own key. The PC comes in without asking anybody.
+  if (owner.known() && owner.by === "pc") await owner.signIn().catch(() => {});
+  const theirs = await owner.pass(file.id).catch(() => ({}));
+  const answer = await fetch(videoUrl(cfg, file.id), { cache: "no-cache", headers: theirs });
+  if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+  const text = await answer.text();
+  if (theirs.Authorization) await owner.repeat(file.id, text).catch(console.error); // so that everybody gets it with the list
+  return text;
+}
+// Once, for the owner: what Google may hold back later goes where everybody can always read it. That is the words of
+// files from before Dec 24, 2026, and the shape of clips that play from YouTube.
+let mending;
+const mend = () => (mending ??= (async () => {
+  const old = [...noted, ...texts].filter((file) => wordsOf(file) === null && Number(file.size) <= WORDS);
+  const flat = clips.filter((file) => postId(file) && !savedBars(file));
+  if (!old.length && !flat.length) return;
+  if (!owner.signedIn()) {
+    if (owner.by !== "pc") return void (mending = undefined); // nobody is asked for Face ID for this
+    await owner.signIn();
+  }
+  for (const file of old) if (owner.can(file.id)) await textIn(file).catch(console.error);
+  for (const file of flat) {
+    if (!shapeOf(file)?.bars) await learn(file).catch(console.error);
+    const bars = barsText(file);
+    const keeper = owner.can(file.id) ? file : linkOf(links, file.id);
+    if (!bars || !keeper || !owner.can(keeper.id)) continue;
+    await owner.note(keeper.id, { bars }).catch(console.error);
+    keeper.properties = { ...keeper.properties, bars };
+    if (file === current) wave.bars(barsOf(file));
+  }
+})().catch(console.error));
+// The shape of a clip from its small index: from the file on this PC, or else a bit of the one in Drive.
+async function learn(file) {
+  const here = (await desk.original(file).catch(() => ({}))).file;
+  const read = here
+    ? async (start, end) => new Uint8Array(await here.slice(start, end).arrayBuffer())
+    : async (start, end) => {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}`, ...(await owner.pass(file.id)) } });
+      if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+  setShape(file, await readIndex(read, Number(file.size)));
+}
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
   if (!text) return [];
   if (!read.has(text.id)) {
-    const answer = await fetch(videoUrl(cfg, text.id), { cache: "no-cache" });
-    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
-    read.set(text.id, fromVtt(await answer.text()));
+    read.set(text.id, fromVtt(await textIn(text)));
   }
   return read.get(text.id);
 }
@@ -513,9 +562,16 @@ const sheets = makeTools({
   take: (files) => fitter.take(files),
   pass: (file) => fitter.pass(file),
 });
+// Friends see comments and no button. Where the owner has been, the button stays and leads back in.
+function ownButtonsShow() {
+  $("edit").hidden = !owner.known();
+  $("talk").hidden = !owner.known() && !owner.before();
+  $("talk").querySelector("b").textContent = owner.known() ? "Comment" : "Sign in to comment";
+}
 function changed() {
   dock();
-  $("edit").hidden = $("talk").hidden = !owner.known();
+  ownButtonsShow();
+  if (owner.signedIn()) mend();
   if (tab === "new" && !owner.known()) go("./");
   if (current) {
     showPost(current);
@@ -546,9 +602,7 @@ async function notesFor(file, fresh = false) {
   if (!beside) return { note: "", comments: [] };
   if (fresh && !(Date.now() - wroteAt.get(beside.id) < 60000)) read.delete(beside.id);
   if (!read.has(beside.id)) {
-    const answer = await fetch(videoUrl(cfg, beside.id), { cache: "no-cache" });
-    if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
-    read.set(beside.id, readNotes(await answer.text()));
+    read.set(beside.id, readNotes(await textIn(beside, fresh)));
   }
   return read.get(beside.id);
 }
@@ -564,8 +618,10 @@ async function showNotes(file, fresh = true) {
   };
   landed = null;
   if (fresh) put({ note: "", comments: [] }); // not the last clip's
-  const notes = await notesFor(file).catch(() => null);
-  if (notes && file === current) put(notes);
+  const notes = await notesFor(file).catch((error) => (console.error(error), null));
+  if (file !== current) return;
+  if (notes) put(notes);
+  else toast("The comments didn't load. Google is holding them back in this browser"); // never gone without a word
 }
 let marked = 0; // the length that the marks were placed for
 function speak() {
@@ -655,7 +711,7 @@ function sendComment() {
     });
   });
 }
-$("talk").onclick = () => compose(true);
+$("talk").onclick = () => (owner.known() ? compose(true) : sheets.signedIn(() => compose(true)));
 const unsay = () => compose(false).was && video.play().catch(() => {});
 $("unsaid").onclick = () => void unsay();
 $("write").onsubmit = (event) => {
@@ -1621,7 +1677,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    c: () => $("talk").offsetWidth && compose(true), ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
+    c: () => $("talk").offsetWidth && $("talk").click(), ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
   }[key];
   if (!act) return;
   event.preventDefault();
@@ -1718,7 +1774,7 @@ function open(list) {
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
-  $("edit").hidden = $("talk").hidden = !owner.known();
+  ownButtonsShow();
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();

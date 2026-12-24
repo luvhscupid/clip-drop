@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
@@ -15,7 +15,7 @@ test("listUrl asks Drive for the folder's clips, newest first", () => {
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     q: "'folder1' in parents and trashed=false",
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties)",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description)",
     pageSize: "1000",
     key: "key1",
   });
@@ -342,4 +342,13 @@ test("download puts the pieces back together in order", async () => {
   assert.ok(bytes.equals(Buffer.from(await clip.arrayBuffer())));
   assert.equal(seen.length, 3);
   assert.equal(seen.at(-1), 1);
+});
+
+test("a small file's words come with the list, unless an older page changed the file since", () => {
+  const text = '{"note":"h\u00e9 \ud83d\ude24"}';
+  const size = String(Buffer.byteLength(text));
+  assert.equal(wordsOf({ size, description: text }), text);
+  assert.equal(wordsOf({ size: String(Number(size) + 1), description: text }), text); // the last line's end got lost
+  assert.equal(wordsOf({ size: String(Number(size) + 40), description: text }), null);
+  assert.equal(wordsOf({ size }), null);
 });
