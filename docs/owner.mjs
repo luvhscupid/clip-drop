@@ -231,9 +231,9 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
     note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
     // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
-    async post(file, { title, privacy, kids }, onProgress, signal) {
+    async post(file, { title, description = "", privacy, kids }, onProgress, signal) {
       const about = {
-        snippet: { title: title.replace(/[<>]/g, "").trim().slice(0, 100) || "Clip", categoryId: "20" }, // gaming
+        snippet: { title: title.replace(/[<>]/g, "").trim().slice(0, 100) || "Clip", description: description.replace(/[<>]/g, ""), categoryId: "20" }, // gaming
         status: { privacyStatus: privacy, selfDeclaredMadeForKids: kids },
         paidProductPlacementDetails: { hasPaidProductPlacement: false },
       };

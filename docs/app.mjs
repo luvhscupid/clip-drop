@@ -427,6 +427,7 @@ const sheets = makeTools({
 function changed() {
   dock();
   $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
+  if (current) showPost(current);
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
@@ -785,6 +786,7 @@ let switched = 0; // the buttons above move with it, so the click that ends this
 const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
 function showPost(file) {
   $("sides").hidden = !postId(file);
+  $("post").hidden = !owner.known() || Boolean(postId(file));
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
@@ -1206,6 +1208,8 @@ put($("back"), "back");
 put($("share"), "share");
 put($("edit"), "more");
 put($("rename"), "edit");
+$("post").innerHTML = `${icon("up")}Compress and post`;
+$("post").onclick = () => fitter.pass(current);
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
 put($("prev"), "prev");

@@ -20,6 +20,7 @@ const DRAW = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.6 0l.9.9a1.8 1.8 0 010 2.6L8.5 19z"/>',
   cc: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.3 10.4a2.2 2.2 0 100 3.2M17.3 10.4a2.2 2.2 0 100 3.2"/>',
+  up: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M5 20h14"/>',
   down: '<path d="M12 4v11M7.5 11L12 15.5l4.5-4.5M5 20h14"/>',
   clips: '<rect class="f" x="3" y="5" width="18" height="14" rx="4"/>',
   files: '<path class="f" d="M7 2h6.5L20 8.5V19a3 3 0 01-3 3H7a3 3 0 01-3-3V5a3 3 0 013-3z"/>',

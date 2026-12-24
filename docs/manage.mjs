@@ -178,7 +178,7 @@ export function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one and press its three dots to send it to YouTube or TikTok.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -333,13 +333,13 @@ export function makeTools(page) {
   const clipSheet = (file) => signedIn(async () => {
     const { name } = clipText(file);
     const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<button type="button" class="pill w press" id="send">Send to YouTube or TikTok</button><label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
+    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
 <label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><label for="tied">YouTube link</label><input type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="Paste it to switch to YouTube in the player" autocomplete="off">
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><details class="extra"${postId(file) ? " open" : ""}><summary>${postId(file) ? "Its YouTube video" : "Posted it on YouTube yourself? Paste the link"}</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
 <p class="note bad" role="alert"></p>
-<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div>`);
+<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div><div class="ends"><button type="button" class="out" id="send">Compress it for YouTube, TikTok or Instagram</button></div>`);
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
     const closed = new AbortController();

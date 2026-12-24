@@ -136,9 +136,9 @@ Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Ins
 
 - **Your page** gets the original, not the copy, when you're signed in.
 - **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. The page saves the copy and opens the app's site, and you post it there.
-- **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Upload to YouTube**. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
+- **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Compress and upload to YouTube** once: the copy is made and posted by itself. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
 
-A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it, tap the three dots and press **Send to YouTube or TikTok**. The clip comes to your device first, the copy is made there, and the original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
+A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it and press **Compress and post** under the title. The clip comes to your device first, the copy is made there, and the original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
 
 Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. HDR clips aren't supported. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
 
@@ -160,7 +160,7 @@ A clip that is on YouTube too gets a switch under its title: **Original** plays 
 
 YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. The button that says **HD**, **1440p** or **4K** shows what YouTube plays, and opens YouTube's own quality menu. On an iPhone only the iPhone's own player gets the whole screen, without your buttons and comments. YouTube's full screen button in the picture opens it at once. The page's own button opens it too, after one more tap on play in the picture. Held sideways, the page fills itself with the picture and keeps them. A new upload starts in low quality until YouTube has made the rest.
 
-When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots and paste its **YouTube link**. The video has to be public or unlisted.
+When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots, open **Posted it on YouTube yourself?** and paste the link. The video has to be public or unlisted.
 
 ## Changing the page
 

@@ -109,7 +109,8 @@ export function makeFitter(page) {
         one.copy = new File([done.copy], copyName(one.file.name, one.app), { type: "video/mp4" });
         one.copyUrl = URL.createObjectURL(one.copy);
         one.state = "done";
-        if (!open()) toast(`Your ${APPS[one.app].name} copy is ready`);
+        if (one.auto) post(one);
+        else if (!open()) toast(`Your ${APPS[one.app].name} copy is ready`);
       } catch (error) {
         console.error(error.detail ?? error);
         if (one.turn !== turn) continue;
@@ -126,7 +127,7 @@ export function makeFitter(page) {
   async function make(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     const was = one.state;
-    Object.assign(one, { copy: undefined, copyUrl: undefined, done: undefined, why: "", post: undefined, turn: undefined, state: "queued" });
+    Object.assign(one, { copy: undefined, copyUrl: undefined, done: undefined, why: "", post: one.auto ? one.post : undefined, turn: undefined, state: "queued" });
     if (was === "working") {
       pumping = false; // the old round ends by itself: its turn is over
       await halt();
@@ -147,6 +148,7 @@ export function makeFitter(page) {
     clear();
     jobs.push(...fresh);
     job = fresh[0];
+    whyNot = null;
     show();
     for (const one of fresh) await look(one);
   }
@@ -181,6 +183,8 @@ export function makeFitter(page) {
       jobs.push(job);
     }
     job.source = file; // as it is now
+    want = "youtube";
+    whyNot = null;
     show();
   }
   // It comes to this device first, in parts. They go to the browser's storage: a phone has no memory for a whole clip.
@@ -247,11 +251,40 @@ export function makeFitter(page) {
   }
   const titleOf = (one) => clipText(one.source ?? { name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
 
-  // The answer to the one question. It goes for every clip that was dropped with this one.
-  async function answer(app) {
+  // The one press. It goes for every clip that was dropped with this one, and for YouTube it is the yes to the upload as well.
+  let want = "youtube"; // the app that is picked on screen
+  let entering = false;
+  let whyNot = null; // { why, keys } when the sign-in failed
+  async function go() {
+    if (entering) return;
+    const app = want;
+    const first = job;
     const some = jobs.filter((one) => !one.app && ["ask", "reading"].includes(one.state));
+    const posts = app === "youtube" && owner.known();
+    entering = true;
+    whyNot = null;
+    draw();
+    try {
+      if (posts) await owner.signIn(true); // before the work, so nothing is left to ask when it is done
+      else if (some.some((one) => one.source) && owner.known()) await owner.signIn().catch(() => {}); // Drive gives the owner more room
+      page.changed();
+    } catch (error) {
+      console.error(error);
+      whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) };
+      return;
+    } finally {
+      entering = false;
+      draw();
+      if (whyNot && open()) sheet.querySelector("#fit [role=alert]")?.scrollIntoView({ block: "center" });
+    }
     for (const one of some) {
+      if (posts) {
+        const { privacy, kids, description } = formOf(first);
+        one.post = { ...formOf(one), privacy, kids, description, state: "ready" };
+      }
+      one.auto = posts;
       one.app = app;
+      one.legs = [...(one.source && !one.file ? ["drive"] : []), "fit", ...(posts ? ["up"] : [])];
       if (one.source && !one.file) {
         pull(one);
         continue;
@@ -264,6 +297,8 @@ export function makeFitter(page) {
     draw();
     if (some.some((one) => one.wantsPage)) await addToPage(some, app === "youtube");
   }
+  // What goes to YouTube with a clip.
+  const formOf = (one) => (one.form ??= { title: titleOf(one), description: "", privacy: "unlisted", kids: false });
   // Straight from a tap, since Face ID and Google's window want one.
   async function addToPage(some, youtube = false) {
     const waiting = some.filter((one) => one.wantsPage && !one.up);
@@ -298,6 +333,7 @@ export function makeFitter(page) {
   async function post(one) {
     const about = one.post;
     Object.assign(about, { state: "goes", part: 0, why: "", keys: false, stop: new AbortController() });
+    one.auto = false;
     draw();
     try {
       await owner.signIn(true);
@@ -332,43 +368,71 @@ export function makeFitter(page) {
   const many = () => (jobs.length > 1 ? `<div class="jobs">${jobs.map((one, i) => `<button type="button" data-job="${i}" aria-pressed="${one === job}"><strong>${escapeHtml(titleOf(one))}</strong><span></span></button>`).join("")}</div>` : "");
   const pageLine = (one) => (one.wantsPage ? `<div class="sending" id="onpage"><strong>The original, on your page</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="again"></button></div></div>` : "");
 
+  const formHtml = ({ title, description, privacy, kids }, alone = true) => `${alone ? `<label for="posttitle">Title on YouTube</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(title)}" autocomplete="off">` : `<p class="note">On YouTube each clip gets its own title.</p>`}
+<div class="pick three" role="group" aria-label="Who can see it on YouTube">${Object.entries(SEEN).map(([value, name]) => `<button type="button" data-seen="${value}" aria-pressed="${privacy === value}">${name}</button>`).join("")}</div>
+<details class="extra"${description ? " open" : ""}><summary>Description</summary><textarea id="about" aria-label="Description on YouTube" maxlength="1600">${escapeHtml(description)}</textarea></details>
+<label class="tick"><input type="checkbox" id="kids"${kids ? " checked" : ""}> This video is made for kids</label>`;
+  const certify = (press) => `<p class="note">By clicking "${press}", you certify that the content you are uploading complies with the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, including its Community Guidelines. Please be sure not to violate others' copyright or privacy rights. <a href="privacy.html" target="_blank">Privacy</a></p>`;
+  const whyHtml = (about) => (about?.why ? `<p class="note bad" role="alert">${escapeHtml(about.why)}${about.keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : "");
+
   function askBody(one) {
     const some = jobs.filter((other) => !other.app).length;
-    const app = (id, name, text) => `<button type="button" class="press" data-app="${id}"${one.cant && id !== "page" ? " disabled" : ""}><strong>${name}</strong><span>${text}</span></button>`;
-    return `${frame(one)}<h3>Where ${some > 1 ? `are these ${some} clips` : "is it"} going?</h3>
-<div class="apps">${app("youtube", "YouTube", "Wide, up to 4K")}${app("tiktok", "TikTok", "Tall")}${app("instagram", "Instagram", "Tall")}${owner.known() && !one.source ? app("page", "Just my page", "As it is") : ""}</div>
-${one.cant ? `<p class="note bad">${escapeHtml(one.cant)}</p>` : ""}
-${one.source ? `<p class="note">${one.file ? "" : `First ${sizeText(one.source)} come from Drive to this device${PHONE ? ", so use Wi-Fi and keep this page open" : ""}. `}The original stays as it is.${postId(one.source) ? " It is on YouTube already: a new upload takes that one's place in the player." : ""}</p>` : owner.known() ? `<label class="tick"><input type="checkbox" id="too"${toPage ? " checked" : ""}> Put the original on my page too</label>` : `<p class="note">The copy is made on this device. Nothing is uploaded.</p>`}`;
+    const mine = owner.known();
+    if (one.cant && mine && !one.source) want = "page";
+    if (want === "page" && (!mine || one.source)) want = "youtube";
+    const apps = [["youtube", "YouTube"], ["tiktok", "TikTok"], ["instagram", "Instagram"], ...(mine && !one.source ? [["page", "Just my page"]] : [])];
+    const posts = want === "youtube" && mine;
+    const press = posts ? "Compress and upload to YouTube" : want === "page" ? "Put it on my page" : `Compress for ${APPS[want].name}`;
+    const from = one.source && !one.file ? `${sizeText(one.source)} come from Drive first${PHONE ? ", so use Wi-Fi" : ""}. ` : "";
+    const after = { youtube: mine ? "" : "The copy is made on this device. Nothing is uploaded.", page: "It goes up as it is.", tiktok: "You get a tall copy to save and post on TikTok.", instagram: "You get a tall copy to save and post on Instagram." }[want];
+    return `${one.source ? "" : frame(one)}${some > 1 ? `<h3>Where are these ${some} clips going?</h3>` : ""}
+<div class="pick apps${apps.length}" role="group" aria-label="Where is it going?">${apps.map(([id, name]) => `<button type="button" data-app="${id}" aria-pressed="${want === id}"${one.cant && id !== "page" ? " disabled" : ""}>${name}</button>`).join("")}</div>
+${one.cant ? `<p class="note bad">${escapeHtml(one.cant)}</p>` : ""}${posts ? formHtml(formOf(one), some < 2) : ""}
+${!one.source && mine && want !== "page" ? `<label class="tick"><input type="checkbox" id="too"${toPage ? " checked" : ""}> Put the original on my page too</label>` : ""}
+${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${posts && postId(one.source ?? {}) ? " It is on YouTube already: this upload takes that one's place in the player." : ""}</p>` : ""}${posts ? certify(press) : ""}${whyHtml(whyNot)}
+<div class="act"><button type="button" class="pill w press" id="start"${entering || (one.cant && want !== "page") ? " disabled" : ""}>${entering ? "One moment" : press}</button></div>`;
   }
   function doneBody(one) {
-    const { w, h, took, card } = one.done;
-    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}, made in ${Math.max(1, Math.round(took / 1000))} s${card ? " on your graphics card" : ""}.</p>`;
+    const { w, h, card } = one.done;
+    const less = one.copy.size < one.file.size ? ` instead of ${sizeText(one.file)}` : "";
+    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}${less}${card ? ", made on your graphics card" : ""}.</p>`;
     const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
     if (one.app !== "youtube" || !owner.known()) {
       const { open: address, site, hint } = WHERE[one.app];
       const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
       return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
     }
-    one.post ??= { state: "ready", title: titleOf(one), privacy: "unlisted", kids: false };
-    const { state, why, keys, title, privacy, kids, id, channel } = one.post;
-    if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p><div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
-    if (state === "goes") return `<div class="sending" id="posting"><strong>Uploading to YouTube</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="stoppost">Stop</button></div></div>`;
-    return `${facts}<label for="posttitle">Title on YouTube</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(title)}" autocomplete="off">
-<div class="pick three" role="group" aria-label="Who can see it on YouTube">${Object.entries(SEEN).map(([value, name]) => `<button type="button" data-seen="${value}" aria-pressed="${privacy === value}">${name}</button>`).join("")}</div>
-<label class="tick"><input type="checkbox" id="kids"${kids ? " checked" : ""}> This video is made for kids</label>
-${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : ""}
-<p class="note">By clicking "Upload to YouTube", you certify that the content you are uploading complies with the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, including its Community Guidelines. Please be sure not to violate others' copyright or privacy rights. <a href="privacy.html" target="_blank">Privacy</a></p>
-<div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
+    one.post ??= { ...formOf(one), state: "ready" };
+    const { state, privacy, id, channel } = one.post;
+    if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p>${facts}<div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
+    return `${facts}${formHtml(one.post)}${whyHtml(one.post)}${certify("Upload to YouTube")}<div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
+  }
+  // One line for all of it: from Drive, compressing, uploading.
+  const HEAVY = { drive: 3, fit: 4, up: 3 };
+  const legOf = (one) => (coming(one) ? "drive" : one.post?.state === "goes" ? "up" : "fit");
+  const making = (one) => coming(one) || ["queued", "working"].includes(one.state) || one.post?.state === "goes";
+  const goingHtml = () => `<div class="sending" id="making"><strong></strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div><p class="note">Keep this page open until it's done.</p>`;
+  function going(one) {
+    const leg = legOf(one);
+    const legs = one.legs?.includes(leg) ? one.legs : [leg];
+    const part = (leg === "up" ? one.post.part : one.part) ?? 0;
+    const sum = (some) => some.reduce((all, name) => all + HEAVY[name], 0);
+    const at = legs.indexOf(leg);
+    const full = `${Math.floor(part * 100)}%`;
+    return {
+      bar: (sum(legs.slice(0, at)) + HEAVY[leg] * part) / sum(legs),
+      title: { drive: "Getting the clip from Drive", fit: `Compressing for ${APPS[one.app].name}`, up: "Uploading to YouTube" }[leg],
+      text: [legs.length > 1 ? `Step ${at + 1} of ${legs.length}` : "", leg === "drive" ? `${full} of ${sizeText(one.source)}` : leg === "up" ? `${full} of ${sizeText(one.copy)}` : one.state === "queued" ? "waiting for the one before it" : [full, leftText(part, one.took ?? 0)].filter(Boolean).join(", ")].filter(Boolean).join(": "),
+      short: `${{ drive: "From Drive", fit: "Compressing", up: "Uploading" }[leg]}, ${full}`,
+    };
   }
   function body(one) {
-    if (coming(one)) return `${frame(one)}<div class="sending" id="making"><strong>Getting the clip from Drive</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div>`;
+    if (making(one)) return `${frame(one)}${one.post ? "" : tweak(one)}${goingHtml()}${pageLine(one)}`;
     if (one.state === "reading") return `${frame(one)}<p class="note">Reading the clip</p>`;
     if (one.state === "ask") return askBody(one);
     if (one.state === "kept") return `${frame(one)}${pageLine(one)}<div class="act"><button type="button" class="pill w press" id="more">Add another</button></div>`;
     if (one.state === "failed") return `<p class="bad" role="alert">${escapeHtml(one.why)}</p>${pageLine(one)}<div class="act">${one.held ? `<button type="button" class="pill w press" id="here">Choose the file</button>` : ""}<button type="button" class="pill${one.held ? "" : " w"} press" id="redo">Try again</button><button type="button" class="pill press" id="other">Another app</button></div>`;
-    const name = APPS[one.app].name;
-    const making = one.state !== "done";
-    return `${frame(one)}${tweak(one)}${making ? `<div class="sending" id="making"><strong>Making the ${name} copy</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div>` : doneBody(one)}${pageLine(one)}${making ? "" : `<div class="ends"><button type="button" class="out" id="other">Make it for another app</button><button type="button" class="out" id="more">Add another clip</button></div>`}`;
+    return `${frame(one)}${tweak(one)}${doneBody(one)}${pageLine(one)}<div class="ends"><button type="button" class="out" id="other">Make it for another app</button><button type="button" class="out" id="more">Add another clip</button></div>`;
   }
 
   function show() {
@@ -390,10 +454,8 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     const at = film?.currentTime;
     const html = many() + body(job);
     if (html === drawn) return tick();
-    const typed = place.querySelector("#posttitle")?.value;
     drawn = html;
     place.innerHTML = html;
-    if (typed !== undefined && place.querySelector("#posttitle")) place.querySelector("#posttitle").value = typed;
     wire(place, at);
     tick();
   }
@@ -403,7 +465,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     const { state, part, why, words } = one.up;
     return { waits: "Waiting", goes: `${Math.floor(part * 100)}% of ${sizeText(one.file)}`, done: `There now. ${words ?? ""}`.trim(), failed: why }[state];
   };
-  const stateText = (one) => ({ reading: coming(one) ? `From Drive ${Math.floor((one.part ?? 0) * 100)}%` : "Reading", ask: "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
+  const stateText = (one) => ({ reading: coming(one) ? `From Drive ${Math.floor((one.part ?? 0) * 100)}%` : "Reading", ask: "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : one.post?.state === "goes" ? going(one).short : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
   function tick() {
     pill();
     if (!open() || !job) return;
@@ -413,8 +475,12 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
       row.querySelector("i").style.transform = `scaleX(${part})`;
       row.querySelector("span").textContent = text;
     };
-    fill("#making", job.part ?? 0, coming(job) ? `${Math.floor((job.part ?? 0) * 100)}% of ${sizeText(job.source)}` : job.state === "queued" ? "Waiting for the one before it" : [`${Math.floor((job.part ?? 0) * 100)}%`, leftText(job.part ?? 0, job.took ?? 0)].filter(Boolean).join(", "));
-    fill("#posting", job.post?.part ?? 0, `${Math.floor((job.post?.part ?? 0) * 100)}% of ${job.copy ? sizeText(job.copy) : ""}`);
+    if (making(job)) {
+      const { bar, title, text } = going(job);
+      fill("#making", bar, text);
+      const head = sheet.querySelector("#making strong");
+      if (head) head.textContent = title;
+    }
     fill("#onpage", job.up?.state === "done" ? 1 : job.up?.part ?? 0, job.wantsPage ? pageText(job) : "");
     const again = sheet.querySelector("#again");
     if (again) {
@@ -429,7 +495,7 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
     const one = jobs.find((some) => some.state === "working") ?? jobs.find(coming) ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.findLast((some) => some.state === "done" && !some.seen);
     chip.hidden = open() || !one;
     if (chip.hidden) return;
-    chip.textContent = coming(one) ? `From Drive, ${Math.floor((one.part ?? 0) * 100)}%` : one.state === "working" ? `${APPS[one.app].name} copy, ${Math.floor(one.part * 100)}%` : one.post?.state === "goes" ? `YouTube, ${Math.floor(one.post.part * 100)}%` : `${APPS[one.app].name} copy is ready`;
+    chip.textContent = making(one) ? going(one).short : one.post?.state === "done" ? "It's on YouTube" : `${APPS[one.app].name} copy is ready`;
     chip.onclick = () => {
       job = one;
       show();
@@ -461,7 +527,11 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
       }
     }
     if (job.state === "done") job.seen = true;
-    for (const button of place.querySelectorAll("[data-app]")) button.onclick = () => { answer(button.dataset.app); };
+    for (const button of place.querySelectorAll("[data-app]")) button.onclick = () => {
+      want = button.dataset.app;
+      whyNot = null;
+      draw();
+    };
     for (const button of place.querySelectorAll("[data-job]")) button.onclick = () => {
       job = jobs[button.dataset.job];
       draw();
@@ -472,28 +542,30 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
       keep("look", job.look);
       make(job);
     };
+    // What is typed is kept at once, so nothing that is drawn anew loses it.
+    const form = job.post?.state === "ready" ? job.post : formOf(job);
     for (const button of place.querySelectorAll("[data-seen]")) button.onclick = () => {
-      job.post.privacy = button.dataset.seen;
+      form.privacy = button.dataset.seen;
       for (const one of place.querySelectorAll("[data-seen]")) one.setAttribute("aria-pressed", one === button);
     };
+    for (const [id, name, value] of [["#posttitle", "title", "value"], ["#about", "description", "value"], ["#kids", "kids", "checked"]]) {
+      const field = place.querySelector(id);
+      if (field) field.oninput = () => { form[name] = field[value]; };
+    }
+    on("#start", go);
     const too = place.querySelector("#too");
     if (too) too.onchange = () => {
       toPage = too.checked;
       keep("page", toPage ? "on" : "off");
     };
-    on("#upload", () => {
-      job.post.title = place.querySelector("#posttitle").value;
-      job.post.kids = place.querySelector("#kids").checked;
-      post(job);
-    });
-    on("#stoppost", () => job.post.stop.abort());
+    on("#upload", () => post(job));
     on("#share", () => navigator.share({ files: [job.copy], title: titleOf(job) }).catch(() => {}));
     on("#go", (button) => {
       place.querySelector("#keepit").click();
       window.open(button.dataset.to, "_blank", "noopener");
     });
     on("#again", () => (job.pageKeys ? toKeys(job) : job.up ? retry(job) : addToPage([job], job.app === "youtube")));
-    on("#stop", () => stop(job));
+    on("#stop", () => (job.post?.state === "goes" ? job.post.stop.abort() : stop(job)));
     on("#redo", () => (job.source && !job.file ? pull(job) : job.cant ? again(job) : make(job)));
     on("#other", () => again(job));
     on("#here", () => {
@@ -533,7 +605,8 @@ ${why ? `<p class="note bad" role="alert">${escapeHtml(why)}${keys ? ' <a href="
   // Back to the question, with the same clip. What is on the page already stays there.
   function again(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
-    Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, post: undefined, seen: false, linked: false });
+    Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, post: undefined, auto: false, seen: false, linked: false });
+    whyNot = null;
     draw();
   }
 
