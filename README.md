@@ -1,8 +1,8 @@
 # clip-drop
 
-Press your replay hotkey while you play, and OBS saves the clip on your PC. After the game, look through the new clips on your own web page and share the ones you like: on the page, YouTube, TikTok or Instagram.
+Press your replay hotkey while you play. OBS saves the clip on your PC, a 4K copy of it goes to your YouTube by itself, and two short sounds say that the link is ready to paste. Your own web page plays it from YouTube, and the original is kept in your Google Drive. If you'd rather choose first, tick **Only save** and share the good ones from the page after the game.
 
-Nothing goes online until you pick it. **What you share is public.** Anyone who has your page or a clip link can watch it, including your mic and voice chat.
+**Everyone with a link can watch.** That includes your mic and voice chat, and everyone with your page sees every clip on it.
 
 You need Windows, OBS Studio 29 or newer, a Google account and a GitHub account. Setup is done once. In the steps below, replace `YOUR_USER` with your GitHub user name.
 
@@ -32,7 +32,7 @@ Skip this step if the folder already came from your own public GitHub repository
 Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with the Google account whose Drive you want to use.
 
 1. Create a new project named `clip-drop` and make sure it is selected at the top of the page.
-2. Open **APIs & Services > Library**, find **Google Drive API** and click **Enable**.
+2. Open **APIs & Services > Library**, find **Google Drive API** and click **Enable**. Do the same for **YouTube Data API v3**.
 3. Open **Google Auth platform > Branding** and click **Get started**. Enter `clip-drop` as the app name and your email, choose **External**, and finish.
 4. Open **Google Auth platform > Audience**, click **Publish app** and confirm. It must say **In production**. If it stays on "Testing", your sign-in stops working after 7 days.
 5. Open **Google Auth platform > Clients** and click **Create client**. Choose **Desktop app** and create it. Click **Download JSON** right away, because Google lets you download it only once.
@@ -73,7 +73,7 @@ In your GitHub repository, open **Settings > Pages**. Under "Source" choose **De
    node uploader/upload.mjs login
    ```
 
-   Your browser opens. Choose your account and allow access. If the browser does not open, copy the long address from the window into it. The app can only see files it created itself. It makes a public Drive folder called `clip-drop`.
+   Your browser opens. Choose your account and tick both boxes: Google Drive, and adding videos to YouTube. If the browser does not open, copy the long address from the window into it. The app can only see Drive files it created itself, and on YouTube it can only add videos. It makes a public Drive folder called `clip-drop`.
 
 4. The window then shows your `folderId`. You need it in the next step.
 
@@ -109,17 +109,27 @@ Use the same Google Cloud project as in step 3, or the page can't change the cli
    - **Video Encoder:** an H.264 one (x264 counts). **Audio Encoder:** AAC.
    - Tick **Enable Replay Buffer** and set **Maximum Replay Time** to 30 seconds.
 2. Click **OK**, open **Settings > Hotkeys** and set a key for **Save Replay**.
-3. Open **Tools > Scripts**, click **+** and choose `obs\clip-drop.lua` in this folder.
+3. Install ffmpeg, which makes the copies: `winget install --id Gyan.FFmpeg -e`. Open a new window afterwards.
+4. Try this PC out with one of your clips: `node uploader/post.mjs --check "C:\path\to\clip.mp4"`. It says which encoder works and how fast it is, and sends nothing.
+5. Open **Tools > Scripts**, click **+** and choose `obs\clip-drop.lua` in this folder. Read the text beside it, and choose there who can watch on YouTube, what the title begins with, and whether your clips are made for kids.
 
 ## 8. Use it
 
 1. Before you play, click **Start Replay Buffer** in OBS. Do this each time you open OBS.
-2. Press your Save Replay key when something good happens. A sound says the clip is on your PC. It isn't uploaded.
-3. When you're done, click **Stop Replay Buffer** or close OBS. If there are new clips your page opens at **My PC**. Tick the clips you want and press **Share**.
+2. Press your Save Replay key when something good happens. **One sound** says the clip is on your PC.
+3. **Two sounds** say it's on YouTube, and the link to it on your page is on your clipboard. YouTube shows a new video in low quality first and needs some minutes for 4K.
 
-A different sound means the clip wasn't saved. These are your Windows "Asterisk" (saved) and "Critical Stop" (not saved) sounds, so you hear nothing if those are muted or set to none. Your page can take a few minutes to appear the first time.
+**Another sound** means something went wrong. The clip is still on your PC, and the original goes to Drive all the same if it can. These are your Windows "Asterisk" and "Critical Stop" sounds, so you hear nothing if those are muted or set to none.
 
-To stop the page from opening by itself, open **Tools > Scripts**, pick `clip-drop.lua` and untick the box there. The button under it opens the page whenever you like.
+What happens after the key, in this order:
+
+- **The copy:** 4K, with the clip's own frame rate and sound, on your graphics card if it can. Without ffmpeg, or for an HDR clip, the clip itself is posted.
+- **YouTube:** unlisted, unless you chose something else. YouTube takes up to 100 uploads a day from this app, and may take fewer from your channel.
+- **Drive:** the original, whole, for keeping. The page has the clip before this is done, so the link works right away.
+
+One clip is worked on at a time, and a new clip's YouTube copy goes before an older one's original. If the connection drops it goes on from where it was. What isn't finished when you shut Windows down goes on when you open OBS again, and YouTube is tried for three days.
+
+**To post nothing by itself**, open **Tools > Scripts**, pick `clip-drop.lua` and tick **Only save**. Then your page opens at **My PC** when you stop the replay buffer or close OBS, if there are new clips.
 
 ## Pick your clips
 
@@ -187,9 +197,10 @@ A clip somebody opens is kept in their browser, in pieces, so playing or seeking
 
 ## If something goes wrong
 
-- **See what happened:** open **Tools > Scripts > Script Log** in OBS. It names every clip that was saved. For the command below, run `notepad $env:APPDATA\clip-drop\log.txt`.
-- **Send a clip without the page:** run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. It goes up at once, and its link lands on your clipboard.
-- **The log says "run login again":** run `node uploader/upload.mjs login`, then send the clip again.
+- **See what happened:** open **Tools > Scripts > Script Log** in OBS. It names every clip that was saved. **Open the log** beside the script tells what happened to each one after that.
+- **Send a clip without the page:** run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. It goes to Drive only, and its link lands on your clipboard.
+- **The log says "run login again":** run `node uploader/upload.mjs login`. What is waiting goes on when you save the next clip or open OBS.
+- **It slows your game down:** run the `--check` from step 7 and look at the speed. Or tick **Only save** and share after the game.
 - **The page cannot load the clips:** check the three values in `docs/config.js` and the website limit on your key. Google can take a few minutes to apply a change.
 - **You moved this folder:** remove the script in OBS and add it again.
 

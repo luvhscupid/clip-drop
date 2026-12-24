@@ -170,7 +170,7 @@ test("login uses PKCE with drive.file, saves the token and makes a public folder
   const first = await new Promise((resolve) => createInterface({ input: child.stdout }).once("line", resolve));
   const query = new URL(first).searchParams;
 
-  assert.equal(query.get("scope"), "https://www.googleapis.com/auth/drive.file");
+  assert.equal(query.get("scope"), "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload");
   assert.equal(query.get("code_challenge_method"), "S256");
   assert.ok(query.get("code_challenge"));
   assert.equal(query.get("access_type"), "offline");

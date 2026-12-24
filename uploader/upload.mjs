@@ -1,125 +1,10 @@
-// clip-drop uploader: `node uploader/upload.mjs login` once, then `node uploader/upload.mjs <clip>`.
-import child_process from "node:child_process";
+// clip-drop uploader: `node uploader/upload.mjs login` once. OBS then posts each clip with post.mjs.
+// `node uploader/upload.mjs <clip>` puts one clip in Drive only.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
-
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const FILES_URL = "https://www.googleapis.com/drive/v3/files";
-
-const appFile = (name) => path.join(process.env.APPDATA, "clip-drop", name);
-// The BOM strip is for hand-written files: Notepad and PowerShell add one.
-const readJson = (name) => JSON.parse(fs.readFileSync(appFile(name), "utf8").replace(/^\uFEFF/, ""));
-const writeJson = (name, value) => fs.writeFileSync(appFile(name), JSON.stringify(value, null, 2));
-
-function log(line) {
-  try {
-    fs.mkdirSync(path.dirname(appFile("log.txt")), { recursive: true });
-    fs.appendFileSync(appFile("log.txt"), `${new Date().toISOString()} ${line.replace(/[\r\n]+/g, " ")}\n`);
-  } catch (err) {
-    console.error(`could not write log.txt: ${err.message}`);
-  }
-}
-
-function run(cmd, args, { input, hidden = true } = {}) {
-  return new Promise((resolve, reject) => {
-    const child = child_process.spawn(cmd, args, { windowsHide: hidden, stdio: ["pipe", "ignore", "ignore"] });
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited with ${code}`))));
-    child.stdin.on("error", () => {}); // a dead child already rejects above
-    child.stdin.end(input); // powershell.exe can hang on an open stdin
-  });
-}
-
-// Play() returns at once, so the process has to stay alive while the sound plays.
-const sound = (name) =>
-  run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[System.Media.SystemSounds]::${name}.Play(); Start-Sleep -Milliseconds 1500`])
-    .catch(() => {});
-
-// One try: the response, if one came, and what to report if it is no good.
-async function request(url, init) {
-  try {
-    const res = await globalThis.fetch(url, init);
-    return { res, problem: `HTTP ${res.status}` };
-  } catch (err) {
-    return { problem: err.cause?.code ?? err.message };
-  }
-}
-
-// The error for an answer that another try cannot fix.
-async function refusal(what, res) {
-  const { error } = await res.json().catch(() => ({}));
-  if (res.status === 400 && error === "invalid_grant") return new Error("sign-in lost (invalid_grant): run login again");
-  return new Error(`${what} answered ${res.status}: ${error?.message ?? error ?? "no details"}`);
-}
-
-// Network errors and 5xx: 3 tries in total, 1 s then 2 s apart.
-async function send(url, init) {
-  const what = new URL(url).pathname; // no query: the upload session id stays out of the log
-  for (let attempt = 1; ; attempt++) {
-    const { res, problem } = await request(url, init);
-    if (res?.ok) return res;
-    if (res && res.status < 500) throw await refusal(what, res);
-    if (attempt === 3) throw new Error(`${what} failed after 3 tries: ${problem}`);
-    await sleep(attempt * 1000);
-  }
-}
-
-const CHUNK = 8 * 1024 * 1024; // Drive takes multiples of 256 KiB, except for the last piece
-
-// Sends the clip through the resumable session one piece at a time. After a network error or 5xx,
-// Drive is asked which byte it wants next; 3 failures without that byte moving on end the upload.
-// shortcut: a 308 that confirms nothing new is not counted, cap those if Drive is ever seen repeating them.
-async function putChunks(url, file, size) {
-  const what = new URL(url).pathname;
-  const fd = fs.openSync(file, "r");
-  try {
-    let offset = 0;
-    let failures = 0;
-    let askStatus = false;
-    for (;;) {
-      let body;
-      let range = `bytes */${size}`;
-      if (!askStatus) {
-        const buffer = Buffer.alloc(Math.min(CHUNK, size - offset));
-        body = buffer.subarray(0, fs.readSync(fd, buffer, 0, buffer.length, offset));
-        range = `bytes ${offset}-${offset + body.length - 1}/${size}`;
-      }
-      // manual: Drive's 308 means "send more", it is not a redirect to follow
-      const { res, problem } = await request(url, { method: "PUT", headers: { "content-range": range }, body, redirect: "manual" });
-      if (res?.ok) return res;
-      askStatus = res?.status !== 308;
-      if (!askStatus) {
-        const next = Number(res.headers.get("range")?.split("-")[1] ?? -1) + 1; // no Range: nothing arrived
-        if (next > offset) failures = 0;
-        offset = next;
-        continue;
-      }
-      if (res && res.status < 500) throw await refusal(what, res);
-      if (++failures === 3) throw new Error(`${what} failed after 3 tries: ${problem}`);
-      await sleep(failures * 1000);
-    }
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-async function getToken(params) {
-  const { client_id, client_secret } = readJson("client.json").installed;
-  const res = await send(TOKEN_URL, { method: "POST", body: new URLSearchParams({ client_id, client_secret, ...params }) });
-  return res.json();
-}
-
-const postJson = (url, token, body, headers) =>
-  send(url, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8", ...headers },
-    body: JSON.stringify(body),
-  });
-
-const makePublic = (id, token) => postJson(`${FILES_URL}/${id}/permissions`, token, { type: "anyone", role: "reader" });
+import { FILES_URL, getToken, log, makePublic, postJson, putChunks, readJson, run, sound, writeJson } from "./google.mjs";
 
 async function upload(file) {
   const { size } = fs.statSync(file);
@@ -188,7 +73,8 @@ async function login() {
     client_id,
     redirect_uri,
     response_type: "code",
-    scope: "https://www.googleapis.com/auth/drive.file",
+    // The clip-drop folder and what this app puts in it, and adding videos to the YouTube channel. Nothing else there.
+    scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload",
     code_challenge: crypto.createHash("sha256").update(code_verifier).digest("base64url"),
     code_challenge_method: "S256",
     access_type: "offline",
@@ -201,6 +87,7 @@ async function login() {
   run("rundll32", ["url.dll,FileProtocolHandler", url], { hidden: false }).catch(() => {});
 
   const tokens = await getToken({ grant_type: "authorization_code", code: await callback, code_verifier, redirect_uri });
+  if (tokens.scope && !tokens.scope.includes("youtube.upload")) console.log("YouTube was left unticked, so clips go to Drive only. Run login again to change that.");
   if (!tokens.refresh_token) throw new Error("Google sent no refresh token: run login again");
   writeJson("token.json", { refresh_token: tokens.refresh_token });
 

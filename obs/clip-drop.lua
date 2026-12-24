@@ -1,5 +1,5 @@
--- clip-drop: a saved replay stays on this PC, with a sound to say so. Nothing is uploaded from here.
--- After the game it can open the page where you pick which clips to share.
+-- clip-drop: a saved replay is posted on your YouTube and your clip page by uploader/post.mjs, without a window.
+-- With "Only save" ticked nothing is uploaded from here, and after the game it opens the page where you pick what to share.
 obs = obslua
 local ffi = require("ffi")
 
@@ -18,6 +18,10 @@ local user32 = ffi.load("user32")
 
 local fresh = 0 -- clips saved since the page was last opened from here
 local open_after = true
+local only_save = false
+local privacy = "unlisted"
+local title = ""
+local kids = false
 
 local function warn(text) obs.script_log(obs.LOG_WARNING, "clip-drop: " .. text) end
 
@@ -46,6 +50,17 @@ local function open_page()
     if result <= 32 then warn("could not open the page (error " .. tonumber(result) .. ")") end
 end
 
+-- Starts the uploader without a window. It has a queue of its own, and goes on when OBS closes.
+local function start_uploader(args)
+    local result = shell32.ShellExecuteW(nil, wide("open"), wide("node.exe"), wide(string.format('"%s../uploader/post.mjs" %s', script_path(), args)), nil, 0)
+    if result > 32 then return true end
+    warn("could not start Node.js (error " .. tonumber(result) .. ")")
+    return false
+end
+
+-- A title in quotes: a quote or a backslash inside would end it early.
+local function quoted(text) return '"' .. text:gsub('[%c"\\]', " ") .. '"' end
+
 local function replay_saved()
     local pointer = frontend.obs_frontend_get_last_replay()
     if pointer == nil then
@@ -57,31 +72,64 @@ local function replay_saved()
     libobs.bfree(pointer)
     fresh = fresh + 1
     user32.MessageBeep(0x40) -- the Windows "Asterisk" sound: the clip is safe
-    obs.script_log(obs.LOG_INFO, "clip-drop: saved on this PC, not uploaded: " .. clip)
+    if only_save then
+        obs.script_log(obs.LOG_INFO, "clip-drop: saved on this PC, not uploaded: " .. clip)
+        return
+    end
+    local args = '"' .. clip .. '" --privacy ' .. privacy .. (title ~= "" and " --title " .. quoted(title) or "") .. (kids and " --kids" or "")
+    if start_uploader(args) then
+        obs.script_log(obs.LOG_INFO, "clip-drop: saved, and on its way to YouTube: " .. clip)
+    else
+        user32.MessageBeep(0x10)
+    end
 end
 
 local function game_over()
-    if open_after and fresh > 0 then open_page() end
+    if only_save and open_after and fresh > 0 then open_page() end
     fresh = 0
 end
 
 function script_description()
-    return "Your replay key saves the clip on this PC and plays a sound. Nothing is uploaded. Afterwards you pick on your clip page which clips to share."
+    return [[Your replay key saves the clip on this PC, makes the YouTube copy here, and posts it on your YouTube by itself. One sound: it's saved. Two sounds: the link is ready to paste. Another sound: something went wrong, and the log below says what.
+
+With this switched on you ask for every clip you save to be posted. You certify that each one complies with the YouTube Terms of Service (www.youtube.com/t/terms), including its Community Guidelines, and that you don't violate others' copyright or privacy rights.]]
 end
 
 function script_properties()
     local all = obs.obs_properties_create()
-    obs.obs_properties_add_bool(all, "open_after", "Open my clip page when I stop the replay buffer or close OBS, if there are new clips")
-    obs.obs_properties_add_button(all, "open_now", "Open my clip page now", function()
+    local who = obs.obs_properties_add_list(all, "privacy", "Who can watch on YouTube", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
+    obs.obs_property_list_add_string(who, "Anyone with the link (unlisted)", "unlisted")
+    obs.obs_property_list_add_string(who, "Everyone (public)", "public")
+    obs.obs_property_list_add_string(who, "Only me (private)", "private")
+    obs.obs_properties_add_text(all, "title", "Title, followed by the date and time", obs.OBS_TEXT_DEFAULT)
+    obs.obs_properties_add_bool(all, "kids", "My clips are made for kids")
+    obs.obs_properties_add_bool(all, "only_save", "Only save: post nothing, I pick on my page afterwards")
+    obs.obs_properties_add_bool(all, "open_after", "With Only save: open my page when I stop the replay buffer or close OBS")
+    obs.obs_properties_add_button(all, "open_now", "Open my clip page", function()
         open_page()
+        return false
+    end)
+    obs.obs_properties_add_button(all, "open_log", "Open the log", function()
+        shell32.ShellExecuteW(nil, wide("open"), wide("notepad.exe"), wide('"' .. os.getenv("APPDATA") .. '\\clip-drop\\log.txt"'), nil, 1)
         return false
     end)
     return all
 end
 
-function script_defaults(settings) obs.obs_data_set_default_bool(settings, "open_after", true) end
+function script_defaults(settings)
+    obs.obs_data_set_default_bool(settings, "open_after", true)
+    obs.obs_data_set_default_string(settings, "privacy", "unlisted")
+    obs.obs_data_set_default_string(settings, "title", "Clip")
+end
 
-function script_update(settings) open_after = obs.obs_data_get_bool(settings, "open_after") end
+function script_update(settings)
+    open_after = obs.obs_data_get_bool(settings, "open_after")
+    only_save = obs.obs_data_get_bool(settings, "only_save")
+    kids = obs.obs_data_get_bool(settings, "kids")
+    title = obs.obs_data_get_string(settings, "title")
+    local who = obs.obs_data_get_string(settings, "privacy")
+    privacy = (who == "public" or who == "private") and who or "unlisted"
+end
 
 function script_load()
     if not pcall(function() return frontend.obs_frontend_get_last_replay end) then
@@ -91,6 +139,7 @@ function script_load()
         if event == obs.OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED then replay_saved() end
         if event == obs.OBS_FRONTEND_EVENT_REPLAY_BUFFER_STOPPED then game_over() end
     end)
+    start_uploader("--resume") -- what was left when Windows was shut down or the connection was gone
 end
 
 -- Also when OBS closes, which may end the script before it hears that the buffer stopped.

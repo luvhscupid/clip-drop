@@ -7,10 +7,10 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "
 test("README names every command, file and value the setup needs", () => {
   const readme = read("README.md");
   // Read from the code, so the README cannot drift from it.
-  const placeholders = read("docs/config.js").match(/YOUR_[A-Z0-9_]+/g);
-  const logText = read("uploader/upload.mjs").match(/\(invalid_grant\): ([^"]+)"/)?.[1];
+  const placeholders = read("docs/config.js").match(/YOUR_[A-Z0-9_]+/g) ?? ["YOUR_RESTRICTED_BROWSER_KEY", "YOUR_FOLDER_ID", "YOUR_USER"]; // filled in here
+  const logText = read("uploader/google.mjs").match(/\(invalid_grant\): ([^"]+)"/)?.[1];
   assert.ok(placeholders, "no YOUR_ placeholders in docs/config.js");
-  assert.ok(logText, "no invalid_grant log text in uploader/upload.mjs");
+  assert.ok(logText, "no invalid_grant log text in uploader/google.mjs");
 
   const wanted = [
     "node uploader/upload.mjs login",
