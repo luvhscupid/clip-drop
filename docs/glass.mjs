@@ -15,6 +15,8 @@ const DRAW = {
   small: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  talk: '<path d="M12 4c5 0 9 3.2 9 7.3s-4 7.3-9 7.3c-1 0-2-.1-2.9-.4L4.5 20.5l1-3.9C3.9 15.3 3 13.4 3 11.3 3 7.2 7 4 12 4z"/>',
+  send: '<path d="M12 19.5V5M6 10.8L12 4.8l6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.6 0l.9.9a1.8 1.8 0 010 2.6L8.5 19z"/>',
   cc: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.3 10.4a2.2 2.2 0 100 3.2M17.3 10.4a2.2 2.2 0 100 3.2"/>',
@@ -146,7 +148,7 @@ export function scrubber(place, seek) {
   place.onpointerdown = (event) => {
     if (event.button) return;
     event.preventDefault();
-    place.focus({ preventScroll: true });
+    if (!document.activeElement?.matches("input")) place.focus({ preventScroll: true }); // the keyboard stays up for who is writing
     down = true;
     place.setPointerCapture(event.pointerId);
     place.classList.add("grab");

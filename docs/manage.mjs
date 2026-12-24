@@ -4,7 +4,7 @@ import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
-import { COMMENT, NOTE, notesName, secondsOf, tidyNotes } from "./notes.mjs";
+import { COMMENT, NOTE, notesName, secondsOf, tidyNotes, withComment } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
 import { afterFitting, copying, whenQuiet } from "./turns.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
@@ -495,15 +495,29 @@ export function makeTools(page) {
   });
   async function saveNotes(file, { note, comments }) {
     const old = page.notesOf(file);
-    if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
+    const id = note || comments.length ? await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json") : null;
+    if (id) page.wrote(file, id, { note, comments });
     else if (old) await owner.trash(old.id);
     const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
     if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
+  }
+
+  // A comment from the player itself. One after the other, each on top of what the file holds by then.
+  let writing = Promise.resolve();
+  function addComment(file, comment) {
+    const mine = writing.then(async () => {
+      const now = await page.readNotes(file, true);
+      const next = withComment(now, comment);
+      if (JSON.stringify(next) !== JSON.stringify(now)) await saveNotes(file, next);
+      return next;
+    });
+    writing = mine.catch(() => {});
+    return mine;
   }
 
   const tie = async (id, post, video) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
   };
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

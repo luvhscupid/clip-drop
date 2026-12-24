@@ -31,6 +31,12 @@ export function commentNear(comments, part, length, width, reach = 11) {
   }
   return best;
 }
+// Whatever was written meanwhile on another device stays: the new one is added to what is there now.
+export const withComment = (notes, comment) => {
+  const [one] = tidyNotes({ comments: [comment] }).comments;
+  if (!one || notes.comments.some(({ at, text }) => at === one.at && text === one.text)) return tidyNotes(notes);
+  return tidyNotes({ ...notes, comments: [...notes.comments, one] });
+};
 // "0:07", "1:02.5" or "7" in seconds, NaN for anything else.
 export function secondsOf(text) {
   const found = /^(?:(\d+):)?(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());

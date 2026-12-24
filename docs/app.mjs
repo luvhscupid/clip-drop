@@ -2,7 +2,7 @@
 import cfg from "./config.js";
 import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
-import { commentAt, commentNear, isNotes, notesOf, readNotes } from "./notes.mjs";
+import { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
@@ -445,7 +445,13 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  readNotes: (file) => notesFor(file),
+  readNotes: (file, fresh) => notesFor(file, fresh),
+  // Drive's list can be a moment behind, so what was just written is known from here.
+  wrote(file, id, notes) {
+    if (!notesOf(noted, file.id)) noted.push({ id, name: notesName(file.id) });
+    read.set(id, notes);
+    wroteAt.set(id, Date.now());
+  },
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
@@ -458,7 +464,7 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("talk").hidden = !owner.known();
   if (current) {
     showPost(current);
     showLines(current);
@@ -479,9 +485,12 @@ $("edit").onclick = () => {
 /* ---- the owner's note, and comments on the play bar ---- */
 let comments = [];
 let pointed = null; // the comment under the mouse
-async function notesFor(file) {
+const wroteAt = new Map(); // id of a notes file: when this page wrote it last
+// fresh: as the file is now, since another device may have written in it.
+async function notesFor(file, fresh = false) {
   const beside = notesOf(noted, file.id);
   if (!beside) return { note: "", comments: [] };
+  if (fresh && !(Date.now() - wroteAt.get(beside.id) < 60000)) read.delete(beside.id);
   if (!read.has(beside.id)) {
     const answer = await fetch(videoUrl(cfg, beside.id), { cache: "no-cache" });
     if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
@@ -499,6 +508,7 @@ async function showNotes(file, fresh = true) {
     fit();
     speak();
   };
+  landed = null;
   if (fresh) put({ note: "", comments: [] }); // not the last clip's
   const notes = await notesFor(file).catch(() => null);
   if (notes && file === current) put(notes);
@@ -509,17 +519,107 @@ function speak() {
   const marks = $("wave").querySelector(".marks");
   if (all !== marked) {
     marked = all;
-    marks.innerHTML = all ? comments.filter(({ at }) => at <= all).map(({ at }) => `<i style="left:${(at / all) * 100}%">C</i>`).join("") : "";
+    marks.innerHTML = all ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / all) * 100}%">C</i>`).join("") : "";
   }
+  if (composing) follow(all);
   const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
   const said = $("said");
   [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
-  said.hidden = !one || !all;
-  if (said.hidden) return;
+  if (one !== shown) said.getAnimations().forEach((move) => move.cancel());
+  const fresh = one !== shown;
+  shown = one;
+  said.hidden = !one || !all || Boolean(composing);
+  if (said.hidden) {
+    said.parentNode.classList.remove("over");
+    return void (shown = null);
+  }
   if (said.textContent !== one.text) said.textContent = one.text;
   const room = said.parentNode.clientWidth;
-  said.style.left = `${Math.max(0, Math.min(room - said.offsetWidth, (one.at / all) * room - 18))}px`;
+  const spot = Math.min(1, one.at / all) * room;
+  const left = Math.max($("talk").offsetWidth ? 44 : 0, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
+  said.style.left = `${left}px`;
+  said.parentNode.classList.toggle("over", left < $("talk").offsetWidth);
+  said.style.setProperty("--tip", `${Math.max(14, Math.min(said.offsetWidth - 14, spot - left))}px`);
+  if (fresh && !still.matches) said.animate([{ opacity: 0, transform: "translateY(-10px) scale(.7)" }, { opacity: 1, offset: 0.4 }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
 }
+let shown = null; // the comment in the bubble
+
+/* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
+let composing = null; // { file, at, was }
+let landed = null; // the comment that has just come down on the bar
+function follow(all) {
+  if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
+  $("saying").placeholder = `Comment at ${clockText(composing.at)}`;
+  let ghost = $("wave").querySelector(".ghost");
+  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: "ghost", textContent: "C" })));
+  ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
+}
+function compose(on) {
+  if (Boolean(composing) === on) return;
+  const before = composing;
+  composing = on ? { file: current, at: 0, was: !video.paused } : null;
+  $("write").hidden = !on;
+  player.classList.toggle("writes", on);
+  if (on) {
+    video.pause();
+    composing.at = Math.round(video.currentTime * 10) / 10;
+    $("saying").focus({ preventScroll: true }); // inside the tap, or an iPhone keeps its keyboard down
+    $("saying").scrollIntoView({ block: "nearest" });
+  } else {
+    $("saying").value = "";
+    $("saying").blur();
+    $("wave").querySelector(".ghost")?.remove();
+  }
+  if (current) speak();
+  fit();
+  return before;
+}
+function sendComment() {
+  const text = $("saying").value;
+  if (!text.trim()) return $("saying").focus();
+  sheets.signedIn(() => {
+    if (!composing) return;
+    const { file, at, was } = compose(false);
+    const old = { note: $("note").textContent, comments };
+    const next = withComment(old, { at, text });
+    landed = next.comments.find((one) => one.at === at && !comments.includes(one));
+    comments = next.comments; // on the bar at once, in Drive a moment later
+    marked = 0;
+    speak();
+    if (was) video.play().catch(() => {});
+    sheets.addComment(file, { at, text }).catch((error) => {
+      console.error(error);
+      toast(sheets.inWords(error));
+      if (file !== current) return;
+      comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
+      marked = 0;
+      speak();
+      if (composing) return;
+      compose(true); // the words aren't lost
+      seekTo(at);
+      $("saying").value = text;
+    });
+  });
+}
+$("talk").onclick = () => compose(true);
+const unsay = () => compose(false).was && video.play().catch(() => {});
+$("unsaid").onclick = () => void unsay();
+$("write").onsubmit = (event) => {
+  event.preventDefault();
+  sendComment();
+};
+$("write").onkeydown = (event) => {
+  event.stopPropagation(); // letters are words here, not the player's keys
+  if (event.key === "Escape") unsay();
+};
+// A tap beside it puts away an empty one. Words stay until they are sent or crossed out.
+player.addEventListener("pointerdown", (event) => {
+  if (!composing || event.target.closest("#write, #wave, .keys, #sheet")) return;
+  event.stopPropagation();
+  swiped = Date.now();
+  if ($("saying").value.trim()) $("saying").blur();
+  else unsay();
+}, true);
 $("wave").addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse") return;
   const box = $("wave").getBoundingClientRect();
@@ -739,6 +839,7 @@ function start(file, from) {
 
 // A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
 function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
+  compose(false);
   closeClip();
   clearTimeout(resting);
   video.pause();
@@ -942,7 +1043,7 @@ for (const area of [stage, player]) {
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
-    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet") || player.classList.contains("tall")) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet, #write") || player.classList.contains("tall")) return;
     // A thumb rolls a little on a button, and that is still a press.
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
@@ -1137,6 +1238,7 @@ function showPlayer(file, from) {
 async function hidePlayer() {
   if (!current) return;
   showGears(false);
+  compose(false);
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
@@ -1327,6 +1429,9 @@ put($("back"), "back");
 put($("share"), "share");
 put($("edit"), "edit");
 put($("gear"), "gear");
+$("talk").insertAdjacentHTML("afterbegin", icon("talk"));
+put($("unsaid"), "x");
+put($("land"), "send");
 put($("loud"), "off");
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
@@ -1393,7 +1498,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
+    c: () => $("talk").offsetWidth && compose(true), ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
   }[key];
   if (!act) return;
   event.preventDefault();
@@ -1489,7 +1594,7 @@ function open(list) {
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("talk").hidden = !owner.known();
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();

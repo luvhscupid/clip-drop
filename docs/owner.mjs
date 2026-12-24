@@ -268,10 +268,11 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
     },
-    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched.
+    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
-      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text }));
-      await owner.make(name, type, text);
+      if (!id) return owner.make(name, type, text);
+      await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text });
+      return id;
     },
     // A small text file in the folder, seen by whoever sees the clips.
     async make(name, type, text) {
@@ -280,6 +281,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
       mine.add(made.id);
       await owner.open(made.id);
+      return made.id;
     },
   };
   return owner;

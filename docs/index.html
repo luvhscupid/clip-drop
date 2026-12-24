@@ -332,10 +332,37 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .full.tubed .tile{min-height:44px;padding:0 12px;font-size:13px}.full.tubed #gears .hint{display:none}
 @media(max-width:760px){.full.tubed .tile::after,.full.tubed #sharp::before{content:none}}
 .marks{position:absolute;inset:0;pointer-events:none}
-.marks i{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;color:#1b0a10;box-shadow:0 0 0 2px var(--ground);font:800 11px/20px Unbounded,sans-serif;text-align:center;transition:scale .3s var(--sp)}
+.marks i{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;color:#1b0a10;box-shadow:0 0 0 2px var(--ground);font:800 11px/20px Archivo,sans-serif;text-align:center;transition:scale .3s var(--sp)}
 .marks i.on{scale:1.3;z-index:1}
+.marks i.lands{animation:lands .6s var(--sp)}
+@keyframes lands{from{opacity:0;transform:translateY(34px) scale(2)}}
+/* where the comment being written will land */
+.ghost{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:2px dashed #fff;background:var(--ground);color:#fff;font:800 10px/16px Archivo,sans-serif;text-align:center;pointer-events:none;animation:hears .7s ease-in-out infinite alternate}
 .time{position:relative}
-#said{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere}
+/* the owner's way in to a comment sits right under the bar, and the times move over for it */
+.time:has(#talk:not([hidden])){align-items:center;height:36px;margin-top:6px}
+#talk{position:relative;display:flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 9px;font-size:14px;font-weight:600}
+#talk::after{content:"";position:absolute;inset:-4px}
+#talk::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:99px;background:rgba(255,255,255,.14);clip-path:inset(0 round 99px);transition:clip-path .3s var(--mo)}
+#talk b{transition:opacity .15s}
+/* a comment that shows over it leaves the button's picture free */
+.time.over #talk b{opacity:0}.time.over #talk::before{clip-path:inset(0 calc(100% - 36px) 0 0 round 99px)}
+.time:has(#talk:not([hidden])) #said{top:3px}
+#write input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}
+#talk svg{width:19px;height:19px}
+#talk:not([hidden])~#now{margin-left:auto}#talk:not([hidden])~#length:not(:empty)::before{content:"/";margin:0 5px;opacity:.6}
+@media(max-width:799px) and (max-height:690px){.time:has(#talk:not([hidden])){height:32px;margin-top:4px}.time:has(#talk:not([hidden]))+.keys{margin:0 0 6px}#talk{height:32px}}
+.writes .time>:not(#write){visibility:hidden}
+#write{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}
+@keyframes opens{from{opacity:0;transform:scaleX(.5)}}
+#write button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+#write #land{background:#fff;color:#1b0a10}#write svg{width:20px;height:20px}
+/* 16 px, or an iPhone zooms in on it */
+#write input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}
+#write input::placeholder{color:rgba(255,255,255,.72)}
+.full.tubed #talk{display:none}
+#said{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}
+#said::before{content:"";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}
 .full .marks i{bottom:-1px;width:16px;height:16px;margin-left:-8px;font-size:9px;line-height:16px}
 .full.tubed #said{top:auto;bottom:0}
 .full #said{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.2;padding:0 12px;border:solid #0d0a0b;border-width:6px 0}
@@ -486,7 +513,10 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
       </div>
       <div class="controls">
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
-        <div class="time"><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p></div>
+        <div class="time">
+          <button type="button" class="press" id="talk" aria-label="Comment at this moment" hidden><b>Comment</b></button><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p>
+          <form id="write" hidden><button type="button" class="press" id="unsaid" aria-label="Don't comment"></button><input type="text" id="saying" aria-label="Comment" maxlength="120" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="land" aria-label="Put it on the bar"></button></form>
+        </div>
         <div class="keys">
           <button type="button" class="round glass press" id="rew" aria-label="Back 5 seconds"></button>
           <button type="button" class="round big glass press" id="play" aria-label="Play"></button>
@@ -743,6 +773,8 @@ const DRAW = {
   small: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  talk: '<path d="M12 4c5 0 9 3.2 9 7.3s-4 7.3-9 7.3c-1 0-2-.1-2.9-.4L4.5 20.5l1-3.9C3.9 15.3 3 13.4 3 11.3 3 7.2 7 4 12 4z"/>',
+  send: '<path d="M12 19.5V5M6 10.8L12 4.8l6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.6 0l.9.9a1.8 1.8 0 010 2.6L8.5 19z"/>',
   cc: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.3 10.4a2.2 2.2 0 100 3.2M17.3 10.4a2.2 2.2 0 100 3.2"/>',
@@ -874,7 +906,7 @@ function scrubber(place, seek) {
   place.onpointerdown = (event) => {
     if (event.button) return;
     event.preventDefault();
-    place.focus({ preventScroll: true });
+    if (!document.activeElement?.matches("input")) place.focus({ preventScroll: true }); // the keyboard stays up for who is writing
     down = true;
     place.setPointerCapture(event.pointerId);
     place.classList.add("grab");
@@ -1651,13 +1683,19 @@ function commentNear(comments, part, length, width, reach = 11) {
   }
   return best;
 }
+// Whatever was written meanwhile on another device stays: the new one is added to what is there now.
+const withComment = (notes, comment) => {
+  const [one] = tidyNotes({ comments: [comment] }).comments;
+  if (!one || notes.comments.some(({ at, text }) => at === one.at && text === one.text)) return tidyNotes(notes);
+  return tidyNotes({ ...notes, comments: [...notes.comments, one] });
+};
 // "0:07", "1:02.5" or "7" in seconds, NaN for anything else.
 function secondsOf(text) {
   const found = /^(?:(\d+):)?(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());
   return found ? Number(found[1] ?? 0) * 60 + Number(found[2].replace(",", ".")) : NaN;
 }
 
-return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, tidyNotes, readNotes, commentAt, commentNear, secondsOf };
+return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, tidyNotes, readNotes, commentAt, commentNear, withComment, secondsOf };
 })();
 
 // ---- tube.mjs
@@ -2433,10 +2471,11 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
     },
-    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched.
+    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
-      if (id) return void (await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text }));
-      await owner.make(name, type, text);
+      if (!id) return owner.make(name, type, text);
+      await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": `${type}; charset=UTF-8` }, body: text });
+      return id;
     },
     // A small text file in the folder, seen by whoever sees the clips.
     async make(name, type, text) {
@@ -2445,6 +2484,7 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body })).json();
       mine.add(made.id);
       await owner.open(made.id);
+      return made.id;
     },
   };
   return owner;
@@ -2461,7 +2501,7 @@ const { clockText, icon } = in_glass;
 const { nameFor } = in_owner;
 const { addressOf, readIndex, settled } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
-const { COMMENT, NOTE, notesName, secondsOf, tidyNotes } = in_notes;
+const { COMMENT, NOTE, notesName, secondsOf, tidyNotes, withComment } = in_notes;
 const { videoIn } = in_tube;
 const { afterFitting, copying, whenQuiet } = in_turns;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
@@ -2952,17 +2992,31 @@ function makeTools(page) {
   });
   async function saveNotes(file, { note, comments }) {
     const old = page.notesOf(file);
-    if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
+    const id = note || comments.length ? await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json") : null;
+    if (id) page.wrote(file, id, { note, comments });
     else if (old) await owner.trash(old.id);
     const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
     if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
+  }
+
+  // A comment from the player itself. One after the other, each on top of what the file holds by then.
+  let writing = Promise.resolve();
+  function addComment(file, comment) {
+    const mine = writing.then(async () => {
+      const now = await page.readNotes(file, true);
+      const next = withComment(now, comment);
+      if (JSON.stringify(next) !== JSON.stringify(now)) await saveNotes(file, next);
+      return next;
+    });
+    writing = mine.catch(() => {});
+    return mine;
   }
 
   const tie = async (id, post, video) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
   };
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
 return { makeTools };
@@ -3904,7 +3958,7 @@ const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
 const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
-const { commentAt, commentNear, isNotes, notesOf, readNotes } = in_notes;
+const { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } = in_notes;
 const { tubeDeck } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
@@ -4347,7 +4401,13 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  readNotes: (file) => notesFor(file),
+  readNotes: (file, fresh) => notesFor(file, fresh),
+  // Drive's list can be a moment behind, so what was just written is known from here.
+  wrote(file, id, notes) {
+    if (!notesOf(noted, file.id)) noted.push({ id, name: notesName(file.id) });
+    read.set(id, notes);
+    wroteAt.set(id, Date.now());
+  },
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
@@ -4360,7 +4420,7 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("talk").hidden = !owner.known();
   if (current) {
     showPost(current);
     showLines(current);
@@ -4381,9 +4441,12 @@ $("edit").onclick = () => {
 /* ---- the owner's note, and comments on the play bar ---- */
 let comments = [];
 let pointed = null; // the comment under the mouse
-async function notesFor(file) {
+const wroteAt = new Map(); // id of a notes file: when this page wrote it last
+// fresh: as the file is now, since another device may have written in it.
+async function notesFor(file, fresh = false) {
   const beside = notesOf(noted, file.id);
   if (!beside) return { note: "", comments: [] };
+  if (fresh && !(Date.now() - wroteAt.get(beside.id) < 60000)) read.delete(beside.id);
   if (!read.has(beside.id)) {
     const answer = await fetch(videoUrl(cfg, beside.id), { cache: "no-cache" });
     if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
@@ -4401,6 +4464,7 @@ async function showNotes(file, fresh = true) {
     fit();
     speak();
   };
+  landed = null;
   if (fresh) put({ note: "", comments: [] }); // not the last clip's
   const notes = await notesFor(file).catch(() => null);
   if (notes && file === current) put(notes);
@@ -4411,17 +4475,107 @@ function speak() {
   const marks = $("wave").querySelector(".marks");
   if (all !== marked) {
     marked = all;
-    marks.innerHTML = all ? comments.filter(({ at }) => at <= all).map(({ at }) => `<i style="left:${(at / all) * 100}%">C</i>`).join("") : "";
+    marks.innerHTML = all ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / all) * 100}%">C</i>`).join("") : "";
   }
+  if (composing) follow(all);
   const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
   const said = $("said");
   [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
-  said.hidden = !one || !all;
-  if (said.hidden) return;
+  if (one !== shown) said.getAnimations().forEach((move) => move.cancel());
+  const fresh = one !== shown;
+  shown = one;
+  said.hidden = !one || !all || Boolean(composing);
+  if (said.hidden) {
+    said.parentNode.classList.remove("over");
+    return void (shown = null);
+  }
   if (said.textContent !== one.text) said.textContent = one.text;
   const room = said.parentNode.clientWidth;
-  said.style.left = `${Math.max(0, Math.min(room - said.offsetWidth, (one.at / all) * room - 18))}px`;
+  const spot = Math.min(1, one.at / all) * room;
+  const left = Math.max($("talk").offsetWidth ? 44 : 0, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
+  said.style.left = `${left}px`;
+  said.parentNode.classList.toggle("over", left < $("talk").offsetWidth);
+  said.style.setProperty("--tip", `${Math.max(14, Math.min(said.offsetWidth - 14, spot - left))}px`);
+  if (fresh && !still.matches) said.animate([{ opacity: 0, transform: "translateY(-10px) scale(.7)" }, { opacity: 1, offset: 0.4 }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
 }
+let shown = null; // the comment in the bubble
+
+/* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
+let composing = null; // { file, at, was }
+let landed = null; // the comment that has just come down on the bar
+function follow(all) {
+  if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
+  $("saying").placeholder = `Comment at ${clockText(composing.at)}`;
+  let ghost = $("wave").querySelector(".ghost");
+  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: "ghost", textContent: "C" })));
+  ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
+}
+function compose(on) {
+  if (Boolean(composing) === on) return;
+  const before = composing;
+  composing = on ? { file: current, at: 0, was: !video.paused } : null;
+  $("write").hidden = !on;
+  player.classList.toggle("writes", on);
+  if (on) {
+    video.pause();
+    composing.at = Math.round(video.currentTime * 10) / 10;
+    $("saying").focus({ preventScroll: true }); // inside the tap, or an iPhone keeps its keyboard down
+    $("saying").scrollIntoView({ block: "nearest" });
+  } else {
+    $("saying").value = "";
+    $("saying").blur();
+    $("wave").querySelector(".ghost")?.remove();
+  }
+  if (current) speak();
+  fit();
+  return before;
+}
+function sendComment() {
+  const text = $("saying").value;
+  if (!text.trim()) return $("saying").focus();
+  sheets.signedIn(() => {
+    if (!composing) return;
+    const { file, at, was } = compose(false);
+    const old = { note: $("note").textContent, comments };
+    const next = withComment(old, { at, text });
+    landed = next.comments.find((one) => one.at === at && !comments.includes(one));
+    comments = next.comments; // on the bar at once, in Drive a moment later
+    marked = 0;
+    speak();
+    if (was) video.play().catch(() => {});
+    sheets.addComment(file, { at, text }).catch((error) => {
+      console.error(error);
+      toast(sheets.inWords(error));
+      if (file !== current) return;
+      comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
+      marked = 0;
+      speak();
+      if (composing) return;
+      compose(true); // the words aren't lost
+      seekTo(at);
+      $("saying").value = text;
+    });
+  });
+}
+$("talk").onclick = () => compose(true);
+const unsay = () => compose(false).was && video.play().catch(() => {});
+$("unsaid").onclick = () => void unsay();
+$("write").onsubmit = (event) => {
+  event.preventDefault();
+  sendComment();
+};
+$("write").onkeydown = (event) => {
+  event.stopPropagation(); // letters are words here, not the player's keys
+  if (event.key === "Escape") unsay();
+};
+// A tap beside it puts away an empty one. Words stay until they are sent or crossed out.
+player.addEventListener("pointerdown", (event) => {
+  if (!composing || event.target.closest("#write, #wave, .keys, #sheet")) return;
+  event.stopPropagation();
+  swiped = Date.now();
+  if ($("saying").value.trim()) $("saying").blur();
+  else unsay();
+}, true);
 $("wave").addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse") return;
   const box = $("wave").getBoundingClientRect();
@@ -4641,6 +4795,7 @@ function start(file, from) {
 
 // A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
 function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
+  compose(false);
   closeClip();
   clearTimeout(resting);
   video.pause();
@@ -4844,7 +4999,7 @@ for (const area of [stage, player]) {
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
-    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet") || player.classList.contains("tall")) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet, #write") || player.classList.contains("tall")) return;
     // A thumb rolls a little on a button, and that is still a press.
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
@@ -5039,6 +5194,7 @@ function showPlayer(file, from) {
 async function hidePlayer() {
   if (!current) return;
   showGears(false);
+  compose(false);
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
@@ -5229,6 +5385,9 @@ put($("back"), "back");
 put($("share"), "share");
 put($("edit"), "edit");
 put($("gear"), "gear");
+$("talk").insertAdjacentHTML("afterbegin", icon("talk"));
+put($("unsaid"), "x");
+put($("land"), "send");
 put($("loud"), "off");
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
@@ -5295,7 +5454,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
+    c: () => $("talk").offsetWidth && compose(true), ",": () => frame(-1), ".": () => frame(1), escape: () => (geared() ? showGears(false) : $("back").click()),
   }[key];
   if (!act) return;
   event.preventDefault();
@@ -5391,7 +5550,7 @@ function open(list) {
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
-  $("edit").hidden = !owner.known();
+  $("edit").hidden = $("talk").hidden = !owner.known();
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();
