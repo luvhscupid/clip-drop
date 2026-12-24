@@ -943,7 +943,8 @@ for (const area of [stage, player]) {
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
     if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet") || player.classList.contains("tall")) return;
-    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
+    // A thumb rolls a little on a button, and that is still a press.
+    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
     holdTimer = setTimeout(() => {
@@ -958,7 +959,7 @@ for (const area of [stage, player]) {
     const dy = event.clientY - touch.y;
     if (!touch.dy) {
       const dx = Math.abs(event.clientX - touch.x);
-      if (Math.max(dx, Math.abs(dy)) <= 10) return;
+      if (Math.max(dx, Math.abs(dy)) <= touch.slack) return;
       clearTimeout(holdTimer);
       if (dx > Math.abs(dy)) return void (touch = null);
       area.setPointerCapture(event.pointerId); // a button under the finger isn't pressed any more
@@ -1248,7 +1249,7 @@ function shareSheet() {
   const file = current;
   const at = Math.floor(video.currentTime);
   let here = at > 0;
-  const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button><a class="pill press" href="${openUrl(file.id)}">Open in Drive</a></div>`);
+  const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
   const link = () => shareUrl(cfg, file.id, here ? at : 0);
   const mark = () => {
     for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);

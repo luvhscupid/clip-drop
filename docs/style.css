@@ -126,6 +126,9 @@ section h2{font-size:20px;margin:30px 0 14px}
 .glow.on{opacity:1}
 .glows{position:absolute;inset:0;overflow:hidden}
 .player>:not(.glows,.toast,#leaving){position:relative}
+/* A slow press is a press: nothing out here is text to select. In a sheet it is. */
+.player,#dock{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sheet,.sheet input,.sheet textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.sheet button{user-select:none;-webkit-user-select:none}
 .player{--rest:430px;touch-action:none}.player.tall{touch-action:pan-y}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
