@@ -54,8 +54,8 @@
     <div class="glows"><img class="glow" alt="" referrerpolicy="no-referrer"><img class="glow" alt="" referrerpolicy="no-referrer"></div>
     <div class="bar rise">
       <button type="button" class="round glass press" id="back" aria-label="Back to clips"></button>
-      <span id="count"></span><span id="name"></span>
-      <span class="two"><button type="button" class="round glass press" id="edit" aria-label="Edit this clip" hidden></button><button type="button" class="round glass press" id="share" aria-label="Share"></button></span>
+      <span id="name"></span>
+      <button type="button" class="round glass press" id="share" aria-label="Share"></button>
     </div>
     <div class="stage" id="stage">
       <div class="reel" id="reel">
@@ -76,9 +76,10 @@
     <p id="asks">Tap <span id="tap"></span><button type="button" id="small">Cancel</button></p>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p id="note" hidden></p><p class="under"><span id="when"></span><span id="mine" hidden><button type="button" id="noted">Add a note</button><button type="button" id="talk">Comment here</button></span></p><div id="sides" hidden></div><button type="button" class="pill press" id="post" hidden></button></div>
-        <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
-        <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
+        <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
+        <p id="note" hidden></p><p id="when"></p>
+        <button type="button" class="unseen" id="prev">Previous clip</button>
+        <button type="button" class="unseen" id="next">Next clip</button>
       </div>
       <div class="controls">
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
@@ -89,14 +90,21 @@
           <button type="button" class="round glass press" id="fwd" aria-label="Forward 5 seconds"></button>
         </div>
         <div class="more">
-          <div id="speed"></div>
-          <button type="button" class="round glass press" id="sharp"></button>
-          <a class="round glass press" id="save" aria-label="Download clip"></a>
-          <button type="button" class="round glass press" id="cc" hidden></button>
-          <button type="button" class="round glass press" id="mute"></button>
-          <button type="button" class="round glass press" id="full"></button>
+          <div id="sides" hidden></div>
+          <span class="two">
+            <button type="button" class="round glass press" id="loud" aria-label="Turn sound on" hidden></button>
+            <button type="button" class="round glass press" id="gear" aria-label="Speed, subtitles, sound, quality and download" aria-expanded="false" aria-controls="gears"></button>
+            <button type="button" class="round glass press" id="full"></button>
+          </span>
         </div>
-        <p class="hint">Space plays, ← → skip, ↑ ↓ change clip, S slows, F fills the screen</p>
+        <div id="gears" role="group" aria-label="Playback" hidden>
+          <div id="speed"></div>
+          <button type="button" class="tile press" id="cc" hidden></button>
+          <button type="button" class="tile press" id="mute"></button>
+          <button type="button" class="tile press" id="sharp"></button>
+          <a class="tile press" id="save" aria-label="Download clip"></a>
+          <p class="hint">Scroll or ↑ ↓ for the next clip, space plays, ← → skip, S slows, F fills the screen</p>
+        </div>
       </div>
     </div>
   </section>

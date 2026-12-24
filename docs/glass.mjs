@@ -2,15 +2,13 @@
 export const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const DRAW = {
-  more: '<circle class="f" cx="5" cy="12" r="2"/><circle class="f" cx="12" cy="12" r="2"/><circle class="f" cx="19" cy="12" r="2"/>',
+  gear: '<circle cx="12" cy="12" r="3.1"/><path d="M10.4 3h3.2l.5 2.6 1.9 1.1 2.5-.9 1.6 2.8-2 1.7v2.2l2 1.7-1.6 2.8-2.5-.9-1.9 1.1-.5 2.6h-3.2l-.5-2.6L8 16.1l-2.5.9-1.6-2.8 2-1.7v-2.2l-2-1.7 1.6-2.8 2.5.9 1.9-1.1z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   share: '<path d="M12 15V3M8 6.5L12 3l4 3.5M6 11H5v10h14V11h-1"/>',
   play: '<path class="f" d="M7 4.2v15.6a.8.8 0 001.2.7l12.6-7.8a.8.8 0 000-1.4L8.2 3.5A.8.8 0 007 4.2z"/>',
   pause: '<rect class="f" x="5.5" y="4" width="4.6" height="16" rx="1.4"/><rect class="f" x="13.9" y="4" width="4.6" height="16" rx="1.4"/>',
   rew: '<path d="M4 4v5h5M4.6 9A8.4 8.4 0 113.6 13"/><path d="M14.3 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
   fwd: '<path d="M20 4v5h-5M19.4 9a8.4 8.4 0 101 4"/><path d="M13.9 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
-  prev: '<path d="M5 15l7-7 7 7"/>',
-  next: '<path d="M5 9l7 7 7-7"/>',
   on: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 9a4 4 0 010 6M18.3 6a8.4 8.4 0 010 12"/>',
   off: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   full: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
@@ -58,6 +56,7 @@ export function choices(host, items, value, pick, small = false) {
   };
 
   let start = null;
+  let top = 0;
   let dragged = false;
   const drop = () => {
     start = null;
@@ -66,6 +65,7 @@ export function choices(host, items, value, pick, small = false) {
   row.onpointerdown = (event) => {
     if (event.button) return;
     start = event.clientX;
+    top = event.clientY;
     dragged = false;
     row.setPointerCapture(event.pointerId);
     row.classList.add("grab");
@@ -78,6 +78,7 @@ export function choices(host, items, value, pick, small = false) {
   row.onpointerup = (event) => {
     if (start === null) return;
     drop();
+    if (!dragged && Math.abs(event.clientY - top) > 40) return; // a swipe that began here by chance
     const box = row.getBoundingClientRect();
     const item = items[between(0, Math.floor(((event.clientX - box.left) / box.width) * items.length), items.length - 1)];
     set(item.value);

@@ -158,10 +158,11 @@ section h2{font-size:20px;margin:30px 0 14px}
 .glow{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.5);transition:opacity .6s;opacity:0;pointer-events:none}
 .glow.on{opacity:1}
 .glows{position:absolute;inset:0;overflow:hidden}
-.player>:not(.glows){position:relative}
+.player>:not(.glows,.toast){position:relative}
+.player{--rest:430px;touch-action:none}.player.tall{touch-action:pan-y}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.stage{width:min(100%,max(280px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
+.stage{width:min(100%,max(280px,calc((100dvh - var(--rest))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
 .reel{position:absolute;inset:0}
 .pane{position:absolute;left:0;width:100%;height:100%}
 .pane img,.pane video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -180,13 +181,13 @@ video.hide{opacity:0}
 .heavy b{font-size:18px}.heavy p{font-size:14px;max-width:34ch}
 .heavy div{display:flex;gap:10px}
 .pill{min-height:46px;border-radius:99px;padding:0 20px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.18)}
+.sheet .pill{text-align:center}
 .pill.w{background:#fff;color:#1b0a10}
-.info{padding:18px 20px 6px;touch-action:none;display:flex;align-items:flex-start;gap:12px;user-select:none;-webkit-user-select:none}
-.info>div:first-child{flex:1}
-.info h2{font-size:clamp(26px,7vw,34px)}
-.info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:6px}
+.info{padding:16px 20px 4px;user-select:none;-webkit-user-select:none}
+.info h2{margin:0;font-size:clamp(26px,7vw,34px)}
+.info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:4px}
 .named{display:flex;align-items:center;gap:6px}
-#rename{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#rename svg{width:20px;height:20px}
+#edit{width:44px;height:44px;margin:-5px 0;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#edit svg{width:20px;height:20px}
 .info a{color:inherit}
 .controls{padding:0 20px}
 .wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
@@ -203,13 +204,12 @@ video.hide{opacity:0}
 .loupe::after{content:"";position:absolute;left:calc(50% + var(--off,0px));top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
 .wave.grab .loupe{scale:1.28 1.16}
 .time{display:flex;justify-content:space-between;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
-.keys{display:flex;align-items:center;justify-content:center;gap:22px;margin:10px 0 16px}
+.keys{display:flex;align-items:center;justify-content:center;gap:22px;margin:6px 0 14px}
 .keys .round{width:62px;height:62px}
 .keys .round svg{width:30px;height:30px}
-.keys .round.big{width:84px;height:84px}
-.keys .big svg{width:38px;height:38px}
-.more{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.more .round{width:48px;height:48px}.more{gap:6px}
+.keys .round.big{width:96px;height:96px}
+.keys .big svg{width:44px;height:44px}
+.more{display:flex;align-items:center;gap:10px}.more .two{margin-left:auto}
 .hint,#name{display:none}
 .rise{animation:rise .55s var(--sp) backwards}
 @keyframes rise{from{opacity:0;transform:translateY(40px)}}
@@ -217,13 +217,12 @@ video.hide{opacity:0}
 /* wide */
 @media(min-width:800px){
 .player{padding-bottom:22px}
-.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)));margin:auto;border-radius:24px}
+.stage{width:min(1180px,calc(100vw - 48px),max(320px,calc((100dvh - var(--rest))*16/9)));margin:auto;border-radius:24px}
 .info,.controls{width:min(1180px,calc(100vw - 48px));margin-inline:auto;padding-inline:0}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:20px}
-.wave,.time{grid-column:1/-1}.keys{grid-column:2;margin:8px 0 0}.more{grid-column:3;justify-content:flex-end}
-.keys .round.big{width:72px;height:72px}.keys .round{width:54px;height:54px}
+.wave,.time{grid-column:1/-1}.keys{grid-area:3/2;margin:4px 0 0}.more{display:contents}.more>#sides{grid-area:3/1}.more .two{grid-area:3/3}
+.keys .round.big{width:84px;height:84px}.keys .round{width:54px;height:54px}
 }
-@media(min-width:800px) and (hover:hover){.hint{display:block;grid-column:1;grid-row:3;font-size:13px;color:rgba(255,255,255,.8)}}
 /* full screen: no live blur over moving video */
 .full.player{padding:0;background:#000;display:block}
 .full .glows{display:none}
@@ -231,9 +230,9 @@ video.hide{opacity:0}
 .full .bar{position:absolute;left:0;right:0;top:0;padding:14px max(20px,var(--st))}
 .full .foot{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:0 max(24px,var(--sb)) 16px;background:rgba(0,0,0,.5)}
 .full .info,.full .controls{width:auto;padding-inline:0;margin:0}
-.full .info,.full .hint{display:none}.full .foot{padding-top:8px}.full #count{display:none}.full #name{display:block}
+.full .info{display:none}.full .foot{padding-top:8px}.full #name{display:block}
 .full .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:16px}
-.full .wave,.full .time{grid-column:1/-1}.full .keys{grid-column:2;margin:0}.full .more{grid-column:3;justify-content:flex-end}
+.full .wave,.full .time{grid-column:1/-1}.full .keys{grid-area:3/2;margin:0}.full .more{display:contents}.full .more>#sides{grid-area:3/1}.full .more .two{grid-area:3/3}
 .full .wave{height:52px;margin:0}.full .wave svg{height:36px}.full .loupe{height:52px}.full .loupe .mag{top:-24px}.full .wave .loupe .mag svg{top:28px;height:44px}
 .full .keys .round,.full .keys .round.big,.full .more .round{width:50px;height:50px}.full .keys svg{width:26px;height:26px}
 .full .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(40,40,44,.62)}
@@ -242,19 +241,15 @@ video.hide{opacity:0}
 .full.idle .stage{cursor:none}
 
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
-@media(min-width:800px){.player{--more:48px}.player.tubed.worded{--more:86px}
-.info>div:has(#sides:not([hidden]),#post:not([hidden])){display:grid;grid-template-columns:minmax(0,max-content) max-content;column-gap:28px;align-items:center}.info>div>#sides,.info>div>#post{grid-area:1/2/4/3;margin:0}}
-#sides{margin-top:10px;width:max-content}
-#post{margin-top:10px;width:max-content;min-height:44px;font-size:14px;padding:0 16px 0 12px}#post svg{width:18px;height:18px}#post[hidden]{display:none}
-#sides .seg.small{--tab:92px}
-#sides .seg.small button,#sides .seg.small .copy>span{height:36px;font-size:14px}
+#sides{justify-self:start}
+#sides .seg.small{--tab:84px}
+#sides .seg.small button,#sides .seg.small .copy>span{height:40px;font-size:14px}
 #tube{position:absolute;inset:0;background:#000}
 #tube iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
-#sharp{display:none;font-size:13px;font-weight:700}
-.tubed #sharp{font-size:11.5px;display:grid;place-items:center}
+.player:not(.tubed) #sharp{display:none}
 .tubed #say,.tubed #load{display:none}
 .tubed .stage{border-radius:0}
-@media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - 372px - var(--more,0px) - var(--note,0px))*16/9)))}}
+@media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - var(--rest))*16/9)))}}
 .tubed #lines{position:static;display:none;flex:none}
 .tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
 .tubed #lines span{background:none;padding:0}
@@ -274,19 +269,20 @@ video.hide{opacity:0}
 /* upright, the two groups of buttons don't fit side by side */
 @media(max-width:699px){
 .full .controls{grid-template-columns:minmax(0,1fr)}
-.full .keys,.full .more{grid-column:1}
-.full .keys{justify-content:center;gap:28px;margin:2px 0 10px}
-.full .more{justify-content:space-between}
+.full .keys{grid-area:auto;gap:28px;margin:2px 0 8px}
+.full .more{display:flex}
 .full.player:not(.idle):not(.tubed) #lines{bottom:226px}
 }
 @media(min-width:700px),(min-width:540px) and (orientation:landscape){
-.full.tubed .controls{grid-template-columns:auto 1fr auto}
-.full.tubed .keys{grid-area:1/1;gap:10px}.full.tubed .wave{grid-area:1/2}.full.tubed .more{grid-area:1/3}
+.full.tubed .controls{grid-template-columns:auto 1fr auto;column-gap:14px}
+.full.tubed .keys{grid-area:1/1;gap:10px}.full.tubed .wave{grid-area:1/2}.full.tubed .more{display:flex;grid-area:1/3}
 .full.tubed .time{grid-area:1/2;align-self:end;font-size:11px;pointer-events:none}
 .full.tubed .round,.full.tubed .keys .round,.full.tubed .keys .round.big,.full.tubed .more .round{width:44px;height:44px}
 }
-@media(max-height:780px) and (max-width:799px){.tubed.worded #lines,#asks{height:42px;font-size:13px}#asks{font-size:15px}#sides,#post{margin-top:6px}.tubed .bar{margin-bottom:0}.tubed .keys{margin:0 0 6px}.tubed .keys .round.big{width:60px;height:60px}.tubed .keys .round{width:50px;height:50px}.tubed .info{padding:4px 20px 0}.tubed .info h2{line-height:1.1}.tubed .info p{margin-top:0}.tubed .named button{height:32px}.tubed .wave{height:54px}.tubed .wave svg{height:38px}.tubed .loupe{height:54px}.tubed .loupe .mag{top:-23px}.tubed .wave .loupe .mag svg{top:27px;height:46px}.full.tubed .wave,.full.tubed .loupe{height:52px}.full.tubed .loupe .mag{top:-24px}}
-@media(max-width:760px) and (orientation:landscape){.full.tubed .more>#speed,.full.tubed .more>#save{display:none}.full.tubed .keys{margin:0}}
+@media(max-width:899px){.full.tubed .more>#sides{display:none}}
+@media(max-width:799px){.tubed.worded #lines,#asks{height:44px;font-size:14px}#asks{font-size:15px}}
+@media(max-width:799px) and (max-height:770px){.keys .round.big{width:82px;height:82px}.keys .round{width:58px;height:58px}.keys{margin:2px 0 10px}.wave{height:66px;margin-top:2px}.wave svg{height:50px}.loupe{height:66px}.loupe .mag{top:-17px}.info{padding-top:10px}}
+@media(max-width:799px) and (max-height:600px){.keys .round.big{width:66px;height:66px}.keys .round{width:52px;height:52px}.wave{height:54px}.wave svg{height:38px}.loupe{height:54px}.loupe .mag{top:-23px}.wave .loupe .mag svg{top:27px;height:46px}.info h2{font-size:23px}.info{padding-top:6px}.player{padding-bottom:calc(8px + var(--sb))}}
 @media(max-height:480px){.full.tubed.worded #lines{height:32px;font-size:13px}}
 #cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}
 @keyframes hears{to{opacity:.35}}
@@ -296,24 +292,29 @@ video.hide{opacity:0}
 #lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .stage{container-type:size}
 video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
-#cc[aria-pressed=true]{background:#fff;color:var(--ground)}
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
-@media(max-width:480px){.more:has(#cc:not([hidden])){gap:4px}.more:has(#cc:not([hidden])) .round{width:43px;height:43px}.more:has(#cc:not([hidden])) .seg.small{--tab:38px}.tubed .more{gap:3px}.tubed .more .round{width:39px;height:44px}.tubed .more .seg.small{--tab:34px}}
 
 /* the owner's note under the title, and comments on the play bar */
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
-.under{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px}
-#mine button{padding:9px 8px;margin:-9px 0;font-size:14px;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.45)}
-/* on a phone the arrows leave the note and the date their whole width */
-@media(max-width:799px){
-.info{position:relative}.named{padding-right:116px}
-.info>#prev,.info>#next{position:absolute;top:18px;right:80px}.info>#next{right:20px}
-.under{flex-wrap:nowrap;white-space:nowrap}#when{overflow:hidden;text-overflow:ellipsis}
-#mine button{padding-inline:6px}
-}
-@media(max-width:799px) and (max-height:690px){.info>#prev,.info>#next{top:8px}}
-@media(max-width:799px) and (max-height:780px){.player:has(#sides:not([hidden]),#post:not([hidden])) .keys{margin:2px 0 10px}.player:has(#sides:not([hidden]),#post:not([hidden])) .info{padding-top:10px}.player:has(#sides:not([hidden]),#post:not([hidden])) .info p{margin-top:2px}.player:has(#sides:not([hidden]),#post:not([hidden])) .info>button{top:10px}}
+
+/* the gear's sheet lies over the buttons, never over the picture */
+#gears{position:absolute;z-index:4;right:16px;left:16px;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border-radius:30px;background:rgba(46,34,38,.72);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--rim);animation:up .5s var(--sp)}
+#gears #speed{grid-column:1/-1}#gears .seg.small{--tab:calc((100cqw - 8px)/3)}#speed{container-type:inline-size}
+.tile{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 14px;border-radius:18px;background:rgba(255,255,255,.12);font-size:15px;font-weight:600;text-decoration:none}
+.tile::after{content:attr(data-word)}
+.tile[aria-pressed=true]{background:#fff;color:#1b0a10}
+.player:not(.tubed) #save{grid-column:1/-1;justify-content:center}
+#sharp{gap:6px}#sharp::before{content:"Quality"}
+#gears .hint{grid-column:1/-1;display:none;font-size:13px;line-height:1.5;color:rgba(255,255,255,.8);text-align:center;text-wrap:balance}
+#gear[aria-expanded=true]{background:rgba(255,255,255,.34)}
+@media(min-width:800px){#gears{left:auto;width:380px;bottom:4px;right:max(0px,calc((100vw - 1180px)/2 - 0px));right:max(24px,calc((100vw - 1180px)/2))}}
+@media(min-width:800px) and (hover:hover){#gears .hint{display:block}}
+.full #gears{bottom:auto;top:auto;bottom:calc(100% + 10px)}
+.full.tubed #gears{position:static;width:auto;grid-column:1/-1;display:flex;justify-content:center;gap:8px;padding:4px 0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+.full.tubed #gears #speed{container-type:normal}.full.tubed #gears .seg.small{--tab:44px}
+.full.tubed .tile{min-height:44px;padding:0 12px;font-size:13px}.full.tubed #gears .hint{display:none}
+@media(max-width:760px){.full.tubed .tile::after,.full.tubed #sharp::before{content:none}}
 .marks{position:absolute;inset:0;pointer-events:none}
 .marks i{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;color:#1b0a10;box-shadow:0 0 0 2px var(--ground);font:800 11px/20px Unbounded,sans-serif;text-align:center;transition:scale .3s var(--sp)}
 .marks i.on{scale:1.3;z-index:1}
@@ -364,7 +365,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .sheet .picture{width:100%;border-radius:18px;display:block;margin-bottom:14px}
 .sheet pre{white-space:pre-wrap;background:rgba(0,0,0,.32);border-radius:14px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.6}
 .beat{display:flex;gap:16px;align-items:center;margin-bottom:12px}.beat .wave{flex:1;margin:0}.beat .round{width:60px;height:60px;background:#fff;color:#1b0a10}
-.toast{position:fixed;z-index:30;left:50%;top:calc(16px + var(--st));transform:translate(-50%,-160%);background:#fff;color:#1b0a10;border-radius:99px;padding:12px 20px;font-weight:600;font-size:15px;transition:transform .55s var(--sp);max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+.toast{position:fixed;z-index:30;left:50%;top:calc(16px + var(--st));transform:translate(-50%,-160%);background:#fff;color:#1b0a10;border-radius:99px;padding:12px 20px;font-weight:600;font-size:15px;transition:transform .55s var(--sp);width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
 .toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
 body:has(.full.tubed) .toast{top:auto;bottom:10px}
 
@@ -430,8 +431,8 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
     <div class="glows"><img class="glow" alt="" referrerpolicy="no-referrer"><img class="glow" alt="" referrerpolicy="no-referrer"></div>
     <div class="bar rise">
       <button type="button" class="round glass press" id="back" aria-label="Back to clips"></button>
-      <span id="count"></span><span id="name"></span>
-      <span class="two"><button type="button" class="round glass press" id="edit" aria-label="Edit this clip" hidden></button><button type="button" class="round glass press" id="share" aria-label="Share"></button></span>
+      <span id="name"></span>
+      <button type="button" class="round glass press" id="share" aria-label="Share"></button>
     </div>
     <div class="stage" id="stage">
       <div class="reel" id="reel">
@@ -452,9 +453,10 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
     <p id="asks">Tap <span id="tap"></span><button type="button" id="small">Cancel</button></p>
     <div class="foot rise">
       <div class="info" id="info">
-        <div><div class="named"><h2 id="title"></h2><button type="button" class="press" id="rename" aria-label="Change the title" hidden></button></div><p id="note" hidden></p><p class="under"><span id="when"></span><span id="mine" hidden><button type="button" id="noted">Add a note</button><button type="button" id="talk">Comment here</button></span></p><div id="sides" hidden></div><button type="button" class="pill press" id="post" hidden></button></div>
-        <button type="button" class="round glass press" id="prev" aria-label="Previous clip"></button>
-        <button type="button" class="round glass press" id="next" aria-label="Next clip"></button>
+        <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
+        <p id="note" hidden></p><p id="when"></p>
+        <button type="button" class="unseen" id="prev">Previous clip</button>
+        <button type="button" class="unseen" id="next">Next clip</button>
       </div>
       <div class="controls">
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
@@ -465,14 +467,21 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
           <button type="button" class="round glass press" id="fwd" aria-label="Forward 5 seconds"></button>
         </div>
         <div class="more">
-          <div id="speed"></div>
-          <button type="button" class="round glass press" id="sharp"></button>
-          <a class="round glass press" id="save" aria-label="Download clip"></a>
-          <button type="button" class="round glass press" id="cc" hidden></button>
-          <button type="button" class="round glass press" id="mute"></button>
-          <button type="button" class="round glass press" id="full"></button>
+          <div id="sides" hidden></div>
+          <span class="two">
+            <button type="button" class="round glass press" id="loud" aria-label="Turn sound on" hidden></button>
+            <button type="button" class="round glass press" id="gear" aria-label="Speed, subtitles, sound, quality and download" aria-expanded="false" aria-controls="gears"></button>
+            <button type="button" class="round glass press" id="full"></button>
+          </span>
         </div>
-        <p class="hint">Space plays, ← → skip, ↑ ↓ change clip, S slows, F fills the screen</p>
+        <div id="gears" role="group" aria-label="Playback" hidden>
+          <div id="speed"></div>
+          <button type="button" class="tile press" id="cc" hidden></button>
+          <button type="button" class="tile press" id="mute"></button>
+          <button type="button" class="tile press" id="sharp"></button>
+          <a class="tile press" id="save" aria-label="Download clip"></a>
+          <p class="hint">Scroll or ↑ ↓ for the next clip, space plays, ← → skip, S slows, F fills the screen</p>
+        </div>
       </div>
     </div>
   </section>
@@ -675,15 +684,13 @@ const in_glass = (() => {
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const DRAW = {
-  more: '<circle class="f" cx="5" cy="12" r="2"/><circle class="f" cx="12" cy="12" r="2"/><circle class="f" cx="19" cy="12" r="2"/>',
+  gear: '<circle cx="12" cy="12" r="3.1"/><path d="M10.4 3h3.2l.5 2.6 1.9 1.1 2.5-.9 1.6 2.8-2 1.7v2.2l2 1.7-1.6 2.8-2.5-.9-1.9 1.1-.5 2.6h-3.2l-.5-2.6L8 16.1l-2.5.9-1.6-2.8 2-1.7v-2.2l-2-1.7 1.6-2.8 2.5.9 1.9-1.1z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   share: '<path d="M12 15V3M8 6.5L12 3l4 3.5M6 11H5v10h14V11h-1"/>',
   play: '<path class="f" d="M7 4.2v15.6a.8.8 0 001.2.7l12.6-7.8a.8.8 0 000-1.4L8.2 3.5A.8.8 0 007 4.2z"/>',
   pause: '<rect class="f" x="5.5" y="4" width="4.6" height="16" rx="1.4"/><rect class="f" x="13.9" y="4" width="4.6" height="16" rx="1.4"/>',
   rew: '<path d="M4 4v5h5M4.6 9A8.4 8.4 0 113.6 13"/><path d="M14.3 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
   fwd: '<path d="M20 4v5h-5M19.4 9a8.4 8.4 0 101 4"/><path d="M13.9 9.3h-3.4l-.4 3.1c2-.9 4-.1 4 1.6 0 2-2.6 2.6-4.1 1.3" stroke-width="1.7"/>',
-  prev: '<path d="M5 15l7-7 7 7"/>',
-  next: '<path d="M5 9l7 7 7-7"/>',
   on: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 9a4 4 0 010 6M18.3 6a8.4 8.4 0 010 12"/>',
   off: '<path class="f" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   full: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
@@ -731,6 +738,7 @@ function choices(host, items, value, pick, small = false) {
   };
 
   let start = null;
+  let top = 0;
   let dragged = false;
   const drop = () => {
     start = null;
@@ -739,6 +747,7 @@ function choices(host, items, value, pick, small = false) {
   row.onpointerdown = (event) => {
     if (event.button) return;
     start = event.clientX;
+    top = event.clientY;
     dragged = false;
     row.setPointerCapture(event.pointerId);
     row.classList.add("grab");
@@ -751,6 +760,7 @@ function choices(host, items, value, pick, small = false) {
   row.onpointerup = (event) => {
     if (start === null) return;
     drop();
+    if (!dragged && Math.abs(event.clientY - top) > 40) return; // a swipe that began here by chance
     const box = row.getBoundingClientRect();
     const item = items[between(0, Math.floor(((event.clientX - box.left) / box.width) * items.length), items.length - 1)];
     set(item.value);
@@ -2526,7 +2536,7 @@ function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one, tap the pencil and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -2588,7 +2598,7 @@ function makeTools(page) {
     };
   });
 
-  /* ---- title and subtitles ---- */
+  /* ---- subtitles ---- */
   // Where a clip's bytes come from: Drive, or a file on this device.
   const inDrive = (file, signal) => ({
     size: Number(file.size),
@@ -2678,16 +2688,24 @@ function makeTools(page) {
     input.click();
   }
 
-  const clipSheet = (file) => signedIn(async () => {
-    const { name } = clipText(file);
-    const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
-<label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
-<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
+  /* ---- everything about one clip that only the owner changes ---- */
+  // at: the moment the clip is at, for a comment. Links go by the clip's id, so a new title breaks none.
+  const clipSheet = (file, at) => signedIn(async () => {
+    const { name, title: shown } = clipText(file);
+    const own = owner.can(file.id);
+    const post = postId(file);
+    const row = ({ at: when, text }) => `<div><input type="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
+    const sheet = openSheet("Edit this clip", `<form>${byHand(file, "so its title and deleting it are for Drive. The rest works here.")}<label for="called">Title</label><input type="text" id="called"${own ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(shown)}" maxlength="90" autocomplete="off" enterkeyhint="done">
+<label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
+<label for="fresh">Comment at ${clockText(at)}</label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
+<div class="talks"></div>
+<details class="extra" id="words"><summary>Subtitles</summary><textarea id="draft" aria-label="Subtitles" spellcheck="false" placeholder="0:03.2 what was said" disabled></textarea>
+<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen" disabled>Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><details class="extra"${postId(file) ? " open" : ""}><summary>${postId(file) ? "Its YouTube video" : "Posted it on YouTube yourself? Paste the link"}</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p></details>
+<details class="extra"><summary>YouTube link</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${post ? `https://youtu.be/${post}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
 <p class="note bad" role="alert"></p>
-<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div><div class="ends"><button type="button" class="out" id="send">Compress it for YouTube, TikTok or Instagram</button></div>`);
+<div class="act"><button type="submit" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="send">${post ? "Copy for another app" : `${icon("up")}Compress and post`}</button></div><div class="ends"><button type="button" class="out" id="gone">Delete clip</button></div></form>`);
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
     const closed = new AbortController();
@@ -2697,18 +2715,31 @@ function makeTools(page) {
       closed.abort();
     }).observe(document.getElementById("sheet"), { childList: true });
     $("gone").onclick = () => deleteSheet(file);
-    $("send").onclick = () => { page.pass(file); };
-    $("keep").disabled = true;
-    let before = [];
-    try {
-      before = await page.linesOf(file);
-      $("draft").value = toDraft(before);
-      $("keep").disabled = false;
-    } catch (error) {
+    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
+
+    // What is there is read before anything can be written over it. What didn't load stays shut, and as it is.
+    let notes = null;
+    let before = null;
+    let heard = [];
+    const failed = (what) => (error) => {
+      if (closed.signal.aborted) return;
       console.error(error);
-      return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
-    }
-    let heard = before;
+      alert(`The ${what} did not load, so you can't change them now. The rest can be saved.`);
+    };
+    const loading = Promise.all([
+      page.readNotes(file).then((got) => {
+        notes = got;
+        $("said-note").value = notes.note;
+        sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
+        $("said-note").disabled = $("fresh").disabled = false;
+      }).catch(failed("note and comments")),
+      page.linesOf(file).then((got) => {
+        before = heard = got;
+        $("draft").value = toDraft(before);
+        $("draft").disabled = $("listen").disabled = false;
+      }).catch(failed("subtitles")),
+    ]);
+
     let from; // the clip's own file, where Drive holds it back
     $("here").onclick = () => fileFor(file, alert, (one) => {
       from = atHand(one);
@@ -2720,7 +2751,7 @@ function makeTools(page) {
         $("listen").textContent = "Replace these?";
         return;
       }
-      $("listen").disabled = $("keep").disabled = true;
+      $("listen").disabled = $("keep").disabled = $("send").disabled = true;
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
@@ -2737,132 +2768,84 @@ function makeTools(page) {
       }
       $("listen").dataset.sure = "";
       $("listen").textContent = "Write from speech";
-      $("listen").disabled = $("keep").disabled = false;
+      $("listen").disabled = $("keep").disabled = $("send").disabled = false;
     };
-    $("keep").onclick = async () => {
-      const bad = badRows($("draft").value);
-      if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
-      const lines = fromDraft($("draft").value, heard);
+
+    // The steps that saving takes: one for each thing that was changed. A text says what is wrong instead.
+    function changes() {
+      const steps = [];
       const title = $("called").value.trim();
-      const post = videoIn($("tied").value);
-      if ($("tied").value.trim() && !post) return alert("That isn't the address of a YouTube video.");
-      $("keep").disabled = true;
-      alert("");
-      try {
-        const text = page.textOf(file);
-        if (toVtt(lines) !== toVtt(before)) {
+      const link = $("tied").value.trim();
+      const tied = videoIn(link);
+      if (link && !tied) return "That isn't the address of a YouTube video.";
+      if (before) {
+        const bad = badRows($("draft").value);
+        if (bad.length) {
+          $("words").open = true;
+          return `Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`;
+        }
+        const lines = fromDraft($("draft").value, heard);
+        if (toVtt(lines) !== toVtt(before)) steps.push(async () => {
+          const text = page.textOf(file);
           if (lines.length) await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id);
           else if (text) await owner.trash(text.id);
           before = lines;
-        }
-        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file), page.barsText(file));
-        if (title !== name) await owner.rename(file.id, nameFor(file, title));
-        closeSheet();
+        });
+      }
+      if (notes) {
+        const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
+        if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
+        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
+        if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
+          await saveNotes(file, next);
+          notes = next;
+        });
+      }
+      if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
+      if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
+      return steps;
+    }
+    // Gives whether everything is safe.
+    async function save() {
+      await loading;
+      const steps = changes();
+      if (typeof steps === "string") return alert(steps);
+      if (!steps.length) return true;
+      $("keep").disabled = $("send").disabled = true;
+      alert("");
+      try {
+        for (const step of steps) await step();
         toast("Saved");
         await reload();
+        return true;
       } catch (error) {
         console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
+        if (!sheet.isConnected) return void toast(inWords(error));
         alert(inWords(error));
-        $("keep").disabled = false;
-      }
-    };
-  });
-
-  // Only the title: its own small sheet, so it never waits for the subtitles. Links go by the clip's id and keep working.
-  const titleSheet = (file) => signedIn(() => {
-    const { name, title } = clipText(file);
-    const sheet = openSheet("Title", `${byHand(file)}<form><input type="text" id="called" aria-label="Title" value="${escapeHtml(name)}" placeholder="${escapeHtml(title)}" maxlength="90" autocomplete="off" enterkeyhint="done"><p class="note">Links you shared keep working.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    const field = sheet.querySelector("#called");
-    const keep = sheet.querySelector("#keep");
-    keep.disabled = !owner.can(file.id);
-    field.focus();
-    field.select();
-    sheet.querySelector("form").onsubmit = (event) => {
-      event.preventDefault();
-      save();
-    };
-    async function save() {
-      if (field.value.trim() === name) return closeSheet();
-      keep.disabled = true;
-      try {
-        await owner.rename(file.id, nameFor(file, field.value.trim()));
-        closeSheet();
-        toast("Title changed");
-        await reload();
-      } catch (error) {
-        console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
-        sheet.querySelector("[role=alert]").textContent = inWords(error);
-        keep.disabled = false;
+        $("keep").disabled = $("send").disabled = false;
       }
     }
+    sheet.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      if ((await save()) && sheet.isConnected) closeSheet();
+    };
+    $("send").onclick = async () => {
+      if ((await save()) && sheet.isConnected) page.pass(file);
+    };
   });
-
-  /* ---- the note and the comments ---- */
-  async function saveNotes(file, notes) {
+  async function saveNotes(file, { note, comments }) {
     const old = page.notesOf(file);
-    const { note, comments } = tidyNotes(notes);
     if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
     else if (old) await owner.trash(old.id);
     const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
     if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
-    await reload();
   }
-  // What is there is read before anything can be written over it.
-  const withNotes = (act) => (file, at) => signedIn(async () => {
-    try {
-      act(file, await page.readNotes(file), at);
-    } catch (error) {
-      console.error(error);
-      toast("Your notes did not load. Try again");
-    }
-  });
-  // take() gives the notes to save, or a line that says what is wrong.
-  function saver(sheet, file, done, take) {
-    sheet.querySelector("form").onsubmit = async (event) => {
-      event.preventDefault();
-      const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
-      const notes = take();
-      if (typeof notes === "string") return alert(notes);
-      const keep = sheet.querySelector("#keep");
-      keep.disabled = true;
-      alert("");
-      try {
-        await saveNotes(file, notes);
-        if (sheet.isConnected) closeSheet();
-        toast(done);
-      } catch (error) {
-        console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
-        alert(inWords(error));
-        keep.disabled = false;
-      }
-    };
-  }
-  const noteSheet = withNotes((file, notes) => {
-    const sheet = openSheet("Note", `<form><input type="text" id="said-note" aria-label="Note" value="${escapeHtml(notes.note)}" placeholder="A line under the title" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done"><p class="note">Everyone who opens this clip can read it.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    const field = sheet.querySelector("#said-note");
-    field.focus();
-    saver(sheet, file, "Note saved", () => ({ ...notes, note: field.value }));
-  });
-  const talkSheet = withNotes((file, notes, at) => {
-    const row = ({ at: when, text }) => `<div><input type="text" inputmode="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet(`Comment at ${clockText(at)}`, `<form><div class="say-now"><input type="text" id="fresh" aria-label="Comment" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done"></div><div class="talks">${notes.comments.map(row).join("")}</div><p class="note">Everyone who opens this clip can read your comments.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    sheet.querySelector("#fresh").focus();
-    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
-    saver(sheet, file, "Comments saved", () => {
-      const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
-      if (comments.some((one) => !(one.at >= 0))) return "Write the time like 0:07.";
-      return { ...notes, comments: [...comments, { at, text: sheet.querySelector("#fresh").value }] };
-    });
-  });
 
   const tie = async (id, post, video) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
   };
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
 return { makeTools };
@@ -4044,11 +4027,12 @@ async function showLines(file) {
   $("cc").hidden = !has && !owner.known(); // the owner can have them made
   $("cc").setAttribute("aria-pressed", has && wantLines);
   $("cc").setAttribute("aria-busy", sheets.making(file));
+  $("cc").dataset.word = !has ? "Make subtitles" : `Subtitles ${wantLines ? "on" : "off"}`;
   $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
   subtitles.show(wantLines && has);
   player.classList.toggle("worded", wantLines && has);
-  setSpeed(rate); // the row has one button more or less
+  fit();
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
 }
@@ -4082,8 +4066,11 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
-  if (current) showPost(current);
+  $("edit").hidden = !owner.known();
+  if (current) {
+    showPost(current);
+    showLines(current);
+  }
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
@@ -4094,12 +4081,7 @@ const fitter = makeFitter({
 });
 $("edit").onclick = () => {
   video.pause();
-  sheets.clipSheet(current);
-};
-
-$("rename").onclick = () => {
-  video.pause();
-  sheets.titleSheet(current);
+  sheets.clipSheet(current, Math.round(video.currentTime * 10) / 10); // a comment belongs to this moment
 };
 
 /* ---- the owner's note, and comments on the play bar ---- */
@@ -4121,10 +4103,8 @@ async function showNotes(file, fresh = true) {
     pointed = null;
     $("note").textContent = notes.note;
     $("note").hidden = !notes.note;
-    $("mine").hidden = !owner.known();
-    $("noted").textContent = notes.note ? "Edit note" : "Add a note";
     marked = 0;
-    player.style.setProperty("--note", `${notes.note ? $("note").offsetHeight + 6 : 0}px`);
+    fit();
     speak();
   };
   if (fresh) put({ note: "", comments: [] }); // not the last clip's
@@ -4158,17 +4138,6 @@ $("wave").addEventListener("pointerleave", () => {
   pointed = null;
   if (current) speak();
 });
-$("noted").onclick = () => {
-  if (Date.now() - switched < 500) return;
-  video.pause();
-  sheets.noteSheet(current);
-};
-$("talk").onclick = () => {
-  if (Date.now() - switched < 500) return;
-  video.pause();
-  sheets.talkSheet(current, Math.round(video.currentTime * 10) / 10);
-};
-
 /* ---- the player ---- */
 const wave = scrubber($("wave"), scrub);
 const length = () => (Number.isFinite(video.duration) && video.duration) || Number(current?.videoMediaMetadata?.durationMillis) / 1000 || 0;
@@ -4197,6 +4166,9 @@ function buttons() {
   const paused = video.paused || video.ended;
   put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
   put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
+  $("mute").dataset.word = `Sound ${video.muted ? "off" : "on"}`;
+  $("mute").setAttribute("aria-pressed", !video.muted);
+  $("loud").hidden = !video.muted; // a browser may start a clip without sound, and nobody looks for that behind the gear
   const leave = full && canFill();
   put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
   $("wave").classList.toggle("run", !paused);
@@ -4416,7 +4388,6 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(file);
-  $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
   $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
@@ -4440,19 +4411,16 @@ const setSide = choices($("sides"), [
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
   { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
 ], "youtube", (side) => {
-  switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
   if (side === "drive" && on) openClip(current, video.currentTime, "drive");
 }, true);
-let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
 const noTube = new Set(); // clips that YouTube couldn't play on this visit
 function tubeFirst(file) {
   return Boolean(postId(file)) && !noTube.has(file.id);
 }
 function showPost(file) {
   $("sides").hidden = !postId(file);
-  $("post").hidden = !owner.known() || Boolean(postId(file));
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
@@ -4475,6 +4443,7 @@ function showTube(file, at = 0) {
   const lines = $("lines");
   stage.after(lines);
   player.classList.add("tubed");
+  fit();
   const id = postId(file);
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
   // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
@@ -4484,6 +4453,7 @@ function showTube(file, at = 0) {
   const wait = (whole) => {
     player.classList.toggle("awaits", whole !== false);
     player.classList.toggle("big", whole === true);
+    fit();
     $("tap").textContent = whole ? "in the video for full screen" : "in the video";
     player.querySelector(".controls").inert = whole === true;
   };
@@ -4529,6 +4499,7 @@ function showTube(file, at = 0) {
     draw();
   };
   $("sharp").onclick = () => {
+    showGears(false);
     if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
@@ -4566,6 +4537,7 @@ function showTube(file, at = 0) {
     $("tube").hidden = true;
     $("over").before(lines);
     player.classList.remove("tubed", "lost");
+    fit();
   };
   showLines(file);
   sideways();
@@ -4573,33 +4545,41 @@ function showTube(file, at = 0) {
   open(at);
 }
 
+const moving = () => [reel, $("tube")]; // what goes along with the finger
 let stepping = false;
 async function step(by, from = 0) {
   if (stepping || clips.length < 2) return;
   stepping = true;
   const file = around(by);
-  const slide = still.matches ? null : reel.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  learnt();
+  const slides = still.matches ? [] : moving().map((one) => one.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }));
   const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
-  await slide?.finished.catch(() => {});
+  await slides[0]?.finished.catch(() => {});
   history.replaceState(null, "", url);
   openClip(file);
-  slide?.cancel();
+  for (const slide of slides) slide.cancel();
+  for (const one of moving()) one.style.transform = "";
   stepping = false;
   wake();
 }
 
-/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ---- */
-for (const area of [stage, $("info")]) {
+/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ----
+   A swipe may begin anywhere but on what is dragged itself: the play bar and the sliding choices. YouTube's picture keeps
+   its touches to itself, so there it begins below or above it. */
+let swiped = 0;
+for (const area of [stage, player]) {
   let touch = null;
   let holdTimer;
   let held = false;
   let tapTimer;
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
-    if (event.button || event.target.closest("button, a")) return;
+    if (event.button || !event.isPrimary) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet") || player.classList.contains("tall")) return;
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
+    if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
-    if (area === stage) holdTimer = setTimeout(() => {
+    holdTimer = setTimeout(() => {
       if (!touch || video.paused) return;
       held = true;
       video.playbackRate = 0.25;
@@ -4608,10 +4588,16 @@ for (const area of [stage, $("info")]) {
   });
   area.addEventListener("pointermove", (event) => {
     if (!touch || held) return;
-    touch.dy = event.clientY - touch.y;
-    if (Math.abs(touch.dy) <= 10) return;
-    clearTimeout(holdTimer);
-    if (!stepping && !still.matches && clips.length > 1) reel.style.transform = `translateY(${touch.dy}px)`;
+    const dy = event.clientY - touch.y;
+    if (!touch.dy) {
+      const dx = Math.abs(event.clientX - touch.x);
+      if (Math.max(dx, Math.abs(dy)) <= 10) return;
+      clearTimeout(holdTimer);
+      if (dx > Math.abs(dy)) return void (touch = null);
+      area.setPointerCapture(event.pointerId); // a button under the finger isn't pressed any more
+    }
+    touch.dy = dy || 1;
+    if (!stepping && !still.matches && clips.length > 1) for (const one of moving()) one.style.transform = `translateY(${dy}px)`;
   });
   const end = (event) => {
     clearTimeout(holdTimer);
@@ -4624,11 +4610,15 @@ for (const area of [stage, $("info")]) {
       $("say").classList.remove("on");
       return;
     }
-    if (Math.abs(dy) > 10) {
+    if (dy) {
+      swiped = Date.now();
       const far = Math.abs(dy) > 56 || Math.abs(dy) / (Date.now() - at) > 0.45;
-      if (event.type === "pointerup" && far && clips.length > 1) return step(dy < 0 ? 1 : -1, dy);
-      reel.style.transform = "";
-      if (!still.matches) reel.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      if (event.type === "pointerup" && far && clips.length > 1 && !stepping) return step(dy < 0 ? 1 : -1, dy);
+      if (stepping) return;
+      for (const one of moving()) {
+        one.style.transform = "";
+        if (!still.matches) one.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      }
       return;
     }
     if (area !== stage || event.type !== "pointerup") return;
@@ -4648,6 +4638,65 @@ for (const area of [stage, $("info")]) {
   area.addEventListener("pointerup", end);
   area.addEventListener("pointercancel", end);
 }
+player.addEventListener("click", (event) => {
+  if (Date.now() - swiped > 350) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+// A mouse has a wheel. One roll is one clip: what a touchpad sends on afterwards doesn't count.
+let rolled = 0;
+let quiet;
+player.addEventListener("wheel", (event) => {
+  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears")) return;
+  clearTimeout(quiet);
+  quiet = setTimeout(() => (rolled = 0), 160);
+  if (rolled === null) return;
+  rolled += event.deltaY * (event.deltaMode ? 30 : 1);
+  if (Math.abs(rolled) < 50) return;
+  step(Math.sign(rolled));
+  rolled = null;
+}, { passive: true });
+// Nothing on the page shows that a swipe works, so it is said once.
+const learnt = () => keep("swipes", "yes");
+function teach() {
+  if (clips.length < 2 || kept("swipes")) return;
+  setTimeout(() => {
+    if (!current || kept("swipes") || $("sheet").firstChild || $("toast").classList.contains("on")) return;
+    toast(PHONE ? "Swipe up for the next clip" : "Scroll for the next clip");
+    learnt();
+  }, 2500);
+}
+
+/* ---- the gear: what is needed now and then ---- */
+function showGears(on) {
+  $("gears").hidden = !on;
+  $("gear").setAttribute("aria-expanded", on);
+  player.classList.toggle("geared", on);
+  if (on) setSpeed(rate);
+  if (full) fit();
+  wake();
+}
+// A tap beside it only puts it away.
+player.addEventListener("pointerdown", (event) => {
+  if ($("gears").hidden || event.target.closest("#gears, #gear, #sheet")) return;
+  if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
+  if (full && video === deck) return;
+  swiped = Date.now();
+  showGears(false);
+}, true);
+
+/* ---- the picture is as large as what is under it leaves room for ---- */
+function fit() {
+  if (player.hidden) return;
+  const pad = getComputedStyle(player);
+  const beside = [player.querySelector(".bar"), $("asks"), player.querySelector(".foot"), ...(video === deck ? [$("lines")] : [])];
+  const rest = beside.reduce((all, one) => all + one.offsetHeight, parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom));
+  player.style.setProperty("--rest", `${Math.ceil(rest)}px`);
+  player.classList.toggle("tall", !full && player.scrollHeight > player.clientHeight + 1); // then a finger scrolls, and swipes only on the picture
+}
+const watcher = new ResizeObserver(fit);
+for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
+
 stage.addEventListener("contextmenu", (event) => event.preventDefault());
 
 /* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
@@ -4655,7 +4704,7 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && $("gears").hidden && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
@@ -4667,9 +4716,12 @@ function fullscreen() {
 function setFull(on) {
   full = on;
   player.classList.toggle("full", full);
+  showGears(false);
+  // A computer in full screen shows only what is inside the player.
+  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("toast"));
   buttons();
   wake();
-  requestAnimationFrame(() => setSpeed(rate));
+  fit();
 }
 document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === player));
 
@@ -4710,12 +4762,14 @@ function showPlayer(file, from) {
   }
   openClip(file, from);
   if (first) {
-    setSpeed(rate);
+    fit();
     fly(cardOf(file), true);
+    teach();
   }
 }
 async function hidePlayer() {
   if (!current) return;
+  showGears(false);
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
@@ -4797,6 +4851,7 @@ function closeSheet() {
   fitter.closed();
 }
 function openSheet(title, body) {
+  showGears(false);
   sheetFrom = document.activeElement;
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
@@ -4890,17 +4945,15 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
-put($("edit"), "more");
-put($("rename"), "edit");
-$("post").innerHTML = `${icon("up")}Compress and post`;
-$("post").onclick = () => fitter.pass(current);
+put($("edit"), "edit");
+put($("gear"), "gear");
+put($("loud"), "off");
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
-put($("prev"), "prev");
-put($("next"), "next");
 put($("rew"), "rew");
 put($("fwd"), "fwd");
 put($("save"), "down");
+$("save").dataset.word = "Download";
 buttons();
 const setSpeed = choices($("speed"), [
   { value: 1, label: "Normal speed", html: "1×" },
@@ -4911,16 +4964,15 @@ const setSpeed = choices($("speed"), [
   wake();
 }, true);
 $("back").onclick = () => (full ? fullscreen() : back());
-$("share").onclick = async () => {
-  if (full) await document.exitFullscreen().catch(() => {});
-  shareSheet();
-};
+$("share").onclick = shareSheet;
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
-$("mute").onclick = () => (video.muted = !video.muted);
+$("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
+$("gear").onclick = () => showGears($("gears").hidden);
+$("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
 $("early").onclick = () => engine?.playNow();
 
@@ -4961,7 +5013,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => $("back").click(),
+    ",": () => frame(-1), ".": () => frame(1), escape: () => ($("gears").hidden ? $("back").click() : showGears(false)),
   }[key];
   if (!act) return;
   event.preventDefault();
@@ -4971,7 +5023,7 @@ addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => document.hidden && !away && video.pause()); // the iPhone's own player may hide the page, and goes on
 addEventListener("resize", () => {
   if (!finding) setTab(tab);
-  setSpeed(rate);
+  fit();
 });
 
 /* ---- begin ---- */
@@ -5014,7 +5066,6 @@ async function reload() {
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(same);
   showNotes(same, false);
-  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
 }
@@ -5056,7 +5107,7 @@ function open(list) {
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
-  $("edit").hidden = $("rename").hidden = !owner.known();
+  $("edit").hidden = !owner.known();
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();
@@ -5083,8 +5134,7 @@ function renew(fresh) {
   looks.clear();
   if (!finding) home();
   if (current && !clips.includes(current)) go("./");
-  else if (current) $("count").textContent = `${clips.indexOf(current) + 1} of ${clips.length}`;
-  else tint(clips[0]);
+  else if (!current) tint(clips[0]);
 }
 async function probe(file) {
   const ask = async (start, end) => {

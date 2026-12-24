@@ -178,7 +178,7 @@ export function makeTools(page) {
   });
   // Videos go on to the question of where they are going; anything else goes on the page.
   function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><button type="button" class="pill w press" id="choose">Choose files</button><p class="wide">or drop them anywhere on this page</p></div><p>Anyone with your page can see what you put on it. Keep the page open until it's done.</p>${owner.known() ? "<p>Clips you put in this page's Drive folder are on the page by themselves. Open one, tap the pencil and press Compress and post to send it to YouTube, TikTok or Instagram.</p>" : ""}<div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
@@ -240,7 +240,7 @@ export function makeTools(page) {
     };
   });
 
-  /* ---- title and subtitles ---- */
+  /* ---- subtitles ---- */
   // Where a clip's bytes come from: Drive, or a file on this device.
   const inDrive = (file, signal) => ({
     size: Number(file.size),
@@ -330,16 +330,24 @@ export function makeTools(page) {
     input.click();
   }
 
-  const clipSheet = (file) => signedIn(async () => {
-    const { name } = clipText(file);
-    const at = page.time();
-    const sheet = openSheet("Edit this clip", `${byHand(file, "so its title and deleting it are for Drive. Subtitles and the YouTube link work here.")}<label for="called">Title</label><input type="text" id="called"${owner.can(file.id) ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(clipText(file).title)}" maxlength="90" autocomplete="off">
-<label for="draft">Subtitles</label><textarea id="draft" spellcheck="false" placeholder="0:03.2 what was said"></textarea>
-<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen">Write from speech</button></div>
+  /* ---- everything about one clip that only the owner changes ---- */
+  // at: the moment the clip is at, for a comment. Links go by the clip's id, so a new title breaks none.
+  const clipSheet = (file, at) => signedIn(async () => {
+    const { name, title: shown } = clipText(file);
+    const own = owner.can(file.id);
+    const post = postId(file);
+    const row = ({ at: when, text }) => `<div><input type="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
+    const sheet = openSheet("Edit this clip", `<form>${byHand(file, "so its title and deleting it are for Drive. The rest works here.")}<label for="called">Title</label><input type="text" id="called"${own ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(shown)}" maxlength="90" autocomplete="off" enterkeyhint="done">
+<label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
+<label for="fresh">Comment at ${clockText(at)}</label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
+<div class="talks"></div>
+<details class="extra" id="words"><summary>Subtitles</summary><textarea id="draft" aria-label="Subtitles" spellcheck="false" placeholder="0:03.2 what was said" disabled></textarea>
+<div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen" disabled>Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p><details class="extra"${postId(file) ? " open" : ""}><summary>${postId(file) ? "Its YouTube video" : "Posted it on YouTube yourself? Paste the link"}</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${postId(file) ? `https://youtu.be/${postId(file)}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
+<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p></details>
+<details class="extra"><summary>YouTube link</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${post ? `https://youtu.be/${post}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
 <p class="note bad" role="alert"></p>
-<div class="act"><button type="button" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="gone">Delete clip</button></div><div class="ends"><button type="button" class="out" id="send">Compress it for YouTube, TikTok or Instagram</button></div>`);
+<div class="act"><button type="submit" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="send">${post ? "Copy for another app" : `${icon("up")}Compress and post`}</button></div><div class="ends"><button type="button" class="out" id="gone">Delete clip</button></div></form>`);
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
     const closed = new AbortController();
@@ -349,18 +357,31 @@ export function makeTools(page) {
       closed.abort();
     }).observe(document.getElementById("sheet"), { childList: true });
     $("gone").onclick = () => deleteSheet(file);
-    $("send").onclick = () => { page.pass(file); };
-    $("keep").disabled = true;
-    let before = [];
-    try {
-      before = await page.linesOf(file);
-      $("draft").value = toDraft(before);
-      $("keep").disabled = false;
-    } catch (error) {
+    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
+
+    // What is there is read before anything can be written over it. What didn't load stays shut, and as it is.
+    let notes = null;
+    let before = null;
+    let heard = [];
+    const failed = (what) => (error) => {
+      if (closed.signal.aborted) return;
       console.error(error);
-      return alert("The subtitles of this clip did not load, so nothing can be saved. Close this and try again.");
-    }
-    let heard = before;
+      alert(`The ${what} did not load, so you can't change them now. The rest can be saved.`);
+    };
+    const loading = Promise.all([
+      page.readNotes(file).then((got) => {
+        notes = got;
+        $("said-note").value = notes.note;
+        sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
+        $("said-note").disabled = $("fresh").disabled = false;
+      }).catch(failed("note and comments")),
+      page.linesOf(file).then((got) => {
+        before = heard = got;
+        $("draft").value = toDraft(before);
+        $("draft").disabled = $("listen").disabled = false;
+      }).catch(failed("subtitles")),
+    ]);
+
     let from; // the clip's own file, where Drive holds it back
     $("here").onclick = () => fileFor(file, alert, (one) => {
       from = atHand(one);
@@ -372,7 +393,7 @@ export function makeTools(page) {
         $("listen").textContent = "Replace these?";
         return;
       }
-      $("listen").disabled = $("keep").disabled = true;
+      $("listen").disabled = $("keep").disabled = $("send").disabled = true;
       alert("");
       const tell = (text) => ($("step").textContent = text);
       try {
@@ -389,130 +410,82 @@ export function makeTools(page) {
       }
       $("listen").dataset.sure = "";
       $("listen").textContent = "Write from speech";
-      $("listen").disabled = $("keep").disabled = false;
+      $("listen").disabled = $("keep").disabled = $("send").disabled = false;
     };
-    $("keep").onclick = async () => {
-      const bad = badRows($("draft").value);
-      if (bad.length) return alert(`Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`);
-      const lines = fromDraft($("draft").value, heard);
+
+    // The steps that saving takes: one for each thing that was changed. A text says what is wrong instead.
+    function changes() {
+      const steps = [];
       const title = $("called").value.trim();
-      const post = videoIn($("tied").value);
-      if ($("tied").value.trim() && !post) return alert("That isn't the address of a YouTube video.");
-      $("keep").disabled = true;
-      alert("");
-      try {
-        const text = page.textOf(file);
-        if (toVtt(lines) !== toVtt(before)) {
+      const link = $("tied").value.trim();
+      const tied = videoIn(link);
+      if (link && !tied) return "That isn't the address of a YouTube video.";
+      if (before) {
+        const bad = badRows($("draft").value);
+        if (bad.length) {
+          $("words").open = true;
+          return `Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`;
+        }
+        const lines = fromDraft($("draft").value, heard);
+        if (toVtt(lines) !== toVtt(before)) steps.push(async () => {
+          const text = page.textOf(file);
           if (lines.length) await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id);
           else if (text) await owner.trash(text.id);
           before = lines;
-        }
-        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file), page.barsText(file));
-        if (title !== name) await owner.rename(file.id, nameFor(file, title));
-        closeSheet();
+        });
+      }
+      if (notes) {
+        const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
+        if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
+        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
+        if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
+          await saveNotes(file, next);
+          notes = next;
+        });
+      }
+      if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
+      if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
+      return steps;
+    }
+    // Gives whether everything is safe.
+    async function save() {
+      await loading;
+      const steps = changes();
+      if (typeof steps === "string") return alert(steps);
+      if (!steps.length) return true;
+      $("keep").disabled = $("send").disabled = true;
+      alert("");
+      try {
+        for (const step of steps) await step();
         toast("Saved");
         await reload();
+        return true;
       } catch (error) {
         console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
+        if (!sheet.isConnected) return void toast(inWords(error));
         alert(inWords(error));
-        $("keep").disabled = false;
-      }
-    };
-  });
-
-  // Only the title: its own small sheet, so it never waits for the subtitles. Links go by the clip's id and keep working.
-  const titleSheet = (file) => signedIn(() => {
-    const { name, title } = clipText(file);
-    const sheet = openSheet("Title", `${byHand(file)}<form><input type="text" id="called" aria-label="Title" value="${escapeHtml(name)}" placeholder="${escapeHtml(title)}" maxlength="90" autocomplete="off" enterkeyhint="done"><p class="note">Links you shared keep working.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    const field = sheet.querySelector("#called");
-    const keep = sheet.querySelector("#keep");
-    keep.disabled = !owner.can(file.id);
-    field.focus();
-    field.select();
-    sheet.querySelector("form").onsubmit = (event) => {
-      event.preventDefault();
-      save();
-    };
-    async function save() {
-      if (field.value.trim() === name) return closeSheet();
-      keep.disabled = true;
-      try {
-        await owner.rename(file.id, nameFor(file, field.value.trim()));
-        closeSheet();
-        toast("Title changed");
-        await reload();
-      } catch (error) {
-        console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
-        sheet.querySelector("[role=alert]").textContent = inWords(error);
-        keep.disabled = false;
+        $("keep").disabled = $("send").disabled = false;
       }
     }
+    sheet.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      if ((await save()) && sheet.isConnected) closeSheet();
+    };
+    $("send").onclick = async () => {
+      if ((await save()) && sheet.isConnected) page.pass(file);
+    };
   });
-
-  /* ---- the note and the comments ---- */
-  async function saveNotes(file, notes) {
+  async function saveNotes(file, { note, comments }) {
     const old = page.notesOf(file);
-    const { note, comments } = tidyNotes(notes);
     if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
     else if (old) await owner.trash(old.id);
     const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
     if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
-    await reload();
   }
-  // What is there is read before anything can be written over it.
-  const withNotes = (act) => (file, at) => signedIn(async () => {
-    try {
-      act(file, await page.readNotes(file), at);
-    } catch (error) {
-      console.error(error);
-      toast("Your notes did not load. Try again");
-    }
-  });
-  // take() gives the notes to save, or a line that says what is wrong.
-  function saver(sheet, file, done, take) {
-    sheet.querySelector("form").onsubmit = async (event) => {
-      event.preventDefault();
-      const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
-      const notes = take();
-      if (typeof notes === "string") return alert(notes);
-      const keep = sheet.querySelector("#keep");
-      keep.disabled = true;
-      alert("");
-      try {
-        await saveNotes(file, notes);
-        if (sheet.isConnected) closeSheet();
-        toast(done);
-      } catch (error) {
-        console.error(error);
-        if (!sheet.isConnected) return toast(inWords(error));
-        alert(inWords(error));
-        keep.disabled = false;
-      }
-    };
-  }
-  const noteSheet = withNotes((file, notes) => {
-    const sheet = openSheet("Note", `<form><input type="text" id="said-note" aria-label="Note" value="${escapeHtml(notes.note)}" placeholder="A line under the title" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done"><p class="note">Everyone who opens this clip can read it.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    const field = sheet.querySelector("#said-note");
-    field.focus();
-    saver(sheet, file, "Note saved", () => ({ ...notes, note: field.value }));
-  });
-  const talkSheet = withNotes((file, notes, at) => {
-    const row = ({ at: when, text }) => `<div><input type="text" inputmode="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet(`Comment at ${clockText(at)}`, `<form><div class="say-now"><input type="text" id="fresh" aria-label="Comment" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done"></div><div class="talks">${notes.comments.map(row).join("")}</div><p class="note">Everyone who opens this clip can read your comments.</p><p class="note bad" role="alert"></p><div class="act"><button type="submit" class="pill w press" id="keep">Save</button></div></form>`);
-    sheet.querySelector("#fresh").focus();
-    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
-    saver(sheet, file, "Comments saved", () => {
-      const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
-      if (comments.some((one) => !(one.at >= 0))) return "Write the time like 0:07.";
-      return { ...notes, comments: [...comments, { at, text: sheet.querySelector("#fresh").value }] };
-    });
-  });
 
   const tie = async (id, post, video) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
   };
-  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

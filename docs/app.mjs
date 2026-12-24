@@ -397,11 +397,12 @@ async function showLines(file) {
   $("cc").hidden = !has && !owner.known(); // the owner can have them made
   $("cc").setAttribute("aria-pressed", has && wantLines);
   $("cc").setAttribute("aria-busy", sheets.making(file));
+  $("cc").dataset.word = !has ? "Make subtitles" : `Subtitles ${wantLines ? "on" : "off"}`;
   $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
   subtitles.set([]);
   subtitles.show(wantLines && has);
   player.classList.toggle("worded", wantLines && has);
-  setSpeed(rate); // the row has one button more or less
+  fit();
   const lines = await linesOf(file).catch(() => []);
   if (file === current) subtitles.set(lines);
 }
@@ -435,8 +436,11 @@ const sheets = makeTools({
 });
 function changed() {
   dock();
-  $("edit").hidden = $("rename").hidden = $("mine").hidden = !owner.known();
-  if (current) showPost(current);
+  $("edit").hidden = !owner.known();
+  if (current) {
+    showPost(current);
+    showLines(current);
+  }
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
@@ -447,12 +451,7 @@ const fitter = makeFitter({
 });
 $("edit").onclick = () => {
   video.pause();
-  sheets.clipSheet(current);
-};
-
-$("rename").onclick = () => {
-  video.pause();
-  sheets.titleSheet(current);
+  sheets.clipSheet(current, Math.round(video.currentTime * 10) / 10); // a comment belongs to this moment
 };
 
 /* ---- the owner's note, and comments on the play bar ---- */
@@ -474,10 +473,8 @@ async function showNotes(file, fresh = true) {
     pointed = null;
     $("note").textContent = notes.note;
     $("note").hidden = !notes.note;
-    $("mine").hidden = !owner.known();
-    $("noted").textContent = notes.note ? "Edit note" : "Add a note";
     marked = 0;
-    player.style.setProperty("--note", `${notes.note ? $("note").offsetHeight + 6 : 0}px`);
+    fit();
     speak();
   };
   if (fresh) put({ note: "", comments: [] }); // not the last clip's
@@ -511,17 +508,6 @@ $("wave").addEventListener("pointerleave", () => {
   pointed = null;
   if (current) speak();
 });
-$("noted").onclick = () => {
-  if (Date.now() - switched < 500) return;
-  video.pause();
-  sheets.noteSheet(current);
-};
-$("talk").onclick = () => {
-  if (Date.now() - switched < 500) return;
-  video.pause();
-  sheets.talkSheet(current, Math.round(video.currentTime * 10) / 10);
-};
-
 /* ---- the player ---- */
 const wave = scrubber($("wave"), scrub);
 const length = () => (Number.isFinite(video.duration) && video.duration) || Number(current?.videoMediaMetadata?.durationMillis) / 1000 || 0;
@@ -550,6 +536,9 @@ function buttons() {
   const paused = video.paused || video.ended;
   put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
   put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
+  $("mute").dataset.word = `Sound ${video.muted ? "off" : "on"}`;
+  $("mute").setAttribute("aria-pressed", !video.muted);
+  $("loud").hidden = !video.muted; // a browser may start a clip without sound, and nobody looks for that behind the gear
   const leave = full && canFill();
   put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
   $("wave").classList.toggle("run", !paused);
@@ -769,7 +758,6 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   $("title").textContent = $("name").textContent = title;
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(file);
-  $("count").textContent = `${clips.indexOf(file) + 1} of ${clips.length}`;
   $("save").href = downloadUrl(cfg, file.id);
   document.title = `${title}, ${day} - Cupid's clips`;
   buttons();
@@ -793,19 +781,16 @@ const setSide = choices($("sides"), [
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
   { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
 ], "youtube", (side) => {
-  switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
   if (side === "drive" && on) openClip(current, video.currentTime, "drive");
 }, true);
-let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
 const noTube = new Set(); // clips that YouTube couldn't play on this visit
 function tubeFirst(file) {
   return Boolean(postId(file)) && !noTube.has(file.id);
 }
 function showPost(file) {
   $("sides").hidden = !postId(file);
-  $("post").hidden = !owner.known() || Boolean(postId(file));
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
@@ -828,6 +813,7 @@ function showTube(file, at = 0) {
   const lines = $("lines");
   stage.after(lines);
   player.classList.add("tubed");
+  fit();
   const id = postId(file);
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
   // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
@@ -837,6 +823,7 @@ function showTube(file, at = 0) {
   const wait = (whole) => {
     player.classList.toggle("awaits", whole !== false);
     player.classList.toggle("big", whole === true);
+    fit();
     $("tap").textContent = whole ? "in the video for full screen" : "in the video";
     player.querySelector(".controls").inert = whole === true;
   };
@@ -882,6 +869,7 @@ function showTube(file, at = 0) {
     draw();
   };
   $("sharp").onclick = () => {
+    showGears(false);
     if (!canFill()) return toast("Pick the quality under the gear in the video");
     ownButtons = !ownButtons;
     open(deck.currentTime);
@@ -919,6 +907,7 @@ function showTube(file, at = 0) {
     $("tube").hidden = true;
     $("over").before(lines);
     player.classList.remove("tubed", "lost");
+    fit();
   };
   showLines(file);
   sideways();
@@ -926,33 +915,41 @@ function showTube(file, at = 0) {
   open(at);
 }
 
+const moving = () => [reel, $("tube")]; // what goes along with the finger
 let stepping = false;
 async function step(by, from = 0) {
   if (stepping || clips.length < 2) return;
   stepping = true;
   const file = around(by);
-  const slide = still.matches ? null : reel.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  learnt();
+  const slides = still.matches ? [] : moving().map((one) => one.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }));
   const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
-  await slide?.finished.catch(() => {});
+  await slides[0]?.finished.catch(() => {});
   history.replaceState(null, "", url);
   openClip(file);
-  slide?.cancel();
+  for (const slide of slides) slide.cancel();
+  for (const one of moving()) one.style.transform = "";
   stepping = false;
   wake();
 }
 
-/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ---- */
-for (const area of [stage, $("info")]) {
+/* ---- touch: tap, double tap at the sides, hold for slow motion, swipe for the next clip ----
+   A swipe may begin anywhere but on what is dragged itself: the play bar and the sliding choices. YouTube's picture keeps
+   its touches to itself, so there it begins below or above it. */
+let swiped = 0;
+for (const area of [stage, player]) {
   let touch = null;
   let holdTimer;
   let held = false;
   let tapTimer;
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
-    if (event.button || event.target.closest("button, a")) return;
+    if (event.button || !event.isPrimary) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet") || player.classList.contains("tall")) return;
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0 };
+    if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
-    if (area === stage) holdTimer = setTimeout(() => {
+    holdTimer = setTimeout(() => {
       if (!touch || video.paused) return;
       held = true;
       video.playbackRate = 0.25;
@@ -961,10 +958,16 @@ for (const area of [stage, $("info")]) {
   });
   area.addEventListener("pointermove", (event) => {
     if (!touch || held) return;
-    touch.dy = event.clientY - touch.y;
-    if (Math.abs(touch.dy) <= 10) return;
-    clearTimeout(holdTimer);
-    if (!stepping && !still.matches && clips.length > 1) reel.style.transform = `translateY(${touch.dy}px)`;
+    const dy = event.clientY - touch.y;
+    if (!touch.dy) {
+      const dx = Math.abs(event.clientX - touch.x);
+      if (Math.max(dx, Math.abs(dy)) <= 10) return;
+      clearTimeout(holdTimer);
+      if (dx > Math.abs(dy)) return void (touch = null);
+      area.setPointerCapture(event.pointerId); // a button under the finger isn't pressed any more
+    }
+    touch.dy = dy || 1;
+    if (!stepping && !still.matches && clips.length > 1) for (const one of moving()) one.style.transform = `translateY(${dy}px)`;
   });
   const end = (event) => {
     clearTimeout(holdTimer);
@@ -977,11 +980,15 @@ for (const area of [stage, $("info")]) {
       $("say").classList.remove("on");
       return;
     }
-    if (Math.abs(dy) > 10) {
+    if (dy) {
+      swiped = Date.now();
       const far = Math.abs(dy) > 56 || Math.abs(dy) / (Date.now() - at) > 0.45;
-      if (event.type === "pointerup" && far && clips.length > 1) return step(dy < 0 ? 1 : -1, dy);
-      reel.style.transform = "";
-      if (!still.matches) reel.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      if (event.type === "pointerup" && far && clips.length > 1 && !stepping) return step(dy < 0 ? 1 : -1, dy);
+      if (stepping) return;
+      for (const one of moving()) {
+        one.style.transform = "";
+        if (!still.matches) one.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+      }
       return;
     }
     if (area !== stage || event.type !== "pointerup") return;
@@ -1001,6 +1008,65 @@ for (const area of [stage, $("info")]) {
   area.addEventListener("pointerup", end);
   area.addEventListener("pointercancel", end);
 }
+player.addEventListener("click", (event) => {
+  if (Date.now() - swiped > 350) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+// A mouse has a wheel. One roll is one clip: what a touchpad sends on afterwards doesn't count.
+let rolled = 0;
+let quiet;
+player.addEventListener("wheel", (event) => {
+  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears")) return;
+  clearTimeout(quiet);
+  quiet = setTimeout(() => (rolled = 0), 160);
+  if (rolled === null) return;
+  rolled += event.deltaY * (event.deltaMode ? 30 : 1);
+  if (Math.abs(rolled) < 50) return;
+  step(Math.sign(rolled));
+  rolled = null;
+}, { passive: true });
+// Nothing on the page shows that a swipe works, so it is said once.
+const learnt = () => keep("swipes", "yes");
+function teach() {
+  if (clips.length < 2 || kept("swipes")) return;
+  setTimeout(() => {
+    if (!current || kept("swipes") || $("sheet").firstChild || $("toast").classList.contains("on")) return;
+    toast(PHONE ? "Swipe up for the next clip" : "Scroll for the next clip");
+    learnt();
+  }, 2500);
+}
+
+/* ---- the gear: what is needed now and then ---- */
+function showGears(on) {
+  $("gears").hidden = !on;
+  $("gear").setAttribute("aria-expanded", on);
+  player.classList.toggle("geared", on);
+  if (on) setSpeed(rate);
+  if (full) fit();
+  wake();
+}
+// A tap beside it only puts it away.
+player.addEventListener("pointerdown", (event) => {
+  if ($("gears").hidden || event.target.closest("#gears, #gear, #sheet")) return;
+  if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
+  if (full && video === deck) return;
+  swiped = Date.now();
+  showGears(false);
+}, true);
+
+/* ---- the picture is as large as what is under it leaves room for ---- */
+function fit() {
+  if (player.hidden) return;
+  const pad = getComputedStyle(player);
+  const beside = [player.querySelector(".bar"), $("asks"), player.querySelector(".foot"), ...(video === deck ? [$("lines")] : [])];
+  const rest = beside.reduce((all, one) => all + one.offsetHeight, parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom));
+  player.style.setProperty("--rest", `${Math.ceil(rest)}px`);
+  player.classList.toggle("tall", !full && player.scrollHeight > player.clientHeight + 1); // then a finger scrolls, and swipes only on the picture
+}
+const watcher = new ResizeObserver(fit);
+for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
+
 stage.addEventListener("contextmenu", (event) => event.preventDefault());
 
 /* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
@@ -1008,7 +1074,7 @@ let idle;
 function wake() {
   player.classList.remove("idle");
   clearTimeout(idle);
-  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && $("gears").hidden && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
@@ -1020,9 +1086,12 @@ function fullscreen() {
 function setFull(on) {
   full = on;
   player.classList.toggle("full", full);
+  showGears(false);
+  // A computer in full screen shows only what is inside the player.
+  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("toast"));
   buttons();
   wake();
-  requestAnimationFrame(() => setSpeed(rate));
+  fit();
 }
 document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === player));
 
@@ -1063,12 +1132,14 @@ function showPlayer(file, from) {
   }
   openClip(file, from);
   if (first) {
-    setSpeed(rate);
+    fit();
     fly(cardOf(file), true);
+    teach();
   }
 }
 async function hidePlayer() {
   if (!current) return;
+  showGears(false);
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
@@ -1150,6 +1221,7 @@ function closeSheet() {
   fitter.closed();
 }
 function openSheet(title, body) {
+  showGears(false);
   sheetFrom = document.activeElement;
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
@@ -1243,17 +1315,15 @@ function fileSheet(file) {
 /* ---- buttons and keys ---- */
 put($("back"), "back");
 put($("share"), "share");
-put($("edit"), "more");
-put($("rename"), "edit");
-$("post").innerHTML = `${icon("up")}Compress and post`;
-$("post").onclick = () => fitter.pass(current);
+put($("edit"), "edit");
+put($("gear"), "gear");
+put($("loud"), "off");
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
-put($("prev"), "prev");
-put($("next"), "next");
 put($("rew"), "rew");
 put($("fwd"), "fwd");
 put($("save"), "down");
+$("save").dataset.word = "Download";
 buttons();
 const setSpeed = choices($("speed"), [
   { value: 1, label: "Normal speed", html: "1×" },
@@ -1264,16 +1334,15 @@ const setSpeed = choices($("speed"), [
   wake();
 }, true);
 $("back").onclick = () => (full ? fullscreen() : back());
-$("share").onclick = async () => {
-  if (full) await document.exitFullscreen().catch(() => {});
-  shareSheet();
-};
+$("share").onclick = shareSheet;
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
-$("mute").onclick = () => (video.muted = !video.muted);
+$("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
+$("gear").onclick = () => showGears($("gears").hidden);
+$("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
 $("early").onclick = () => engine?.playNow();
 
@@ -1314,7 +1383,7 @@ addEventListener("keydown", (event) => {
   const act = {
     " ": toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-5), l: () => skip(5),
     arrowdown: () => step(1), arrowup: () => step(-1), f: fullscreen, m: () => $("mute").click(), s: slower,
-    ",": () => frame(-1), ".": () => frame(1), escape: () => $("back").click(),
+    ",": () => frame(-1), ".": () => frame(1), escape: () => ($("gears").hidden ? $("back").click() : showGears(false)),
   }[key];
   if (!act) return;
   event.preventDefault();
@@ -1324,7 +1393,7 @@ addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => document.hidden && !away && video.pause()); // the iPhone's own player may hide the page, and goes on
 addEventListener("resize", () => {
   if (!finding) setTab(tab);
-  setSpeed(rate);
+  fit();
 });
 
 /* ---- begin ---- */
@@ -1367,7 +1436,6 @@ async function reload() {
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(same);
   showNotes(same, false);
-  $("count").textContent = `${clips.indexOf(same) + 1} of ${clips.length}`;
   document.title = `${title}, ${day} - Cupid's clips`;
   showLines(same);
 }
@@ -1409,7 +1477,7 @@ function open(list) {
   take(list);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
-  $("edit").hidden = $("rename").hidden = !owner.known();
+  $("edit").hidden = !owner.known();
   clips = newestFirst(files.filter(isClip));
   loadStills();
   dock();
@@ -1436,8 +1504,7 @@ function renew(fresh) {
   looks.clear();
   if (!finding) home();
   if (current && !clips.includes(current)) go("./");
-  else if (current) $("count").textContent = `${clips.indexOf(current) + 1} of ${clips.length}`;
-  else tint(clips[0]);
+  else if (!current) tint(clips[0]);
 }
 async function probe(file) {
   const ask = async (start, end) => {

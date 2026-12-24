@@ -124,8 +124,7 @@ A different sound means the upload failed. These are your Windows "Asterisk" (su
 Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload. With a sign-in server (`server` in `docs/config.js`) a browser on your PC that you let in opens by itself, and an iPhone asks for Face ID. `keys/` on your page is where devices are let in and removed. To go back to Google's window, take `server` out, commit and push.
 
 - **Add clips or files:** tap **+** and keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
-- **Change a title:** open the clip and tap the pencil beside its title. Links you shared keep working.
-- **Subtitles, or delete a clip:** open it and tap the three dots. For a file, open it under **Files**.
+- **Change or delete a clip:** open it and tap the pencil beside its title. One sheet holds the title, the note, a comment, subtitles, the YouTube link, posting and deleting. Links you shared keep working. A file is deleted under **Files**.
 - **Deleted things** go to your Google Drive trash for 30 days, where you can restore them.
 
 The page can change what it added itself and what OBS sent. Something you dropped into the folder in Drive by hand can only be renamed or deleted in Drive. The date and time OBS wrote stay in the file's name when you rename a clip.
@@ -138,29 +137,33 @@ Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Ins
 - **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. The page saves the copy and opens the app's site, and you post it there.
 - **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Compress and upload to YouTube** once: the copy is made and posted by itself. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
 
-A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it and press **Compress and post** under the title. The clip comes to your device first, the copy is made there, and the original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
+A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it and tap the pencil and press **Compress and post**. The clip comes to your device first, the copy is made there, and the original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
 
 Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. HDR clips aren't supported. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
 
 ## Subtitles
 
-Clips you add on the page get subtitles by themselves when somebody speaks in them. For an older clip, open it on the owner page and tap **CC**: they are made and saved there and then. If Google holds the clip back because it was loaded too often, the page asks for the same file from your device instead, and doesn't upload it again.
+Clips you add on the page get subtitles by themselves when somebody speaks in them. For an older clip, open it on the owner page, tap the gear and then **Make subtitles**: they are made and saved there and then. If Google holds the clip back because it was loaded too often, the page asks for the same file from your device instead, and doesn't upload it again.
 
-To correct them, open a clip, tap the three dots and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. Both run a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
+To correct them, open a clip, tap the pencil, open **Subtitles** and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. Both run a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
 
-Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off with **CC**.
+Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off under the gear.
+
+## The player
+
+Swipe up or down for the next or the previous clip. With a mouse, scroll below the picture, and on a keyboard use ↑ and ↓. Over YouTube's own picture a swipe or a scroll goes to YouTube, so start below it. The gear holds speed, subtitles, sound, YouTube's quality and the download.
 
 ## Your note and comments
 
-On the owner page, **Add a note** under a clip's title writes a line that everybody sees there. **Comment here** pins a comment to the moment the clip is at: it gets a mark on the play bar, and its words show when playback gets there, or when somebody points at the mark or taps it. The same button lists your comments, to change or remove them. Only you can write them, and everybody with the page can read them. Both are in one small file next to the clip.
+On the owner page, the pencil beside a clip's title opens both. The note is a line under the title. A comment belongs to the moment the clip was at when you tapped the pencil: it gets a mark on the play bar, and its words show when playback gets there, or when somebody points at the mark or taps it. The same sheet lists your comments, to change or remove them. Only you can write them, and everybody with the page can read them. Both are in one small file next to the clip.
 
 ## The YouTube version
 
-A clip that is on YouTube too gets a switch under its title. **YouTube** plays the post, and the clip opens there. **Drive** plays your own file. When YouTube can't play it, the page goes to Drive by itself. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
+A clip that is on YouTube too gets a switch at the bottom left of the player. **YouTube** plays the post, and the clip opens there. **Drive** plays your own file. When YouTube can't play it, the page goes to Drive by itself. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
 
-YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. The button that says **HD**, **1440p** or **4K** shows what YouTube plays, and opens YouTube's own quality menu. On an iPhone only the iPhone's own player gets the whole screen, without your buttons and comments. YouTube's full screen button in the picture opens it at once. The page's own button opens it too, after one more tap on play in the picture. Held sideways, the page fills itself with the picture and keeps them. A new upload starts in low quality until YouTube has made the rest.
+YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. **Quality** under the gear shows what YouTube plays, and opens YouTube's own quality menu. On an iPhone only the iPhone's own player gets the whole screen, without your buttons and comments. YouTube's full screen button in the picture opens it at once. The page's own button opens it too, after one more tap on play in the picture. Held sideways, the page fills itself with the picture and keeps them. A new upload starts in low quality until YouTube has made the rest.
 
-Drive holds a clip back for a while when it was loaded too often, so nothing of the video comes from Drive while YouTube plays. Posting from the page sets it up. For a clip you posted yourself, tap the three dots, open **Posted it on YouTube yourself?** and paste the link. The video has to be public or unlisted.
+Drive holds a clip back for a while when it was loaded too often, so nothing of the video comes from Drive while YouTube plays. Posting from the page sets it up. For a clip you posted yourself, tap the pencil, open **YouTube link** and paste it. The video has to be public or unlisted.
 
 ## Changing the page
 
