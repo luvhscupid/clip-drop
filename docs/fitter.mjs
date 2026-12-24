@@ -324,7 +324,7 @@ export function makeFitter(page) {
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
-    await page.sheets.tie(one.up.id, one.post.id).then(page.reload).catch((error) => {
+    await page.sheets.tie(one.up.id, one.post.id, one.file).then(page.reload).catch((error) => {
       console.error(error);
       one.linked = false;
     });

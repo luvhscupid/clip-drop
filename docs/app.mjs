@@ -1,13 +1,13 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } from "./clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, notesOf, readNotes } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
-import { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
+import { APPLE, addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
@@ -118,6 +118,13 @@ function setShape(file, index) {
   const shape = { bars: busyness(index, BARS)?.map((bar) => Math.round(bar * 100) / 100) ?? null, label: hev1Offset(index) };
   shapes.set(file.id, shape);
   keep(`shape ${file.id}`, JSON.stringify(shape));
+}
+
+// The shape is also kept with the clip, a letter for each bar, so that a clip on YouTube needs nothing from its video in Drive.
+const barsText = (file) => shapeOf(file)?.bars?.map((bar) => Math.round(bar * 35).toString(36)).join("") ?? "";
+function barsOf(file) {
+  const text = String(file.properties?.bars ?? "");
+  return shapeOf(file)?.bars ?? (text.length === BARS && /^[0-9a-z]+$/.test(text) ? [...text].map((one) => parseInt(one, 36) / 35) : undefined);
 }
 
 // source is a picture or canvas this page may read.
@@ -239,7 +246,7 @@ async function cover(file) {
   } else if ((await lookOf(file)).dark) {
     if (!place.isConnected || made.has(file.id)) return;
     place.querySelector(".cover")?.remove();
-    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapeOf(file)?.bars)}</span>`);
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(barsOf(file))}</span>`);
   } else {
     place.querySelector("img")?.classList.add("seen");
   }
@@ -419,6 +426,8 @@ const sheets = makeTools({
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
+  barsText,
+  learnShape: async (file, { read, size }) => setShape(file, await readIndex(read, size).catch(() => null)),
   busy: (file) => file === current && showLines(file),
   changed,
   take: (files) => fitter.take(files),
@@ -569,6 +578,7 @@ function seekTo(seconds) {
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
 const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
+  if (tubeFirst(file)) return; // Drive isn't needed for it
   if (!file || file === current || spare.dataset.clip === file.id) return;
   if (!asked && thrifty()) return;
   if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
@@ -586,7 +596,7 @@ function unready() {
   spare.load();
 }
 const loaded = () => video.duration && video.buffered.length && video.buffered.end(video.buffered.length - 1) > video.duration - 0.3;
-const readyNext = () => current && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
+const readyNext = () => current && video !== deck && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
 onVideo("ended", readyNext);
 onVideo("progress", readyNext);
 // A finger that stays on a card for a moment is a tap, not a scroll.
@@ -688,20 +698,18 @@ function start(file, from) {
     ring(null);
     if (wantStats && refused) say(`Google: ${why || "no reason"}`, "", true);
     video.pause();
-    if (postId(file) && !noTube.has(file.id)) {
-      noTube.add(file.id); // once: whoever goes back to the original gets to see what is wrong with it
-      toast(refused ? "Google holds the original back for now, so here's YouTube" : "This browser can't play the original, so here's YouTube");
-      setSide("youtube");
-      return showTube(file);
-    }
-    $("over").innerHTML = refused ? refusedHtml(postId(file), why) : cantPlayHtml(cfg, file);
+    const post = postId(file);
+    $("over").innerHTML = post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
     const tube = $("over").querySelector("[data-tube]");
     if (tube) tube.onclick = () => {
       setSide("youtube");
       showTube(file, from);
     };
     const again = $("over").querySelector("[data-again]");
-    if (again) again.onclick = () => openClip(file, from);
+    if (again) again.onclick = () => {
+      const side = noTube.delete(file.id) ? undefined : "drive"; // both once more, or the one that was asked for
+      openClip(file, from, side);
+    };
   }, shapeOf(file));
   if (video.paused) ring(null);
   engine.index.then((index) => {
@@ -717,7 +725,8 @@ function start(file, from) {
   };
 }
 
-function openClip(file, from = 0) {
+// A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
+function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
   closeClip();
   clearTimeout(resting);
   video.pause();
@@ -732,13 +741,13 @@ function openClip(file, from = 0) {
     video.preload = "auto";
   } else unready();
   current = file;
-  setSide("drive");
+  setSide(side);
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
   ring(null);
   setRate(rate);
-  wave.bars(shapeOf(file)?.bars);
+  wave.bars(barsOf(file));
 
   [...reel.children].forEach((pane, i) => {
     const image = pane.firstElementChild;
@@ -768,6 +777,7 @@ function openClip(file, from = 0) {
   showLines(file);
   showNotes(file);
 
+  if (side === "youtube") return showTube(file, from);
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
@@ -778,24 +788,27 @@ function openClip(file, from = 0) {
   };
 }
 
-/* ---- the original from Drive, or the YouTube version of the same clip ---- */
+/* ---- the YouTube version of a clip, or the clip itself from Drive ---- */
 const setSide = choices($("sides"), [
-  { value: "drive", label: "The original, from Google Drive", html: "Original" },
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
-], "drive", (side) => {
+  { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
+], "youtube", (side) => {
   switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, video.currentTime);
+  if (side === "drive" && on) openClip(current, video.currentTime, "drive");
 }, true);
 let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
-const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
+const noTube = new Set(); // clips that YouTube couldn't play on this visit
+function tubeFirst(file) {
+  return Boolean(postId(file)) && !noTube.has(file.id);
+}
 function showPost(file) {
   $("sides").hidden = !postId(file);
   $("post").hidden = !owner.known() || Boolean(postId(file));
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
-// The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
+// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
 let ownButtons = false;
 let fillPhone; // full screen on an iPhone
 let away = false; // the clip is up there
@@ -819,6 +832,8 @@ function showTube(file, at = 0) {
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
   // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
   // button is such a tap and loads nothing anew, so on an iPhone YouTube's buttons are always on.
+  const closed = new AbortController();
+  let slow; // its player never answers: something on the way holds it back
   const wait = (whole) => {
     player.classList.toggle("awaits", whole !== false);
     player.classList.toggle("big", whole === true);
@@ -838,15 +853,31 @@ function showTube(file, at = 0) {
       whole,
       captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
-      blocked: () => wait(whole ? true : undefined),
-      fail() {
+      blocked() {
+        // Whoever comes from a link hasn't tapped anything yet, and sound needs that. It starts without, as from Drive.
+        // An iPhone stops when the sound comes on later, so there it asks for the tap.
+        if (APPLE || whole || deck.muted || navigator.userActivation?.hasBeenActive !== false) return wait(whole ? true : undefined);
+        deck.muted = true;
+        deck.play();
+        setTimeout(() => !closed.signal.aborted && deck.paused && wait(), 2500);
+      },
+      fail(code) {
+        clearTimeout(slow);
+        const known = noTube.has(file.id); // it was asked for all the same: then the page says what is wrong
+        const now = deck.currentTime || from;
         noTube.add(file.id);
+        if (!known) {
+          toast(`${tubeWhy(code)}, so here's Drive`);
+          return openClip(file, now, "drive");
+        }
         deck.stop();
         player.classList.add("lost");
         $("over").innerHTML = noTubeHtml(id);
-        $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+        $("over").querySelector("[data-back]").onclick = () => openClip(file, at, "drive");
       },
     });
+    clearTimeout(slow);
+    slow = setTimeout(() => deck.readyState || deck.failed?.(), 15000);
     buttons();
     draw();
   };
@@ -864,7 +895,6 @@ function showTube(file, at = 0) {
     open(deck.currentTime, { whole: true });
     wait(true);
   };
-  const closed = new AbortController();
   deck.addEventListener("playing", () => {
     begun = away;
     wait(false);
@@ -879,6 +909,7 @@ function showTube(file, at = 0) {
   closeClip = () => {
     closeClip = () => {};
     closed.abort();
+    clearTimeout(slow);
     wait(false);
     away = false;
     deck.stop();

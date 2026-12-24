@@ -407,7 +407,7 @@ export function makeTools(page) {
           else if (text) await owner.trash(text.id);
           before = lines;
         }
-        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file));
+        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file), page.barsText(file));
         if (title !== name) await owner.rename(file.id, nameFor(file, title));
         closeSheet();
         toast("Saved");
@@ -457,6 +457,8 @@ export function makeTools(page) {
     const { note, comments } = tidyNotes(notes);
     if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
     else if (old) await owner.trash(old.id);
+    const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
+    if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
     await reload();
   }
   // What is there is read before anything can be written over it.
@@ -508,6 +510,9 @@ export function makeTools(page) {
     });
   });
 
-  const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
+  const tie = async (id, post, video) => {
+    if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
+    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
+  };
   return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }

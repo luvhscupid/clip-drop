@@ -115,6 +115,7 @@ export function tubeDeck(place) {
       const mine = run;
       from = at;
       asked = play;
+      deck.failed = fail;
       const spot = place.appendChild(document.createElement("div"));
       load().then(() => {
         if (mine !== run) return;

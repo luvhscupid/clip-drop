@@ -8,7 +8,7 @@ import { videoUrl } from "./clips.mjs";
 const PIECE = 4 * 1024 * 1024;
 const LANES = 4; // pieces fetched at the same time
 const LARGEST = 600 * 1024 * 1024; // more than this is too much for a phone to hold
-const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
+export const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 
 // Somebody who pays for every megabyte, as far as the browser says. Safari doesn't.
 export const thrifty = () => {

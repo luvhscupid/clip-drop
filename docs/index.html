@@ -650,16 +650,23 @@ function find(files, words, now) {
   return { clips, others: files.filter(isFile).filter((file) => has(`${file.name} ${fileKind(file).kind}`)) };
 }
 
+const TO_TUBE = '<button type="button" class="pill w" data-tube>Back to YouTube</button>';
+const AGAIN = '<button type="button" class="pill w" data-again>Try again</button>';
+const onTube = (id) => `<a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a>`;
 // When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
-const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
+const cantPlayHtml = (cfg, file, tube) => `<div class="heavy" role="alert"><b>This browser can't play this clip${tube ? " from Drive" : ""}</b><p>${tube ? "YouTube has it as well." : "Save it to watch it."}</p><div>${tube ? TO_TUBE : ""}<a class="pill${tube ? "" : " w"}" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
 // YouTube says no to a video that is private, gone, or still being made ready.
-const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play the original</button><a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a></div></div>`;
+const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play from Drive</button>${onTube(id)}</div></div>`;
+// Neither side has it. why: Google's reason, or null when Drive gave the clip but the browser can't play it.
+const neitherHtml = (id, why) => `<div class="heavy" role="alert"><b>This clip won't play right now</b><p>YouTube won't show it here, and ${why === null ? "this browser can't play the one in Drive" : "Google Drive is holding it back for a while"}.</p><div>${AGAIN}${onTube(id)}</div></div>`;
+// What YouTube's number for a failure means, in a few words. undefined: its player didn't load.
+const tubeWhy = (code) => ({ 100: "YouTube doesn't have it, or it's private", 101: "YouTube won't show it here", 150: "YouTube won't show it here" })[code] ?? "YouTube didn't load";
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 // Too many loads is the clip's own limit. For anything else Google may only be turning this visitor away.
-const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google is holding the original back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "Google Drive doesn't hand it to this browser right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? '<button type="button" class="pill w" data-tube>Watch it on YouTube</button>' : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
+const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "This browser doesn't get it right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? TO_TUBE : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
 
-return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, refusedHtml };
+return { escapeHtml, listUrl, videoUrl, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, newestFirst, dayName, clipText, clipLength, stillUrl, postId, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml };
 })();
 
 // ---- glass.mjs
@@ -1167,7 +1174,7 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   };
 }
 
-return { thrifty, readIndex, hev1Offset, busyness, download, isStale, beginVisit, tidyKept, settled, addressOf, watch };
+return { APPLE, thrifty, readIndex, hev1Offset, busyness, download, isStale, beginVisit, tidyKept, settled, addressOf, watch };
 })();
 
 // ---- stats.mjs
@@ -1713,6 +1720,7 @@ function tubeDeck(place) {
       const mine = run;
       from = at;
       asked = play;
+      deck.failed = fail;
       const spot = place.appendChild(document.createElement("div"));
       load().then(() => {
         if (mine !== run) return;
@@ -2311,8 +2319,8 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
     // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
-    async tie(id, post, link) {
-      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null }));
+    async tie(id, post, link, bars) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
     },
@@ -2747,7 +2755,7 @@ function makeTools(page) {
           else if (text) await owner.trash(text.id);
           before = lines;
         }
-        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file));
+        if (post !== postId(file)) await owner.tie(file.id, post, page.linkOf(file), page.barsText(file));
         if (title !== name) await owner.rename(file.id, nameFor(file, title));
         closeSheet();
         toast("Saved");
@@ -2797,6 +2805,8 @@ function makeTools(page) {
     const { note, comments } = tidyNotes(notes);
     if (note || comments.length) await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json");
     else if (old) await owner.trash(old.id);
+    const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
+    if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
     await reload();
   }
   // What is there is read before anything can be written over it.
@@ -2848,7 +2858,10 @@ function makeTools(page) {
     });
   });
 
-  const tie = (id, post) => owner.tie(id, post, page.linkOf({ id }));
+  const tie = async (id, post, video) => {
+    if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
+    await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }));
+  };
   return { signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, noteSheet, talkSheet, titleSheet, send, again, addSheet, addFiles, deleteSheet, clipSheet };
 }
 
@@ -3265,7 +3278,7 @@ function makeFitter(page) {
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
-    await page.sheets.tie(one.up.id, one.post.id).then(page.reload).catch((error) => {
+    await page.sheets.tie(one.up.id, one.post.id, one.file).then(page.reload).catch((error) => {
       console.error(error);
       one.linked = false;
     });
@@ -3634,14 +3647,14 @@ return { isVideo, leftText, makeFitter };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl, withLink } = in_clips;
+const { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, notesOf, readNotes } = in_notes;
 const { tubeDeck } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
 const { makeFitter } = in_fitter;
-const { addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } = in_player;
+const { APPLE, addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } = in_player;
 const { captions, fromVtt, isSubtitles, subtitlesOf } = in_subtitles;
 
 window.clipsStep = "starting";
@@ -3752,6 +3765,13 @@ function setShape(file, index) {
   const shape = { bars: busyness(index, BARS)?.map((bar) => Math.round(bar * 100) / 100) ?? null, label: hev1Offset(index) };
   shapes.set(file.id, shape);
   keep(`shape ${file.id}`, JSON.stringify(shape));
+}
+
+// The shape is also kept with the clip, a letter for each bar, so that a clip on YouTube needs nothing from its video in Drive.
+const barsText = (file) => shapeOf(file)?.bars?.map((bar) => Math.round(bar * 35).toString(36)).join("") ?? "";
+function barsOf(file) {
+  const text = String(file.properties?.bars ?? "");
+  return shapeOf(file)?.bars ?? (text.length === BARS && /^[0-9a-z]+$/.test(text) ? [...text].map((one) => parseInt(one, 36) / 35) : undefined);
 }
 
 // source is a picture or canvas this page may read.
@@ -3873,7 +3893,7 @@ async function cover(file) {
   } else if ((await lookOf(file)).dark) {
     if (!place.isConnected || made.has(file.id)) return;
     place.querySelector(".cover")?.remove();
-    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(shapeOf(file)?.bars)}</span>`);
+    place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(barsOf(file))}</span>`);
   } else {
     place.querySelector("img")?.classList.add("seen");
   }
@@ -4053,6 +4073,8 @@ const sheets = makeTools({
   linkOf: (file) => linkOf(links, file.id),
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
+  barsText,
+  learnShape: async (file, { read, size }) => setShape(file, await readIndex(read, size).catch(() => null)),
   busy: (file) => file === current && showLines(file),
   changed,
   take: (files) => fitter.take(files),
@@ -4203,6 +4225,7 @@ function seekTo(seconds) {
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
 const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
+  if (tubeFirst(file)) return; // Drive isn't needed for it
   if (!file || file === current || spare.dataset.clip === file.id) return;
   if (!asked && thrifty()) return;
   if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
@@ -4220,7 +4243,7 @@ function unready() {
   spare.load();
 }
 const loaded = () => video.duration && video.buffered.length && video.buffered.end(video.buffered.length - 1) > video.duration - 0.3;
-const readyNext = () => current && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
+const readyNext = () => current && video !== deck && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
 onVideo("ended", readyNext);
 onVideo("progress", readyNext);
 // A finger that stays on a card for a moment is a tap, not a scroll.
@@ -4322,20 +4345,18 @@ function start(file, from) {
     ring(null);
     if (wantStats && refused) say(`Google: ${why || "no reason"}`, "", true);
     video.pause();
-    if (postId(file) && !noTube.has(file.id)) {
-      noTube.add(file.id); // once: whoever goes back to the original gets to see what is wrong with it
-      toast(refused ? "Google holds the original back for now, so here's YouTube" : "This browser can't play the original, so here's YouTube");
-      setSide("youtube");
-      return showTube(file);
-    }
-    $("over").innerHTML = refused ? refusedHtml(postId(file), why) : cantPlayHtml(cfg, file);
+    const post = postId(file);
+    $("over").innerHTML = post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
     const tube = $("over").querySelector("[data-tube]");
     if (tube) tube.onclick = () => {
       setSide("youtube");
       showTube(file, from);
     };
     const again = $("over").querySelector("[data-again]");
-    if (again) again.onclick = () => openClip(file, from);
+    if (again) again.onclick = () => {
+      const side = noTube.delete(file.id) ? undefined : "drive"; // both once more, or the one that was asked for
+      openClip(file, from, side);
+    };
   }, shapeOf(file));
   if (video.paused) ring(null);
   engine.index.then((index) => {
@@ -4351,7 +4372,8 @@ function start(file, from) {
   };
 }
 
-function openClip(file, from = 0) {
+// A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
+function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
   closeClip();
   clearTimeout(resting);
   video.pause();
@@ -4366,13 +4388,13 @@ function openClip(file, from = 0) {
     video.preload = "auto";
   } else unready();
   current = file;
-  setSide("drive");
+  setSide(side);
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
   ring(null);
   setRate(rate);
-  wave.bars(shapeOf(file)?.bars);
+  wave.bars(barsOf(file));
 
   [...reel.children].forEach((pane, i) => {
     const image = pane.firstElementChild;
@@ -4402,6 +4424,7 @@ function openClip(file, from = 0) {
   showLines(file);
   showNotes(file);
 
+  if (side === "youtube") return showTube(file, from);
   const load = bitrate(file);
   if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
@@ -4412,24 +4435,27 @@ function openClip(file, from = 0) {
   };
 }
 
-/* ---- the original from Drive, or the YouTube version of the same clip ---- */
+/* ---- the YouTube version of a clip, or the clip itself from Drive ---- */
 const setSide = choices($("sides"), [
-  { value: "drive", label: "The original, from Google Drive", html: "Original" },
   { value: "youtube", label: "The YouTube version", html: "YouTube" },
-], "drive", (side) => {
+  { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
+], "youtube", (side) => {
   switched = Date.now();
   const on = player.classList.contains("tubed");
   if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, video.currentTime);
+  if (side === "drive" && on) openClip(current, video.currentTime, "drive");
 }, true);
 let switched = 0; // the buttons above move with it, so the click that ends this tap may land on one of them
-const noTube = new Set(); // clips that aren't sent to YouTube by themselves any more
+const noTube = new Set(); // clips that YouTube couldn't play on this visit
+function tubeFirst(file) {
+  return Boolean(postId(file)) && !noTube.has(file.id);
+}
 function showPost(file) {
   $("sides").hidden = !postId(file);
   $("post").hidden = !owner.known() || Boolean(postId(file));
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
-// The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
+// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
 let ownButtons = false;
 let fillPhone; // full screen on an iPhone
 let away = false; // the clip is up there
@@ -4453,6 +4479,8 @@ function showTube(file, at = 0) {
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
   // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
   // button is such a tap and loads nothing anew, so on an iPhone YouTube's buttons are always on.
+  const closed = new AbortController();
+  let slow; // its player never answers: something on the way holds it back
   const wait = (whole) => {
     player.classList.toggle("awaits", whole !== false);
     player.classList.toggle("big", whole === true);
@@ -4472,15 +4500,31 @@ function showTube(file, at = 0) {
       whole,
       captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
-      blocked: () => wait(whole ? true : undefined),
-      fail() {
+      blocked() {
+        // Whoever comes from a link hasn't tapped anything yet, and sound needs that. It starts without, as from Drive.
+        // An iPhone stops when the sound comes on later, so there it asks for the tap.
+        if (APPLE || whole || deck.muted || navigator.userActivation?.hasBeenActive !== false) return wait(whole ? true : undefined);
+        deck.muted = true;
+        deck.play();
+        setTimeout(() => !closed.signal.aborted && deck.paused && wait(), 2500);
+      },
+      fail(code) {
+        clearTimeout(slow);
+        const known = noTube.has(file.id); // it was asked for all the same: then the page says what is wrong
+        const now = deck.currentTime || from;
         noTube.add(file.id);
+        if (!known) {
+          toast(`${tubeWhy(code)}, so here's Drive`);
+          return openClip(file, now, "drive");
+        }
         deck.stop();
         player.classList.add("lost");
         $("over").innerHTML = noTubeHtml(id);
-        $("over").querySelector("[data-back]").onclick = () => openClip(file, at);
+        $("over").querySelector("[data-back]").onclick = () => openClip(file, at, "drive");
       },
     });
+    clearTimeout(slow);
+    slow = setTimeout(() => deck.readyState || deck.failed?.(), 15000);
     buttons();
     draw();
   };
@@ -4498,7 +4542,6 @@ function showTube(file, at = 0) {
     open(deck.currentTime, { whole: true });
     wait(true);
   };
-  const closed = new AbortController();
   deck.addEventListener("playing", () => {
     begun = away;
     wait(false);
@@ -4513,6 +4556,7 @@ function showTube(file, at = 0) {
   closeClip = () => {
     closeClip = () => {};
     closed.abort();
+    clearTimeout(slow);
     wait(false);
     away = false;
     deck.stop();

@@ -263,8 +263,8 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
     // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
-    async tie(id, post, link) {
-      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null }));
+    async tie(id, post, link, bars) {
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`);
     },

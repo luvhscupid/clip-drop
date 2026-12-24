@@ -164,11 +164,18 @@ export function find(files, words, now) {
   return { clips, others: files.filter(isFile).filter((file) => has(`${file.name} ${fileKind(file).kind}`)) };
 }
 
+const TO_TUBE = '<button type="button" class="pill w" data-tube>Back to YouTube</button>';
+const AGAIN = '<button type="button" class="pill w" data-again>Try again</button>';
+const onTube = (id) => `<a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a>`;
 // When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
-export const cantPlayHtml = (cfg, file) => `<div class="heavy" role="alert"><b>This browser can't play this clip</b><p>Save it to watch it.</p><div><a class="pill w" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
+export const cantPlayHtml = (cfg, file, tube) => `<div class="heavy" role="alert"><b>This browser can't play this clip${tube ? " from Drive" : ""}</b><p>${tube ? "YouTube has it as well." : "Save it to watch it."}</p><div>${tube ? TO_TUBE : ""}<a class="pill${tube ? "" : " w"}" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
 // YouTube says no to a video that is private, gone, or still being made ready.
-export const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play the original</button><a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a></div></div>`;
+export const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play from Drive</button>${onTube(id)}</div></div>`;
+// Neither side has it. why: Google's reason, or null when Drive gave the clip but the browser can't play it.
+export const neitherHtml = (id, why) => `<div class="heavy" role="alert"><b>This clip won't play right now</b><p>YouTube won't show it here, and ${why === null ? "this browser can't play the one in Drive" : "Google Drive is holding it back for a while"}.</p><div>${AGAIN}${onTube(id)}</div></div>`;
+// What YouTube's number for a failure means, in a few words. undefined: its player didn't load.
+export const tubeWhy = (code) => ({ 100: "YouTube doesn't have it, or it's private", 101: "YouTube won't show it here", 150: "YouTube won't show it here" })[code] ?? "YouTube didn't load";
 
 // Drive stops giving out a file for a while when it was watched or downloaded too often.
 // Too many loads is the clip's own limit. For anything else Google may only be turning this visitor away.
-export const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google is holding the original back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "Google Drive doesn't hand it to this browser right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? '<button type="button" class="pill w" data-tube>Watch it on YouTube</button>' : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
+export const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "This browser doesn't get it right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? TO_TUBE : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
