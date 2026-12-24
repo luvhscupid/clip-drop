@@ -269,10 +269,7 @@ video.hide{opacity:0}
 #asks{display:none;flex:none;align-items:center;justify-content:center;gap:8px;margin:0;height:56px;padding:0 12px;font-size:16px;font-weight:700}
 .awaits #asks{display:flex}
 #asks .i{width:17px;height:17px;padding:5px 9px;box-sizing:content-box;border-radius:8px;background:#f03;color:#fff}
-#asks button{display:none;min-height:44px;padding:0 8px;font-size:15px;text-decoration:underline;text-underline-offset:3px}
-.big #asks button{display:block}
 .awaits.tubed.worded #lines,.awaits.tubed #lines{display:none}
-.big .controls{opacity:.35}
 .full.tubed.player{display:flex;flex-direction:column}
 .full.tubed .bar{display:none}
 .full.tubed .stage{position:relative;inset:auto;width:100%;flex:1;min-height:0;height:auto}
@@ -474,7 +471,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
       <div id="over"></div>
       <span class="say" id="say" role="status"></span>
     </div>
-    <p id="asks">Tap <span id="tap"></span><button type="button" id="small">Cancel</button></p>
+    <p id="asks">Tap <span id="tap">in the video</span></p>
     <div class="foot rise">
       <div class="info" id="info">
         <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
@@ -1750,14 +1747,12 @@ function tubeDeck(place) {
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
-    // play: starts by itself. whole: an iPhone shows it in its own player, over the whole screen, as soon as it plays.
-    // YouTube's own buttons are on then: its full screen button opens the iPhone's player as well, if this doesn't.
     // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
-    open(id, { at = 0, captions = false, own = false, play = true, whole = false, fail, blocked, sharp }) {
+    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
       from = at;
-      asked = play;
+      asked = true;
       deck.failed = fail;
       const spot = place.appendChild(document.createElement("div"));
       load().then(() => {
@@ -1768,7 +1763,7 @@ function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: play ? 1 : 0, playsinline: whole ? 0 : 1, rel: 0, controls: own || whole ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
@@ -1777,7 +1772,6 @@ function tubeDeck(place) {
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
               seek();
-              if (asked && !play) player.playVideo();
             }),
             onStateChange: mineOnly(({ data }) => turned(data)),
             onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
@@ -4220,6 +4214,7 @@ function buttons() {
   $("mute").setAttribute("aria-pressed", !video.muted);
   $("loud").hidden = !video.muted; // a browser may start a clip without sound, and nobody looks for that behind the gear
   const leave = full && canFill();
+  $("full").hidden = video === deck && !canFill(); // YouTube's own button does it there, in one tap
   put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
   $("wave").classList.toggle("run", !paused);
 }
@@ -4475,8 +4470,6 @@ function showPost(file) {
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
 let ownButtons = false;
-let fillPhone; // full screen on an iPhone
-let away = false; // the clip is up there
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
@@ -4495,20 +4488,15 @@ function showTube(file, at = 0) {
   player.classList.add("tubed");
   fit();
   const id = postId(file);
-  // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
-  // which plays only after a tap in YouTube's picture: a tap on this page doesn't count there. YouTube's own full screen
-  // button is such a tap and loads nothing anew, so on an iPhone YouTube's buttons are always on.
+  // An iPhone gives its whole screen to a video only, never to a page. A tap on this page doesn't count in
+  // YouTube's picture, so only YouTube's own full screen button can do it. On an iPhone YouTube's buttons are always on.
   const closed = new AbortController();
   let slow; // its player never answers: something on the way holds it back
-  const wait = (whole) => {
-    player.classList.toggle("awaits", whole !== false);
-    player.classList.toggle("big", whole === true);
+  const wait = (on = true) => {
+    player.classList.toggle("awaits", on);
     fit();
-    $("tap").textContent = whole ? "in the video for full screen" : "in the video";
-    player.querySelector(".controls").inert = whole === true;
   };
-  const open = (from, { play = true, whole = false } = {}) => {
-    away = whole;
+  const open = (from) => {
     wait(false);
     $("sharp").textContent = "HD";
     $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
@@ -4516,14 +4504,12 @@ function showTube(file, at = 0) {
     deck.open(id, {
       at: from,
       own: ownButtons || !canFill(),
-      play,
-      whole,
-      captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
+      captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
       blocked() {
         // Whoever comes from a link hasn't tapped anything yet, and sound needs that. It starts without, as from Drive.
         // An iPhone stops when the sound comes on later, so there it asks for the tap.
-        if (APPLE || whole || deck.muted || navigator.userActivation?.hasBeenActive !== false) return wait(whole ? true : undefined);
+        if (APPLE || deck.muted || navigator.userActivation?.hasBeenActive !== false) return wait();
         deck.muted = true;
         deck.play();
         setTimeout(() => !closed.signal.aborted && deck.paused && wait(), 2500);
@@ -4555,23 +4541,7 @@ function showTube(file, at = 0) {
     open(deck.currentTime);
     if (ownButtons) toast("Pick the quality under the gear in the video");
   };
-  // It asks for its tap in one place, and only Cancel takes the big player away again: a fresh one costs a tap more.
-  let begun = false; // it has played up there
-  fillPhone = () => {
-    if (away && begun) return deck.play(); // it has had its tap, so it goes up again by itself
-    begun = false;
-    open(deck.currentTime, { whole: true });
-    wait(true);
-  };
-  deck.addEventListener("playing", () => {
-    begun = away;
-    wait(false);
-  }, { signal: closed.signal });
-  $("small").onclick = () => open(deck.currentTime);
-  // Back from up there, our own buttons need the small player.
-  player.querySelector(".controls").addEventListener("pointerdown", (event) => {
-    if (away && begun && !event.target.closest("#full")) open(deck.currentTime, { play: false });
-  }, { capture: true, signal: closed.signal });
+  deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
   const sideways = () => canFill() || setFull(SIDEWAYS.matches);
   SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
@@ -4579,7 +4549,6 @@ function showTube(file, at = 0) {
     closed.abort();
     clearTimeout(slow);
     wait(false);
-    away = false;
     deck.stop();
     if (full && !document.fullscreenElement) setFull(false);
     video = kept;
@@ -4760,8 +4729,7 @@ player.addEventListener("pointermove", (event) => event.pointerType === "mouse" 
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else if (canFill()) player.requestFullscreen().catch(() => {});
-  else if (video === deck) fillPhone();
-  else video.webkitEnterFullscreen?.();
+  else if (video !== deck) video.webkitEnterFullscreen?.();
 }
 function setFull(on) {
   full = on;
@@ -5083,7 +5051,8 @@ addEventListener("keydown", (event) => {
   act();
   wake();
 });
-document.addEventListener("visibilitychange", () => document.hidden && !away && video.pause()); // the iPhone's own player may hide the page, and goes on
+// YouTube's full screen on an iPhone may hide the page, and has to go on.
+document.addEventListener("visibilitychange", () => document.hidden && !(video === deck && !canFill()) && video.pause());
 addEventListener("resize", () => {
   if (!finding) setTab(tab);
   fit();

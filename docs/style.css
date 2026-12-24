@@ -225,10 +225,7 @@ video.hide{opacity:0}
 #asks{display:none;flex:none;align-items:center;justify-content:center;gap:8px;margin:0;height:56px;padding:0 12px;font-size:16px;font-weight:700}
 .awaits #asks{display:flex}
 #asks .i{width:17px;height:17px;padding:5px 9px;box-sizing:content-box;border-radius:8px;background:#f03;color:#fff}
-#asks button{display:none;min-height:44px;padding:0 8px;font-size:15px;text-decoration:underline;text-underline-offset:3px}
-.big #asks button{display:block}
 .awaits.tubed.worded #lines,.awaits.tubed #lines{display:none}
-.big .controls{opacity:.35}
 .full.tubed.player{display:flex;flex-direction:column}
 .full.tubed .bar{display:none}
 .full.tubed .stage{position:relative;inset:auto;width:100%;flex:1;min-height:0;height:auto}
