@@ -322,7 +322,7 @@ test("no room, a refusal and a lost connection", async () => {
   assert.equal(full.shelves.size, 0);
   const no = mediaWorker(bigClip, { refuse: 403 });
   assert.equal((await no.ask("bytes=0-")).status, 403);
-  assert.deepEqual({ ...no.drive.told }, { refused: `clip-drop media id1 ${bigClip.length}` });
+  assert.deepEqual({ ...no.drive.told }, { refused: `clip-drop media id1 ${bigClip.length}`, why: "" });
   const lost = mediaWorker(bigClip, { breakAt: 600000 });
   assert.ok(Buffer.from(await (await lost.ask("bytes=0-")).arrayBuffer()).equals(bigClip));
 });

@@ -316,6 +316,12 @@ async function fit(file, app, how) {
   const made = await check.getPrimaryVideoTrack();
   const { packetCount } = await made.computePacketStats();
   const seconds = await made.computeDuration();
+  // A decoder can also skip the opening of a clip without a word. Then the copy would start with nothing to see.
+  const [first, inClip] = [await made.getFirstTimestamp(), goal.fps ? 0 : (await video.computePacketStats()).packetCount];
+  if (first > Math.max(0, (await video.getFirstTimestamp()) - zero) + 0.3 || frames < inClip * 0.85) {
+    await place?.drop();
+    throw said("This browser couldn't read all of the clip, so the copy was thrown away. Try Chrome on your PC.");
+  }
   if (packetCount !== frames || Math.abs(seconds - (clip.seconds - zero)) > 0.5) {
     await place?.drop();
     throw said("The copy came out with frames missing, so it was thrown away. Try again.");

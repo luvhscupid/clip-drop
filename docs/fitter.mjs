@@ -64,7 +64,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?3", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?4", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -156,7 +156,7 @@ export function makeFitter(page) {
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?3", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?4", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));

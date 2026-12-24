@@ -684,8 +684,9 @@ function start(file, from) {
   engine = watch(cfg, file, video, (part) => {
     ring(part ?? undefined);
     if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
-  }, (refused) => {
+  }, (refused, why) => {
     ring(null);
+    if (wantStats && refused) say(`Google: ${why || "no reason"}`, "", true);
     video.pause();
     if (postId(file) && !noTube.has(file.id)) {
       noTube.add(file.id); // once: whoever goes back to the original gets to see what is wrong with it
@@ -693,7 +694,12 @@ function start(file, from) {
       setSide("youtube");
       return showTube(file);
     }
-    $("over").innerHTML = refused ? refusedHtml() : cantPlayHtml(cfg, file);
+    $("over").innerHTML = refused ? refusedHtml(postId(file), why) : cantPlayHtml(cfg, file);
+    const tube = $("over").querySelector("[data-tube]");
+    if (tube) tube.onclick = () => {
+      setSide("youtube");
+      showTube(file, from);
+    };
     const again = $("over").querySelector("[data-again]");
     if (again) again.onclick = () => openClip(file, from);
   }, shapeOf(file));
