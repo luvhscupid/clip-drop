@@ -146,7 +146,7 @@ The page can change what it added itself and what OBS sent. Something you droppe
 Drop a clip anywhere on the page and say where it is going: YouTube, TikTok, Instagram or just your page. The copy is made on your own computer, on its graphics card where the browser can use it, and your original is only read.
 
 - **Your page** gets the original, not the copy, when you're signed in.
-- **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. The page saves the copy and opens the app's site, and you post it there.
+- **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. That background is a still picture, so the app spends what little it gives a clip on the game. The page saves the copy and opens the app's site, and you post it there.
 - **YouTube** gets a copy scaled up to 4K. Check the title, choose unlisted, public or private, and press **Compress and upload to YouTube** once: the copy is made and posted by itself. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
 
 A clip that already is what the app wants keeps its picture untouched: nothing is compressed, it only gets a new wrapper. For TikTok and Instagram that is a tall 9:16 one of at least 1080 × 1920, for YouTube a 4K one, because smaller clips look better there once they are made 4K. AAC sound is never compressed again either. Every other copy made on a computer is checked against your clip, and the page says how close it came in decibels: from 40 up the two are very hard to tell apart. That is before the app compresses it once more, which no copy can avoid.

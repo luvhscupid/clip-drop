@@ -112,17 +112,13 @@ function painter(clip, { w, h, part, place, blur }) {
   const k = Math.max(w / clip.w, h / clip.h);
   const cover = [(1 - w / k / clip.w) / 2, (1 - h / k / clip.h) / 2, w / k / clip.w, h / k / clip.h];
 
-  return (image, time, duration) => {
+  const load = (image) => {
     gl.bindTexture(gl.TEXTURE_2D, source);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  };
+  const paint = (image, time, duration) => {
+    load(image);
     if (back) {
-      scale(cover, back.thin, back.small, 0, 0, 270, 480, false);
-      back.soften.use();
-      for (const [from, to, x, y] of [[back.small, back.other, 1, 0], [back.other, back.small, 0, 1]]) {
-        gl.bindTexture(gl.TEXTURE_2D, from.texture);
-        gl.uniform2f(back.soften.at("way"), x, y);
-        draw(to, 0, 0, 270, 480);
-      }
       back.show.use();
       gl.uniform1f(back.show.at("darker"), 0.08);
       // The first row of the small picture is its top, and the screen counts from the bottom.
@@ -133,6 +129,35 @@ function painter(clip, { w, h, part, place, blur }) {
     if (gl.isContextLost()) throw said("The graphics card stopped answering. Close the game or other heavy programs, then try again.");
     return new VideoFrame(canvas, { timestamp: Math.round(time * 1e6), duration: Math.round(duration * 1e6), alpha: "discard" });
   };
+  // The blurred background is one still picture. A moving one takes so much of what an app gives a clip that the game
+  // itself came out worse: 51 against 62 of 100 (VMAF, fast made-up game, H.265 at 1.5 Mbps, Dec 24, 2026).
+  paint.behind = (image) => {
+    load(image);
+    scale(cover, back.thin, back.small, 0, 0, 270, 480, false);
+    back.soften.use();
+    for (const [from, to, x, y] of [[back.small, back.other, 1, 0], [back.other, back.small, 0, 1]]) {
+      gl.bindTexture(gl.TEXTURE_2D, from.texture);
+      gl.uniform2f(back.soften.at("way"), x, y);
+      draw(to, 0, 0, 270, 480);
+    }
+  };
+  return paint;
+}
+// The painter, with its background ready: from a picture near the middle that stands on its own, so it is the same one
+// for every piece and quick to get.
+async function painterFor(video, clip, goal, turned) {
+  const paint = painter(clip, goal);
+  if (!goal.blur) return paint;
+  const middle = (await video.getFirstTimestamp()) + clip.seconds / 2;
+  const key = (await new EncodedPacketSink(video).getKeyPacket(middle)) ?? { timestamp: middle };
+  const sample = await new VideoSampleSink(video).getSample(key.timestamp + NEAR);
+  if (!sample) throw new Error("no picture for the background");
+  if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
+  const image = turned ? null : sample.toVideoFrame();
+  paint.behind(image ?? turned.canvas);
+  image?.close();
+  sample.close();
+  return paint;
 }
 
 /* ---- the clip ---- */
@@ -257,8 +282,8 @@ const zeroOf = async (video, audio) => Math.max(0, Math.min(await video.getFirst
 
 // Draws the clip's pictures from one time to another and gives them to the encoder. Gives how many it made, and from how many.
 async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime }) {
-  const paint = painter(clip, goal);
-  const turned = (await video.getRotation()) !== 0 || (await video.getFlip()) ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+  const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+  const paint = await painterFor(video, clip, goal, turned);
   let frames = 0;
   let shown = 0;
   const add = async (image, time, duration) => {
@@ -408,10 +433,10 @@ async function compare({ video, clip, goal, zero, copy }) {
   const input = new Input({ source: new BlobSource(copy), formats: ALL_FORMATS });
   const mine = new VideoSampleSink(await input.getPrimaryVideoTrack());
   const theirs = new VideoSampleSink(video);
-  const paint = painter(clip, goal);
   const [w, h] = [Math.min(goal.w, 960), Math.min(goal.h, 960)];
   const pen = new OffscreenCanvas(w, h).getContext("2d", { alpha: false, willReadFrequently: true });
-  const turned = clip.turned && new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false });
+  const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+  const paint = await painterFor(video, clip, goal, turned);
   const look = (frame) => {
     pen.drawImage(frame, Math.round((w - goal.w) / 2), Math.round((h - goal.h) / 2), goal.w, goal.h);
     frame.close();
@@ -480,7 +505,7 @@ async function planPieces(file, app, how) {
   input.dispose?.();
   return { clip, app, chosen, zero, key, cuts, made };
 }
-const VERSION = 1; // of what a piece holds and how it is drawn
+const VERSION = 2; // of what a piece holds and how it is drawn
 
 async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
   const { video } = await read(file);
