@@ -524,6 +524,7 @@ function changed() {
 }
 const fitter = makeFitter({
   owner, sheets, closeSheet, toast, reload, changed, chip: $("chip"), still: stillOf,
+  original: (file, ask) => desk.original(file, ask),
   openSheet(...about) {
     video.pause();
     return openSheet(...about);

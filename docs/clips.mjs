@@ -41,6 +41,13 @@ export function recordedAt(file) {
   return new Date(year, month - 1, ...rest);
 }
 
+// Whether a file on the PC is the clip on the page: the same number of bytes, recorded at the same second. A new title
+// leaves OBS's date in the name. Without that date the whole name has to be the same.
+export function sameClip(file, clip) {
+  const stamp = ({ name }) => OBS_STAMP.exec(name)?.slice(1).join() ?? name;
+  return Number(file.size) > 0 && Number(file.size) === Number(clip.size) && stamp(file) === stamp(clip);
+}
+
 export const newestFirst = (files) => [...files].sort((a, b) => recordedAt(b) - recordedAt(a));
 
 const clock = (date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

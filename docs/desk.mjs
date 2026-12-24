@@ -1,6 +1,6 @@
 // The clips on the owner's PC, before any of them is shared: watch, pick, name, and hand them to the fitter's sheet.
 // The folder is only ever read, and nothing leaves the PC from here. Chrome and Edge remember it; other browsers are asked each time.
-import { clipText, dayName, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
+import { clipText, dayName, escapeHtml, postId, recordedAt, sameClip, sizeText } from "./clips.mjs";
 import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { isVideo } from "./fitter.mjs";
@@ -351,8 +351,34 @@ export function makeDesk(page) {
   addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
 
+  // The original of a clip that is on the page, if it is in the folder. Gives { file }, or { why }: "unset" without a
+  // folder, "ask" when the browser wants to be asked (ask: from a tap), "gone" when it isn't there. Nothing on a phone.
+  async function original(clip, ask = false) {
+    if (!here) return {};
+    const readable = (file) => file.slice(0, 1).arrayBuffer().then(() => file, () => null);
+    const known = clips.find((one) => sameClip(one.file, clip));
+    if (known && (await readable(known.file))) return { file: known.file };
+    try {
+      folder ??= await read("folder");
+      if (!folder) return { why: clips.length ? "gone" : "unset" };
+      const about = { mode: "read" };
+      const allowed = (await folder.queryPermission(about)) === "granted" || (ask && (await folder.requestPermission(about)) === "granted");
+      if (!allowed) return { why: ask ? "gone" : "ask" };
+      for await (const one of folder.values()) {
+        if (one.kind !== "file" || !isVideo({ name: one.name, type: "" })) continue;
+        if (!sameClip({ name: one.name, size: clip.size }, clip)) continue; // by its name alone, before it is opened
+        const file = await one.getFile().catch(() => null);
+        if (file && sameClip(file, clip) && (await readable(file))) return { file };
+      }
+    } catch (error) {
+      console.error(error);
+    }
+    return { why: "gone" };
+  }
+
   return {
     here, // a phone has no folder to look in
+    original,
     // Puts the list in its place, or draws it again there: what is on the page may have changed.
     show(view) {
       visible = true;

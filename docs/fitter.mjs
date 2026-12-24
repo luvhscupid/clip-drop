@@ -300,6 +300,27 @@ export function makeFitter(page) {
     if (was) goOn(job, was);
     whyNot = null;
     show();
+    const one = job;
+    if (!one.file && one.state === "ask") one.finding = onDisk(one).catch(console.error);
+  }
+  // At the PC the clip's original can still be in the owner's folder. Then nothing has to come from Drive.
+  // ask: whether the browser may put its own question about the folder, which it only does after a tap.
+  async function onDisk(one, ask) {
+    const { file, why } = await page.original(one.source, ask);
+    if (one.file || one.app || !jobs.includes(one)) return;
+    one.near = why;
+    if (!file) return draw();
+    one.disk = true;
+    one.file = new File([file], one.source.name, { type: file.type || one.source.mimeType, lastModified: Number(recordedAt(one.source)) });
+    one.url = URL.createObjectURL(one.file);
+    await look(one); // the question stays on screen meanwhile
+  }
+  // The file can have gone from the folder in the meantime.
+  async function redo(one) {
+    if (one.source && one.disk && !(await one.file.slice(0, 1).arrayBuffer().catch(() => null))) Object.assign(one, { file: undefined, disk: false, near: "gone", clip: undefined, legs: ["drive", ...one.legs] });
+    if (one.source && !one.file) pull(one);
+    else if (one.cant) again(one);
+    else make(one);
   }
   // It comes to this device first, in parts. They go to the browser's storage: a phone has no memory for a whole clip.
   async function pull(one) {
@@ -381,9 +402,13 @@ export function makeFitter(page) {
     entering = true;
     whyNot = null;
     draw();
+    for (const one of some.filter((other) => other.source)) {
+      await one.finding;
+      if (one.near === "ask" && (owner.by !== "google" || owner.signedIn())) await onDisk(one, true).catch(console.error); // Google's window needs the tap for itself
+    }
     try {
       if (posts) await owner.signIn(true); // before the work, so nothing is left to ask when it is done
-      else if (some.some((one) => one.source) && owner.known()) await owner.signIn().catch(() => {}); // Drive gives the owner more room
+      else if (some.some((one) => one.source && !one.file) && owner.known()) await owner.signIn().catch(() => {}); // Drive gives the owner more room
       page.changed();
     } catch (error) {
       console.error(error);
@@ -509,7 +534,11 @@ export function makeFitter(page) {
     const apps = [["youtube", "YouTube"], ["tiktok", "TikTok"], ["instagram", "Instagram"], ...(mine && !one.source ? [["page", "Just my page"]] : [])];
     const posts = want === "youtube" && mine;
     const press = posts ? "Compress and upload to YouTube" : want === "page" ? "Put it on my page" : `Compress for ${APPS[want].name}`;
-    const from = one.source && !one.file ? `${sizeText(one.source)} come from Drive first${PHONE ? ", so use Wi-Fi" : ""}. ` : "";
+    const from = !one.source ? "" : one.disk ? "It's made from the original on this PC, so nothing comes from Drive. " : one.file ? "" : {
+      ask: `Your browser may ask to look in your clip folder first. If the clip isn't there, ${sizeText(one.source)} come from Drive. `,
+      gone: `The clip isn't in your clip folder on this PC, so ${sizeText(one.source)} come from Drive first. `,
+      unset: `${sizeText(one.source)} come from Drive first. Choose your clip folder under My PC, and clips that are still on this PC are used from there. `,
+    }[one.near] ?? `${sizeText(one.source)} come from Drive first${PHONE ? ", so use Wi-Fi" : ""}. `;
     const after = { youtube: mine ? "" : "The copy is made on this device. Nothing is uploaded.", page: "It goes up as it is.", tiktok: "You get a tall copy to save and post on TikTok.", instagram: "You get a tall copy to save and post on Instagram." }[want];
     return `${one.source ? "" : frame(one)}${some > 1 ? `<h3>Where are these ${some} clips going?</h3>` : ""}
 <div class="pick apps${apps.length}" role="group" aria-label="Where is it going?">${apps.map(([id, name]) => `<button type="button" data-app="${id}" aria-pressed="${want === id}"${one.cant && id !== "page" ? " disabled" : ""}>${name}</button>`).join("")}</div>
@@ -540,7 +569,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   const HEAVY = { drive: 3, fit: 4, up: 3 };
   const legOf = (one) => (coming(one) ? "drive" : one.post?.state === "goes" ? "up" : "fit");
   const making = (one) => coming(one) || ["queued", "working"].includes(one.state) || one.post?.state === "goes";
-  const goingHtml = () => `<div class="sending" id="making"><strong></strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div><p class="note">Keep this page open until it's done.</p>`;
+  const goingHtml = () => `<div class="sending" id="making"><strong></strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" id="stop">Stop</button></div></div><p class="note">${job.disk ? "Made from the original on this PC. " : ""}Keep this page open until it's done.</p>`;
   function going(one) {
     const leg = legOf(one);
     const legs = one.legs?.includes(leg) ? one.legs : [leg];
@@ -708,7 +737,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     });
     on("#again", () => (job.pageKeys ? toKeys(job) : job.up ? retry(job) : addToPage([job], job.app === "youtube")));
     on("#stop", () => (job.post?.state === "goes" ? job.post.stop.abort() : stop(job)));
-    on("#redo", () => (job.source && !job.file ? pull(job) : job.cant ? again(job) : make(job)));
+    on("#redo", () => redo(job));
     on("#other", () => again(job));
     on("#here", () => {
       const one = job;
