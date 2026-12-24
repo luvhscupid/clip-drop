@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import test from "node:test";
-import { APPS, copyName, cutAt, plan, ticks } from "../docs/fitplan.mjs";
+import { APPS, asItIs, copyName, cutAt, plan, ticks } from "../docs/fitplan.mjs";
 
 const clip = { w: 2560, h: 1440, fps: 60, seconds: 29, bytes: 474e6, hdr: false };
 
@@ -67,4 +67,16 @@ test("a clip is cut into pieces where it can be read from, and no picture is lef
   assert.deepEqual(cutAt(film(10, 600), 2), [0, 2, 4, 6, 8]); // one picture to read from in all of it
   assert.deepEqual(cutAt(film(1, 60), 2), [0]);
   assert.deepEqual(cutAt([], 2), []);
+});
+
+test("a clip that already is what the app wants goes over as it is", () => {
+  const tall = { ...clip, w: 1080, h: 1920, bytes: 60e6, full: "avc1.640033", turned: false, early: false };
+  for (const app of ["tiktok", "instagram"]) assert.equal(asItIs(tall, app), true, app);
+  assert.equal(asItIs({ ...tall, full: "hvc1.1.6.L153.B0" }, "tiktok"), true);
+  assert.equal(asItIs({ ...tall, bytes: 120e6 }, "instagram"), false, "over Instagram's 25 Mbps");
+  for (const wrong of [{ hdr: true }, { turned: true }, { early: true }, { fps: 120 }, { fps: 15 }, { w: 720, h: 1280 }, { w: 2560, h: 1440 }, { full: "avc1.f40033" }, { full: "av01.0.09M.08" }]) assert.equal(asItIs({ ...tall, ...wrong }, "tiktok"), false, JSON.stringify(wrong));
+  assert.equal(asItIs({ ...tall, w: 2160, h: 3840 }, "instagram"), false, "wider than Instagram takes");
+  // YouTube shows a smaller clip better once it is made 4K, so only 4K goes over untouched.
+  assert.equal(asItIs({ ...clip, full: "hvc1.1.6.L153.B0" }, "youtube"), false);
+  assert.equal(asItIs({ ...clip, w: 3840, h: 2160, full: "hvc1.1.6.L153.B0" }, "youtube"), true);
 });

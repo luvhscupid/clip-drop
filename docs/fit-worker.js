@@ -2,7 +2,7 @@
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
 import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { cutAt, plan, ticks } from "./fitplan.mjs?3";
+import { APPS, asItIs, cutAt, plan, ticks } from "./fitplan.mjs?4";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const FIREFOX = navigator.userAgent.includes("Firefox");
@@ -145,10 +145,11 @@ async function read(file) {
   const [w, h, seconds, stats, hdr, can, codec] = await Promise.all([
     video.getDisplayWidth(), video.getDisplayHeight(), video.computeDuration(), video.computePacketStats(240), video.hasHighDynamicRange(), video.canDecode(), video.getCodec(),
   ]);
+  const [full, rotation, flip, first] = await Promise.all([video.getCodecParameterString(), video.getRotation(), video.getFlip(), video.getFirstTimestamp()]);
   const names = { avc: "H.264", hevc: "H.265", av1: "AV1", vp9: "VP9", vp8: "VP8" };
   if (!can && FIREFOX) throw said(`Firefox can't open ${names[codec] ?? "this kind of"} video for a copy. Open this page in Chrome for that.`);
   if (!can) throw said(`This browser can't open ${names[codec] ?? "this kind of"} video. Chrome or Edge on a computer with a graphics card usually can. Recording in H.264 works everywhere.`);
-  return { input, video, audio, clip: { w, h, seconds, fps: stats.averagePacketRate, hdr, bytes: file.size, codec: names[codec] ?? codec, sound: Boolean(audio) } };
+  return { input, video, audio, clip: { w, h, seconds, fps: stats.averagePacketRate, hdr, bytes: file.size, codec: names[codec] ?? codec, sound: Boolean(audio), full, turned: rotation !== 0 || Boolean(flip), early: first < 0 } };
 }
 
 /* ---- where the copy goes ---- */
@@ -220,6 +221,8 @@ async function tryOut(config) {
 let going; // the output being made, to stop it
 // The picture this app gets, and an encoder here that can make it.
 async function choose(clip, app, how) {
+  // A clip that already is what the app wants goes over as it is.
+  if (asItIs(clip, app)) return { goal: { ...plan(clip, app, how), w: clip.w, h: clip.h, fps: 0, rate: clip.fps, same: true } };
   const sizes = app === "youtube" ? [2160, 1440, 0] : [0];
   let encoding;
   let goal;
@@ -289,8 +292,14 @@ async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = I
 }
 const NEAR = 1e-4; // two times closer than this are the same
 
-// Where the copy is put together. AAC goes over untouched, so it loses nothing and stays exactly in time. Anything else is made into AAC.
-async function start({ clip, goal, audio, picture, zero }) {
+// The best AAC this browser can make. Chrome on Windows stops at 192 kbps, others go higher.
+async function bestSound() {
+  for (const bitrate of [320000, 256000, 192000]) if (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48000, bitrate })) return bitrate;
+}
+
+// Where the copy is put together. Sound the app takes goes over untouched, so it loses nothing and stays exactly in time.
+// Anything else is made into AAC.
+async function start({ clip, app, goal, audio, picture, zero }) {
   const place = await shelf();
   const target = place ? new StreamTarget(place.writable, { chunked: true, chunkSize: 4 * 1024 * 1024 }) : new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "reserve" }), target });
@@ -299,9 +308,11 @@ async function start({ clip, goal, audio, picture, zero }) {
 
   let sound;
   if (audio) {
-    const copy = (await audio.getCodec()) === "aac";
-    if (!copy && !((await audio.canDecode()) && (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 })))) throw said("This browser can't make the sound for this clip. Try Chrome or Edge on Windows, or record with AAC sound.");
-    sound = copy ? new EncodedAudioPacketSource("aac") : new AudioSampleSource({ codec: "aac", bitrate: 192000, transform: { numberOfChannels: 2, sampleRate: 48000 } });
+    const codec = await audio.getCodec();
+    const copy = APPS[app].sounds.includes(codec);
+    const bitrate = !copy && (await audio.canDecode()) && (await bestSound());
+    if (!copy && !bitrate) throw said("This browser can't make the sound for this clip. Try Chrome or Edge on Windows, or record with AAC sound.");
+    sound = copy ? new EncodedAudioPacketSource(codec) : new AudioSampleSource({ codec: "aac", bitrate, transform: { numberOfChannels: 2, sampleRate: 48000 } });
     sound.copy = copy;
     output.addAudioTrack(sound, { maximumPacketCount: Math.ceil(clip.seconds * 100 * 1.33) + 100 });
   }
@@ -361,7 +372,7 @@ const teller = (seconds) => {
     postMessage({ part: Math.max(0, Math.min(1, time / seconds)), took: told - began });
   };
 };
-const onCard = ({ encoding }) => encoding.hardwareAcceleration === "prefer-hardware";
+const onCard = ({ encoding }) => encoding?.hardwareAcceleration === "prefer-hardware";
 
 // All of it in one go: the way on a computer.
 async function fit(file, app, how) {
@@ -369,12 +380,60 @@ async function fit(file, app, how) {
   const chosen = await choose(clip, app, how);
   const { goal } = chosen;
   const zero = await zeroOf(video, audio);
-  const picture = picturesFor(chosen);
+  const picture = goal.same ? new EncodedVideoPacketSource(await video.getCodec()) : picturesFor(chosen);
   const began = performance.now();
-  const whole = await (await start({ clip, goal, audio, picture, zero }))(async () => (await draw({ video, clip, goal, zero, picture, onTime: teller(clip.seconds) })).frames);
+  const onTime = teller(clip.seconds);
+  const pictures = goal.same ? () => handOver({ video, zero, picture, onTime }) : async () => (await draw({ video, clip, goal, zero, picture, onTime })).frames;
+  const whole = await (await start({ clip, app, goal, audio, picture, zero }))(pictures);
   const done = await checked({ ...whole, clip, goal, video, zero });
+  const took = performance.now() - began;
+  const close = goal.same || !how?.compare ? null : await compare({ video, clip, goal, zero, copy: done.copy }).catch((error) => (console.error(error), null));
   input.dispose?.();
-  return { ...done, took: performance.now() - began, card: onCard(chosen) };
+  return { ...done, took, card: onCard(chosen), same: Boolean(goal.same), close };
+}
+// The clip's own packets, one after the other, without opening them.
+async function handOver({ video, zero, picture, onTime }) {
+  const meta = { decoderConfig: await video.getDecoderConfig() };
+  let frames = 0;
+  for await (const packet of new EncodedPacketSink(video).packets()) {
+    await picture.add(packet.clone({ timestamp: packet.timestamp - zero }), meta);
+    frames++;
+    onTime(packet.timestamp - zero);
+  }
+  return frames;
+}
+// How close the copy's pictures are to the clip's own, scaled the same way but never compressed: a few moments, the middle
+// of the picture, pixel by pixel. Gives decibels (PSNR), of the worst moment. From about 40 a difference is very hard to see.
+async function compare({ video, clip, goal, zero, copy }) {
+  const input = new Input({ source: new BlobSource(copy), formats: ALL_FORMATS });
+  const mine = new VideoSampleSink(await input.getPrimaryVideoTrack());
+  const theirs = new VideoSampleSink(video);
+  const paint = painter(clip, goal);
+  const [w, h] = [Math.min(goal.w, 960), Math.min(goal.h, 960)];
+  const pen = new OffscreenCanvas(w, h).getContext("2d", { alpha: false, willReadFrequently: true });
+  const turned = clip.turned && new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false });
+  const look = (frame) => {
+    pen.drawImage(frame, Math.round((w - goal.w) / 2), Math.round((h - goal.h) / 2), goal.w, goal.h);
+    frame.close();
+    return pen.getImageData(0, 0, w, h).data;
+  };
+  let worst = Infinity;
+  for (const part of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const made = await mine.getSample(part * clip.seconds);
+    if (!made) continue;
+    const real = await theirs.getSample(made.timestamp + zero + NEAR);
+    if (real && turned) real.draw(turned, 0, 0, clip.w, clip.h);
+    const image = real && !turned ? real.toVideoFrame() : null;
+    const a = real && look(paint(image ?? turned.canvas, 0, 0.01));
+    const b = look(made.toVideoFrame());
+    for (const one of [image, real, made]) one?.close();
+    if (!a) continue;
+    let off = 0;
+    for (let i = 0; i < a.length; i += 4) off += (0.2126 * (a[i] - b[i]) + 0.7152 * (a[i + 1] - b[i + 1]) + 0.0722 * (a[i + 2] - b[i + 2])) ** 2;
+    worst = Math.min(worst, 10 * Math.log10(65025 / Math.max(off / (a.length / 4), 1e-3)));
+  }
+  input.dispose?.();
+  return Number.isFinite(worst) ? Math.round(worst * 10) / 10 : null;
 }
 
 /* ---- the way on a phone: in short pieces, each in a worker of its own ----
@@ -406,6 +465,7 @@ async function piece(folder, key, n) {
 async function planPieces(file, app, how) {
   const { input, video, audio, clip } = await read(file);
   const chosen = await choose(clip, app, how);
+  if (chosen.goal.same) return { same: true }; // nothing to make, so nothing to cut into pieces
   const folder = await folderOf();
   if (!("createSyncAccessHandle" in FileSystemFileHandle.prototype)) throw new Error("no way to put pieces away");
   const packets = [];
@@ -418,7 +478,7 @@ async function planPieces(file, app, how) {
   const made = await Promise.all(cuts.map(async (_, n) => Boolean(await piece(folder, key, n))));
   const zero = await zeroOf(video, audio);
   input.dispose?.();
-  return { clip, chosen, zero, key, cuts, made };
+  return { clip, app, chosen, zero, key, cuts, made };
 }
 const VERSION = 1; // of what a piece holds and how it is drawn
 
@@ -453,13 +513,13 @@ async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
   return true;
 }
 
-async function joinPieces(file, { clip, chosen, zero, key, cuts }) {
+async function joinPieces(file, { clip, app, chosen, zero, key, cuts }) {
   const { input, video, audio } = await read(file);
   const folder = await folderOf();
   const { goal } = chosen;
   const picture = new EncodedVideoPacketSource("avc");
   let config;
-  const whole = await (await start({ clip, goal, audio, picture, zero }))(async () => {
+  const whole = await (await start({ clip, app, goal, audio, picture, zero }))(async () => {
     let frames = 0;
     for (let n = 0; n < cuts.length; n++) {
       const one = await piece(folder, key, n);

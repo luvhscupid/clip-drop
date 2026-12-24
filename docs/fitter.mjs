@@ -9,8 +9,8 @@ const SHELF = "clip-drop-copies"; // see fit-worker.js
 const PART = 8 * 1024 * 1024; // of a clip that comes from Drive
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const WHERE = {
-  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post" },
-  instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it" },
+  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default." },
+  instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it", hd: "Before you share, open <b>More options</b> in Instagram and turn on <b>Upload at highest quality</b> under Media quality." },
   youtube: { open: "https://studio.youtube.com/", site: "YouTube Studio", hint: "press Create there and drop the saved copy in" },
 };
 const SEEN = { unlisted: "Unlisted", public: "Public", private: "Private" };
@@ -125,7 +125,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?7", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -148,9 +148,10 @@ export function makeFitter(page) {
   });
   async function copyOf(one, onPart, over) {
     const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
-    if (!PHONE) return (await ask(about, onPart)).done;
+    if (!PHONE) return (await ask({ ...about, how: { ...about.how, compare: true } }, onPart)).done;
     try {
       const { plan: work } = await alone({ ...about, plan: true });
+      if (work.same) return (await ask(about, onPart)).done;
       const all = work.cuts.length;
       const had = work.made.filter(Boolean).length;
       const began = performance.now();
@@ -268,7 +269,7 @@ export function makeFitter(page) {
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?7", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
@@ -518,14 +519,17 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
 <div class="act"><button type="button" class="pill w press" id="start"${entering || (one.cant && want !== "page") ? " disabled" : ""}>${entering ? "One moment" : press}</button></div>`;
   }
   function doneBody(one) {
-    const { w, h, card } = one.done;
+    const { w, h, card, same, close } = one.done;
     const less = one.copy.size < one.file.size ? ` instead of ${sizeText(one.file)}` : "";
-    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}${less}${card ? ", made on your graphics card" : ""}.</p>`;
+    const how = same ? `. ${APPS[one.app].name} takes this clip as it is, so its picture wasn't compressed` : card ? ", made on your graphics card" : "";
+    // From the worst of five moments, before the app compresses it again. 40 dB and up is very hard to tell apart by eye.
+    const kept = close ? ` Checked against your clip: ${close >= 40 ? "very hard to tell apart" : close >= 35 ? "close, with a little fine detail lost" : "some fine detail is lost"} (${Math.round(close)} dB).` : "";
+    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}${less}${how}.${kept}</p>`;
     const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
     if (one.app !== "youtube" || !owner.known()) {
-      const { open: address, site, hint } = WHERE[one.app];
+      const { open: address, site, hint, hd } = WHERE[one.app];
       const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
-      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
+      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
     }
     one.post ??= { ...formOf(one), state: "ready" };
     const { state, privacy, id, channel } = one.post;

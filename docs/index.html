@@ -3061,10 +3061,13 @@ const in_fitplan = (() => {
 // Never ask an encoder for more than 65 Mbps: on an RX 6700 XT, Chrome's one counts to 65,535 kbps and starts again at 0,
 // so 84 came out as 14 (measured Dec 23, 2026).
 const MB = 1e6;
+// What an app takes as it is, by the start of a codec's full name: 8 or 10 bit, ordinary (4:2:0) colour.
+const H264 = ["avc1.64", "avc1.4d", "avc1.42", "avc3.64", "avc3.4d", "avc3.42"];
+const H265 = ["hvc1.1.", "hvc1.2.", "hev1.1.", "hev1.2."];
 const APPS = {
-  youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600 },
-  tiktok: { name: "TikTok", tall: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600 },
-  instagram: { name: "Instagram", tall: true, mbps: 24, maxBytes: 290 * MB, minSeconds: 3, maxSeconds: 900 },
+  youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600, takes: [...H264, ...H265, "av01.0", "vp09.00"], sounds: ["aac", "opus"] },
+  tiktok: { name: "TikTok", tall: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600, takes: [...H264, ...H265], sounds: ["aac"] },
+  instagram: { name: "Instagram", tall: true, mbps: 24, maxBytes: 290 * MB, minSeconds: 3, maxSeconds: 900, takes: [...H264, ...H265], sounds: ["aac"], maxWidth: 1920, maxMbps: 25 },
 };
 
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
@@ -3122,6 +3125,18 @@ function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   return { w, h, part, place, blur, fps, rate, bitrate: Math.round(mbps * 1e6), bytes: Math.round((mbps * 1e6 * clip.seconds) / 8) };
 }
 
+// Whether a clip is already what the app wants, so its picture can go over as it is: nothing decoded, nothing lost.
+// For YouTube that means 4K, because a smaller clip looks better there once it is made 4K.
+function asItIs(clip, app) {
+  const want = APPS[app];
+  const [short, long] = [Math.min(clip.w, clip.h), Math.max(clip.w, clip.h)];
+  if (clip.hdr || clip.turned || clip.early || !want.takes.some((name) => String(clip.full).toLowerCase().startsWith(name))) return false;
+  if (clip.fps > 60.5 || clip.fps < 23) return false;
+  if (!want.tall) return short >= 2160 && long <= 4096;
+  if (Math.abs(clip.w / clip.h / (9 / 16) - 1) > 0.01 || clip.w < 1080 || clip.w > (want.maxWidth ?? Infinity) || clip.h > 4096) return false;
+  return clip.bytes <= want.maxBytes && (clip.bytes * 8) / clip.seconds / 1e6 <= (want.maxMbps ?? Infinity);
+}
+
 // The moments of a steady frame rate that a frame shown from `from` to `to` covers.
 function ticks(from, to, fps) {
   const first = Math.ceil(from * fps - 1e-3) + 0; // never "-0"
@@ -3150,7 +3165,7 @@ function cutAt(packets, long) {
   return cuts;
 }
 
-return { APPS, tooWide, keptWidth, plan, ticks, copyName, cutAt };
+return { APPS, tooWide, keptWidth, plan, asItIs, ticks, copyName, cutAt };
 })();
 
 // ---- fitter.mjs
@@ -3166,8 +3181,8 @@ const SHELF = "clip-drop-copies"; // see fit-worker.js
 const PART = 8 * 1024 * 1024; // of a clip that comes from Drive
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const WHERE = {
-  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post" },
-  instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it" },
+  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default." },
+  instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it", hd: "Before you share, open <b>More options</b> in Instagram and turn on <b>Upload at highest quality</b> under Media quality." },
   youtube: { open: "https://studio.youtube.com/", site: "YouTube Studio", hint: "press Create there and drop the saved copy in" },
 };
 const SEEN = { unlisted: "Unlisted", public: "Public", private: "Private" };
@@ -3282,7 +3297,7 @@ function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?7", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -3305,9 +3320,10 @@ function makeFitter(page) {
   });
   async function copyOf(one, onPart, over) {
     const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
-    if (!PHONE) return (await ask(about, onPart)).done;
+    if (!PHONE) return (await ask({ ...about, how: { ...about.how, compare: true } }, onPart)).done;
     try {
       const { plan: work } = await alone({ ...about, plan: true });
+      if (work.same) return (await ask(about, onPart)).done;
       const all = work.cuts.length;
       const had = work.made.filter(Boolean).length;
       const began = performance.now();
@@ -3425,7 +3441,7 @@ function makeFitter(page) {
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?6", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?7", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
@@ -3675,14 +3691,17 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
 <div class="act"><button type="button" class="pill w press" id="start"${entering || (one.cant && want !== "page") ? " disabled" : ""}>${entering ? "One moment" : press}</button></div>`;
   }
   function doneBody(one) {
-    const { w, h, card } = one.done;
+    const { w, h, card, same, close } = one.done;
     const less = one.copy.size < one.file.size ? ` instead of ${sizeText(one.file)}` : "";
-    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}${less}${card ? ", made on your graphics card" : ""}.</p>`;
+    const how = same ? `. ${APPS[one.app].name} takes this clip as it is, so its picture wasn't compressed` : card ? ", made on your graphics card" : "";
+    // From the worst of five moments, before the app compresses it again. 40 dB and up is very hard to tell apart by eye.
+    const kept = close ? ` Checked against your clip: ${close >= 40 ? "very hard to tell apart" : close >= 35 ? "close, with a little fine detail lost" : "some fine detail is lost"} (${Math.round(close)} dB).` : "";
+    const facts = `<p class="note">${w} × ${h}, ${sizeText(one.copy)}${less}${how}.${kept}</p>`;
     const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
     if (one.app !== "youtube" || !owner.known()) {
-      const { open: address, site, hint } = WHERE[one.app];
+      const { open: address, site, hint, hd } = WHERE[one.app];
       const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
-      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p><div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
+      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
     }
     one.post ??= { ...formOf(one), state: "ready" };
     const { state, privacy, id, channel } = one.post;
