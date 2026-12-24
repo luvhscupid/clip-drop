@@ -156,10 +156,20 @@ async function shelf() {
   try {
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(SHELF, { create: true });
     const handle = await folder.getFileHandle(`${crypto.randomUUID()}.mp4`, { create: true });
-    return { handle, writable: await handle.createWritable(), drop: () => folder.removeEntry(handle.name).catch(() => {}) };
+    const drop = () => folder.removeEntry(handle.name).catch(() => {});
+    return { handle, writable: handle.createWritable ? await handle.createWritable() : await straight(handle), drop };
   } catch {
     return null; // a private window or an older browser: the copy stays in memory
   }
+}
+// Safari before 26 can only write to such a file this way. Without it a whole copy would sit in memory.
+async function straight(handle) {
+  const file = await handle.createSyncAccessHandle();
+  return new WritableStream({
+    write: ({ data, position }) => void file.write(data, { at: position }),
+    close: () => (file.flush(), file.close()),
+    abort: () => file.close(),
+  });
 }
 
 // Firefox can say yes to a setting and then fail, or mix up the colours, so there it has to show it first: one green

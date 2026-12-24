@@ -6,6 +6,7 @@ import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
 import { COMMENT, NOTE, notesName, secondsOf, tidyNotes } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
+import { copying, whenQuiet } from "./turns.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
@@ -258,20 +259,33 @@ export function makeTools(page) {
 
   // One clip at a time: the speech model needs a lot of memory.
   let heardAll = Promise.resolve();
-  const listen = (...about) => (heardAll = heardAll.catch(() => {}).then(() => hear(...about)));
+  // Not while a copy is being made either.
+  const listen = (from, language, tell, signal) => {
+    if (copying()) tell("Subtitles come after the copy");
+    return (heardAll = heardAll.catch(() => {}).then(() => whenQuiet((room) => hear(from, language, tell, signal, room))));
+  };
   // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
-  async function hear({ size, read }, language, tell, signal) {
-    if (signal.aborted) throw new Error("closed");
+  async function hear({ size, read: get }, language, tell, signal, room) {
+    const go = () => {
+      if (signal.aborted || room.aborted) throw new Error("closed");
+    };
+    const read = (start, end) => (go(), get(start, end));
+    go();
     tell("Getting the sound");
     const track = soundTrack(await readIndex(read, size));
     if (!track) throw Object.assign(new Error("This clip has no sound this page can read."), { plain: true });
     const sound = await samples(await readSound(read, track, (part) => tell(`Getting the sound, ${Math.round(part * 100)}%`)));
     const length = sound.length / 16000;
+    go();
     tell("Getting the speech model");
     const worker = new Worker(new URL("./listen.js?10", import.meta.url), { type: "module" });
     try {
       return await new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Error("closed")), { once: true });
+        room.addEventListener("abort", () => {
+          tell("Subtitles come after the copy");
+          reject(new Error("a copy goes first"));
+        }, { once: true });
         worker.onerror = () => reject(new Error("the speech model did not start"));
         worker.onmessage = ({ data }) => {
           if (data.step === "model") tell(`Getting the speech model, ${Math.round(data.got / 1e6)} of ${Math.round(data.of / 1e6)} MB. Only the first time.`);

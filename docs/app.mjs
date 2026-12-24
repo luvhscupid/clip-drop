@@ -1479,6 +1479,7 @@ async function begin() {
   } else open(fresh);
   forgetDeleted();
   begun();
+  fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));
 }

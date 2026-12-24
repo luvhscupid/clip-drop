@@ -145,7 +145,7 @@ Chrome or Edge on a computer works best. Firefox can add, rename and delete as w
 
 Clips you add on the page get subtitles by themselves when somebody speaks in them. For an older clip, open it on the owner page, tap the gear and then **Make subtitles**: they are made and saved there and then. If Google holds the clip back because it was loaded too often, the page asks for the same file from your device instead, and doesn't upload it again.
 
-To correct them, open a clip, tap the pencil, open **Subtitles** and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. Both run a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong.
+To correct them, open a clip, tap the pencil, open **Subtitles** and write lines like `0:03.2 Behind you!`, or tap **Write from speech**. Both run a speech model inside your own browser: the sound of the clip isn't sent anywhere, but the model is downloaded once (about 250 MB on a computer). Read the result through, because it gets words wrong. Subtitles wait until a copy is made and posted, because a phone has no memory for both. If the browser closes the page halfway through a copy, the page says so on the next visit and offers to start it again.
 
 Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off under the gear.
 

@@ -2,6 +2,7 @@
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 import { clipText, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
 import { icon } from "./glass.mjs";
+import { copyStarts } from "./turns.mjs";
 import { APPS, copyName, keptWidth, plan, tooWide } from "./fitplan.mjs";
 
 const SHELF = "clip-drop-copies"; // see fit-worker.js
@@ -26,6 +27,11 @@ const kept = (name, fallback) => {
 const keep = (name, value) => {
   try {
     localStorage[`clip-drop fit ${name}`] = value;
+  } catch { /* a private window */ }
+};
+const forget = (name) => {
+  try {
+    delete localStorage[`clip-drop fit ${name}`];
   } catch { /* a private window */ }
 };
 // "about 20 seconds", said roughly on purpose.
@@ -54,6 +60,58 @@ export function makeFitter(page) {
   };
   document.addEventListener("visibilitychange", stayAwake);
 
+  /* ---- work that is cut off. A phone closes the whole page when it runs short of memory, without a word ---- */
+  const LOCK = "clip-drop copy"; // held while there is work, and gone with the page
+  let quiet; // ends the time in which nothing else heavy runs
+  let unlock;
+  let wrote = 0;
+  const forWork = () => {
+    if (!busy()) {
+      quiet?.();
+      unlock?.();
+      if (quiet) forget("cut");
+      quiet = unlock = undefined;
+      return;
+    }
+    if (!quiet) {
+      quiet = copyStarts();
+      wrote = 0;
+      navigator.locks?.request(LOCK, () => new Promise((resolve) => (busy() ? (unlock = resolve) : resolve()))).catch(() => {});
+    }
+    if (Date.now() - wrote < 1500) return;
+    wrote = Date.now();
+    const one = jobs.find((some) => some.state === "working") ?? jobs.find(coming) ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.find((some) => some.state === "queued");
+    const { title, description, privacy, kids } = one.post ?? formOf(one);
+    const leg = legOf(one);
+    keep("cut", JSON.stringify({ title: titleOf(one), name: one.file?.name ?? one.source.name, source: one.source?.id, app: one.app, look: one.look, x: one.x, form: { title, description, privacy, kids }, leg, part: (leg === "up" ? one.post.part : one.part) ?? 0, clip: one.clip, size: one.file?.size ?? one.source?.size }));
+  };
+  addEventListener("pagehide", () => quiet && forget("cut")); // closed on purpose
+  // Said on the next visit, once, with a way to start it again.
+  async function wasCut(find) {
+    const was = JSON.parse(kept("cut", "null"));
+    if (!was || busy() || document.querySelector(".sheet")) return;
+    const { held } = (await navigator.locks?.query().catch(() => null)) ?? {};
+    if (held?.some((lock) => lock.name === LOCK)) return; // another tab is at it
+    forget("cut");
+    const before = JSON.parse(kept("cuts", "null"));
+    const times = before?.name === was.name ? before.times + 1 : 1;
+    keep("cuts", JSON.stringify({ name: was.name, times }));
+    const source = was.source && find(was.source);
+    const doing = { drive: "getting it from Drive", fit: "compressing", up: "uploading it to YouTube" }[was.leg];
+    const { clip } = was;
+    const cut = openSheet("Your clip was cut off", `<p>${PHONE ? "Your phone" : "The browser"} closed the page at ${Math.floor(was.part * 100)}%, while it was ${doing}: "${escapeHtml(was.title)}". That mostly happens when the memory runs out.</p>
+<p>${was.leg === "up" ? "It may be on YouTube already, so look there first." : "Nothing was posted."} Your original is untouched.${times > 1 ? ` This was time ${times} for this clip. A computer has more room for it.` : ""}</p>
+<div class="act"><button type="button" class="pill w press" id="afresh">${source ? "Start again" : "Choose it"}</button><button type="button" class="pill press" id="leave">Not now</button></div>
+<p class="note">${[clip ? `${clip.w} × ${clip.h}, ${Math.round(clip.fps)} fps` : "", was.size ? sizeText({ size: was.size }) : "", APPS[was.app]?.name].filter(Boolean).join(", ")}</p>`);
+    cut.querySelector("#leave").onclick = closeSheet;
+    cut.querySelector("#afresh").onclick = () => {
+      if (source) return void pass(source, was);
+      const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*" });
+      input.onchange = () => { input.files.length && take(input.files, was); };
+      input.click();
+    };
+  }
+
   // Copies stay in the browser's own storage until they are saved. What an earlier visit left there goes after some hours.
   (async () => {
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(SHELF);
@@ -64,7 +122,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?4", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -122,6 +180,8 @@ export function makeFitter(page) {
       draw();
     }
     pumping = false;
+    worker?.terminate(); // gives its memory back
+    worker = undefined;
   }
   // From the start again, with another crop, look or app.
   async function make(one) {
@@ -137,7 +197,8 @@ export function makeFitter(page) {
   }
 
   /* ---- taking clips in ---- */
-  async function take(files) {
+  // was: what a cut off clip had, to go on with.
+  async function take(files, was) {
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
     if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
@@ -146,17 +207,22 @@ export function makeFitter(page) {
     const fresh = videos.map((file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) }));
     // Clips that were not given a place yet make room for the new ones.
     clear();
+    if (was) goOn(fresh[0], was);
     jobs.push(...fresh);
     job = fresh[0];
     whyNot = null;
     show();
     for (const one of fresh) await look(one);
   }
+  const goOn = (one, { app, look, x, form }) => {
+    Object.assign(one, { look, x, form });
+    want = app;
+  };
   const clear = () => jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app).forEach(drop);
   async function look(one) {
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?4", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?5", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
@@ -175,7 +241,7 @@ export function makeFitter(page) {
   }
 
   /* ---- a clip that is on the page already ---- */
-  function pass(file) {
+  function pass(file, was) {
     job = jobs.find((one) => one.source?.id === file.id);
     if (!job) {
       clear();
@@ -184,6 +250,7 @@ export function makeFitter(page) {
     }
     job.source = file; // as it is now
     want = "youtube";
+    if (was) goOn(job, was);
     whyNot = null;
     show();
   }
@@ -198,11 +265,14 @@ export function makeFitter(page) {
       const { size, read } = page.sheets.inDrive(source, signal);
       const name = `from-drive ${source.id}`;
       const folder = await navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(SHELF, { create: true })).catch(() => null);
-      const handle = await folder?.getFileHandle(name, { create: true }).catch(() => null);
+      // All of it can be here still, from a time that was cut off. A part of it is never kept under this name.
+      const had = await folder?.getFileHandle(name).then((there) => there.getFile()).catch(() => null);
+      const whole = had?.size === size;
+      const handle = whole ? null : await folder?.getFileHandle(name, { create: true }).catch(() => null);
       const out = await handle?.createWritable?.().catch(() => null);
       const parts = [];
       try {
-        for (let at = 0, broken = 0; at < size; ) {
+        for (let at = whole ? size : 0, broken = 0; at < size; ) {
           let bytes;
           try {
             bytes = await read(at, Math.min(size, at + PART));
@@ -226,8 +296,8 @@ export function makeFitter(page) {
         await folder?.removeEntry(name).catch(() => {});
         throw error;
       }
-      if (out) one.drop = () => folder.removeEntry(name).catch(() => {});
-      await arrived(one, new File(out ? [await handle.getFile()] : parts, source.name, { type, lastModified: Number(recordedAt(source)) }));
+      if (out || whole) one.drop = () => folder.removeEntry(name).catch(() => {});
+      await arrived(one, new File(whole ? [had] : out ? [await handle.getFile()] : parts, source.name, { type, lastModified: Number(recordedAt(source)) }));
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
@@ -355,13 +425,22 @@ export function makeFitter(page) {
   }
 
   /* ---- the screen ---- */
+  // While a phone works on a clip, one picture of it takes the place of the film, which would need a decoder and its memory.
+  const stillFor = (one) => PHONE && making(one) && one.still;
+  function grab(film, one) {
+    if (!PHONE || one.still || !film.videoWidth || film.readyState < 2) return;
+    const w = Math.min(800, film.videoWidth);
+    const board = Object.assign(document.createElement("canvas"), { width: w, height: Math.round((w * film.videoHeight) / film.videoWidth) });
+    board.getContext("2d").drawImage(film, 0, 0, board.width, board.height);
+    one.still = board.toDataURL("image/jpeg", 0.8);
+  }
   const frame = (one) => {
     const wide = one.clip ? `${one.clip.w} / ${one.clip.h}` : "16 / 9";
     const tall = APPS[one.app]?.tall;
     const blurred = tall && one.clip && tooWide(one.clip) && one.look === "blur";
     const cropped = tall && one.clip && tooWide(one.clip) && one.look === "crop";
     const shape = blurred ? "9 / 16" : wide;
-    return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}${one.url ? `<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>` : one.source && page.still(one.source, 800) ? `<img src="${escapeHtml(page.still(one.source, 800))}" alt="">` : ""}${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
+    return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}${stillFor(one) ? `<img src="${escapeHtml(stillFor(one))}" alt="">` : one.url ? `<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>` : one.source && page.still(one.source, 800) ? `<img src="${escapeHtml(page.still(one.source, 800))}" alt="">` : ""}${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
   };
   const tweak = (one) => (APPS[one.app]?.tall && one.clip && tooWide(one.clip) && !one.post && ["queued", "working", "done"].includes(one.state)
     ? `<div class="pick"><button type="button" data-look="crop" aria-pressed="${one.look === "crop"}">Fill the screen</button><button type="button" data-look="blur" aria-pressed="${one.look === "blur"}">Whole picture</button></div>${one.look === "crop" ? `<p class="note">Drag the bright part to choose what stays.</p>` : ""}` : "");
@@ -452,9 +531,15 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     // The film keeps playing where only the words under it change.
     const film = place.querySelector(".shot video");
     const at = film?.currentTime;
+    if (film && making(job) && film.src === job.url) grab(film, job);
     const html = many() + body(job);
     if (html === drawn) return tick();
     drawn = html;
+    if (film && PHONE) {
+      film.pause();
+      film.removeAttribute("src"); // Safari keeps a film's memory for a while otherwise
+      film.load();
+    }
     place.innerHTML = html;
     wire(place, at);
     tick();
@@ -492,6 +577,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   // While the sheet is closed, a small button leads back to the work.
   function pill() {
     stayAwake();
+    forWork();
     const one = jobs.find((some) => some.state === "working") ?? jobs.find(coming) ?? jobs.find((some) => some.post?.state === "goes") ?? jobs.findLast((some) => some.state === "done" && !some.seen);
     chip.hidden = open() || !one;
     if (chip.hidden) return;
@@ -513,18 +599,24 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       if (at) film.currentTime = at;
       film.onerror = () => film.parentElement.classList.add("unseen-film");
       // The graphics card is wanted elsewhere while a copy is made.
-      if (["queued", "working"].includes(job.state)) film.onloadeddata = () => { film.pause(); };
-      const back = place.querySelector(".shot canvas");
-      if (back) {
-        const pen = back.getContext("2d");
-        const paint = () => {
-          if (!film.isConnected) return;
-          const w = (film.videoHeight * 9) / 16;
-          if (film.videoWidth) pen.drawImage(film, (film.videoWidth - w) / 2, 0, w, film.videoHeight, 0, 0, 27, 48);
-          setTimeout(paint, film.paused ? 400 : 100);
-        };
-        paint();
-      }
+      if (["queued", "working"].includes(job.state)) film.onloadeddata = () => {
+        film.pause();
+        grab(film, job);
+        if (stillFor(job)) draw();
+      };
+    }
+    const back = place.querySelector(".shot canvas");
+    const seen = film ?? place.querySelector(".shot img");
+    if (back && seen) {
+      const pen = back.getContext("2d");
+      const paint = () => {
+        if (!seen.isConnected) return;
+        const [sw, sh] = film ? [film.videoWidth, film.videoHeight] : [seen.naturalWidth, seen.naturalHeight];
+        const w = (sh * 9) / 16;
+        if (sw) pen.drawImage(seen, (sw - w) / 2, 0, w, sh, 0, 0, 27, 48);
+        if (film || !sw) setTimeout(paint, seen.paused ? 400 : 100);
+      };
+      paint();
     }
     if (job.state === "done") job.seen = true;
     for (const button of place.querySelectorAll("[data-app]")) button.onclick = () => {
@@ -684,5 +776,5 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     take(event.dataTransfer.files);
   });
 
-  return { take, pass, closed: pill, show: () => (busy() || jobs.some((one) => one.state === "done" && !one.seen) ? ((job = jobs.findLast((one) => one.app) ?? jobs[0]), show()) : choose()) };
+  return { take, pass, wasCut, closed: pill, show: () => (busy() || jobs.some((one) => one.state === "done" && !one.seen) ? ((job = jobs.findLast((one) => one.app) ?? jobs[0]), show()) : choose()) };
 }
