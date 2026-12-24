@@ -33,6 +33,7 @@ export function tubeDeck(place) {
   let quietAt = 0;
   let rate = 1;
   let from = 0;
+  let asked = false; // to play, before it could
   let aim = null; // where it was sent, until it gets there: it tells the old place for a moment
   let sent = 0;
   let later;
@@ -102,14 +103,17 @@ export function tubeDeck(place) {
     classList: { add() {}, remove() {}, contains: () => false },
     getAttribute: () => "youtube",
     async play() {
-      player?.playVideo();
+      if (player) player.playVideo();
+      else asked = true;
     },
     pause: () => player?.pauseVideo(),
+    // play: starts by itself. whole: an iPhone shows it in its own player, over the whole screen, as soon as it plays.
     // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
-    open(id, { at = 0, captions = false, own = false, fail, blocked, sharp }) {
+    open(id, { at = 0, captions = false, own = false, play = true, whole = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
       from = at;
+      asked = play;
       const spot = place.appendChild(document.createElement("div"));
       load().then(() => {
         if (mine !== run) return;
@@ -119,7 +123,7 @@ export function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: play ? 1 : 0, playsinline: whole ? 0 : 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
@@ -128,6 +132,7 @@ export function tubeDeck(place) {
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
               seek();
+              if (asked && !play) player.playVideo();
             }),
             onStateChange: mineOnly(({ data }) => turned(data)),
             onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),

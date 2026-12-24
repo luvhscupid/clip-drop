@@ -313,6 +313,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .beat{display:flex;gap:16px;align-items:center;margin-bottom:12px}.beat .wave{flex:1;margin:0}.beat .round{width:60px;height:60px;background:#fff;color:#1b0a10}
 .toast{position:fixed;z-index:30;left:50%;top:calc(16px + var(--st));transform:translate(-50%,-160%);background:#fff;color:#1b0a10;border-radius:99px;padding:12px 20px;font-weight:600;font-size:15px;transition:transform .55s var(--sp);max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
 .toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
+body:has(.full.tubed) .toast{top:auto;bottom:10px}
 
 .sheet .act .pill,.heavy .pill{text-decoration:none}
 .waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}

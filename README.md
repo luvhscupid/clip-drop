@@ -156,7 +156,7 @@ On the owner page, **Add a note** under a clip's title writes a line that everyb
 
 A clip that is on YouTube too gets a switch under its title: **Original** plays your file from Google Drive, **YouTube** plays the post. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
 
-YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. The button that says **HD**, **1440p** or **4K** shows what YouTube plays, and opens YouTube's own quality menu. A new upload starts in low quality until YouTube has made the rest.
+YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. The button that says **HD**, **1440p** or **4K** shows what YouTube plays, and opens YouTube's own quality menu. On an iPhone the full screen button hands the YouTube version to the iPhone's own player, the only one that gets the whole screen there, without your buttons and comments. Held sideways, the page fills itself with the picture and keeps them. A new upload starts in low quality until YouTube has made the rest.
 
 When Drive holds a clip back, the page goes to YouTube by itself. Posting from the page sets it up. For a clip you posted yourself, tap the three dots and paste its **YouTube link**. The video has to be public or unlisted.
 

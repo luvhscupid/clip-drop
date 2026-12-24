@@ -539,7 +539,8 @@ function buttons() {
   const paused = video.paused || video.ended;
   put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
   put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
-  put($("full"), full ? "small" : "full", full ? "Leave full screen" : "Full screen");
+  const leave = full && canFill();
+  put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
   $("wave").classList.toggle("run", !paused);
 }
 function ring(part) {
@@ -787,6 +788,9 @@ function showPost(file) {
 }
 // The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
 let ownButtons = false;
+let fillPhone; // full screen on an iPhone
+const canFill = () => Boolean(player.requestFullscreen);
+const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
   const kept = video;
@@ -802,16 +806,22 @@ function showTube(file, at = 0) {
   stage.after(lines);
   player.classList.add("tubed");
   const id = postId(file);
-  const open = (from) => {
+  // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
+  // and comes back to ours at the first touch on this page: until then nobody can tell whether it is still up there.
+  let away = false;
+  const open = (from, { play = true, whole = false } = {}) => {
+    away = whole;
     $("sharp").textContent = "HD";
     $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
     $("sharp").setAttribute("aria-pressed", ownButtons);
     deck.open(id, {
       at: from,
       own: ownButtons,
-      captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
+      play,
+      whole,
+      captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
-      blocked: () => toast("Tap the video to start it"),
+      blocked: () => toast(whole ? "Tap the video for full screen" : "Tap the video to start it"),
       fail() {
         noTube.add(file.id);
         deck.stop();
@@ -828,8 +838,25 @@ function showTube(file, at = 0) {
     open(deck.currentTime);
     if (ownButtons) toast("Pick the quality under the gear in the video");
   };
+  let begun = false; // it has played up there
+  fillPhone = () => {
+    const going = !deck.paused;
+    begun = false;
+    open(deck.currentTime, { whole: true });
+    fillPhone.going = going;
+    toast("Tap the video if it doesn't open");
+  };
+  const closed = new AbortController();
+  deck.addEventListener("playing", () => (begun = away), { signal: closed.signal });
+  player.addEventListener("pointerdown", (event) => {
+    if (!away || event.target.closest("#stage")) return;
+    open(deck.currentTime, { play: !begun && fillPhone.going && !event.target.closest("#play") });
+  }, { capture: true, signal: closed.signal });
+  const sideways = () => canFill() || setFull(SIDEWAYS.matches);
+  SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
     closeClip = () => {};
+    closed.abort();
     deck.stop();
     if (full && !document.fullscreenElement) setFull(false);
     video = kept;
@@ -839,6 +866,7 @@ function showTube(file, at = 0) {
     player.classList.remove("tubed", "lost");
   };
   showLines(file);
+  sideways();
   wake();
   open(at);
 }
@@ -930,8 +958,8 @@ function wake() {
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
-  else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
-  else if (video === deck) setFull(!full); // an iPhone gives the whole screen to its own videos only: YouTube's fills the page
+  else if (canFill()) player.requestFullscreen().catch(() => {});
+  else if (video === deck) fillPhone();
   else video.webkitEnterFullscreen?.();
 }
 function setFull(on) {
