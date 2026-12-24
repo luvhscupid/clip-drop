@@ -68,7 +68,7 @@ svg.i .f{fill:currentColor;stroke:none}
 /* glass: only on things that float */
 .glass{position:relative;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);box-shadow:var(--rim)}
 .press{transition:transform .55s var(--sp),background-color .2s}
-.press:active{transform:scale(1.1);background-color:rgba(255,255,255,.28);transition-duration:.12s}
+.press:is(:active,.down){transform:scale(1.1);background-color:rgba(255,255,255,.28);transition-duration:.12s}
 @media(hover:hover){.press:hover{background-color:rgba(255,255,255,.22)}}
 
 /* home */
@@ -77,7 +77,7 @@ h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .clip{display:block;width:100%}
 .still{display:block;position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.08);transition:transform .5s var(--sp)}
 .still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.clip:active .still{transform:scale(.965);transition-duration:.12s}
+.clip:is(:active,.down) .still{transform:scale(.965);transition-duration:.12s}
 .clip.out .still{visibility:hidden}
 @media(hover:hover){.clip:hover img{transform:scale(1.04)}.clip img{transition:transform .6s var(--sp)}}
 /* hidden until it is known not to be a black frame */
@@ -96,7 +96,7 @@ h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .hero .under{font-size:15px}
 .go{width:56px;height:56px;border-radius:50%;background:#fff;color:var(--ground);display:grid;place-items:center;transition:transform .5s var(--sp)}
 .go svg{margin-left:3px}
-.clip:active .go{transform:scale(1.14)}
+.clip:is(:active,.down) .go{transform:scale(1.14)}
 section h2{font-size:20px;margin:30px 0 14px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
 @media(min-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px}.clip:not(.hero) strong{font-size:19px}.clip:not(.hero) .under{font-size:14px}.hero .still{aspect-ratio:21/9}.go{width:72px;height:72px}}
@@ -113,7 +113,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 .file .open{flex:1;display:flex;align-items:center;gap:14px;min-height:56px}
 .kind{width:52px;height:60px;border-radius:12px;background:#fff;color:var(--ground);display:grid;place-items:center;overflow:hidden;flex:none;transition:transform .5s var(--sp)}
 .kind img{width:100%;height:100%;object-fit:cover}
-.open:active .kind{transform:scale(.9)}
+.open:is(:active,.down) .kind{transform:scale(.9)}
 .file strong{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}
 .file .under{font-size:14px;margin:0}
 .round{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
@@ -216,7 +216,16 @@ video.hide{opacity:0}
 .loupe .mag{position:absolute;left:0;top:-12px;width:var(--w);height:100px;transform-origin:0 50%}
 .wave .loupe .mag svg{top:14px;height:72px}
 .loupe::after{content:"";position:absolute;left:calc(50% + var(--off,0px));top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
-.wave.grab .loupe{scale:1.28 1.16}
+.wave.grab{outline:none}.wave.grab .loupe{scale:1.28 1.16}
+.wave.leap .done,.wave.leap .done>div,.wave.leap .mag{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp)}
+.tip{position:absolute;z-index:2;left:0;top:-40px;width:68px;margin-left:-34px;padding:5px 0;border-radius:99px;background:#fff;color:#1b0a10;font-size:16px;font-weight:700;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transform:translateY(22px) scale(.5);transition:transform .35s var(--sp),opacity .15s}
+/* where a mouse is, before it presses */
+.aim{position:absolute;left:0;top:10px;bottom:10px;width:2px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.7);opacity:0;transition:opacity .15s;pointer-events:none}
+.aim::before{content:attr(data-time);position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.wave.aims:not(.grab) .aim{opacity:1}
+.wave.grab .tip{opacity:1;transform:none}.tip:empty{display:none}
+.wave.leap .tip{transition:translate .28s cubic-bezier(.2,.8,.2,1),transform .35s var(--sp),opacity .15s}
 .time{display:flex;justify-content:space-between;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
 .keys{display:flex;align-items:center;justify-content:center;gap:22px;margin:6px 0 14px}
 .keys .round{width:62px;height:62px}
@@ -256,14 +265,17 @@ video.hide{opacity:0}
 
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
 #sides{justify-self:start;min-height:48px;font-size:14px}
-#tube{position:absolute;inset:0;background:#000}
-#tube iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
+#tube{position:absolute;inset:0}
+#tube:not(.here) iframe{opacity:0}
+#tube iframe{transition:opacity .25s;display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
 .player:not(.tubed) #sharp{display:none}
 .tubed #say,.tubed #load{display:none}
 .tubed .stage{border-radius:0}
 @media(min-width:800px){.tubed .stage{width:min(calc(100vw - 48px),max(320px,calc((100dvh - var(--rest))*16/9)))}}
 .tubed #lines{position:static;display:none;flex:none}
 .tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
+/* its room stays when nobody speaks, or the picture would jump at every line */
+.tubed.worded:not(.awaits) #lines[hidden]{display:grid!important;visibility:hidden}
 .tubed #lines span{background:none;padding:0}
 .lost .controls{display:none}
 /* where to tap, when the browser wants a tap in YouTube's picture itself */
@@ -339,7 +351,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .time{position:relative}
 /* the owner's way in to a comment sits right under the bar, and the times move over for it */
 .time:has(#talk:not([hidden])){align-items:center;height:36px;margin-top:6px}
-#talk{position:relative;display:flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 9px;font-size:14px;font-weight:600}
+#talk{position:relative;isolation:isolate;display:flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 9px;font-size:14px;font-weight:600}
 #talk::after{content:"";position:absolute;inset:-4px}
 #talk::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:99px;background:rgba(255,255,255,.14);clip-path:inset(0 round 99px);transition:clip-path .3s var(--mo)}
 #talk b{transition:opacity .15s}
@@ -389,7 +401,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + var(--sb))}
 /* the shade is a layer of its own: glass inside something half see-through loses its blur until the end */
-.sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);animation:fade .25s}
+.sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:var(--shade,1);animation:fade .25s}
 @keyframes fade{from{opacity:0}}
 .sheet>div{width:min(480px,100%);max-height:86dvh;overflow:auto;border-radius:34px;padding:22px;animation:up .6s var(--sp);background:rgba(38,22,30,.5);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
 /* a closed sheet is only a picture of itself, on its way out */
@@ -401,6 +413,9 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @keyframes up{from{transform:translateY(70%) scale(.92)}}
 @media(min-width:800px){.sheet{align-items:center}}
 .sheet header{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+/* on a phone a sheet is pulled down by its top */
+.sheet header{touch-action:none}
+@media(max-width:799px){.sheet header{position:relative;margin-top:-22px;padding-top:26px}.sheet header::before{content:"";position:absolute;top:9px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.42)}}
 .sheet h2{flex:1;font-size:23px;overflow-wrap:anywhere}
 .sheet .x{background:rgba(255,255,255,.14);margin:-6px -6px 0 0;width:44px;height:44px}
 .sheet p{font-size:15px;color:rgba(255,255,255,.85)}
@@ -869,10 +884,11 @@ const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectR
 // seek(part, "start" | "move" | "end"); part is null when the finger was lost.
 // Everything that moves during playback is a transform, so the phone's graphics chip does it.
 function scrubber(place, seek) {
-  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div>';
+  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div><div class="aim" aria-hidden="true"></div><div class="tip" aria-hidden="true"></div>';
   const [dim, done, loupe] = place.children;
   const played = done.firstChild;
   const mag = loupe.firstChild;
+  const tip = place.lastChild; // the time, above the finger that covers it
   let width = 0;
   let at = 0;
 
@@ -883,7 +899,7 @@ function scrubber(place, seek) {
     played.style.transform = `translateX(${width - x}px)`;
     // At the ends the glass stays on the bar, and its line moves inside it.
     const glass = between(20, x, Math.max(20, width - 20));
-    loupe.style.translate = `${glass}px`;
+    loupe.style.translate = tip.style.translate = `${glass}px`;
     loupe.style.setProperty("--off", `${x - glass}px`);
     mag.style.transform = `translateX(${22 + x - glass - x * 1.7}px) scaleX(1.7)`;
   };
@@ -918,7 +934,23 @@ function scrubber(place, seek) {
     seek(event.type === "pointerup" ? part(event) : null, "end");
   };
   bars();
-  return { draw, bars };
+  // To a place further on it glides, also when a finger comes down there.
+  let landing;
+  const leap = () => {
+    place.classList.add("leap");
+    clearTimeout(landing);
+    landing = setTimeout(() => place.classList.remove("leap"), 300);
+  };
+  // part: where the mouse is on the bar, or null when it has gone.
+  const aim = (part, text) => {
+    place.classList.toggle("aims", part !== null);
+    if (part === null) return;
+    const line = place.querySelector(".aim");
+    line.style.transform = `translateX(${part * width}px)`;
+    if (line.dataset.time !== text) line.dataset.time = text;
+  };
+  const tell = (text) => tip.textContent !== text && (tip.textContent = text);
+  return { draw, bars, leap, tell, aim };
 }
 
 return { still, icon, clockText, choices, BARS, barsSvg, scrubber };
@@ -1827,6 +1859,7 @@ function tubeDeck(place) {
           events: {
             onReady: mineOnly(() => {
               player = made;
+              place.classList.add("here"); // until now the clip's own still is there, not a black box
               if (quiet) player.mute();
               if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
@@ -1844,6 +1877,7 @@ function tubeDeck(place) {
     },
     stop() {
       run++;
+      place.classList.remove("here");
       clearInterval(clock);
       clearTimeout(later);
       try {
@@ -3998,6 +4032,32 @@ let cameFromList = false;
 let rate = 1;
 let full = false;
 
+// A short move, for who wants moves. The curve is one that a phone's graphics chip can do by itself.
+const move = (one, frames, duration, easing = POP) => (still.matches ? undefined : one?.animate(frames, { duration, easing }));
+
+// Everything that can be pressed gives way under the finger, also at a tap that is over at once. In a list it waits a
+// moment, since a finger there may be about to scroll.
+let pushed = null; // { one, at, later }
+document.addEventListener("pointerdown", (event) => {
+  const one = event.button ? null : event.target.closest?.(".press, .clip, .open");
+  if (!one) return;
+  const push = () => {
+    mine.at = performance.now();
+    one.classList.add("down");
+  };
+  const mine = (pushed = { one, push, at: 0 });
+  if (one.matches(".press")) push();
+  else mine.later = setTimeout(push, 70);
+}, { capture: true, passive: true });
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+  if (!pushed) return;
+  const { one, push, at, later } = pushed;
+  pushed = null;
+  clearTimeout(later);
+  if (type === "pointerup" && !at) push();
+  setTimeout(() => pushed?.one !== one && one.classList.remove("down"), type === "pointerup" ? Math.max(0, 130 - (performance.now() - (at || performance.now()))) : 0);
+}, { capture: true, passive: true });
+
 let toastTimer;
 function toast(text) {
   $("toast").textContent = text;
@@ -4005,8 +4065,12 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2600);
 }
+const POP = "cubic-bezier(.3,1.4,.5,1)";
 const put = (button, name, label) => {
-  if (button.dataset.icon !== name) button.innerHTML = icon(name);
+  if (button.dataset.icon !== name) {
+    button.innerHTML = icon(name);
+    if (button.dataset.icon) move(button.firstChild, [{ transform: "scale(.55)", opacity: 0.2 }, { transform: "none", opacity: 1 }], 260);
+  }
   button.dataset.icon = name;
   if (label) button.ariaLabel = label;
 };
@@ -4183,6 +4247,7 @@ function brightFrame(file) {
   });
 }
 
+const bright = new Set(); // covers that have been seen: they are there at once the next time
 // A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
 const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
 async function cover(file) {
@@ -4202,6 +4267,7 @@ async function cover(file) {
     place.querySelector(".cover")?.remove();
     place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(barsOf(file))}</span>`);
   } else {
+    bright.add(file.id);
     place.querySelector("img")?.classList.add("seen");
   }
 }
@@ -4251,12 +4317,16 @@ async function begun() {
 const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
 const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, file, icon)).join("")}</div>`;
 
+let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
   $("head").textContent = finding ? "Search" : tab === "clips" ? "Cupid's clips" : "Cupid's files";
   const view = $("view");
   if (words.trim()) {
     const found = find(files, words);
+    const now = [...found.clips, ...found.others].map((file) => file.id).join() || `none ${words}`;
+    if (now === drawn) return; // another letter, the same clips: they stay as they are
+    drawn = now;
     const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
     view.innerHTML = found.clips.length || found.others.length
       ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
@@ -4266,7 +4336,11 @@ function home() {
   } else {
     view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
   }
-  for (const file of clips) cover(file);
+  if (!words.trim()) drawn = "";
+  for (const file of clips) {
+    if (bright.has(file.id)) placeOf(file)?.querySelector("img")?.classList.add("seen");
+    cover(file);
+  }
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
@@ -4318,6 +4392,7 @@ function dock() {
     words = "";
     dock();
     home();
+    for (const one of $("dock").children) move(one, [{ transform: "scale(.8)", opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none" }], 380);
   };
 }
 
@@ -4577,10 +4652,13 @@ player.addEventListener("pointerdown", (event) => {
 $("wave").addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse") return;
   const box = $("wave").getBoundingClientRect();
+  const spot = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+  if (length()) wave.aim(spot, clockText(spot * length()));
   pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
   speak();
 });
 $("wave").addEventListener("pointerleave", () => {
+  wave.aim(null);
   pointed = null;
   if (current) speak();
 });
@@ -4602,6 +4680,7 @@ function draw() {
   const all = length();
   wave.draw(all ? Math.min(1, (wanted ?? video.currentTime) / all) : 0);
   $("now").textContent = clockText(wanted ?? video.currentTime);
+  wave.tell($("now").textContent);
   $("length").textContent = all ? clockText(all) : "";
   $("wave").ariaValueMax = all.toFixed(1);
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
@@ -4691,14 +4770,18 @@ function scrub(part, step) {
   }
   if (part !== null) {
     wanted = null;
+    if (step === "start") wave.leap();
     seekTo(part * length());
     wave.draw(part);
     $("now").textContent = clockText(part * length());
+    wave.tell($("now").textContent);
   }
   if (step === "end" && playedBefore) video.play().catch(() => {});
   wake();
 }
 function skip(seconds) {
+  wave.leap();
+  move($(seconds > 0 ? "fwd" : "rew").firstChild, [{ transform: `rotate(${seconds > 0 ? 70 : -70}deg)` }, { transform: "none" }], 420);
   seekTo((wanted ?? video.currentTime) + seconds);
   say(seconds > 0 ? "5 s ahead" : "5 s back", seconds > 0 ? "right" : "left");
   wake();
@@ -4977,6 +5060,7 @@ async function step(by, from = 0) {
   openClip(file);
   for (const slide of slides) slide.cancel();
   for (const one of moving()) one.style.transform = "";
+  move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 360);
   stepping = false;
   wake();
 }
@@ -5145,28 +5229,26 @@ document.addEventListener("fullscreenchange", () => setFull(document.fullscreenE
 
 /* ---- a still grows into the player, and shrinks back to its place ---- */
 const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
-const SPRING = CSS.supports("transition-timing-function", "linear(0, 1)")
-  ? "linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1)"
-  : "cubic-bezier(.3,1.25,.5,1)";
-async function fly(card, opening) {
+async function fly(card, opening, top) {
   if (!card || still.matches || full) return;
   const small = card.querySelector(".still");
   const from = small.getBoundingClientRect();
   const to = stage.getBoundingClientRect();
   const scale = from.width / to.width;
   const cut = Math.max(0, (to.height * scale - from.height) / 2);
-  const inCard = {
-    transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})`,
-    clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)`,
-  };
-  const inPlace = { transform: "none", clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` };
+  // Two moves, since only the first is one that a phone's graphics chip can do.
+  const placed = [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})` }, { transform: `translateY(${opening ? 0 : top - to.top}px)` }];
+  const shaped = [{ clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)` }, { clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` }];
+  if (!opening) [placed, shaped].forEach((frames) => frames.reverse());
   card.classList.add("out");
   const clear = opening ? [{ backgroundColor: "transparent" }, {}] : [{}, { backgroundColor: "transparent" }];
   const fade = opening ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }];
   const how = { duration: opening ? 300 : 180, fill: opening ? "none" : "forwards" };
   player.animate(clear, how);
   for (const part of player.querySelectorAll(opening ? ".glow" : ".glow, .bar, .foot")) part.animate(fade, how);
-  await stage.animate(opening ? [inCard, inPlace] : [inPlace, inCard], { duration: opening ? 560 : 340, easing: opening ? SPRING : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" }).finished.catch(() => {});
+  const flight = { duration: opening ? 480 : 340, easing: opening ? "cubic-bezier(.25,1.12,.4,1)" : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" };
+  stage.animate(shaped, { ...flight, easing: "cubic-bezier(.3,.9,.3,1)" });
+  await stage.animate(placed, flight).finished.catch(() => {});
   card.classList.remove("out");
 }
 
@@ -5192,6 +5274,7 @@ async function hidePlayer() {
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
   ring(null);
@@ -5202,7 +5285,7 @@ async function hidePlayer() {
   const card = cardOf(file);
   const box = card?.getBoundingClientRect();
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
-  await fly(card, false);
+  await fly(card, false, top);
   if (current) return;
   player.hidden = true;
   for (const part of [player, ...player.querySelectorAll(".glow, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
@@ -5233,6 +5316,8 @@ function show() {
     dock();
     home();
     scrollTo(0, 0);
+    // The page goes the way the lens went.
+    for (const one of [$("head"), $("view")]) move(one, [{ transform: `translateX(${tab === "files" ? 44 : -44}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
   } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
     home();
   }
@@ -5281,6 +5366,42 @@ function sendOff(sheet) {
   copy.firstChild.scrollTop = sheet.firstChild.scrollTop;
   setTimeout(() => copy.remove(), 240);
 }
+// A finger on the top of a sheet pulls it down, and away.
+function pullable(sheet) {
+  const box = sheet.firstChild;
+  const top = box.querySelector("header");
+  let from = null;
+  let by = 0;
+  let last = { y: 0, at: 0, speed: 0 };
+  const go = (to) => {
+    by = to > 0 ? to : to / 6; // up it only gives a little
+    box.style.transform = `translateY(${by}px)`;
+    sheet.style.setProperty("--shade", Math.max(0.2, 1 - Math.max(0, by) / 500));
+  };
+  top.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" || !event.isPrimary || event.target.closest("button")) return;
+    from = event.clientY;
+    last = { y: from, at: event.timeStamp, speed: 0 };
+    top.setPointerCapture(event.pointerId);
+    for (const one of box.getAnimations()) one.finish();
+  });
+  top.addEventListener("pointermove", (event) => {
+    if (from === null) return;
+    const took = event.timeStamp - last.at;
+    if (took > 0) last = { y: event.clientY, at: event.timeStamp, speed: (event.clientY - last.y) / took };
+    go(event.clientY - from);
+  });
+  const end = (event) => {
+    if (from === null) return;
+    from = null;
+    if (event.type === "pointerup" && by > 0 && (by > Math.min(160, box.offsetHeight / 3) || last.speed > 0.5)) return closeSheet();
+    move(box, [{ transform: `translateY(${by}px)` }, { transform: "none" }], 380);
+    box.style.transform = "";
+    sheet.style.removeProperty("--shade");
+  };
+  top.addEventListener("pointerup", end);
+  top.addEventListener("pointercancel", end);
+}
 function openSheet(title, body) {
   showGears(false);
   sheetFrom = document.activeElement;
@@ -5292,6 +5413,7 @@ function openSheet(title, body) {
     if (event.target === sheet) closeSheet();
   };
   sheet.querySelector(".x").onclick = closeSheet;
+  pullable(sheet);
   sheet.querySelector(".x").focus({ preventScroll: true });
   return sheet;
 }

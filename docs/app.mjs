@@ -44,6 +44,32 @@ let cameFromList = false;
 let rate = 1;
 let full = false;
 
+// A short move, for who wants moves. The curve is one that a phone's graphics chip can do by itself.
+const move = (one, frames, duration, easing = POP) => (still.matches ? undefined : one?.animate(frames, { duration, easing }));
+
+// Everything that can be pressed gives way under the finger, also at a tap that is over at once. In a list it waits a
+// moment, since a finger there may be about to scroll.
+let pushed = null; // { one, at, later }
+document.addEventListener("pointerdown", (event) => {
+  const one = event.button ? null : event.target.closest?.(".press, .clip, .open");
+  if (!one) return;
+  const push = () => {
+    mine.at = performance.now();
+    one.classList.add("down");
+  };
+  const mine = (pushed = { one, push, at: 0 });
+  if (one.matches(".press")) push();
+  else mine.later = setTimeout(push, 70);
+}, { capture: true, passive: true });
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+  if (!pushed) return;
+  const { one, push, at, later } = pushed;
+  pushed = null;
+  clearTimeout(later);
+  if (type === "pointerup" && !at) push();
+  setTimeout(() => pushed?.one !== one && one.classList.remove("down"), type === "pointerup" ? Math.max(0, 130 - (performance.now() - (at || performance.now()))) : 0);
+}, { capture: true, passive: true });
+
 let toastTimer;
 function toast(text) {
   $("toast").textContent = text;
@@ -51,8 +77,12 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2600);
 }
+const POP = "cubic-bezier(.3,1.4,.5,1)";
 const put = (button, name, label) => {
-  if (button.dataset.icon !== name) button.innerHTML = icon(name);
+  if (button.dataset.icon !== name) {
+    button.innerHTML = icon(name);
+    if (button.dataset.icon) move(button.firstChild, [{ transform: "scale(.55)", opacity: 0.2 }, { transform: "none", opacity: 1 }], 260);
+  }
   button.dataset.icon = name;
   if (label) button.ariaLabel = label;
 };
@@ -229,6 +259,7 @@ function brightFrame(file) {
   });
 }
 
+const bright = new Set(); // covers that have been seen: they are there at once the next time
 // A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
 const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
 async function cover(file) {
@@ -248,6 +279,7 @@ async function cover(file) {
     place.querySelector(".cover")?.remove();
     place.insertAdjacentHTML("afterbegin", `<span class="cover">${barsSvg(barsOf(file))}</span>`);
   } else {
+    bright.add(file.id);
     place.querySelector("img")?.classList.add("seen");
   }
 }
@@ -297,12 +329,16 @@ async function begun() {
 const notice = (title, text) => `<div class="notice"><h2>${title}</h2><p>${text}</p></div>`;
 const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, file, icon)).join("")}</div>`;
 
+let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
   $("head").textContent = finding ? "Search" : tab === "clips" ? "Cupid's clips" : "Cupid's files";
   const view = $("view");
   if (words.trim()) {
     const found = find(files, words);
+    const now = [...found.clips, ...found.others].map((file) => file.id).join() || `none ${words}`;
+    if (now === drawn) return; // another letter, the same clips: they stay as they are
+    drawn = now;
     const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
     view.innerHTML = found.clips.length || found.others.length
       ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
@@ -312,7 +348,11 @@ function home() {
   } else {
     view.innerHTML = others.length ? rows(others) : notice("No files yet", "Anything dropped into the clip-drop folder in Google Drive shows up here.");
   }
-  for (const file of clips) cover(file);
+  if (!words.trim()) drawn = "";
+  for (const file of clips) {
+    if (bright.has(file.id)) placeOf(file)?.querySelector("img")?.classList.add("seen");
+    cover(file);
+  }
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
@@ -364,6 +404,7 @@ function dock() {
     words = "";
     dock();
     home();
+    for (const one of $("dock").children) move(one, [{ transform: "scale(.8)", opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none" }], 380);
   };
 }
 
@@ -623,10 +664,13 @@ player.addEventListener("pointerdown", (event) => {
 $("wave").addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse") return;
   const box = $("wave").getBoundingClientRect();
+  const spot = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+  if (length()) wave.aim(spot, clockText(spot * length()));
   pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
   speak();
 });
 $("wave").addEventListener("pointerleave", () => {
+  wave.aim(null);
   pointed = null;
   if (current) speak();
 });
@@ -648,6 +692,7 @@ function draw() {
   const all = length();
   wave.draw(all ? Math.min(1, (wanted ?? video.currentTime) / all) : 0);
   $("now").textContent = clockText(wanted ?? video.currentTime);
+  wave.tell($("now").textContent);
   $("length").textContent = all ? clockText(all) : "";
   $("wave").ariaValueMax = all.toFixed(1);
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
@@ -737,14 +782,18 @@ function scrub(part, step) {
   }
   if (part !== null) {
     wanted = null;
+    if (step === "start") wave.leap();
     seekTo(part * length());
     wave.draw(part);
     $("now").textContent = clockText(part * length());
+    wave.tell($("now").textContent);
   }
   if (step === "end" && playedBefore) video.play().catch(() => {});
   wake();
 }
 function skip(seconds) {
+  wave.leap();
+  move($(seconds > 0 ? "fwd" : "rew").firstChild, [{ transform: `rotate(${seconds > 0 ? 70 : -70}deg)` }, { transform: "none" }], 420);
   seekTo((wanted ?? video.currentTime) + seconds);
   say(seconds > 0 ? "5 s ahead" : "5 s back", seconds > 0 ? "right" : "left");
   wake();
@@ -1023,6 +1072,7 @@ async function step(by, from = 0) {
   openClip(file);
   for (const slide of slides) slide.cancel();
   for (const one of moving()) one.style.transform = "";
+  move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 360);
   stepping = false;
   wake();
 }
@@ -1191,28 +1241,26 @@ document.addEventListener("fullscreenchange", () => setFull(document.fullscreenE
 
 /* ---- a still grows into the player, and shrinks back to its place ---- */
 const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
-const SPRING = CSS.supports("transition-timing-function", "linear(0, 1)")
-  ? "linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1)"
-  : "cubic-bezier(.3,1.25,.5,1)";
-async function fly(card, opening) {
+async function fly(card, opening, top) {
   if (!card || still.matches || full) return;
   const small = card.querySelector(".still");
   const from = small.getBoundingClientRect();
   const to = stage.getBoundingClientRect();
   const scale = from.width / to.width;
   const cut = Math.max(0, (to.height * scale - from.height) / 2);
-  const inCard = {
-    transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})`,
-    clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)`,
-  };
-  const inPlace = { transform: "none", clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` };
+  // Two moves, since only the first is one that a phone's graphics chip can do.
+  const placed = [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})` }, { transform: `translateY(${opening ? 0 : top - to.top}px)` }];
+  const shaped = [{ clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)` }, { clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` }];
+  if (!opening) [placed, shaped].forEach((frames) => frames.reverse());
   card.classList.add("out");
   const clear = opening ? [{ backgroundColor: "transparent" }, {}] : [{}, { backgroundColor: "transparent" }];
   const fade = opening ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }];
   const how = { duration: opening ? 300 : 180, fill: opening ? "none" : "forwards" };
   player.animate(clear, how);
   for (const part of player.querySelectorAll(opening ? ".glow" : ".glow, .bar, .foot")) part.animate(fade, how);
-  await stage.animate(opening ? [inCard, inPlace] : [inPlace, inCard], { duration: opening ? 560 : 340, easing: opening ? SPRING : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" }).finished.catch(() => {});
+  const flight = { duration: opening ? 480 : 340, easing: opening ? "cubic-bezier(.25,1.12,.4,1)" : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" };
+  stage.animate(shaped, { ...flight, easing: "cubic-bezier(.3,.9,.3,1)" });
+  await stage.animate(placed, flight).finished.catch(() => {});
   card.classList.remove("out");
 }
 
@@ -1238,6 +1286,7 @@ async function hidePlayer() {
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
   ring(null);
@@ -1248,7 +1297,7 @@ async function hidePlayer() {
   const card = cardOf(file);
   const box = card?.getBoundingClientRect();
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
-  await fly(card, false);
+  await fly(card, false, top);
   if (current) return;
   player.hidden = true;
   for (const part of [player, ...player.querySelectorAll(".glow, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
@@ -1279,6 +1328,8 @@ function show() {
     dock();
     home();
     scrollTo(0, 0);
+    // The page goes the way the lens went.
+    for (const one of [$("head"), $("view")]) move(one, [{ transform: `translateX(${tab === "files" ? 44 : -44}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
   } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
     home();
   }
@@ -1327,6 +1378,42 @@ function sendOff(sheet) {
   copy.firstChild.scrollTop = sheet.firstChild.scrollTop;
   setTimeout(() => copy.remove(), 240);
 }
+// A finger on the top of a sheet pulls it down, and away.
+function pullable(sheet) {
+  const box = sheet.firstChild;
+  const top = box.querySelector("header");
+  let from = null;
+  let by = 0;
+  let last = { y: 0, at: 0, speed: 0 };
+  const go = (to) => {
+    by = to > 0 ? to : to / 6; // up it only gives a little
+    box.style.transform = `translateY(${by}px)`;
+    sheet.style.setProperty("--shade", Math.max(0.2, 1 - Math.max(0, by) / 500));
+  };
+  top.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" || !event.isPrimary || event.target.closest("button")) return;
+    from = event.clientY;
+    last = { y: from, at: event.timeStamp, speed: 0 };
+    top.setPointerCapture(event.pointerId);
+    for (const one of box.getAnimations()) one.finish();
+  });
+  top.addEventListener("pointermove", (event) => {
+    if (from === null) return;
+    const took = event.timeStamp - last.at;
+    if (took > 0) last = { y: event.clientY, at: event.timeStamp, speed: (event.clientY - last.y) / took };
+    go(event.clientY - from);
+  });
+  const end = (event) => {
+    if (from === null) return;
+    from = null;
+    if (event.type === "pointerup" && by > 0 && (by > Math.min(160, box.offsetHeight / 3) || last.speed > 0.5)) return closeSheet();
+    move(box, [{ transform: `translateY(${by}px)` }, { transform: "none" }], 380);
+    box.style.transform = "";
+    sheet.style.removeProperty("--shade");
+  };
+  top.addEventListener("pointerup", end);
+  top.addEventListener("pointercancel", end);
+}
 function openSheet(title, body) {
   showGears(false);
   sheetFrom = document.activeElement;
@@ -1338,6 +1425,7 @@ function openSheet(title, body) {
     if (event.target === sheet) closeSheet();
   };
   sheet.querySelector(".x").onclick = closeSheet;
+  pullable(sheet);
   sheet.querySelector(".x").focus({ preventScroll: true });
   return sheet;
 }

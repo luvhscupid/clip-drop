@@ -113,10 +113,11 @@ export const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserve
 // seek(part, "start" | "move" | "end"); part is null when the finger was lost.
 // Everything that moves during playback is a transform, so the phone's graphics chip does it.
 export function scrubber(place, seek) {
-  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div>';
+  place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div><div class="aim" aria-hidden="true"></div><div class="tip" aria-hidden="true"></div>';
   const [dim, done, loupe] = place.children;
   const played = done.firstChild;
   const mag = loupe.firstChild;
+  const tip = place.lastChild; // the time, above the finger that covers it
   let width = 0;
   let at = 0;
 
@@ -127,7 +128,7 @@ export function scrubber(place, seek) {
     played.style.transform = `translateX(${width - x}px)`;
     // At the ends the glass stays on the bar, and its line moves inside it.
     const glass = between(20, x, Math.max(20, width - 20));
-    loupe.style.translate = `${glass}px`;
+    loupe.style.translate = tip.style.translate = `${glass}px`;
     loupe.style.setProperty("--off", `${x - glass}px`);
     mag.style.transform = `translateX(${22 + x - glass - x * 1.7}px) scaleX(1.7)`;
   };
@@ -162,5 +163,21 @@ export function scrubber(place, seek) {
     seek(event.type === "pointerup" ? part(event) : null, "end");
   };
   bars();
-  return { draw, bars };
+  // To a place further on it glides, also when a finger comes down there.
+  let landing;
+  const leap = () => {
+    place.classList.add("leap");
+    clearTimeout(landing);
+    landing = setTimeout(() => place.classList.remove("leap"), 300);
+  };
+  // part: where the mouse is on the bar, or null when it has gone.
+  const aim = (part, text) => {
+    place.classList.toggle("aims", part !== null);
+    if (part === null) return;
+    const line = place.querySelector(".aim");
+    line.style.transform = `translateX(${part * width}px)`;
+    if (line.dataset.time !== text) line.dataset.time = text;
+  };
+  const tell = (text) => tip.textContent !== text && (tip.textContent = text);
+  return { draw, bars, leap, tell, aim };
 }

@@ -19,7 +19,7 @@ test("the YouTube version comes from the clip itself or from the small file besi
 });
 
 test("YouTube's player answers like a video, and late answers for a closed clip are dropped", async () => {
-  const place = { appendChild: (one) => one, replaceChildren() {} };
+  const place = { appendChild: (one) => one, replaceChildren() {}, classList: { add() {}, remove() {} } };
   globalThis.document = { createElement: () => ({}) };
   globalThis.location = { origin: "https://x.test" };
   const made = [];

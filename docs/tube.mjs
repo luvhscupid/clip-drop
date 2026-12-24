@@ -127,6 +127,7 @@ export function tubeDeck(place) {
           events: {
             onReady: mineOnly(() => {
               player = made;
+              place.classList.add("here"); // until now the clip's own still is there, not a black box
               if (quiet) player.mute();
               if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
@@ -144,6 +145,7 @@ export function tubeDeck(place) {
     },
     stop() {
       run++;
+      place.classList.remove("here");
       clearInterval(clock);
       clearTimeout(later);
       try {
