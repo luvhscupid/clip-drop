@@ -789,6 +789,7 @@ function showPost(file) {
 // The same buttons as for the original. ownButtons: with YouTube's in the picture as well, for its quality menu.
 let ownButtons = false;
 let fillPhone; // full screen on an iPhone
+let away = false; // the clip is up there
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
@@ -808,7 +809,6 @@ function showTube(file, at = 0) {
   const id = postId(file);
   // An iPhone gives its whole screen to a video only, never to a page. So the clip goes on in the iPhone's own player,
   // and comes back to ours at the first touch on this page: until then nobody can tell whether it is still up there.
-  let away = false;
   const open = (from, { play = true, whole = false } = {}) => {
     away = whole;
     $("sharp").textContent = "HD";
@@ -821,7 +821,7 @@ function showTube(file, at = 0) {
       whole,
       captions: wantLines && (whole || !subtitlesOf(texts, file.id)), // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
-      blocked: () => toast(whole ? "Tap the video for full screen" : "Tap the video to start it"),
+      blocked: () => toast(whole ? "Tap play in the video for full screen" : "Tap the video to start it"),
       fail() {
         noTube.add(file.id);
         deck.stop();
@@ -844,7 +844,7 @@ function showTube(file, at = 0) {
     begun = false;
     open(deck.currentTime, { whole: true });
     fillPhone.going = going;
-    toast("Tap the video if it doesn't open");
+    toast("If it doesn't open, use the full screen button in the video");
   };
   const closed = new AbortController();
   deck.addEventListener("playing", () => (begun = away), { signal: closed.signal });
@@ -857,6 +857,7 @@ function showTube(file, at = 0) {
   closeClip = () => {
     closeClip = () => {};
     closed.abort();
+    away = false;
     deck.stop();
     if (full && !document.fullscreenElement) setFull(false);
     video = kept;
@@ -1263,7 +1264,7 @@ addEventListener("keydown", (event) => {
   act();
   wake();
 });
-document.addEventListener("visibilitychange", () => document.hidden && video.pause());
+document.addEventListener("visibilitychange", () => document.hidden && !away && video.pause()); // the iPhone's own player may hide the page, and goes on
 addEventListener("resize", () => {
   if (!finding) setTab(tab);
   setSpeed(rate);

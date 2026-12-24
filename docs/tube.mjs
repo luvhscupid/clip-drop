@@ -108,6 +108,7 @@ export function tubeDeck(place) {
     },
     pause: () => player?.pauseVideo(),
     // play: starts by itself. whole: an iPhone shows it in its own player, over the whole screen, as soon as it plays.
+    // YouTube's own buttons are on then: its full screen button opens the iPhone's player as well, if this doesn't.
     // own: with YouTube's own buttons in the picture. fail: it can't play. blocked: the browser wants a tap first.
     open(id, { at = 0, captions = false, own = false, play = true, whole = false, fail, blocked, sharp }) {
       deck.stop();
@@ -123,12 +124,12 @@ export function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: play ? 1 : 0, playsinline: whole ? 0 : 1, rel: 0, controls: own ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: play ? 1 : 0, playsinline: whole ? 0 : 1, rel: 0, controls: own || whole ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
               if (quiet) player.mute();
-              player.setPlaybackRate(rate);
+              if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
               seek();
