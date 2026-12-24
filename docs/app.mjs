@@ -814,7 +814,6 @@ function start(file, from) {
     $("over").innerHTML = post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
     const tube = $("over").querySelector("[data-tube]");
     if (tube) tube.onclick = () => {
-      setSide("youtube");
       showTube(file, from);
     };
     const again = $("over").querySelector("[data-again]");
@@ -854,7 +853,7 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
     video.preload = "auto";
   } else unready();
   current = file;
-  setSide(side);
+  $("sides").hidden = side === "youtube" || !postId(file);
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
@@ -895,26 +894,22 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
   if (postId(file)) $("over").querySelector("[data-tube]").onclick = () => {
-    setSide("youtube");
     showTube(file, from);
   };
 }
 
-/* ---- the YouTube version of a clip, or the clip itself from Drive ---- */
-const setSide = choices($("sides"), [
-  { value: "youtube", label: "The YouTube version", html: "YouTube" },
-  { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
-], "youtube", (side) => {
-  const on = player.classList.contains("tubed");
-  if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, video.currentTime, "drive");
-}, true);
+/* ---- the YouTube version of a clip. Drive is for downloads, for clips that aren't posted, and for when YouTube fails ---- */
+// Only then there is a way back. What failed a moment ago gets a new chance.
+$("sides").onclick = () => {
+  noTube.delete(current.id);
+  openClip(current, video.currentTime);
+};
 const noTube = new Set(); // clips that YouTube couldn't play on this visit
 function tubeFirst(file) {
   return Boolean(postId(file)) && !noTube.has(file.id);
 }
 function showPost(file) {
-  $("sides").hidden = !postId(file);
+  $("sides").hidden = !postId(file) || player.classList.contains("tubed");
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
@@ -923,6 +918,7 @@ const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
+  $("sides").hidden = true;
   const kept = video;
   kept.pause();
   ring(null);

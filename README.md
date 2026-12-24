@@ -159,7 +159,7 @@ On the owner page, the pencil beside a clip's title opens both. The note is a li
 
 ## The YouTube version
 
-A clip that is on YouTube too gets a switch at the bottom left of the player. **YouTube** plays the post, and the clip opens there. **Drive** plays your own file. When YouTube can't play it, the page goes to Drive by itself. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
+A clip that is on YouTube too plays from there. When YouTube can't play it, the page says why and goes to your own file in Drive by itself, and **Try YouTube** at the bottom left goes back. **Download** under the gear always gives your own file. Your page's own buttons work both, and subtitles stand below YouTube's picture, because YouTube allows nothing over it.
 
 YouTube picks the quality itself, by the size of the picture and the connection, and ignores what a page asks for. So the picture is as big as the page allows, and full screen gets the most. **Quality** under the gear shows what YouTube plays, and opens YouTube's own quality menu. On an iPhone only the iPhone's own player gets the whole screen, without your buttons and comments. YouTube's full screen button in the picture opens it at once. So the page's own button isn't there on an iPhone while YouTube plays. Held sideways, the page fills itself with the picture and keeps them. A new upload starts in low quality until YouTube has made the rest.
 

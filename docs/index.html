@@ -255,9 +255,7 @@ video.hide{opacity:0}
 .full.idle .stage{cursor:none}
 
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
-#sides{justify-self:start}
-#sides .seg.small{--tab:90px}
-#sides .seg.small{height:48px}#sides .seg.small .run>span{font-size:14px}
+#sides{justify-self:start;min-height:48px;font-size:14px}
 #tube{position:absolute;inset:0;background:#000}
 #tube iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
 .player:not(.tubed) #sharp{display:none}
@@ -292,7 +290,7 @@ video.hide{opacity:0}
 }
 .more .two{gap:8px}
 /* the sound button is there only while the sound is off */
-@media(max-width:389px){.more:has(#loud:not([hidden])) #sides .seg.small{--tab:62px}.more:has(#loud:not([hidden])) #sides .seg.small .run>span{font-size:12.5px}.more:has(#loud:not([hidden])) .round{width:44px;height:44px}.more:has(#loud:not([hidden])) .two{gap:6px}}
+@media(max-width:389px){.more:has(#loud:not([hidden])) .round{width:44px;height:44px}.more:has(#loud:not([hidden])) .two{gap:6px}}
 @media(max-width:899px){.full.tubed .more>#sides{display:none}}
 @media(max-width:799px){.tubed.worded #lines,#asks{height:44px;font-size:14px}#asks{font-size:15px}}
 @media(max-width:799px) and (max-height:770px){.keys .round.big{width:82px;height:82px}.keys .round{width:58px;height:58px}.keys{margin:2px 0 10px}.wave{height:66px;margin-top:2px}.wave svg{height:50px}.loupe{height:66px}.loupe .mag{top:-17px}.info{padding-top:10px}}
@@ -523,7 +521,7 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
           <button type="button" class="round glass press" id="fwd" aria-label="Forward 5 seconds"></button>
         </div>
         <div class="more">
-          <div id="sides" hidden></div>
+          <button type="button" class="pill glass press" id="sides" hidden>Try YouTube</button>
           <span class="two">
             <button type="button" class="round glass press" id="loud" aria-label="Turn sound on" hidden></button>
             <button type="button" class="round glass press" id="gear" aria-label="Speed, subtitles, sound, quality and download" aria-expanded="false" aria-controls="gears"></button>
@@ -4770,7 +4768,6 @@ function start(file, from) {
     $("over").innerHTML = post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
     const tube = $("over").querySelector("[data-tube]");
     if (tube) tube.onclick = () => {
-      setSide("youtube");
       showTube(file, from);
     };
     const again = $("over").querySelector("[data-again]");
@@ -4810,7 +4807,7 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
     video.preload = "auto";
   } else unready();
   current = file;
-  setSide(side);
+  $("sides").hidden = side === "youtube" || !postId(file);
   stopLooking(); // the open clip gets the whole line
   wanted = null;
   clearTimeout(stall);
@@ -4851,26 +4848,22 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
   if (postId(file)) $("over").querySelector("[data-tube]").onclick = () => {
-    setSide("youtube");
     showTube(file, from);
   };
 }
 
-/* ---- the YouTube version of a clip, or the clip itself from Drive ---- */
-const setSide = choices($("sides"), [
-  { value: "youtube", label: "The YouTube version", html: "YouTube" },
-  { value: "drive", label: "The clip itself, from Google Drive", html: "Drive" },
-], "youtube", (side) => {
-  const on = player.classList.contains("tubed");
-  if (side === "youtube" && !on) showTube(current, video.currentTime);
-  if (side === "drive" && on) openClip(current, video.currentTime, "drive");
-}, true);
+/* ---- the YouTube version of a clip. Drive is for downloads, for clips that aren't posted, and for when YouTube fails ---- */
+// Only then there is a way back. What failed a moment ago gets a new chance.
+$("sides").onclick = () => {
+  noTube.delete(current.id);
+  openClip(current, video.currentTime);
+};
 const noTube = new Set(); // clips that YouTube couldn't play on this visit
 function tubeFirst(file) {
   return Boolean(postId(file)) && !noTube.has(file.id);
 }
 function showPost(file) {
-  $("sides").hidden = !postId(file);
+  $("sides").hidden = !postId(file) || player.classList.contains("tubed");
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
 // The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu.
@@ -4879,6 +4872,7 @@ const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
+  $("sides").hidden = true;
   const kept = video;
   kept.pause();
   ring(null);
