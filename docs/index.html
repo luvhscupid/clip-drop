@@ -393,6 +393,8 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 .sheet .act .pill,.heavy .pill{text-decoration:none}
 .waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}
 footer{margin-top:56px;color:var(--mut);font-size:14px}
+footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+@media(hover:hover){footer a:hover{color:#fff}}
 .hero .cap>.go{flex:none}
 
 /* the clip fitter */
@@ -444,7 +446,7 @@ footer{margin-top:56px;color:var(--mut);font-size:14px}
   <main id="home">
     <h1 id="head">Cupid's clips</h1>
     <div id="view"><div class="waiting" role="status"><span class="unseen">Loading clips</span></div></div>
-    <footer>made with cupid.js</footer>
+    <footer>made with <a href="https://cupidjs.pages.dev/" target="_blank" rel="noopener">cupid.js</a></footer>
   </main>
   <nav id="dock" aria-label="Sections"></nav>
 

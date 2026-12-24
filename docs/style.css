@@ -349,6 +349,8 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 .sheet .act .pill,.heavy .pill{text-decoration:none}
 .waiting{aspect-ratio:16/9;border-radius:26px;background:rgba(255,255,255,.07)}
 footer{margin-top:56px;color:var(--mut);font-size:14px}
+footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+@media(hover:hover){footer a:hover{color:#fff}}
 .hero .cap>.go{flex:none}
 
 /* the clip fitter */
