@@ -1,12 +1,12 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Many screens at once</title>
-<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places, &plain=1 without scripts, &wheel=1 after a turn of the mouse wheel -->
+<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places, &plain=1 without scripts, &wheel=1 after a turn of the mouse wheel. #3d for the 3D film on a machine without a graphics card -->
 <style>body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:10px}iframe{border:0;background:#fff}</style><body><script>
 const q = new URLSearchParams(location.search), w = q.get("w") || 390, h = q.get("h") || 760, z = q.get("z") || 1;
 for (const at of (q.get("at") || "0").split(",")) {
   const f = document.createElement("iframe");
   f.width = w; f.height = h; f.inert = true; f.style.zoom = z;
   if (q.get("plain")) f.sandbox = "allow-same-origin";
-  f.src = "../docs/about/index.html";
+  f.src = "../docs/about/index.html" + location.hash;
   f.onload = () => {
     if (q.get("big")) f.contentDocument.body.style.fontSize = q.get("big") + "px";
     if (q.get("wheel")) for (let i = 0; i < 12; i++) setTimeout(() => f.contentDocument.body.dispatchEvent(new f.contentWindow.WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })), 1000 + i * 60);

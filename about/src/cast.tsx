@@ -8,9 +8,9 @@ const stroke = { fill: "none", stroke: INK, strokeLinecap: "round", strokeLinejo
 export const Art = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
   <div className={`art ${className}`}><svg viewBox="0 0 600 600" preserveAspectRatio="xMaxYMax" aria-hidden="true">{children}</svg></div>
 );
-// Someone in the scene. The outer group stands still, the inner one is what GSAP moves.
-export const At = ({ x, y, s = 1, name, children }: { x: number; y: number; s?: number; name?: string; children: ReactNode }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}><g className={name}>{children}</g></g>
+// Someone in the scene. The outer group stands still, the inner one is what GSAP moves. over: words, which stay on top of the 3D film.
+export const At = ({ x, y, s = 1, name, over, children }: { x: number; y: number; s?: number; name?: string; over?: boolean; children: ReactNode }) => (
+  <g className={over ? "over" : undefined} transform={`translate(${x} ${y}) scale(${s})`}><g className={name}>{children}</g></g>
 );
 export const Bubble = ({ w, children }: { w: number; children: ReactNode }) => (
   <g><path d={`M${-w / 2 + 18}-30h${w - 36}a18 18 0 0118 18v24a18 18 0 01-18 18H14L0 48V30h${-w / 2 + 18}a18 18 0 01-18-18v-24a18 18 0 0118-18z`} fill="#fff" stroke={INK} strokeWidth="5" strokeLinejoin="round" /><text y="8" textAnchor="middle" fontSize="23" fontWeight="600" fill={INK}>{children}</text></g>

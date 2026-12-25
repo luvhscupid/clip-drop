@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Art, At, Brain, Clip, Crate, Eyes, parcels, Scared, Test, Work } from "./cast";
-import { gsap, useScene } from "./show";
+import { gsap, takes, useScene } from "./show";
 import { Dropped, Out, Paste } from "./bits";
 import { Tower } from "./Tower";
 
@@ -9,7 +9,7 @@ const KIT = "https://github.com/luvhscupid/clip-drop-kit";
 function Why() {
   const box = useRef<HTMLElement>(null);
   useScene(box, () => {
-    gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".art", start: "top 85%", end: "center 45%", scrub: 0.4 } })
+    takes.why = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".art", start: "top 85%", end: "center 45%", scrub: 0.4 } })
       .fromTo(".c1", { x: -260, y: -60, rotation: -38 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
       .fromTo(".c2", { x: 300, y: -40, rotation: 44 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
       .fromTo(".c3", { x: 480, y: -50, rotation: 70 }, { x: 0, y: 0, rotation: 0, duration: 0.8 }, 0.25)
@@ -111,6 +111,7 @@ function Belt() {
   useScene(box, () => {
     const track = box.current!.querySelector<HTMLElement>(".track")!;
     const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4, invalidateOnRefresh: true } });
+    takes.belt = tl;
     tl.fromTo(track, { x: 0 }, { x: () => document.documentElement.clientWidth - track.scrollWidth, duration: 4 }, 0);
     const parcel = gsap.utils.toArray<SVGGElement>(".parcel");
     gsap.set(box.current!.querySelectorAll(".mate, .parcel"), { transformOrigin: "50% 100%" });
@@ -162,7 +163,7 @@ function End() {
     gsap.set(".scared", { autoAlpha: 0 });
     gsap.set(".last", { transformOrigin: "50% 100%" });
     gsap.set(".flap", { transformOrigin: "100% 0%" });
-    gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top 75%", end: "max", scrub: 0.4 } })
+    takes.end = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top 75%", end: "max", scrub: 0.4 } })
       .to(".flap", { rotation: 60, duration: 0.3 }, 0.2).to(".last", { rotation: 14, duration: 0.3 }, 0.25)
       .set(".calm", { autoAlpha: 0 }, 0.45).set(".scared", { autoAlpha: 1 }, 0.45)
       .to(".last", { y: 128, rotation: 0, duration: 0.22, ease: "power2.in" }, 0.5)
