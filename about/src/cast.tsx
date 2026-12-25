@@ -6,7 +6,7 @@ const stroke = { fill: "none", stroke: INK, strokeLinecap: "round", strokeLinejo
 
 // One frame, 600 by 600, for every scene. Things may stick out of it.
 export const Art = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`art ${className}`}><svg viewBox="0 0 600 600" aria-hidden="true">{children}</svg></div>
+  <div className={`art ${className}`}><svg viewBox="0 0 600 600" preserveAspectRatio="xMaxYMax" aria-hidden="true">{children}</svg></div>
 );
 // Someone in the scene. The outer group stands still, the inner one is what GSAP moves.
 export const At = ({ x, y, s = 1, name, children }: { x: number; y: number; s?: number; name?: string; children: ReactNode }) => (
@@ -67,7 +67,7 @@ export const Bed = () => (
 export const Blanket = () => (
   <g><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0V146a16 16 0 01-16 16h-368a16 16 0 01-16-16z" fill="#ffd23f" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0v34q-40 20-80 0t-80 0-80 0-80 0-80 0z" fill="#fff" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-116 76h44M-20 112h44M88 74h44M150 124h36M-110 130h30" stroke="#ff5c3d" strokeWidth="10" strokeLinecap="round" /></g>
 );
-export const Lamp = () => <g><path d="M0-200V0" {...stroke} strokeWidth="6" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><g className="glow"><path d="M-46 50L-190 420H190L46 50z" fill="#fff" opacity=".28" /><circle cy="48" r="16" fill="#fff" /></g></g>;
+export const Lamp = () => <g><path d="M0 0V420" {...stroke} strokeWidth="10" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><g className="glow"><path d="M-46 50L-150 420H150L46 50z" fill="#fff" opacity=".28" /><circle cy="48" r="16" fill="#fff" /></g></g>;
 export const Tv = () => (
   <g>
     <path d="M-120 190l-34 52M120 190l34 52M-40-190l-70-80M40-190l66-86" {...stroke} strokeWidth="14" /><circle cx="-112" cy="-272" r="14" fill="#ff5c3d" /><circle cx="108" cy="-278" r="14" fill="#ff5c3d" />

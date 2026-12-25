@@ -40,16 +40,19 @@ section { scroll-margin-top: 0; }
 .off, .floor .scared { visibility: hidden; }
 
 /* A floor. By itself it is a plain section with a still picture. */
-.floor { position: relative; overflow: clip; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 20px; padding: calc(var(--notch, 0px) + 76px) max(20px, 4.5vw) 0; }
-.floor > .cap { position: relative; z-index: 1; padding-right: 34px; }
+/* Not running, the picture has a height of its own. */
+.floor { position: relative; overflow: clip; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(300px, 1fr); gap: 20px; padding: calc(var(--notch, 0px) + 76px) max(20px, 4.5vw) 0; }
+.floor > .cap { position: relative; z-index: 1; }
+.floor:is(:nth-child(2), :nth-child(3)) > .cap { padding-right: 38px; }
 .floor > .cap > * + * { margin-top: min(18px, 2dvh); }
-.floor > .art { width: min(100%, 56dvh); min-height: 0; margin-inline: auto; aspect-ratio: 1; align-self: end; margin-bottom: 40px; }
+.floor > .art svg { position: absolute; inset: 0; }
+.floor > .art { position: relative; margin-bottom: 40px; height: calc(100% - 40px); }
 .floor::after { content: ""; position: absolute; inset: auto 0 0; height: 22px; background: var(--color-ink); }
 @media (max-width: 899px) { .floor > .cap > p { font-size: 17px; line-height: 1.42; } }
 @media (min-width: 900px), (min-aspect-ratio: 11/10) {
   .floor { grid-template: minmax(0, 1fr) / 1fr 1.12fr; align-items: center; gap: 5vw; padding-block: calc(var(--notch, 0px) + 40px) 60px; padding-inline: max(4.5vw, calc((100vw - 1360px) / 2)); }
-  .floor > .cap { padding-right: 0; }
-  .floor > .art { width: min(100%, 82dvh); margin-bottom: 0; align-self: center; }
+  .floor:nth-child(n) > .cap { padding-right: 0; }
+  .floor > .art { height: min(100%, 82dvh); margin-bottom: 0; }
 }
 /* With the show running, the floors are stacked in one shot that stays put while the page scrolls. */
 .on .reel, .on .belt { height: calc(var(--len) * 1vh); }
@@ -58,6 +61,7 @@ section { scroll-margin-top: 0; }
 .on .tower { height: 100%; }
 .on .hall { background: linear-gradient(var(--color-ink) 0 0) 0 100% / 100% 14dvh no-repeat; }
 .on .floor { height: 100%; min-height: 0; }
+@media (max-width: 899px) and (max-aspect-ratio: 11/10) { .on .floor { grid-template-rows: auto minmax(0, 1fr); } }
 .mini { visibility: hidden; }
 .on .mini { visibility: visible; }
 html:not(.on) .kept text:not(:nth-child(2)) { display: none; }
