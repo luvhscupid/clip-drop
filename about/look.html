@@ -4,7 +4,7 @@
 const q = new URLSearchParams(location.search), w = q.get("w") || 390, h = q.get("h") || 760, z = q.get("z") || 1;
 for (const at of (q.get("at") || "0").split(",")) {
   const f = document.createElement("iframe");
-  f.width = w; f.height = h; f.style.zoom = z;
+  f.width = w; f.height = h; f.inert = true; f.style.zoom = z;
   if (q.get("plain")) f.sandbox = "allow-same-origin";
   f.src = "../docs/about/index.html";
   f.onload = () => { const d = f.contentDocument.documentElement; d.style.setProperty("--notch", (q.get("n") || 0) + "px"); setTimeout(() => f.contentWindow.scrollTo(0, at * (d.scrollHeight - h)), 900); };
