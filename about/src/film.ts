@@ -178,7 +178,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     const feet = place(legs(0.55, 0, 0.5), 0, -5.45, 0.5);
     feet.scale.set(1.7, 0.001, 1.7);
     win.add(feet);
-    const veil = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.68, depthWrite: false });
+    const veil = new MeshBasicMaterial({ color: paper, transparent: true, opacity: 0.68, depthWrite: false });
     const veils = [0, 1].map(() => {
       const one = new Mesh(sheet, veil);
       one.renderOrder = 5;
@@ -267,9 +267,9 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         scene.updateMatrixWorld();
         cut[0].constant = -reel.localToWorld(spot.set(left, 0, 0)).x;
         cut[1].constant = reel.localToWorld(spot.set(right, 0, 0)).x;
-        [[left, a], [b, right]].forEach(([l, r], i) => {
-          veils[i].position.set((Math.max(0, l) + Math.min(9.6, r)) / 2, -2.7, 0.86);
-          veils[i].scale.set(Math.max(0.001, Math.min(9.6, r) - Math.max(0, l)), 5.5, 1);
+        [[left - 0.6, a], [b, right + 0.6]].forEach(([l, r], i) => {
+          veils[i].position.set((l + r) / 2, -2.7, 0.86);
+          veils[i].scale.set(Math.max(0.001, r - l), 6, 1);
           veils[i].visible = veil.opacity > 0.01;
         });
         const night = time > dark ? Math.max(0, 1 - Math.abs(cam.floor - 1) * 1.6) : 0;
@@ -466,10 +466,10 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     const [w, h] = [Math.round(width * U), Math.round(height * U)];
     if (stage.flow) {
       const room = gl.domElement;
-      if (room.width < w * px || room.height < h * px) gl.setSize(Math.max(w, room.width / px), Math.max(h, room.height / px), false);
-      gl.setViewport(0, 0, w, h);
+      const fit = Math.min(1, room.width / (w * px), room.height / (h * px));
+      gl.setViewport(0, 0, w * fit, h * fit);
       gl.render(stage.scene, camera);
-      const [cw, ch] = [Math.floor(w * px), Math.floor(h * px)];
+      const [cw, ch] = [Math.floor(w * fit * px), Math.floor(h * fit * px)];
       if (stage.flow.width !== cw || stage.flow.height !== ch) Object.assign(stage.flow, { width: cw, height: ch });
       const ctx = stage.flow.getContext("2d")!;
       ctx.clearRect(0, 0, cw, ch);
@@ -533,6 +533,8 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
   addEventListener("pagehide", stop, { once: true });
   gsap.ticker.add(tick);
   // Everything is prepared before the drawings step aside, so the first scroll doesn't stutter.
+  gl.setPixelRatio(ratio());
+  gl.setSize(stages[0].host.clientWidth, stages[0].host.clientHeight, false);
   const prepared = Promise.all(stages.map((stage) => { stage.lay(); stage.look(0); return gl.compileAsync(stage.scene, camera); })).then(() => {
     if (over) return;
     for (const time of FLOORS.map(([, end]) => end)) {
