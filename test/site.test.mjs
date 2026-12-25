@@ -61,6 +61,10 @@ test("the page about clip-drop opens inside clip-drop, and only when it is wante
   assert.ok(about.includes('if (self === top) location.replace("../?about")'));
   // A link that opened in place would leave clip-drop, or fail inside it.
   for (const [link] of about.matchAll(/<a [^>]*href="http[^>]*>/g)) assert.ok(link.includes('target="_blank" rel="noopener"'), link);
+  // The words are there before any script runs, and nothing is fetched but the font clip-drop has already.
+  const plain = about.replace(/<(script|style)>[^]*?<\/\1>/g, "");
+  for (const words of ["Give your lazy Google Drive a job.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
+  assert.ok(!/<script[^>]* src=|<link /.test(plain));
 });
 
 test("the index is found with one read when it is at the end, and by walking when it isn't", async () => {
