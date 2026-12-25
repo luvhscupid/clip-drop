@@ -86,7 +86,8 @@ export async function startFilm() {
     film = page.clipFilm!.start({ gsap, takes, force, onStop: () => root.classList.remove("film") });
     await film.prepared;
     root.classList.add("film");
-  } catch {
+  } catch (error) {
+    console.info("clip-drop: drawings instead of 3D.", error);
     film?.stop(); // no 3D here: the drawings were there all along
   }
 }
