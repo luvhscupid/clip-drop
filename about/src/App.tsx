@@ -82,7 +82,7 @@ const Get = () => (
   <section id="get" className="gutter bg-tape band">
     <div className="split items-start!">
       <div>
-        <h2>Go ahead, try it. Here’s the instruction.</h2>
+        <h2>Go ahead, try&nbsp;it. Here’s the instruction.</h2>
         <p className="my-6">Paste this to an AI agent that can run commands on your computer. It does the boring part.</p>
         <Paste text={`Read ${KIT}/blob/main/SETUP-FOR-AGENTS.md and set up my own clip-drop.`} />
         <p className="mt-5 text-base">Rather read first? Good instinct. Here’s the <Out to={`${KIT}/blob/main/SETUP-FOR-AGENTS.md`}>setup file</Out> and <Out to={KIT}>all the code</Out>, MIT licensed.</p>
@@ -150,7 +150,7 @@ function Team() {
           <Paste title="First, give your agent this" text="Read https://cupidjs.pages.dev/setup.md and set up Cupid.js for me." />
           <Paste title="Then ask for something" text={`/js:exec ${ideas[idea]}`} more={<button type="button" className="link" onClick={() => setIdea((n) => (n + 1) % ideas.length)}>Another idea</button>} />
         </div>
-        <p className="mt-6 text-base">Idea still blurry? Start it with <b translate="no">/js:think</b> and you talk it through first. It’s tested on Windows and Linux, and it asks before it installs anything.</p>
+        <p className="mt-6 text-base">Idea still blurry? Start it with <b translate="no">/js:think</b> and you talk it through first. Cupid.js is tested on Windows and Linux, and asks before it installs anything.</p>
       </div>
     </section>
   );
