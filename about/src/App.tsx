@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Art, At, Brain, Clip, Crate, Eyes, parcels, Scared, Test, Work } from "./cast";
-import { gsap, MOVING, useGSAP } from "./show";
+import { gsap, useScene } from "./show";
 import { Dropped, Out, Paste } from "./bits";
 import { Tower } from "./Tower";
 
@@ -8,16 +8,14 @@ const KIT = "https://github.com/luvhscupid/clip-drop-kit";
 
 function Why() {
   const box = useRef<HTMLElement>(null);
-  useGSAP(() => {
-    gsap.matchMedia().add(MOVING, () => {
-      gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".art", start: "top 85%", end: "center 45%", scrub: 0.4 } })
-        .fromTo(".c1", { x: -260, y: -60, rotation: -38 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
-        .fromTo(".c2", { x: 300, y: -40, rotation: 44 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
-        .fromTo(".c3", { x: 480, y: -50, rotation: 70 }, { x: 0, y: 0, rotation: 0, duration: 0.8 }, 0.25)
-        .fromTo(".t1", { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 0.3 }, 1.05)
-        .fromTo(".t2", { scaleY: 0 }, { scaleY: 1, transformOrigin: "50% 0%", duration: 0.3 }, 1.25);
-    });
-  }, { scope: box });
+  useScene(box, () => {
+    gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".art", start: "top 85%", end: "center 45%", scrub: 0.4 } })
+      .fromTo(".c1", { x: -260, y: -60, rotation: -38 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
+      .fromTo(".c2", { x: 300, y: -40, rotation: 44 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
+      .fromTo(".c3", { x: 480, y: -50, rotation: 70 }, { x: 0, y: 0, rotation: 0, duration: 0.8 }, 0.25)
+      .fromTo(".t1", { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 0.3 }, 1.05)
+      .fromTo(".t2", { scaleY: 0 }, { scaleY: 1, transformOrigin: "50% 0%", duration: 0.3 }, 1.25);
+  });
   return (
     <section id="why" ref={box} className="gutter overflow-clip bg-paper band">
       <div className="split">
@@ -51,11 +49,9 @@ function Honest() {
   const box = useRef<HTMLElement>(null);
   const [mb, setMb] = useState(500);
   const count = Math.floor(15000 / mb);
-  useGSAP(() => {
-    gsap.matchMedia().add(MOVING, () => {
-      gsap.fromTo(".pile", { clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)", ease: "none", scrollTrigger: { trigger: ".pile", start: "top 90%", end: "bottom 65%", scrub: 0.4 } });
-    });
-  }, { scope: box });
+  useScene(box, () => {
+    gsap.fromTo(".pile", { clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)", ease: "none", scrollTrigger: { trigger: ".pile", start: "top 90%", end: "bottom 65%", scrub: 0.4 } });
+  });
   return (
     <section id="honest" ref={box} className="gutter bg-ink band text-paper">
       <div className="split">
@@ -112,20 +108,18 @@ const ideas = ["make a page where my friends drop their photos from our trip", "
 
 function Belt() {
   const box = useRef<HTMLDivElement>(null);
-  useGSAP(() => {
-    gsap.matchMedia().add(MOVING, () => {
-      const track = box.current!.querySelector<HTMLElement>(".track")!;
-      const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4, invalidateOnRefresh: true } });
-      tl.fromTo(track, { x: 0 }, { x: () => document.documentElement.clientWidth - track.scrollWidth, duration: 4 }, 0);
-      const parcel = gsap.utils.toArray<SVGGElement>(".parcel");
-      gsap.set(box.current!.querySelectorAll(".mate, .parcel"), { transformOrigin: "50% 100%" });
-      gsap.set(parcel, { autoAlpha: (i: number) => (i ? 0 : 1) });
-      gsap.utils.toArray<SVGGElement>(".mate").forEach((mate, i) => {
-        tl.fromTo(mate, { rotation: 0 }, { keyframes: { rotation: [0, -7, 9, 0], y: [0, -14, 8, 0] }, duration: 0.6 }, Math.max(0, i - 0.3));
-        if (i) tl.set(parcel[i - 1], { autoAlpha: 0 }, i - 0.02).set(parcel[i], { autoAlpha: 1 }, i - 0.02).fromTo(parcel[i], { scaleX: 1.25, scaleY: 0.75 }, { scaleX: 1, scaleY: 1, duration: 0.2, ease: "back.out(3)", immediateRender: false }, i - 0.02);
-      });
+  useScene(box, () => {
+    const track = box.current!.querySelector<HTMLElement>(".track")!;
+    const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4, invalidateOnRefresh: true } });
+    tl.fromTo(track, { x: 0 }, { x: () => document.documentElement.clientWidth - track.scrollWidth, duration: 4 }, 0);
+    const parcel = gsap.utils.toArray<SVGGElement>(".parcel");
+    gsap.set(box.current!.querySelectorAll(".mate, .parcel"), { transformOrigin: "50% 100%" });
+    gsap.set(parcel, { autoAlpha: (i: number) => (i ? 0 : 1) });
+    gsap.utils.toArray<SVGGElement>(".mate").forEach((mate, i) => {
+      tl.fromTo(mate, { rotation: 0 }, { keyframes: { rotation: [0, -7, 9, 0], y: [0, -14, 8, 0] }, duration: 0.6 }, Math.max(0, i - 0.3));
+      if (i) tl.set(parcel[i - 1], { autoAlpha: 0 }, i - 0.02).set(parcel[i], { autoAlpha: 1 }, i - 0.02).fromTo(parcel[i], { scaleX: 1.25, scaleY: 0.75 }, { scaleX: 1, scaleY: 1, duration: 0.2, ease: "back.out(3)", immediateRender: false }, i - 0.02);
     });
-  }, { scope: box });
+  });
   return (
     <div ref={box} className="belt">
       <div className="hall">
@@ -164,19 +158,17 @@ function Team() {
 
 function End() {
   const box = useRef<HTMLElement>(null);
-  useGSAP(() => {
-    gsap.matchMedia().add(MOVING, () => {
-      gsap.set(".scared", { autoAlpha: 0 });
-      gsap.set(".last", { transformOrigin: "50% 100%" });
-      gsap.set(".flap", { transformOrigin: "100% 0%" });
-      gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top 75%", end: "max", scrub: 0.4 } })
-        .to(".flap", { rotation: 60, duration: 0.3 }, 0.2).to(".last", { rotation: 14, duration: 0.3 }, 0.25)
-        .set(".calm", { autoAlpha: 0 }, 0.45).set(".scared", { autoAlpha: 1 }, 0.45)
-        .to(".last", { y: 128, rotation: 0, duration: 0.22, ease: "power2.in" }, 0.5)
-        .to(".last", { keyframes: [{ scaleX: 1.16, scaleY: 0.8 }, { scaleX: 0.95, scaleY: 1.07 }, { scaleX: 1, scaleY: 1 }], duration: 0.24 }, 0.72)
-        .set(".scared", { autoAlpha: 0 }, 0.86).set(".calm", { autoAlpha: 1 }, 0.86);
-    });
-  }, { scope: box });
+  useScene(box, () => {
+    gsap.set(".scared", { autoAlpha: 0 });
+    gsap.set(".last", { transformOrigin: "50% 100%" });
+    gsap.set(".flap", { transformOrigin: "100% 0%" });
+    gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top 75%", end: "max", scrub: 0.4 } })
+      .to(".flap", { rotation: 60, duration: 0.3 }, 0.2).to(".last", { rotation: 14, duration: 0.3 }, 0.25)
+      .set(".calm", { autoAlpha: 0 }, 0.45).set(".scared", { autoAlpha: 1 }, 0.45)
+      .to(".last", { y: 128, rotation: 0, duration: 0.22, ease: "power2.in" }, 0.5)
+      .to(".last", { keyframes: [{ scaleX: 1.16, scaleY: 0.8 }, { scaleX: 0.95, scaleY: 1.07 }, { scaleX: 1, scaleY: 1 }], duration: 0.24 }, 0.72)
+      .set(".scared", { autoAlpha: 0 }, 0.86).set(".calm", { autoAlpha: 1 }, 0.86);
+  });
   return (
     <footer ref={box} className="gutter relative overflow-clip bg-ink band text-paper">
       <div className="split">
@@ -198,8 +190,8 @@ function End() {
 
 function Tape() {
   const bar = useRef<HTMLDivElement>(null);
-  useGSAP(() => {
-    gsap.matchMedia().add(MOVING, () => { gsap.fromTo(bar.current, { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } }); });
+  useScene(bar, () => {
+    gsap.fromTo(bar.current, { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
   });
   return <div ref={bar} className="tape" aria-hidden="true" />;
 }

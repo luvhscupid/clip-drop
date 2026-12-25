@@ -4,12 +4,30 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
+import type { RefObject } from "react";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
-export { gsap, ScrollTrigger, SplitText, useGSAP };
+export { gsap, SplitText, useGSAP };
 
-export const MOVING = "(prefers-reduced-motion: no-preference)";
+const MOVING = "(prefers-reduced-motion: no-preference)";
 let lenis: Lenis | null = null;
+type Scene = { build: () => void; box: RefObject<HTMLElement | null>; ctx?: gsap.Context };
+const scenes = new Set<Scene>();
+const play = (scene: Scene) => { scene.ctx = gsap.context(scene.build, scene.box.current!); };
+export const running = () => !!lenis;
+
+// What a part of the page does while the show runs. When the show stops, everything goes back to how it was written.
+export function useScene(box: RefObject<HTMLElement | null>, build: () => void) {
+  useGSAP(() => {
+    const scene: Scene = { build, box };
+    scenes.add(scene);
+    if (lenis) play(scene);
+    return () => {
+      scenes.delete(scene);
+      scene.ctx?.revert();
+    };
+  });
+}
 const tick = (seconds: number) => lenis?.raf(seconds * 1000);
 
 function set(on: boolean) {
@@ -20,7 +38,9 @@ function set(on: boolean) {
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
+    scenes.forEach(play);
   } else if (!on && lenis) {
+    scenes.forEach(({ ctx }) => ctx?.revert());
     gsap.ticker.remove(tick);
     lenis.destroy();
     lenis = null;
