@@ -8,7 +8,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { gsap as Gsap } from "gsap";
 import { END, FLOORS } from "./times";
 import {
-  bedToy, brainToy, C, clipToy, crateToy, cutWith, face, filmToy, forget, frame, group, jarToy, lampToy, legs, mittToy, paint, parcelToys, part, pipeToy, place, poleToy, quiltToy, ringToy, spoutToy, tallToy, tapeToy, testToy, treadToy, tvToy, workToy, zToy,
+  bedToy, brainToy, C, clipToy, crateToy, cutWith, elbowToy, face, filmToy, forget, frame, group, jarToy, lampToy, legs, mittToy, paint, parcelToys, part, pipeToy, place, poleToy, quiltToy, ringToy, spoutToy, tallToy, tapeToy, testToy, treadToy, tvToy, workToy, zToy,
 } from "./toys";
 
 type Takes = Record<string, gsap.core.Timeline | undefined>;
@@ -39,14 +39,14 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
   const open = () => {
     const scene = new Scene();
     scene.environment = sky;
-    scene.environmentIntensity = 0.55;
-    const sun = new DirectionalLight("#fff4e0", 2.5);
+    scene.environmentIntensity = 0.4;
+    const sun = new DirectionalLight("#fff6e8", 1.9);
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(innerWidth > 899 ? 2048 : 1024);
     sun.shadow.radius = 5;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
-    scene.add(new HemisphereLight("#ffffff", "#8fb7a4", 1.1), sun, sun.target);
+    scene.add(new HemisphereLight("#ffffff", "#a8c4b6", 0.75), sun, sun.target);
     scene.userData.sun = sun;
     return scene;
   };
@@ -60,6 +60,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     shade.receiveShadow = true;
     shade.position.z = 0.004;
     const made = group(lit, shade);
+    made.userData.shade = shade;
     if (lying) made.rotation.x = -Math.PI / 2;
     return made;
   };
@@ -102,16 +103,16 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     const strip = group(place(tapeToy(0.56, 0.62, 0.05), -0.27, -0.3, 0.2));
     place(strip, 3.32, 0.02);
     const jar = place(group(place(jarToy(), 0, 1.44)), 3, -6);
-    roof.add(poleAt(), star, strip, jar, pipeToy([[3.95, -5.2, 0], [4.7, -5.2, 0], [5.3, -5.2, 0], [5.66, -5.3, 0], [5.72, -5.66, 0], [5.72, -6.4, 0]]), place(ringToy(), 5.72, -5.98));
+    roof.add(poleAt(), star, strip, jar, elbowToy(), place(ringToy(), 5.72, -5.98));
     const ring = group(ringToy());
     ring.rotation.z = Math.PI / 2;
     roof.add(place(ring, 4.04, -5.2));
     tl.to(strip.rotation, { z: -1.2, duration: 0.14, ease: "power1.in" }, 0.04).to(star.rotation, { z: -0.26, duration: 0.12, ease: "power1.in" }, 0.06)
       .set(calm, { visible: false }, 0.1).set(scared, { visible: true }, 0.1)
       .to(star.position, { y: -4.3, duration: 0.28, ease: "power2.in" }, 0.2).to(star.rotation, { z: 0.14, x: 0.5, duration: 0.28 }, 0.2).to(star.scale, { x: 0.62, y: 0.62, z: 0.62, duration: 0.16 }, 0.3)
-      .to(strip.position, { x: 1.2, y: -9, z: 1.6, duration: 0.6, ease: "power1.in" }, 0.34).to(strip.rotation, { z: -4.5, x: 3, duration: 0.6 }, 0.34)
+      .to(strip.position, { x: 1.1, y: -5.93, z: 0.9, duration: 0.4, ease: "power1.in" }, 0.34).to(strip.rotation, { x: -Math.PI / 2, y: 0, z: -4.2, duration: 0.4 }, 0.34)
       .to(jar.scale, { keyframes: [{ x: 1.14, y: 0.86, z: 1.14 }, { x: 0.92, y: 1.1, z: 0.92 }, { x: 1.08, y: 0.94, z: 1.08 }, { x: 0.96, y: 1.05, z: 0.96 }, { x: 1, y: 1, z: 1 }], duration: 0.45 }, 0.48)
-      .to(star.rotation, { y: 9, z: 3, duration: 0.3 }, 0.5).to(star.scale, { x: 0.2, y: 0.2, z: 0.2, duration: 0.3 }, 0.5).set(star, { visible: false }, 0.8);
+      .to(star.rotation, { y: Math.PI * 2, z: 3, duration: 0.3 }, 0.5).to(star.scale, { x: 0.2, y: 0.2, z: 0.2, duration: 0.3 }, 0.5).set(star, { visible: false }, 0.8);
     [0, 1, 2].forEach((kind) => {
       const one = place(mini(kind), 3, -5.2, 0, 0.27);
       one.visible = false;
@@ -124,18 +125,19 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
 
     // Bedroom
     let at: number = FLOORS[1][0];
-    const pipe = () => group(pipeToy([[5.72, 14, 0], [5.72, 4, 0], [5.72, -6.4, 0]]), place(ringToy(), 5.72, -5.98), place(spoutToy(), 3.1, -0.66));
-    const sleeper = place(clipToy("nap"), 1.55, -3.72, 0.1);
+    const pipes = [0, 1].map(() => place(pipeToy(), 5.72, 0));
+    const pipe = (n: number) => group(pipes[n], place(ringToy(), 5.72, -5.98), place(spoutToy(), 3.1, -0.66));
+    const sleeper = place(clipToy("nap"), 1.55, -3.36, 0.1);
     const quilt = place(quiltToy(), 2.76, -5.1);
     const lamp = lampToy();
     const zs = [[2.75, -2.85, 0.5], [3.2, -2.35, 0.72], [3.75, -1.7, 1]].map(([x, y, size]) => place(zToy(), x, y, 0.4, size));
     travel(1, 1, at - 0.3);
     travel(1, 2, at - 0.18);
-    bed.add(pipe(), place(bedToy(), 2.7, -4.5), sleeper, quilt, place(lamp.all, 4.5, -1.75, -1.35), ...zs);
+    bed.add(pipe(0), place(bedToy(), 2.7, -4.5), sleeper, quilt, place(lamp.all, 4.5, -1.75, -1.35), ...zs);
     const lie = { ...from(sleeper) };
     tl.fromTo(sleeper.position, { x: 5, z: 0 }, { x: lie.x, z: 0.1, duration: 0.42 }, at - 0.18).fromTo(sleeper.position, { y: -0.66 }, { keyframes: { y: [-0.66, -0.3, lie.y], easeEach: "power1.in" }, duration: 0.42 }, at - 0.18)
       .fromTo(sleeper.scale, { x: 0.3, y: 0.3, z: 0.3 }, { x: 1.05, y: 1.05, z: 1.05, duration: 0.42 }, at - 0.18).fromTo(sleeper.rotation, { z: -3.5, y: 2, x: 0 }, { z: 0.1, y: 0.2, x: -0.12, duration: 0.42 }, at - 0.18)
-      .fromTo(quilt.scale, { y: 0.12 }, { y: 1, duration: 0.25, ease: "back.out(1.6)" }, at + 0.3)
+      .fromTo(quilt.scale, { y: 0.12 }, { y: 0.82, duration: 0.25, ease: "back.out(1.6)" }, at + 0.3)
       .fromTo(walls[1].color, flash("#ff9fbd"), { ...flash("#1b5c43"), duration: 0.01 }, at + 0.66).fromTo(grounds[1].color, flash("#e97f9f"), { ...flash("#164c38"), duration: 0.01 }, at + 0.66)
       .set(lamp.cone, { visible: false }, at + 0.66).fromTo(lamp.bulb.color, flash("#fff6cf"), { ...flash("#3c4a42"), duration: 0.01 }, at + 0.66)
       .to(lamp.all.rotation, { keyframes: { z: [0, -0.07, 0.035, 0] }, duration: 0.3 }, at + 0.62);
@@ -149,20 +151,20 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     // Studio
     at = FLOORS[2][0];
     const tv = tvToy();
-    const double = place(clipToy("shades", true), 2.64, -3.3, 0.3, 1.2);
+    const double = place(clipToy("shades", true), 2.64, -3.62, 0.25, 1.2);
     const mitts = [-1, 1].map((side) => {
       const mitt = mittToy();
       mitt.all.scale.x = -side;
       return { ...mitt, side };
     });
     travel(2, 2, at - 0.25);
-    studio.add(pipe(), place(tv.all, 2.64, -3.42, 0, 0.94), double, ...mitts.flatMap(({ all, arm }) => [all, arm]));
+    studio.add(pipe(1), place(tv.all, 2.64, -3.42, 0, 0.94), double, ...mitts.flatMap(({ all, arm }) => [all, arm]));
     const stand = { ...from(double) };
     tl.fromTo(double.position, { x: 5, z: 0.2 }, { x: stand.x, z: 0.3, duration: 0.4 }, at - 0.15).fromTo(double.position, { y: -0.66 }, { keyframes: { y: [-0.66, -0.5, stand.y], easeEach: "power1.in" }, duration: 0.4 }, at - 0.15)
       .fromTo(double.scale, { x: 0.27, y: 0.27, z: 0.27 }, { x: 1.2, y: 1.2, z: 1.2, duration: 0.4 }, at - 0.15).fromTo(double.rotation, { z: 5, y: 1 }, { z: 0, y: 0, duration: 0.4 }, at - 0.15)
       .fromTo(tv.play.scale, { x: 0.001 }, { x: 1, duration: 0.95 }, at + 0.25)
       .to(double.scale, { x: 0.62, y: 1.4, z: 1.35, duration: 0.18 }, at + 0.73);
-    mitts.forEach(({ all, side }) => tl.fromTo(all.position, { x: 2.64 + side * 1.9, y: -3.2, z: 0.3 }, { x: 2.64 + side * 1.5, duration: 0.3, ease: "power2.in" }, at + 0.45).fromTo(all.scale, { x: -side * 0.001, y: 0.001, z: 0.001 }, { x: -side, y: 1, z: 1, duration: 0.3, ease: "power2.in" }, at + 0.45).to(all.position, { x: 2.64 + side * 0.84, duration: 0.16 }, at + 0.75));
+    mitts.forEach(({ all, side }) => tl.fromTo(all.position, { x: 2.64 + side * 1.9, y: -3.5, z: 0.3 }, { x: 2.64 + side * 1.5, duration: 0.3, ease: "power2.in" }, at + 0.45).fromTo(all.scale, { x: -side * 0.001, y: 0.001, z: 0.001 }, { x: -side, y: 1, z: 1, duration: 0.3, ease: "power2.in" }, at + 0.45).to(all.position, { x: 2.64 + side * 0.84, duration: 0.16 }, at + 0.75));
 
     // Crop room
     at = FLOORS[3][0];
@@ -184,10 +186,10 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     });
     const reel = place(group(show.all, win, ...veils), 0.12, -0.72, -0.1, 0.6);
     const edge = { near: 0 };
-    crop.add(reel, part(new BoxGeometry(6.1, 1.32, 1.9), "#ffffff", [2.98, -5.34, 0]));
+    crop.add(reel, part(new BoxGeometry(5.95, 1.32, 1.5), "#efece0", [2.98, -5.34, 0]));
     const pan = (x: number, when: number, time: number) => tl.to(win.position, { x, duration: time, ease: "power2.inOut" }, when);
     win.position.x = 1.6;
-    pan(8.08, at + 0.12, 0.42);
+    pan(7.95, at + 0.12, 0.42);
     pan(4.96, at + 0.76, 0.32);
     tl.fromTo(show.cow.position, { y: -3.05 }, { y: -2.4, duration: 0.7 }, at - 0.2).fromTo(show.cow.rotation, { z: 0.24 }, { z: -0.2, duration: 0.7 }, at - 0.2).fromTo(show.ufo.rotation, { z: -0.08 }, { z: 0.08, duration: 0.7 }, at - 0.2)
       .to(edge, { near: 1, duration: 0.18 }, at + 1.12).to(veil, { opacity: 0, duration: 0.1 }, at + 1.14).to(feet.scale, { y: 1.7, duration: 0.14, ease: "back.out(2)" }, at + 1.28).to(show.cat.rotation, { y: 0.35, duration: 0.3 }, at + 1.2);
@@ -219,7 +221,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         });
         scale = Math.min(...made.map(({ size }) => size));
         const near = 1.9 * scale;
-        const far = -2.5 * scale;
+        const far = -1.9 * scale;
         rooms.forEach(({ back, ground, over, slab, things }, i) => {
           const { size, x, ground: down } = made[i];
           const y = -i * height;
@@ -227,8 +229,20 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
           things.position.set(x, y - down + 6 * size, 0);
           things.scale.setScalar(size);
           rooms[i].top = (down - 6 * size) / size;
+          if (i === 1 || i === 2) {
+            const long = rooms[i].top + 6;
+            pipes[i - 1].scale.y = long;
+            pipes[i - 1].position.y = long / 2 - 6;
+          }
           back.position.set(width / 2, y - height / 2 + (i ? 0 : 6), far);
           back.scale.set(wide, height + (i ? 0 : 12), 1);
+          if (i) {
+            // What stands one floor higher throws its shadow through the storey, so the top of a wall takes none.
+            const free = ((size * 1.1 - far) * 0.46) / height;
+            const shade = back.userData.shade as Mesh;
+            shade.scale.y = 1 - free;
+            shade.position.y = -free / 2;
+          }
           for (const one of [ground, over]) one.scale.set(wide, near - far, 1);
           ground.position.set(width / 2, y - height + LINE, (near + far) / 2);
           over.position.set(width / 2, y - 0.001, (near + far) / 2);
@@ -246,8 +260,9 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
           all.visible = arm.visible = all.scale.y > 0.01;
         });
         const [a, b] = [win.position.x - 1.5, win.position.x + 1.5];
-        const left = -0.4 + (a + 0.4) * edge.near;
-        const right = 10 + (b - 10) * edge.near;
+        const [c, d] = [a - 0.1, b + 0.1];
+        const left = -0.15 + (c + 0.15) * edge.near;
+        const right = 9.75 + (d - 9.75) * edge.near;
         scene.updateMatrixWorld();
         cut[0].constant = -reel.localToWorld(spot.set(left, 0, 0)).x;
         cut[1].constant = reel.localToWorld(spot.set(right, 0, 0)).x;
@@ -257,8 +272,8 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
           veils[i].visible = veil.opacity > 0.01;
         });
         const night = time > dark ? Math.max(0, 1 - Math.abs(cam.floor - 1) * 1.6) : 0;
-        scene.userData.sun.intensity = 2.5 - 1.5 * night;
-        scene.environmentIntensity = 0.55 - 0.2 * night;
+        scene.userData.sun.intensity = 1.9 - 1.1 * night;
+        scene.environmentIntensity = 0.4 - 0.12 * night;
         const width = host.clientWidth / U;
         return { width, height, x: width / 2, y: -height * (cam.floor + 0.5), eyeX: cam.x * 1.7 * scale, eyeY: cam.y };
       },
@@ -293,6 +308,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     let height = 1;
     let step = 1;
     let size = 1;
+    let y0 = 0;
     tl.to(trip, { x: 4, duration: 4 }, 0).to(trip, { turn: 0.5, duration: 4 }, 0);
     mates.forEach((mate, i) => {
       const [who] = mate.children;
@@ -309,6 +325,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         step = first.offsetWidth / U;
         size = (track.querySelector<SVGSVGElement>("li svg")!.clientWidth / 200) * 0.92;
         const y = -height * 0.86;
+        y0 = y;
         const near = height * 0.24;
         const far = -height * 0.2;
         back.position.set(width / 2, -height / 2, far);
@@ -317,9 +334,9 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         top.scale.set(width * 2, near - far, 1);
         front.position.set(width / 2, y - height * 0.5 - 0.002, (near + far) / 2);
         front.scale.set(width * 2, height, near - far);
-        mates.forEach((mate, i) => { place(mate, width / 2 + i * step, y, -height * 0.07, size); });
-        load.forEach((one) => { one.children[0].scale.setScalar(size * 0.82); });
-        cargo.position.set(width / 2, y + 0.03, height * 0.115);
+        mates.forEach((mate, i) => { place(mate, width / 2 + i * step, y, -height * 0.08, size); });
+        load.forEach((one) => { one.children[0].scale.setScalar(size * 0.6); });
+        cargo.position.set(width / 2, y + 0.05, height * 0.17);
         treads.forEach((tread) => tread.scale.setScalar(size));
       },
       look(time) {
@@ -329,8 +346,8 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         cargo.rotation.y = trip.turn;
         const gap = 1.7 * size;
         const run = (((-trip.x * step) % gap) + gap) % gap;
-        treads.forEach((tread, i) => { tread.position.set(width / 2 + (i - 13) * gap + run, cargo.position.y - 0.02, cargo.position.z + size * 0.95); tread.rotation.y = 0; });
-        return { width, height, x: width / 2, y: -height / 2, eyeX: 0, eyeY: height * 0.12 };
+        treads.forEach((tread, i) => { tread.position.set(width / 2 + (i - 13) * gap + run, y0 + 0.01, cargo.position.z); tread.rotation.y = 0; });
+        return { width, height, x: width / 2, y: -height / 2, eyeX: 0, eyeY: height * 0.24 };
       },
     };
   }
@@ -378,14 +395,15 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
       const time = i === 2 ? 0.75 : 1;
       tl.fromTo(one.position, { x: x + [-0.9, 0.9, 0][i], y: y + [1.4, 2.2, 1.2][i], z: -16 - i * 5 }, { x, y, z: 0, duration: time, ease: "power1.out" }, when).fromTo(one.rotation, { x: 2.2, y: [-2.4, 2.8, 1.8][i], z: 1 }, { x: 0, y: [0.12, -0.1, 0.16][i], z: 0, duration: time, ease: "power1.out" }, when);
     });
-    const across = group(place(tapeToy(4.9, 0.42), 2.45, 0, 0));
-    place(across, 0.55, -3.28, 1.14);
+    const across = group(place(tapeToy(4.6, 0.42), 2.3, 0, 0));
+    place(across, 0.72, -3.28, 1.14);
     across.rotation.z = -0.03;
     const down = group(place(tapeToy(0.44, 1.5), 0, -0.75, 0));
     place(down, 3.04, -3.55, 1.17);
     down.rotation.z = 0.04;
     all.add(...crates, across, down);
-    tl.fromTo(across.scale, { x: 0.001 }, { x: 1, duration: 0.3 }, 1.05).fromTo(down.scale, { y: 0.001 }, { y: 1, duration: 0.3 }, 1.25);
+    across.visible = down.visible = false;
+    tl.set(across, { visible: true }, 1.05).set(down, { visible: true }, 1.25).fromTo(across.scale, { x: 0.001 }, { x: 1, duration: 0.3 }, 1.05).fromTo(down.scale, { y: 0.001 }, { y: 1, duration: 0.3 }, 1.25);
     return -5.16;
   });
   const end = () => flow("end", "footer .art", (all, tl) => {
@@ -402,7 +420,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     pole.rotation.z = -Math.PI / 2 + 0.18;
     const flap = place(group(place(tapeToy(0.86, 0.94), -0.42, -0.42, 0.29)), 3.46, -1.96);
     all.add(pole, hang, flap);
-    tl.to(flap.rotation, { z: -1.05, duration: 0.3 }, 0.2).to(hang.rotation, { z: -0.24, duration: 0.3 }, 0.25).set(calm, { visible: false }, 0.45).set(scared, { visible: true }, 0.45)
+    tl.to(flap.rotation, { z: 0.85, duration: 0.3 }, 0.2).to(hang.rotation, { z: -0.24, duration: 0.3 }, 0.25).set(calm, { visible: false }, 0.45).set(scared, { visible: true }, 0.45)
       .to(hang.position, { y: -4.6, duration: 0.22, ease: "power2.in" }, 0.5).to(hang.rotation, { z: 0, duration: 0.22, ease: "power2.in" }, 0.5)
       .to(hang.scale, { keyframes: [{ x: 1.62, y: 1.12, z: 1.62 }, { x: 1.33, y: 1.5, z: 1.33 }, { x: 1.4, y: 1.4, z: 1.4 }], duration: 0.24 }, 0.72).set(scared, { visible: false }, 0.86).set(calm, { visible: true }, 0.86);
     return -5.62;
@@ -433,7 +451,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     const { sun } = stage.scene.userData as { sun: DirectionalLight };
     const wide = Math.max(width, height) * 0.62;
     sun.target.position.set(x, y, 0);
-    sun.position.set(x - wide * 0.55, y + wide * 0.95, wide * 1.7);
+    sun.position.set(x - wide * 0.6, y + wide * 0.8, wide * 1.8);
     const eye = sun.shadow.camera;
     if (eye.right !== wide) {
       eye.left = eye.bottom = -wide;

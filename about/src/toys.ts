@@ -1,6 +1,6 @@
 // Everybody from cast.tsx again, now as toys. One unit is 100 of the flat drawing's, and y goes up.
 import {
-  BackSide, BoxGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, FrontSide, Group, LatheGeometry, Mesh,
+  BackSide, BoxGeometry, PlaneGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, FrontSide, Group, LatheGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, Path, Plane, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
   type BufferGeometry, type Material,
 } from "three";
@@ -15,7 +15,7 @@ export function paint(color: string, more: Partial<{ roughness: number; clip: Pl
   const key = color + JSON.stringify([more.roughness, more.glow, !!more.clip]);
   let made = paints.get(key);
   if (!made) {
-    made = new MeshStandardMaterial({ color, roughness: more.roughness ?? 0.42, clippingPlanes: more.clip ?? null, side: more.clip ? DoubleSide : FrontSide });
+    made = new MeshStandardMaterial({ color, roughness: more.roughness ?? 0.42, clippingPlanes: more.clip ?? null, clipShadows: true, side: more.clip ? DoubleSide : FrontSide });
     if (more.glow) made.emissive.set(color), (made.emissiveIntensity = more.glow);
     paints.set(key, made);
   }
@@ -165,10 +165,10 @@ export function clipToy(mood: Mood, feet = false) {
 export const tallToy = () => group(part(block(0.98, 1.88, 0.34, 0.14), C.ink, [0, -0.02, 0]), part(block(0.8, 1.7, 0.06, 0.03), C.sky, [0, -0.02, 0.16]), part(block(0.8, 0.6, 0.08, 0.04), C.hill, [0, -0.56, 0.17]), part(ball(0.09), C.tape, [0.22, 0.62, 0.2], [0, 0, 0], [1, 1, 0.5]), place(face("plain"), 0, 0.18), legs(0.17, -0.95));
 
 export function jarToy() {
-  const profile: [number, number][] = [[0, -1.16], [0.7, -1.16], [0.98, -1.08], [1.12, -0.84], [1.14, 0.3], [1.1, 0.72], [0.94, 0.98], [0.86, 1.08], [0.86, 1.2]];
-  const curve = new CatmullRomCurve3(profile.map(([x, y]) => new Vector3(x, y, 0)), false, "catmullrom", 0.35).getPoints(48).map(({ x, y }) => new Vector2(Math.max(0, x), y));
-  const front = (x: number) => Math.sqrt(1.14 ** 2 - x ** 2);
-  const label = part(new CylinderGeometry(1.155, 1.155, 0.5, 24, 1, true, -0.95, 1.9), words("clip-drop", 78, C.ink), [0, -0.68, 0]);
+  const profile: [number, number][] = [[0, -1.16], [0.5, -1.16], [0.8, -1.13], [1.02, -1.0], [1.13, -0.76], [1.15, -0.4], [1.15, 0], [1.15, 0.36], [1.1, 0.66], [0.99, 0.88], [0.89, 1.02], [0.86, 1.12], [0.86, 1.22]];
+  const curve = new CatmullRomCurve3(profile.map(([x, y]) => new Vector3(x, y, 0)), false, "catmullrom", 0.5).getPoints(72).map(({ x, y }) => new Vector2(Math.max(0, x), y));
+  const front = (x: number) => Math.sqrt(1.15 ** 2 - x ** 2);
+  const label = part(new CylinderGeometry(1.165, 1.165, 0.5, 24, 1, true, -0.95, 1.9), words("clip-drop", 78, C.ink), [0, -0.6, 0]);
   label.renderOrder = 4;
   return group(
     both(new LatheGeometry(curve, 48), glass()), part(shape("lip", () => new TorusGeometry(0.88, 0.06, 12, 48)), paint(C.white, { roughness: 0.2 }), [0, 1.22, 0], [Math.PI / 2, 0, 0]),
@@ -176,7 +176,11 @@ export function jarToy() {
     label, ...[[-0.72, 0.5], [0.72, 0.5], [0, -0.8]].map(([x, z]) => part(pill(0.09, 0.14), C.ink, [x, -1.24, z])),
   );
 }
-export const pipeToy = (points: V3[]) => both(tube(points, 0.28, 0.1), glass("#d9f5ea", 0.22));
+export const pipeToy = () => both(shape("pipe", () => new CylinderGeometry(0.28, 0.28, 1, 32, 1, true)), glass("#d9f5ea", 0.22));
+export const elbowToy = () => {
+  const round = Array.from({ length: 9 }, (_, i) => [5.12 + 0.6 * Math.sin((i / 8) * (Math.PI / 2)), -5.8 + 0.6 * Math.cos((i / 8) * (Math.PI / 2)), 0] as const);
+  return both(tube([[4.06, -5.2, 0], [4.4, -5.2, 0], [4.8, -5.2, 0], ...round, [5.72, -6.1, 0]], 0.28, 0.5), glass("#d9f5ea", 0.22));
+};
 export const spoutToy = () => group(both(tube([[2.62, 0, 0], [2.3, 0, 0], [1.96, 0, 0]], 0.28), glass("#d9f5ea", 0.22)), part(shape("ring", () => new TorusGeometry(0.31, 0.06, 12, 28)), C.ink, [1.92, 0, 0], [0, Math.PI / 2, 0]));
 export const ringToy = () => part(shape("ring", () => new TorusGeometry(0.31, 0.06, 12, 28)), C.ink, [0, 0, 0], [Math.PI / 2, 0, 0]);
 export const tapeToy = (w: number, h: number, d = 0.05) => part(block(w, h, d, 0.02), paint(C.tape, { roughness: 0.6 }));
@@ -208,7 +212,7 @@ export function quiltToy() {
 export function lampToy() {
   const bulb = new MeshBasicMaterial({ color: "#fff6cf" });
   const shade = shape("shade", () => new LatheGeometry([[0.1, 0.05], [0.34, -0.04], [0.5, -0.24], [0.56, -0.46]].map(([x, y]) => new Vector2(x, y)), 32));
-  const beam = new MeshBasicMaterial({ color: "#fff6cf", transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide });
+  const beam = new MeshBasicMaterial({ color: "#fff6cf", transparent: true, opacity: 0.32, depthWrite: false });
   const cone = part(new CylinderGeometry(0.5, 1.15, 3.7, 32, 1, true), beam, [0, -2.35, 0]);
   cone.renderOrder = 2;
   const inside = paint(C.ink).clone();
@@ -242,7 +246,7 @@ export const mittToy = () => {
 };
 
 export function filmToy() {
-  const hills = flat(new Shape().moveTo(0, -3.5).bezierCurveTo(1.2, -2.6, 1.9, -3.1, 2.5, -3.2).bezierCurveTo(3.3, -3.35, 4.2, -3.3, 5.1, -3.4).bezierCurveTo(6, -3.5, 6.4, -2.7, 7.3, -3.3).bezierCurveTo(8.2, -3.7, 8.9, -3.2, 9.6, -3.0).lineTo(9.6, -5.2).lineTo(0, -5.2).closePath(), 0.25, 0.04);
+  const hills = flat(new Shape().moveTo(-0.5, -3.3).lineTo(0, -3.5).bezierCurveTo(1.2, -2.6, 1.9, -3.1, 2.5, -3.2).bezierCurveTo(3.3, -3.35, 4.2, -3.3, 5.1, -3.4).bezierCurveTo(6, -3.5, 6.4, -2.7, 7.3, -3.3).bezierCurveTo(8.2, -3.7, 8.9, -3.2, 9.6, -3.0).lineTo(10.1, -2.9).lineTo(10.1, -5.2).lineTo(-0.5, -5.2).closePath(), 0.25, 0.04);
   const cow = group(
     part(block(1.16, 0.62, 0.6, 0.28), C.white), ...[[-0.4, 0.2], [-0.18, -0.2], [0.2, 0.2], [0.4, -0.2]].map(([x, z]) => part(pill(0.07, 0.24), C.white, [x, -0.38, z])), part(ball(0.2), C.ink, [-0.12, 0.17, 0.2], [0, 0, 0], [1, 0.8, 0.7]), part(ball(0.18), C.ink, [0.34, -0.12, 0.22], [0, 0, 0], [1, 0.8, 0.6]),
     part(block(0.5, 0.48, 0.46, 0.18), C.white, [0.72, 0.34, 0]), part(block(0.44, 0.2, 0.4, 0.09), "#ffb0b8", [0.84, 0.2, 0.05]), part(ball(0.055), C.ink, [0.66, 0.42, 0.23]), part(ball(0.055), C.ink, [0.86, 0.42, 0.23]),
@@ -264,13 +268,13 @@ export function filmToy() {
   beam.renderOrder = 2;
   const ufo = group(part(dish, "#e4eef5", [0, 0, 0], [0, 0, 0], [1, 1, 0.55]), part(ball(0.56), C.pink, [0, 0.2, 0], [0, 0, 0], [1, 0.95, 0.6]), ...[-0.62, 0, 0.62].map((x) => part(ball(0.08), x ? C.tape : C.hot, [x, -0.16, 0.5 - Math.abs(x) * 0.18])));
   return {
-    all: group(part(block(9.6, 5.4, 0.12, 0.05), "#7fd6ff", [4.8, -2.7, -0.75]), part(ball(1.18), C.tape, [5.2, -2.9, -0.62], [0, 0, 0], [1, 1, 0.12]), part(hills, C.hill, [0, 0, -0.62]), part(block(9.6, 1.2, 1.3, 0.05), C.ink, [4.8, -4.8, 0]), part(block(9.6, 0.14, 1.34, 0.04), C.set, [4.8, -4.22, 0]), beam, place(ufo, 1.6, -1.44), place(cow, 1.55, -2.85), place(cat, 4.9, -3.2, 0.1), place(duck, 8.1, -3.72, 0.1)),
+    all: group(part(block(10.6, 5.4, 0.12, 0.05), "#7fd6ff", [4.8, -2.7, -0.75]), part(ball(1.18), C.tape, [5.2, -2.9, -0.62], [0, 0, 0], [1, 1, 0.12]), part(hills, C.hill, [0, 0, -0.62]), part(block(10.6, 1.2, 1.3, 0.05), C.ink, [4.8, -4.8, 0]), part(block(10.6, 0.14, 1.34, 0.04), C.set, [4.8, -4.22, 0]), beam, place(ufo, 1.6, -1.44), place(cow, 1.55, -2.85), place(cat, 4.9, -3.2, 0.1), place(duck, 8.1, -3.72, 0.1)),
     cow, cat, ufo,
   };
 }
 
 const plate = (text: string, w = 1.7) => {
-  const made = new Mesh(shape(`plate ${w}`, () => new BoxGeometry(w, w / 4, 0.001)), words(text, 74, C.ink));
+  const made = new Mesh(shape(`plate ${w}`, () => new PlaneGeometry(w, w / 4)), words(text, 74, C.ink));
   made.renderOrder = 4;
   return made;
 };
