@@ -56,6 +56,7 @@ section { scroll-margin-top: 0; }
 .on .belt { --len: 340; }
 .on .shot, .on .hall { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: clip; }
 .on .tower { height: 100%; }
+.on .hall { background: linear-gradient(var(--color-ink) 0 0) 0 100% / 100% 14dvh no-repeat; }
 .on .floor { height: 100%; min-height: 0; }
 .mini { visibility: hidden; }
 .on .mini { visibility: visible; }
@@ -70,13 +71,13 @@ input[type="range"] { cursor: grab; }
 .track { display: grid; gap: 32px; padding-inline: max(20px, 4.5vw); padding-bottom: 24px; }
 .track li { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 16px; }
 .load { display: none; }
-.on .track { --w: min(80vw, 520px); display: flex; gap: 0; width: max-content; height: 100%; padding: 0 calc((100vw - var(--w)) / 2); will-change: transform; background: linear-gradient(var(--color-ink) 0 0) 0 100% / 100% 13dvh no-repeat; }
-.on .track li { width: var(--w); display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 18px 13dvh; position: relative; }
-.on .track li p { font-size: 20px; text-align: center; margin: 0 auto auto; padding-top: calc(var(--notch, 0px) + 13dvh); max-width: 21em; }
+.on .track { --w: min(80vw, 520px); display: flex; gap: 0; width: max-content; height: 100%; padding: 0 calc((100vw - var(--w)) / 2); will-change: transform; }
+.on .track li { width: var(--w); display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 18px 14dvh; position: relative; }
+.on .track li p { font-size: 20px; text-align: center; margin: 0 auto 5dvh; max-width: 21em; }
 .on .track li p b { display: block; margin-bottom: 6px; }
-.on .track li svg { width: min(82%, 44dvh); margin: 0 auto -2dvh; }
-.on .track li::after { content: ""; position: absolute; left: 50%; bottom: 5dvh; width: 26%; height: 3dvh; translate: -50%; background: var(--color-tape); border-radius: 3px; }
-.on .load { display: block; position: absolute; left: 50%; bottom: 11.4dvh; width: min(44vw, 24dvh); translate: -50%; overflow: visible; }
+.on .track li svg { width: min(82%, 44dvh); margin: 0 auto 1dvh; }
+.on .track li::after { content: ""; position: absolute; left: 50%; bottom: 5dvh; width: 26%; height: 2dvh; translate: -50%; background: var(--color-tape); border-radius: 3px; }
+.on .load { display: block; position: absolute; left: 50%; bottom: 6dvh; width: min(36vw, 19dvh); translate: -50%; overflow: visible; }
 
 .tape { display: none; }
 .on .tape { display: block; position: fixed; z-index: 10; inset: auto 0 0; height: 8px; background: var(--color-tape); border-top: 2px solid var(--color-ink); transform-origin: 0 50%; }

@@ -31,8 +31,8 @@ function Why() {
           <At x={188} y={420} s={1.12} name="c1"><Crate name="Drive" fill="#19c566" mouth="M-14 6h28" /></At>
           <At x={412} y={420} s={1.12} name="c2"><Crate name="YouTube" fill="#ff7a5c" mouth="M-18 0q18 24 36 0" /></At>
           <At x={300} y={232} s={1.12} name="c3"><Crate name="GitHub" fill="#7fd6ff" mouth="M-10 6q10-12 20 0" /></At>
-          <g transform="rotate(-3 300 400)"><path className="t1" d="M70 356h460v46H70z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
-          <g transform="rotate(5 370 300)"><path className="t2" d="M352 160h44v340h-44z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
+          <g transform="rotate(-2 300 336)"><path className="t1" d="M62 316h476v40H62z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
+          <g transform="rotate(3 300 440)"><path className="t2" d="M279 372h42v148h-42z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
         </Art>
       </div>
     </section>
@@ -41,7 +41,7 @@ function Why() {
 
 const truths = [
   ["Everyone with the link can watch", "Your page and every clip on it are open. That includes your voice chat, and what you said about your own team."],
-  ["YouTube squeezes its copy again", "We send it a big 4K copy so there’s more left afterwards. If your clip was small, that copy can even be bigger than the original. Yes, we know."],
+  ["The copy can be bigger", "If your clip was small, its 4K copy for YouTube can end up bigger than the original. Yes, we know."],
   ["YouTube has limits", "15 minutes a video until you verify your account, then 12 hours or 256 GB. Your own clip-drop starts at 100 uploads a day. If you need more, please drink some water."],
   ["Drive gets tired", "When a file is downloaded a lot, Google holds it back for a while. That’s another reason YouTube does the playing."],
   ["The setup is brand new", "So far it has only been tested with pretend accounts. If yours is the first real one, congratulations, and please tell us what broke."],
@@ -106,7 +106,7 @@ const steps = [
   [<Test key="t1" />, "Test", "sets the checks. They have to fail first, so nobody can cheat with an empty one."],
   [<Work key="w" />, "Work", "builds it in a separate copy of your project."],
   [<Test key="t2" />, "Test", "runs the checks. If one fails, Work gets it back with the exact error."],
-  [<Test key="t3" />, "All passed?", "Test has a last look, and it’s yours."],
+  [<Test key="t3" happy />, "All passed?", "Test has a last look, and it’s yours."],
 ] as const;
 const ideas = ["make a page where my friends drop their photos from our trip", "make a page that shows whose turn it is to do the dishes, with proof", "make a soundboard of my friends’ best voice messages", "make a scoreboard for our game nights that remembers who cheats", "make a page for my cat, with a counter for things knocked off tables", "make a page that keeps every recipe my mom sends me in one place", "make a countdown page for our next holiday, with way too much confetti"];
 
@@ -116,7 +116,7 @@ function Belt() {
     gsap.matchMedia().add(MOVING, () => {
       const track = box.current!.querySelector<HTMLElement>(".track")!;
       const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4, invalidateOnRefresh: true } });
-      tl.fromTo(track, { x: 0 }, { x: () => innerWidth - track.scrollWidth, duration: 4 }, 0);
+      tl.fromTo(track, { x: 0 }, { x: () => document.documentElement.clientWidth - track.scrollWidth, duration: 4 }, 0);
       const parcel = gsap.utils.toArray<SVGGElement>(".parcel");
       gsap.set(parcel, { autoAlpha: (i: number) => (i ? 0 : 1) });
       gsap.utils.toArray<SVGGElement>(".mate").forEach((mate, i) => {
@@ -169,7 +169,9 @@ function End() {
       gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top 35%", end: "bottom bottom", scrub: 0.4 } })
         .to(".flap", { rotation: 60, svgOrigin: "340 194", duration: 0.3 }, 0.2).to(".last", { rotation: 14, duration: 0.3 }, 0.25)
         .set(".calm", { autoAlpha: 0 }, 0.45).set(".scared", { autoAlpha: 1 }, 0.45)
-        .to(".last", { y: 900, rotation: -40, duration: 0.5, ease: "power2.in" }, 0.55);
+        .to(".last", { y: 128, rotation: 0, duration: 0.22, ease: "power2.in" }, 0.5)
+        .to(".last", { keyframes: [{ scaleX: 1.16, scaleY: 0.8 }, { scaleX: 0.95, scaleY: 1.07 }, { scaleX: 1, scaleY: 1 }], svgOrigin: "0 70", duration: 0.24 }, 0.72)
+        .set(".scared", { autoAlpha: 0 }, 0.86).set(".calm", { autoAlpha: 1 }, 0.86);
     });
   }, { scope: box });
   return (
@@ -183,7 +185,7 @@ function End() {
         </div>
         <Art className="flow">
           <path d="M330 218L1600 10" stroke="#fff" strokeWidth="13" strokeLinecap="round" />
-          <At x={300} y={330} s={1.4} name="last"><rect x="-76" y="-53" width="152" height="102" rx="19" fill="#fff" /><Clip feet={false} face={<g><g className="calm"><Eyes /></g><g className="scared off"><Scared /></g></g>} /></At>
+          <At x={300} y={330} s={1.4} name="last"><rect x="-76" y="-53" width="152" height="102" rx="19" fill="#fff" /><g fill="none" stroke="#fff" strokeLinecap="round"><path d="M-26 46v18M26 46v18" strokeWidth="9" /><path d="M-40 65h18M22 65h18" strokeWidth="12" /></g><Clip feet={false} face={<g><g className="calm"><Eyes /></g><g className="scared off"><Scared /></g></g>} /></At>
           <g className="flap"><path d="M262 206l84-14 8 84-80 12z" fill="#ffd23f" /></g>
         </Art>
       </div>

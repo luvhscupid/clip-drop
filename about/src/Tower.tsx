@@ -13,7 +13,7 @@ const Mini = ({ tall = false, face }: { tall?: boolean; face?: ReactNode }) => <
 // The glass pipe everyone travels in. It runs along the right side of every floor.
 const Pipe = ({ from = -2000, to = 4000 }: { from?: number; to?: number }) => <g><path d={`M572 ${from}V${to}`} stroke={INK} strokeWidth="58" /><path d={`M572 ${from}V${to}`} stroke="#d9f5ea" strokeWidth="46" /></g>;
 const Shine = () => <path d="M560-2000V4000" stroke="#fff" strokeWidth="6" />;
-const Spout = () => <g><path d="M572 66H488" stroke={INK} strokeWidth="58" /><path d="M572 66H480" stroke="#d9f5ea" strokeWidth="46" /><path d="M486 30v72" stroke={INK} strokeWidth="14" strokeLinecap="round" /></g>;
+const Spout = () => <g><path d="M546 66H488" stroke={INK} strokeWidth="58" /><path d="M552 66H480" stroke="#d9f5ea" strokeWidth="46" /><path d="M486 30v72" stroke={INK} strokeWidth="14" strokeLinecap="round" /></g>;
 
 const pokes = ["Five more minutes.", "Do not compress me.", "Talk to my double.", "Is it 4K outside?", "I sleep in full bitrate."];
 const kept = ["You kept the cow. It is leaving us.", "You kept the cat. Correct.", "You kept the duck. Nobody asked."];
@@ -27,11 +27,11 @@ function Roof() {
         <p className="row"><Jump to="get" className="cta bg-ink text-paper">Get your own</Jump><Jump to="why" className="link">Skip the show</Jump></p>
       </div>
       <Art>
-        <path d="M300 503h240q32 0 32 32v3400" fill="none" stroke={INK} strokeWidth="58" /><path d="M300 503h240q32 0 32 32v3400" fill="none" stroke="#d9f5ea" strokeWidth="46" />
+        <path d="M404 503h136q32 0 32 32v3400" fill="none" stroke={INK} strokeWidth="58" /><path d="M404 503h136q32 0 32 32v3400" fill="none" stroke="#d9f5ea" strokeWidth="46" />
         <g className="mini m1"><Mini face={<Nap />} /></g><g className="mini m2"><Mini face={<Shades />} /></g><g className="mini m3"><Mini tall /></g>
         <path d="M330 18L1500-190" stroke={INK} strokeWidth="13" strokeLinecap="round" />
         <At x={300} y={92} name="star"><Clip feet={false} face={<g><g className="calm"><Eyes /></g><g className="scared"><Scared /></g></g>} /></At>
-        <g className="strip"><path d="M268 4l74-12 6 74-70 10z" fill="#ffd23f" stroke={INK} strokeWidth="5" strokeLinejoin="round" /></g>
+        <g className="strip"><path d="M276 0l52-9 5 58-50 8z" fill="#ffd23f" stroke={INK} strokeWidth="5" strokeLinejoin="round" /></g>
         <At x={300} y={440} name="jar"><Jar /></At>
       </Art>
     </section>
@@ -50,8 +50,8 @@ function Bedroom() {
         <Pipe /><g className="mini m2"><Mini face={<Shades />} /></g><g className="mini m3"><Mini tall /></g><Shine /><Spout />
         <At x={150} y={100} name="lamp"><g transform="translate(0 -20)"><path d="M0-200V-2000" stroke={INK} strokeWidth="6" /><Lamp /></g></At>
         <At x={270} y={440}><Bed /></At>
-        <At x={185} y={392} name="star"><Clip feet={false} face={<Nap />} /></At>
-        <At x={280} y={418} s={0.95} name="blanket"><Blanket /></At>
+        <At x={185} y={366} name="star"><Clip feet={false} face={<Nap />} /></At>
+        <At x={256} y={404} name="blanket"><Blanket /></At>
         <g className="zz" fontFamily="Archivo" fontWeight="700" fill="#ffffff"><text x="270" y="330" fontSize="30">z</text><text x="306" y="290" fontSize="42">z</text><text x="350" y="236" fontSize="58">z</text></g>
         {poke >= 0 && <At x={215} y={246}><Bubble w={290}>{pokes[poke]}</Bubble></At>}
       </Art>
@@ -68,11 +68,12 @@ function Studio() {
         <p>YouTube then squeezes the copy again. It does that to everybody, so we send it a big one.</p>
       </div>
       <Art>
+        <defs><clipPath id="screen"><rect x="39" y="188" width="450" height="281" rx="22" /></clipPath></defs>
         <Pipe /><g className="mini m3"><Mini tall /></g><Shine />
         <At x={264} y={344} s={0.94}><Tv /></At>
         <Spout />
         <At x={264} y={318} s={1.25} name="star"><Clip face={<Shades />} /></At>
-        <At x={176} y={318} name="mittL"><Mitt /></At><At x={352} y={318} name="mittR"><g transform="scale(-1 1)"><Mitt /></g></At>
+        <g clipPath="url(#screen)"><At x={176} y={318} name="mittL"><Mitt /></At><At x={352} y={318} name="mittR"><g transform="scale(-1 1)"><Mitt /></g></At></g>
         <At x={264} y={176} name="ouch"><Bubble w={210}>Again? Really?</Bubble></At>
       </Art>
     </section>
@@ -90,7 +91,7 @@ function CropRoom() {
         <defs><clipPath id="film"><rect width="960" height="540" rx="16" /></clipPath></defs>
         <g transform="translate(10 70) scale(.6)">
           <g className="legs" fill="none" stroke={INK} strokeLinecap="round"><path d="M430 530v90M560 530v90" strokeWidth="18" /><path d="M396 622h40M526 622h40" strokeWidth="26" /></g>
-          <g clipPath="url(#film)"><g className="film"><Film /></g><rect className="dimL" x="-960" width="960" height="540" fill="#fff" fillOpacity=".72" /><rect className="dimR" x="304" width="960" height="540" fill="#fff" fillOpacity=".72" /></g>
+          <g clipPath="url(#film)"><g className="film"><Film /></g></g><rect className="dimL" x="-670" y="-6" width="674" height="552" fill="#fff" fillOpacity=".72" /><rect className="dimR" x="300" y="-6" width="670" height="552" fill="#fff" fillOpacity=".72" />
           <rect className="win" width="304" height="540" rx="22" fill="none" stroke={INK} strokeWidth="18" />
         </g>
         <g className="kept" textAnchor="middle" fontSize="25" fontWeight="600" fill={INK}>{kept.map((line) => <text key={line} x="298" y="520">{line}</text>)}</g>
@@ -101,7 +102,6 @@ function CropRoom() {
 
 export function Tower() {
   const box = useRef<HTMLDivElement>(null);
-  const showing = useRef(0);
   useGSAP((_, safe) => {
     const media = gsap.matchMedia();
     media.add(MOVING, () => {
@@ -131,8 +131,9 @@ export function Tower() {
       drop(bed(".m2"), at - 0.3, -700, 1700, 0.8); drop(bed(".m3"), at - 0.18, -700, 1700, 0.8);
       tl.fromTo(bed(".star"), { x: 330, y: -326, scale: 0.3, rotation: 200 }, { x: 0, duration: 0.42 }, at - 0.18)
         .to(bed(".star"), { keyframes: { y: [-326, -390, 0], easeEach: "power1.in" }, scale: 1, rotation: 0, duration: 0.42 }, at - 0.18)
-        .fromTo(bed(".blanket"), { y: 150, scaleY: 0.2 }, { y: 0, scaleY: 1, svgOrigin: "0 130", duration: 0.25, ease: "back.out(1.6)" }, at + 0.3)
+        .fromTo(bed(".blanket"), { y: 0, scaleY: 0.12 }, { y: 0, scaleY: 1, svgOrigin: "0 162", duration: 0.25, ease: "back.out(1.6)" }, at + 0.3)
         .fromTo(floors[1], { backgroundColor: "#ff9fbd", color: INK }, { backgroundColor: "#1b5c43", color: "#ffffff", duration: 0.01 }, at + 0.66)
+        .set(bed(".glow"), { autoAlpha: 0 }, at + 0.66)
         .to(bed(".lamp"), { keyframes: { rotation: [0, 7, -4, 0] }, svgOrigin: "0 -1500", duration: 0.3 }, at + 0.62)
         .fromTo(bed(".zz text"), { autoAlpha: 0, x: -24, y: 34 }, { autoAlpha: 1, x: 0, y: 0, stagger: 0.09, duration: 0.14 }, at + 0.7);
 
@@ -142,7 +143,7 @@ export function Tower() {
       tl.fromTo(studio(".star"), { x: 200, scale: 0.25, rotation: -300 }, { x: 0, duration: 0.4 }, at - 0.15)
         .to(studio(".star"), { keyframes: { y: [-200, -230, 0], easeEach: "power1.in" }, scale: 1, rotation: 0, duration: 0.4 }, at - 0.15)
         .fromTo(studio(".bar"), { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 0.95 }, at + 0.25)
-        .fromTo(studio(".mittL"), { x: -900 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45).fromTo(studio(".mittR"), { x: 900 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45)
+        .fromTo(studio(".mittL"), { x: -240 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45).fromTo(studio(".mittR"), { x: 240 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45)
         .to(studio(".mittL"), { x: 34, duration: 0.16 }, at + 0.75).to(studio(".mittR"), { x: -34, duration: 0.16 }, at + 0.75)
         .to(studio(".star"), { scaleX: 0.5, scaleY: 1.16, duration: 0.18 }, at + 0.73)
         .fromTo(studio(".ouch"), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, svgOrigin: "0 48", duration: 0.1, ease: "back.out(2)" }, at + 0.84);
@@ -167,7 +168,8 @@ export function Tower() {
     // The title comes in word by word, once.
     const intro = safe!(() => {
       if (!matchMedia(MOVING).matches || scrollY > 40) return;
-      SplitText.create(box.current!.querySelector("h1")!, { type: "words", mask: "words", onSplit: ({ words }) => gsap.from(words, { yPercent: 110, duration: 0.7, stagger: 0.05, ease: "expo.out" }) });
+      const title = SplitText.create(box.current!.querySelector("h1")!, { type: "words" });
+      gsap.from(title.words, { y: 40, autoAlpha: 0, duration: 0.7, stagger: 0.05, ease: "expo.out", onComplete: () => title.revert() });
     });
     document.fonts.ready.then(intro as () => void);
   }, { scope: box });
@@ -177,7 +179,6 @@ export function Tower() {
     const floor = (event.target as Element).closest(".floor");
     const i = floor ? [...floor.parentElement!.children].indexOf(floor) : -1;
     if (i < 0 || !document.documentElement.classList.contains("on") || !(event.target as Element).matches(":focus-visible")) return;
-    showing.current = i;
     goTo(box.current!.offsetTop + ((FLOORS[i][0] + (i ? 0.45 : 0)) / END) * (box.current!.offsetHeight - innerHeight));
   };
   return (

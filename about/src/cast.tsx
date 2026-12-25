@@ -65,9 +65,9 @@ export const Bed = () => (
   </g>
 );
 export const Blanket = () => (
-  <g><path d="M-190 0q36-18 72 0t72 0 72 0 72 0 72 0 24-6v132H-190z" fill="#ffd23f" /><path d="M-190 0q36-18 72 0t72 0 72 0 72 0 72 0 24-6v30q-14 4-24 4-36 18-72 0t-72 0-72 0-72 0-72 0z" fill="#fff" /><path d="M-140 66h40M-30 92h40M80 62h40M130 100h30" stroke="#ff5c3d" strokeWidth="10" strokeLinecap="round" /></g>
+  <g><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0V146a16 16 0 01-16 16h-368a16 16 0 01-16-16z" fill="#ffd23f" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0v34q-40 20-80 0t-80 0-80 0-80 0-80 0z" fill="#fff" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-116 76h44M-20 112h44M88 74h44M150 124h36M-110 130h30" stroke="#ff5c3d" strokeWidth="10" strokeLinecap="round" /></g>
 );
-export const Lamp = () => <g><path d="M0-200V0" {...stroke} strokeWidth="6" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><circle cy="48" r="16" fill="#fff" /></g>;
+export const Lamp = () => <g><path d="M0-200V0" {...stroke} strokeWidth="6" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><g className="glow"><path d="M-46 50L-190 420H190L46 50z" fill="#fff" opacity=".28" /><circle cy="48" r="16" fill="#fff" /></g></g>;
 export const Tv = () => (
   <g>
     <path d="M-120 190l-34 52M120 190l34 52M-40-190l-70-80M40-190l66-86" {...stroke} strokeWidth="14" /><circle cx="-112" cy="-272" r="14" fill="#ff5c3d" /><circle cx="108" cy="-278" r="14" fill="#ff5c3d" />
@@ -101,8 +101,8 @@ export const Brain = () => (
 export const Work = () => (
   <g><path d="M36 128l-20 24M164 128l20-32" {...stroke} strokeWidth="11" /><path d="M172 70l28 18-10 14-28-18z" fill="#fff" stroke={INK} strokeWidth="5" /><rect x="36" y="66" width="128" height="104" rx="22" fill="#4fc3e8" stroke={INK} strokeWidth="6" /><path d="M36 78q0-56 64-56t64 56z" fill="#ffd23f" stroke={INK} strokeWidth="6" /><rect x="24" y="70" width="152" height="15" rx="7" fill="#ffd23f" stroke={INK} strokeWidth="5" /><circle cx="78" cy="112" r="9" fill={INK} /><circle cx="122" cy="112" r="9" fill={INK} /><path d="M82 138q18 14 36 0" {...stroke} strokeWidth="7" /></g>
 );
-export const Test = () => (
-  <g><path d="M140 128l38 40" {...stroke} strokeWidth="20" /><circle cx="96" cy="84" r="70" fill={INK} /><circle cx="96" cy="84" r="56" fill="#fff" /><path d="M58 54l32 12M134 62l-28 4" {...stroke} strokeWidth="9" /><circle cx="76" cy="84" r="9" fill={INK} /><circle cx="118" cy="84" r="9" fill={INK} /><path d="M80 114q16-12 32 0" {...stroke} strokeWidth="7" /></g>
+export const Test = ({ happy = false }: { happy?: boolean }) => (
+  <g><path d="M140 128l38 40" {...stroke} strokeWidth="20" /><circle cx="96" cy="84" r="70" fill={INK} /><circle cx="96" cy="84" r="56" fill="#fff" /><path d={happy ? "M58 60q14-12 28-4M108 56q14-8 28 4" : "M58 54l32 12M134 62l-28 4"} {...stroke} strokeWidth="9" /><circle cx="76" cy="84" r="9" fill={INK} /><circle cx="118" cy="84" r="9" fill={INK} /><path d={happy ? "M76 106q20 22 40 0" : "M80 114q16-12 32 0"} {...stroke} strokeWidth="7" /></g>
 );
 
 // The thing on the belt, one picture for each step.
