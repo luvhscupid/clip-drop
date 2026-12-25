@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "clip-drop to TikTok",
+  "version": "1.0",
+  "description": "Puts the copy that clip-drop made into TikTok Studio's upload page. You check it and press Post.",
+  "minimum_chrome_version": "140",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://luvhscupid.github.io/clip-drop/*"], "js": ["clip.js"], "run_at": "document_start" },
+    { "matches": ["https://www.tiktok.com/tiktokstudio/upload*"], "js": ["studio.js"], "run_at": "document_idle" }
+  ]
+}

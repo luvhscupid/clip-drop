@@ -2,6 +2,7 @@
 // One file can't be half old and half new in someone's cache. Run `node build.mjs` after a change in docs/, then commit both.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { crc32 } from "node:zlib";
 
 const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url), "utf8");
 const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "tube.mjs", "turns.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
@@ -31,4 +32,38 @@ export function build() {
   return page.replace("<!doctype html>", "<!doctype html>\n<!-- Made by build.mjs from page.html, style.css and the .mjs files. Change those, not this. -->");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) fs.writeFileSync(new URL("docs/index.html", import.meta.url), build());
+// The Chrome helper as one file to download: a zip with its files as they are, not pressed. Its dates never change, so
+// the same files always give the same zip.
+export function zip() {
+  const [files, index] = [[], []];
+  let at = 0;
+  const names = ["manifest.json", "background.js", "clip.js", "studio.js"];
+  for (const name of names) {
+    const body = Buffer.from(read(`helper/${name}`).replace(/\r\n/g, "\n"));
+    const path = Buffer.from(name);
+    const facts = Buffer.alloc(26);
+    facts.writeUInt16LE(20, 0);
+    facts.writeUInt16LE(((2026 - 1980) << 9) | (12 << 5) | 25, 8);
+    facts.writeUInt32LE(crc32(body), 10);
+    facts.writeUInt32LE(body.length, 14);
+    facts.writeUInt32LE(body.length, 18);
+    facts.writeUInt16LE(path.length, 22);
+    files.push(Buffer.from("PK\x03\x04", "latin1"), facts, path, body);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(at, 10);
+    index.push(Buffer.from("PK\x01\x02\x14\x00", "latin1"), facts, place, path);
+    at += 30 + path.length + body.length;
+  }
+  const list = Buffer.concat(index);
+  const end = Buffer.alloc(18);
+  end.writeUInt16LE(names.length, 4);
+  end.writeUInt16LE(names.length, 6);
+  end.writeUInt32LE(list.length, 8);
+  end.writeUInt32LE(at, 12);
+  return Buffer.concat([...files, list, Buffer.from("PK\x05\x06", "latin1"), end]);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  fs.writeFileSync(new URL("docs/index.html", import.meta.url), build());
+  fs.writeFileSync(new URL("docs/helper/clip-drop-tiktok.zip", import.meta.url), zip());
+}

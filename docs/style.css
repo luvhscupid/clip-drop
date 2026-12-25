@@ -432,7 +432,7 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .shot:active .keep{cursor:grabbing}.keep:focus-visible{outline-offset:-6px}
 .fits h3{font:700 21px/1.15 Archivo,-apple-system,sans-serif;font-stretch:125%;letter-spacing:-.02em;margin:4px 0 12px}
 .apps3{grid-template-columns:repeat(3,1fr)}.fits .pick[class*=apps]{margin-bottom:4px}.pick button:disabled{opacity:.4;cursor:default}
-.extra{margin-top:14px;font-size:14px}.extra summary{min-height:32px;cursor:pointer;font-weight:600}.extra textarea{min-height:90px}
+.extra{margin-top:14px;font-size:14px}.extra summary{min-height:32px;cursor:pointer;font-weight:600}.extra textarea{min-height:90px}.sheet .extra p{font-size:14px}.extra ol{margin:8px 0 0;padding-left:20px;line-height:1.5}.extra li{margin-top:6px}.extra a{text-decoration:underline}
 .sheet label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;font-weight:400;font-size:15px;cursor:pointer}
 .tick input{width:22px;height:22px;accent-color:#fff;flex:none}
 .pick.three{grid-template-columns:repeat(3,1fr);margin:12px 0 0}

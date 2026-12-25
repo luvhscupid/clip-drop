@@ -10,12 +10,15 @@ const SHELF = "clip-drop-copies"; // see fit-worker.js
 const PART = 8 * 1024 * 1024; // of a clip that comes from Drive
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const WHERE = {
-  tiktok: { open: "https://www.tiktok.com/upload", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default." },
+  tiktok: { open: "https://www.tiktok.com/tiktokstudio/upload?from=webapp", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default." },
   instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it", hd: "Before you share, open <b>More options</b> in Instagram and turn on <b>Upload at highest quality</b> under Media quality." },
   youtube: { open: "https://studio.youtube.com/", site: "YouTube Studio", hint: "press Create there and drop the saved copy in" },
 };
 const SEEN = { unlisted: "Unlisted", public: "Public", private: "Private" };
 const VIDEO = /\.(mp4|mov|m4v|mkv|webm)$/i;
+// The small Chrome helper in docs/helper/, for someone who has it: it puts the copy in TikTok Studio. See clip.js there.
+const CHROME = !PHONE && Boolean(navigator.userAgentData?.brands.some((one) => one.brand === "Chromium"));
+const HOW = `<details class="extra"><summary>Skip the saving next time</summary><p>A small helper for Chrome puts the copy into TikTok Studio for you. It only works on this page and on TikTok's upload page, and it never presses Post.</p><ol><li><a href="helper/clip-drop-tiktok.zip" download>Download the helper</a>, then right-click the file and choose <b>Extract all</b>. Keep that folder.</li><li>Type <b>chrome://extensions</b> in the address bar and press Enter.</li><li>Turn on <b>Developer mode</b> at the top right, press <b>Load unpacked</b> and choose the folder.</li><li>Reload this page. Your next TikTok copy goes over with one press.</li></ol></details>`;
 export const isVideo = (file) => file.type.startsWith("video/") || VIDEO.test(file.name);
 
 const kept = (name, fallback) => {
@@ -62,6 +65,15 @@ export function makeFitter(page) {
   let sheet;
   let toPage = kept("page", "on") === "on";
   const open = () => sheet?.isConnected;
+  let helper = false; // whether the Chrome helper answered
+  addEventListener("message", ({ source, origin, data }) => {
+    if (source !== window || origin !== location.origin || !data?.helper) return;
+    helper = true;
+    const one = data.id && jobs.find((some) => some.handId === data.id);
+    if (one) one.handed = data.helper;
+    draw();
+  });
+  window.postMessage({ clipdrop: "hello" }, location.origin);
   // A clip that goes straight up from the My PC tab, see upload(). before: it isn't on YouTube yet, and still can be.
   const whyOf = (one) => (one.state === "failed" ? one.why : one.post?.why);
   const before = (one) => Boolean(one.direct && !one.landed && !whyOf(one));
@@ -270,7 +282,7 @@ export function makeFitter(page) {
   async function make(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     const was = one.state;
-    Object.assign(one, { copy: undefined, copyUrl: undefined, done: undefined, why: "", post: one.auto ? one.post : undefined, turn: undefined, state: "queued" });
+    Object.assign(one, { copy: undefined, copyUrl: undefined, done: undefined, handed: undefined, handId: undefined, why: "", post: one.auto ? one.post : undefined, turn: undefined, state: "queued" });
     if (was === "working") {
       pumping = false; // the old round ends by itself: its turn is over
       await halt();
@@ -790,7 +802,15 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     if (one.app !== "youtube" || !owner.known()) {
       const { open: address, site, hint, hd } = WHERE[one.app];
       const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
-      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>`;
+      if (helper && one.app === "tiktok") {
+        const said = {
+          goes: "TikTok Studio is opening in a new tab. Keep this page open until your clip is there. If TikTok asks you to sign in, do that and the clip follows.",
+          given: "TikTok Studio has your clip. Check it there and press Post.",
+          failed: "TikTok Studio didn't open. Save the copy and drop it there yourself.",
+        }[one.handed] ?? "Opens TikTok Studio with this clip already in it. You check it there and press Post.";
+        return `${facts}<p role="status">${said}</p><div class="act"><button type="button" class="pill w press" id="intotiktok">${one.handed ? "Open it again" : "Put it in TikTok Studio"}</button>${save}</div>`;
+      }
+      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>${CHROME && one.app === "tiktok" ? HOW : ""}`;
     }
     one.post ??= { ...formOf(one), state: "ready" };
     const { state, privacy, id, channel } = one.post;
@@ -974,6 +994,13 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     };
     on("#upload", () => post(job));
     on("#share", () => navigator.share({ files: [job.copy], title: titleOf(job) }).catch(() => {}));
+    on("#intotiktok", () => {
+      job.handId ??= crypto.randomUUID();
+      job.handed = "goes";
+      // TikTok starts the caption with the file's name, so the clip's title goes there.
+      window.postMessage({ clipdrop: "tiktok", id: job.handId, file: job.copy, name: `${titleOf(job).replace(/[\\/]/g, " ")}.mp4` }, location.origin);
+      draw();
+    });
     on("#go", (button) => {
       place.querySelector("#keepit").click();
       window.open(button.dataset.to, "_blank", "noopener");
@@ -1019,7 +1046,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   // Back to the question, with the same clip. What is on the page already stays there.
   function again(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
-    Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, post: undefined, auto: false, seen: false, linked: false });
+    Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, handed: undefined, handId: undefined, post: undefined, auto: false, seen: false, linked: false });
     whyNot = null;
     draw();
   }
