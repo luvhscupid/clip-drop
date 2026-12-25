@@ -67,7 +67,7 @@ export const Bed = () => (
 export const Blanket = () => (
   <g><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0V146a16 16 0 01-16 16h-368a16 16 0 01-16-16z" fill="#ffd23f" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-160 0q40-20 80 0t80 0 80 0 80 0 80 0v34q-40 20-80 0t-80 0-80 0-80 0-80 0z" fill="#fff" stroke={INK} strokeWidth="7" strokeLinejoin="round" /><path d="M-116 76h44M-20 112h44M88 74h44M150 124h36M-110 130h30" stroke="#ff5c3d" strokeWidth="10" strokeLinecap="round" /></g>
 );
-export const Lamp = () => <g><path d="M0 0V420" {...stroke} strokeWidth="10" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><g className="glow"><path d="M-46 50L-150 420H150L46 50z" fill="#fff" opacity=".28" /><circle cy="48" r="16" fill="#fff" /></g></g>;
+export const Lamp = () => <g><path d="M0 0V420" {...stroke} strokeWidth="10" /><path d="M-54 44q4-48 54-48t54 48z" fill={INK} /><g className="glow"><path d="M-44 50L-108 420H108L44 50z" fill="#fff" opacity=".28" /><circle cy="48" r="16" fill="#fff" /></g></g>;
 export const Tv = () => (
   <g>
     <path d="M-120 190l-34 52M120 190l34 52M-40-190l-70-80M40-190l66-86" {...stroke} strokeWidth="14" /><circle cx="-112" cy="-272" r="14" fill="#ff5c3d" /><circle cx="108" cy="-278" r="14" fill="#ff5c3d" />

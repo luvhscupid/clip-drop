@@ -64,6 +64,7 @@ section { scroll-margin-top: 0; }
 @media (max-width: 899px) and (max-aspect-ratio: 11/10) { .on .floor { grid-template-rows: auto minmax(0, 1fr); } }
 .mini { visibility: hidden; }
 .on .mini { visibility: visible; }
+html:not(.on) .glow { display: none; }
 html:not(.on) .kept text:not(:nth-child(2)) { display: none; }
 html:not(.on) :is(.win, .dimL, .dimR) { transform: translateX(344px); }
 
