@@ -28,6 +28,15 @@ test("the whole picture sits in the middle of a tall one, over a blurred copy of
   assert.deepEqual([phone.place, phone.blur], [[0, 0, 1080, 1920], false]);
 });
 
+test("TikTok gets the whole picture wide, 1080 high, and a clip that already is that goes over untouched", () => {
+  const { w, h, part, place, blur, bitrate } = plan(clip, "tiktok", { look: "blur" });
+  assert.deepEqual([w, h, part, place, blur, bitrate], [1920, 1080, [0, 0, 1, 1], [0, 0, 1920, 1080], false, 40e6]);
+  const ultra = plan({ ...clip, w: 3440 }, "tiktok", { look: "blur" });
+  assert.deepEqual([ultra.w, ultra.h], [2580, 1080]);
+  const ready = { ...clip, w: 1920, h: 1080, full: "avc1.640033" };
+  assert.deepEqual([asItIs(ready, "tiktok", { look: "blur" }), asItIs(ready, "tiktok"), asItIs(ready, "instagram", { look: "blur" }), asItIs({ ...clip, full: "avc1.640033" }, "tiktok", { look: "blur" })], [true, false, false, false]);
+});
+
 test("no encoder is asked for more than it can count", () => {
   for (const app of Object.keys(APPS)) assert.ok(plan(clip, app).bitrate < 65535e3, app);
 });

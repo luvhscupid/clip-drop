@@ -163,7 +163,9 @@ Keep the page open until it's done. Every video has its own line, with a link to
 **Other apps** is the way to TikTok, Instagram, a private YouTube video, or just your page:
 
 - **Just my page** gets the original, and nothing goes to YouTube.
-- **TikTok and Instagram** get a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. That background is a still picture, so the app spends what little it gives a clip on the game. The page saves the copy and opens the app's site, and you post it there.
+- **TikTok** gets the whole clip as a wide 1080p copy, and shows it with black above and below. A tall frame around it would leave the game a third of the pixels, because TikTok names its versions by their short side. **Fill the screen** makes a tall copy without bars that cuts off the sides. TikTok plays anything below 1080P at 30 fps, and it decides itself whether a post gets 1080P.
+- **Instagram** gets a tall copy. Drag the bright part to choose what stays, or keep the whole picture over a blurred background. That background is a still picture, so the app spends what little it gives a clip on the game.
+- **Both:** the page saves the copy and opens the app's site, and you post it there.
 - **TikTok with one press** needs the small helper in `docs/helper/`, in Chrome on a computer: a web page can't put a file into another site. The TikTok copy's sheet has the download and the steps under **Skip the saving next time**. With it, **Put it in TikTok Studio** opens TikTok's upload page with the copy already in it, and you check it and press Post. The helper can only touch this page and TikTok's upload page, and never presses anything. When TikTok changes its page, or nobody is signed in, saving and dropping the copy still works. If your page has another address, change it in `docs/helper/manifest.json`, then run `node build.mjs`, which also makes the download.
 - **YouTube** there also has a description, and **Private**.
 

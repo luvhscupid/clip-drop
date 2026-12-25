@@ -10,7 +10,7 @@ const SHELF = "clip-drop-copies"; // see fit-worker.js
 const PART = 8 * 1024 * 1024; // of a clip that comes from Drive
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const WHERE = {
-  tiktok: { open: "https://www.tiktok.com/tiktokstudio/upload?from=webapp", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default." },
+  tiktok: { open: "https://www.tiktok.com/tiktokstudio/upload?from=webapp", site: "TikTok", hint: "drop the saved copy there and press Post", hd: "Before you post, open <b>More options</b> in TikTok and turn on <b>Upload HD</b> (some versions call it Allow high-quality uploads). It can be off by default.", desk: "If TikTok Studio shows a switch for HD or high quality, leave it on." },
   instagram: { open: "https://www.instagram.com/", site: "Instagram", hint: "press Create there, drop the saved copy in and share it", hd: "Before you share, open <b>More options</b> in Instagram and turn on <b>Upload at highest quality</b> under Media quality." },
   youtube: { open: "https://studio.youtube.com/", site: "YouTube Studio", hint: "press Create there and drop the saved copy in" },
 };
@@ -171,7 +171,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?8", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?9", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -321,8 +321,10 @@ export function makeFitter(page) {
   // The owner's own question is only about the upload. The other apps are behind a button.
   let apart = false;
   const asksOne = (one) => owner.known() && !one.source && !apart;
+  // A wide copy looks better on TikTok than a tall one with the whole clip in it, and cuts nothing off.
+  const lookFor = (app) => (APPS[app]?.wide ? kept("wide-look", "blur") : kept("look", "crop"));
   const goOn = (one, { app, look, x, form }) => {
-    Object.assign(one, { look, x, form });
+    Object.assign(one, { look, chosen: look, x, form });
     want = app;
   };
   const clear = () => jobs.filter((one) => ["ask", "reading", "failed"].includes(one.state) && !one.app).forEach(drop);
@@ -330,7 +332,7 @@ export function makeFitter(page) {
     one.looks = true;
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?8", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?9", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));
@@ -491,6 +493,7 @@ export function makeFitter(page) {
       }
       one.auto = posts;
       one.app = app;
+      one.look = one.chosen ?? lookFor(app);
       one.legs = [...(one.source && !one.file ? ["drive"] : []), "fit", ...(posts ? ["up"] : [])];
       if (one.source && !one.file) {
         pull(one);
@@ -722,13 +725,13 @@ export function makeFitter(page) {
   const frame = (one) => {
     const wide = one.clip ? `${one.clip.w} / ${one.clip.h}` : "16 / 9";
     const tall = APPS[one.app]?.tall;
-    const blurred = tall && one.clip && tooWide(one.clip) && one.look === "blur";
+    const blurred = tall && one.clip && tooWide(one.clip) && one.look === "blur" && !APPS[one.app].wide;
     const cropped = tall && one.clip && tooWide(one.clip) && one.look === "crop";
     const shape = blurred ? "9 / 16" : wide;
     return `<div class="shot${blurred ? " tall" : ""}" style="--shape:${shape};--kept:${one.clip ? keptWidth(one.clip) : 1}">${blurred ? "<canvas width=\"27\" height=\"48\" aria-hidden=\"true\"></canvas>" : ""}${stillFor(one) ? `<img src="${escapeHtml(stillFor(one))}" alt="">` : one.url ? `<video src="${one.url}" muted loop playsinline autoplay aria-label="Your clip"></video>` : one.source && page.still(one.source, 800) ? `<img src="${escapeHtml(page.still(one.source, 800))}" alt="">` : ""}${cropped ? `<div class="keep" role="slider" tabindex="0" aria-label="What stays in the picture" aria-valuemin="0" aria-valuemax="100"></div>` : ""}</div>`;
   };
   const tweak = (one) => (APPS[one.app]?.tall && one.clip && tooWide(one.clip) && !one.post && ["queued", "working", "done"].includes(one.state)
-    ? `<div class="pick"><button type="button" data-look="crop" aria-pressed="${one.look === "crop"}">Fill the screen</button><button type="button" data-look="blur" aria-pressed="${one.look === "blur"}">Whole picture</button></div>${one.look === "crop" ? `<p class="note">Drag the bright part to choose what stays.</p>` : ""}` : "");
+    ? `<div class="pick"><button type="button" data-look="crop" aria-pressed="${one.look === "crop"}">Fill the screen</button><button type="button" data-look="blur" aria-pressed="${one.look === "blur"}">Whole picture</button></div>${one.look === "crop" ? `<p class="note">Cuts off ${Math.round(100 - keptWidth(one.clip) * 100)}% of the width. Drag the bright part to choose what stays.</p>` : APPS[one.app].wide ? `<p class="note">Nothing is cut off. TikTok shows it wide, with black above and below.</p>` : ""}` : "");
   const many = () => (jobs.length > 1 && !job.direct ? `<div class="jobs">${jobs.map((one, i) => one.direct ? "" : `<button type="button" data-job="${i}" aria-pressed="${one === job}"><strong>${escapeHtml(titleOf(one))}</strong><span></span></button>`).join("")}</div>` : "");
   const pageLine = (one) => (one.wantsPage ? `<div class="sending" id="onpage"><strong>The original, on your page</strong><div class="line"><i></i></div><div class="tail"><span></span><button type="button" id="again"></button></div></div>` : "");
 
@@ -783,7 +786,7 @@ ${whyHtml(whyNot)}
       gone: `The clip isn't in your clip folder on this PC, so ${sizeText(one.source)} come from Drive first. `,
       unset: `${sizeText(one.source)} come from Drive first. Choose your clip folder under My PC, and clips that are still on this PC are used from there. `,
     }[one.near] ?? `${sizeText(one.source)} come from Drive first${PHONE ? ", so use Wi-Fi" : ""}. `;
-    const after = { youtube: mine ? "" : "The copy is made on this device. Nothing is uploaded.", page: "It goes up as it is.", tiktok: "You get a tall copy to save and post on TikTok.", instagram: "You get a tall copy to save and post on Instagram." }[want];
+    const after = { youtube: mine ? "" : "The copy is made on this device. Nothing is uploaded.", page: "It goes up as it is.", tiktok: "You get a copy to save and post on TikTok, with the whole clip in it unless you choose otherwise.", instagram: "You get a tall copy to save and post on Instagram." }[want];
     return `${one.source ? "" : frame(one)}${some > 1 ? `<h3>Where are these ${some} clips going?</h3>` : ""}
 <div class="pick apps${apps.length}" role="group" aria-label="Where is it going?">${apps.map(([id, name]) => `<button type="button" data-app="${id}" aria-pressed="${want === id}"${one.cant && id !== "page" ? " disabled" : ""}>${name}</button>`).join("")}</div>
 ${one.cant ? `<p class="note bad">${escapeHtml(one.cant)}</p>` : ""}${posts ? formHtml(formOf(one), some < 2) : ""}
@@ -800,7 +803,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     const facts = `<p class="note">${w ? `${w} × ${h}, ` : ""}${sizeText(one.copy)}${less}${how}.${kept}</p>`;
     const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
     if (one.app !== "youtube" || !owner.known()) {
-      const { open: address, site, hint, hd } = WHERE[one.app];
+      const { open: address, site, hint, hd, desk } = WHERE[one.app];
       const hand = PHONE && navigator.canShare?.({ files: [one.copy] });
       if (helper && one.app === "tiktok") {
         const said = {
@@ -808,9 +811,9 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
           given: "TikTok Studio has your clip. Check it there and press Post.",
           failed: "TikTok Studio didn't open. Save the copy and drop it there yourself.",
         }[one.handed] ?? "Opens TikTok Studio with this clip already in it. You check it there and press Post.";
-        return `${facts}<p role="status">${said}</p><div class="act"><button type="button" class="pill w press" id="intotiktok">${one.handed ? "Open it again" : "Put it in TikTok Studio"}</button>${save}</div>`;
+        return `${facts}<p role="status">${said}</p><p class="note">${desk}</p><div class="act"><button type="button" class="pill w press" id="intotiktok">${one.handed ? "Open it again" : "Put it in TikTok Studio"}</button>${save}</div>`;
       }
-      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>${CHROME && one.app === "tiktok" ? HOW : ""}`;
+      return `${facts}<p>${hand ? `Share it to ${site}, or save it first.` : `Saves the copy and opens ${site}: ${hint}.`}</p>${hd && PHONE ? `<p>${hd}</p>` : desk && !PHONE ? `<p class="note">${desk}</p>` : ""}<div class="act">${hand ? `<button type="button" class="pill w press" id="share">Share it</button>` : `<button type="button" class="pill w press" id="go" data-to="${address}">Save and open ${site}</button>`}${save}</div>${CHROME && one.app === "tiktok" ? HOW : ""}`;
     }
     one.post ??= { ...formOf(one), state: "ready" };
     const { state, privacy, id, channel } = one.post;
@@ -966,7 +969,8 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     for (const button of place.querySelectorAll("[data-look]")) button.onclick = () => {
       if (job.look === button.dataset.look) return;
       job.look = button.dataset.look;
-      keep("look", job.look);
+      job.chosen = undefined;
+      keep(APPS[job.app]?.wide ? "wide-look" : "look", job.look);
       make(job);
     };
     // What is typed is kept at once, so nothing that is drawn anew loses it.

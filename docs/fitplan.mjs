@@ -6,9 +6,12 @@ const MB = 1e6;
 // What an app takes as it is, by the start of a codec's full name: 8 or 10 bit, ordinary (4:2:0) colour.
 const H264 = ["avc1.64", "avc1.4d", "avc1.42", "avc3.64", "avc3.4d", "avc3.42"];
 const H265 = ["hvc1.1.", "hvc1.2.", "hev1.1.", "hev1.2."];
+// wide: a whole clip goes there as it is shaped, without a tall frame around it. TikTok names its versions by their short side
+// ("540P" is 1024 × 576 of a wide clip), so in a tall frame the game had a third of the pixels, at 0.5 to 1 Mbps (read from
+// TikTok's own page data on Dec 25, 2026). Below 1080P it plays at 30 fps, whatever it gets.
 export const APPS = {
   youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600, takes: [...H264, ...H265, "av01.0", "vp09.00"], sounds: ["aac", "opus"] },
-  tiktok: { name: "TikTok", tall: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600, takes: [...H264, ...H265], sounds: ["aac"] },
+  tiktok: { name: "TikTok", tall: true, wide: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600, takes: [...H264, ...H265], sounds: ["aac"] },
   instagram: { name: "Instagram", tall: true, mbps: 24, maxBytes: 290 * MB, minSeconds: 3, maxSeconds: 900, takes: [...H264, ...H265], sounds: ["aac"], maxWidth: 1920, maxMbps: 25 },
 };
 
@@ -21,6 +24,7 @@ export const tooWide = (clip) => clip.w > clip.h * (9 / 16) * 1.01;
 export const keptWidth = (clip) => Math.min(1, (clip.h * 9) / 16 / clip.w);
 
 // clip: { w, h, fps, seconds, bytes, hdr }. how: { look: "crop" | "blur", x: 0 to 1, where the crop sits, size }.
+// "blur" is the whole picture: over a blurred copy of itself, or just wide where the app takes that well.
 // Gives the picture's size, the bitrate, the frame rate to hold (0: the clip's own), and where the clip goes in it.
 export function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   const want = APPS[app];
@@ -40,6 +44,10 @@ export function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
       const kept = 2 * Math.floor((clip.h * 9) / 32);
       const left = 2 * Math.floor(((clip.w - kept) * Math.min(1, Math.max(0, x))) / 2);
       part = [left / clip.w, 0, kept / clip.w, 1];
+      place = [0, 0, w, h];
+    } else if (tooWide(clip) && want.wide) {
+      const k = Math.min(1080 / clip.h, 4096 / clip.w);
+      [w, h] = [even(clip.w * k), even(clip.h * k)];
       place = [0, 0, w, h];
     } else {
       const k = Math.min(w / clip.w, h / clip.h);
@@ -69,13 +77,14 @@ export function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
 
 // Whether a clip is already what the app wants, so its picture can go over as it is: nothing decoded, nothing lost.
 // For YouTube that means 4K, because a smaller clip looks better there once it is made 4K.
-export function asItIs(clip, app) {
+export function asItIs(clip, app, { look = "crop" } = {}) {
   const want = APPS[app];
   const [short, long] = [Math.min(clip.w, clip.h), Math.max(clip.w, clip.h)];
   if (clip.hdr || clip.turned || clip.early || !want.takes.some((name) => String(clip.full).toLowerCase().startsWith(name))) return false;
   if (clip.fps > 60.5 || clip.fps < 23) return false;
   if (!want.tall) return short >= 2160 && long <= 4096;
-  if (Math.abs(clip.w / clip.h / (9 / 16) - 1) > 0.01 || clip.w < 1080 || clip.w > (want.maxWidth ?? Infinity) || clip.h > 4096) return false;
+  const whole = want.wide && look === "blur" && tooWide(clip) && clip.h === 1080 && clip.w <= 4096;
+  if (!whole && (Math.abs(clip.w / clip.h / (9 / 16) - 1) > 0.01 || clip.w < 1080 || clip.w > (want.maxWidth ?? Infinity) || clip.h > 4096)) return false;
   return clip.bytes <= want.maxBytes && (clip.bytes * 8) / clip.seconds / 1e6 <= (want.maxMbps ?? Infinity);
 }
 

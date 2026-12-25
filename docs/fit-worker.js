@@ -2,7 +2,7 @@
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
 import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { APPS, asItIs, cutAt, plan, ticks } from "./fitplan.mjs?4";
+import { APPS, asItIs, cutAt, plan, ticks } from "./fitplan.mjs?5";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const FIREFOX = navigator.userAgent.includes("Firefox");
@@ -247,7 +247,7 @@ let going; // the output being made, to stop it
 // The picture this app gets, and an encoder here that can make it.
 async function choose(clip, app, how) {
   // A clip that already is what the app wants goes over as it is.
-  if (asItIs(clip, app)) return { goal: { ...plan(clip, app, how), w: clip.w, h: clip.h, fps: 0, rate: clip.fps, same: true } };
+  if (asItIs(clip, app, how)) return { goal: { ...plan(clip, app, how), w: clip.w, h: clip.h, fps: 0, rate: clip.fps, same: true } };
   const sizes = app === "youtube" ? [2160, 1440, 0] : [0];
   let encoding;
   let goal;
