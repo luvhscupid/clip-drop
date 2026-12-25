@@ -145,7 +145,7 @@ export function Tower() {
       .to(studio(".star"), { keyframes: { y: [-200, -190, 0], easeEach: "power1.in" }, scale: 1, rotation: 0, duration: 0.4 }, at - 0.15)
       .fromTo(studio(".bar"), { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 0.95 }, at + 0.25)
       .fromTo(studio(".mittL"), { x: -240 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45).fromTo(studio(".mittR"), { x: 240 }, { x: 0, duration: 0.3, ease: "power2.in" }, at + 0.45)
-      .to(studio(".mittL"), { x: 40, duration: 0.16 }, at + 0.75).to(studio(".mittR"), { x: -40, duration: 0.16 }, at + 0.75)
+      .to(studio(".mittL"), { x: 64, duration: 0.16 }, at + 0.75).to(studio(".mittR"), { x: -64, duration: 0.16 }, at + 0.75)
       .to(studio(".star"), { scaleX: 0.5, scaleY: 1.16, duration: 0.18 }, at + 0.73)
       .fromTo(studio(".ouch"), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.1, ease: "back.out(2)" }, at + 0.84);
 
