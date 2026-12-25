@@ -252,6 +252,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
       },
       look(time) {
         tl.time(time);
+        rooms.forEach(({ things }, i) => { things.visible = Math.abs(cam.floor - i) < 1.05; });
         rooms.forEach(({ travellers, top }) => travellers.forEach((one) => { one.visible = one.userData.on !== false && one.position.y < top + 0.6 && one.position.y > -6.8; }));
         mitts.forEach(({ all, arm, side }) => {
           const wall = 2.64 + side * 2.26;
@@ -262,7 +263,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
         const [a, b] = [win.position.x - 1.5, win.position.x + 1.5];
         const [c, d] = [a - 0.1, b + 0.1];
         const left = -0.15 + (c + 0.15) * edge.near;
-        const right = 9.75 + (d - 9.75) * edge.near;
+        const right = 10.05 + (d - 10.05) * edge.near;
         scene.updateMatrixWorld();
         cut[0].constant = -reel.localToWorld(spot.set(left, 0, 0)).x;
         cut[1].constant = reel.localToWorld(spot.set(right, 0, 0)).x;
@@ -398,7 +399,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     const across = group(place(tapeToy(4.6, 0.42), 2.3, 0, 0));
     place(across, 0.72, -3.28, 1.14);
     across.rotation.z = -0.03;
-    const down = group(place(tapeToy(0.44, 1.5), 0, -0.75, 0));
+    const down = group(place(tapeToy(0.34, 1.5), 0, -0.75, 0));
     place(down, 3.04, -3.55, 1.17);
     down.rotation.z = 0.04;
     all.add(...crates, across, down);
@@ -427,7 +428,8 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
   });
 
   const stages = [film(), why(), belt(), end()];
-  const ratio = () => Math.min(devicePixelRatio || 1, innerWidth > 899 ? 1.75 : 2);
+  let sharp = 2;
+  const ratio = () => Math.min(devicePixelRatio || 1, innerWidth > 899 ? 1.75 : 2, sharp);
   const seen = new Set<Element>();
   const eyes = new IntersectionObserver((all) => all.forEach(({ target, isIntersecting }) => { seen[isIntersecting ? "add" : "delete"](target); stages.forEach((one) => { if (one.host === target) one.last = -1; }); }), { rootMargin: "12%" });
   let ready = false;
@@ -480,6 +482,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     }
   }
   let slow = 0;
+  let before = 0;
   function tick() {
     if (!ready) return;
     if (stale) {
@@ -488,14 +491,24 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
       stages.forEach((stage) => { stage.lay(); stage.last = -1; });
     }
     const due = stages.filter((stage) => seen.has(stage.host) && takes[stage.name] && takes[stage.name]!.time() !== stage.last);
-    if (!due.length) return;
+    if (!due.length) {
+      before = 0;
+      return;
+    }
+    // Under 20 pictures a second for a while: first fewer pixels, and if that doesn't help, the drawings take over.
+    const now = performance.now();
+    if (before) slow = Math.max(0, slow + (now - before > 50 ? 1 : -1));
+    before = now;
+    if (slow > 15 && !force) {
+      if (sharp === 1) return stop();
+      sharp = 1;
+      slow = before = 0;
+      stale = true;
+    }
     // What scrolls along borrows the big canvas and is copied out of it, so the big scene comes last, and again if it was borrowed.
     const small = due.filter(({ flow }) => flow);
     const big = stages.filter((stage) => !stage.flow && seen.has(stage.host) && (due.includes(stage) || small.length));
-    const began = performance.now();
     for (const stage of [...small, ...big]) if (takes[stage.name]) draw(stage, (stage.last = takes[stage.name]!.time()));
-    slow = performance.now() - began > 40 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 12 && !force) stop(); // too much for this device: the drawings take over
   }
   let over = false;
   function stop() {
@@ -522,8 +535,12 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
   // Everything is prepared before the drawings step aside, so the first scroll doesn't stutter.
   const prepared = Promise.all(stages.map((stage) => { stage.lay(); stage.look(0); return gl.compileAsync(stage.scene, camera); })).then(() => {
     if (over) return;
+    for (const time of FLOORS.map(([, end]) => end)) {
+      stages[0].look(time);
+      gl.render(stages[0].scene, camera);
+    }
     ready = stale = true;
     tick();
   });
-  return { stop, prepared };
+  return { stop, prepared, info: gl.info };
 }

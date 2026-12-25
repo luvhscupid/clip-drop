@@ -44,6 +44,7 @@ function set(on: boolean) {
     scenes.forEach(play);
   } else if (!on && lenis) {
     scenes.forEach(({ ctx }) => ctx?.revert());
+    film?.stop();
     gsap.ticker.remove(tick);
     lenis.destroy();
     lenis = null;
@@ -66,10 +67,7 @@ export function startShow() {
   });
   document.fonts?.ready.then(again);
 }
-export const stopShow = () => {
-  set(false);
-  film?.stop();
-};
+export const stopShow = () => set(false);
 
 // The 3D film is a second file, fetched once the page is there and quiet. #3d takes it on any machine, for looking at it by hand.
 type FilmFile = typeof import("./film");
@@ -86,7 +84,7 @@ export async function startFilm() {
   const root = document.documentElement;
   try {
     await document.fonts.load('700 78px Archivo');
-    if (!page.clipFilm) await new Promise((done, fail) => document.head.append(Object.assign(document.createElement("script"), { src: "film.js", onload: done, onerror: fail })));
+    if (!page.clipFilm) await new Promise((done, fail) => document.head.append(Object.assign(document.createElement("script"), { src: "film.js?/*film*/", onload: done, onerror: fail })));
     film = page.clipFilm!.start({ gsap, takes, force, onStop: () => root.classList.remove("film") });
     await film.prepared;
     root.classList.add("film");

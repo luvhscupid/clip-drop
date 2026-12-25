@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -65,6 +66,9 @@ test("the page about clip-drop opens inside clip-drop, and only when it is wante
   const plain = about.replace(/<(script|style)>[^]*?<\/\1>/g, "");
   for (const words of ["Give your lazy Google Drive a job.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
   assert.ok(!/<script[^>]* src=|<link /.test(plain));
+  // The 3D film is fetched later, from beside the page, and it is the one this page was made with.
+  const film = createHash("sha256").update(read("about/film.js")).digest("hex").slice(0, 8);
+  assert.deepEqual(about.match(/film\.js[^"'`]*/g), [`film.js?${film}`]);
 });
 
 test("the index is found with one read when it is at the end, and by walking when it isn't", async () => {

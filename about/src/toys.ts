@@ -168,7 +168,7 @@ export function jarToy() {
   const profile: [number, number][] = [[0, -1.16], [0.5, -1.16], [0.8, -1.13], [1.02, -1.0], [1.13, -0.76], [1.15, -0.4], [1.15, 0], [1.15, 0.36], [1.1, 0.66], [0.99, 0.88], [0.89, 1.02], [0.86, 1.12], [0.86, 1.22]];
   const curve = new CatmullRomCurve3(profile.map(([x, y]) => new Vector3(x, y, 0)), false, "catmullrom", 0.5).getPoints(72).map(({ x, y }) => new Vector2(Math.max(0, x), y));
   const front = (x: number) => Math.sqrt(1.15 ** 2 - x ** 2);
-  const label = part(new CylinderGeometry(1.165, 1.165, 0.5, 24, 1, true, -0.95, 1.9), words("clip-drop", 78, C.ink), [0, -0.6, 0]);
+  const label = part(new CylinderGeometry(1.165, 1.165, 0.4, 24, 1, true, -0.85, 1.7), words("clip-drop", 78, C.ink), [0, -0.6, 0]);
   label.renderOrder = 4;
   return group(
     both(new LatheGeometry(curve, 48), glass()), part(shape("lip", () => new TorusGeometry(0.88, 0.06, 12, 48)), paint(C.white, { roughness: 0.2 }), [0, 1.22, 0], [Math.PI / 2, 0, 0]),
@@ -306,7 +306,7 @@ export const parcelToys = () => {
   const flag = shape("flag", () => flat(new Shape().moveTo(0, 0).lineTo(0.62, 0).lineTo(0.46, -0.2).lineTo(0.62, -0.4).lineTo(0, -0.4).closePath(), 0.05, 0.01));
   const cross = [0.75, -0.75].map((turn) => part(pill(0.08, 0.6), C.hot, [0, 0.44, 0.52], [0, 0, turn]));
   return [
-    paper(), group(paper(), part(pill(0.04, 0.95), C.ink, [0.32, 0.86, 0.1]), part(flag, C.hot, [0.34, 1.32, 0.08])), parcel(C.sky), group(parcel(C.sky), ...cross),
+    paper(), group(paper(), part(pill(0.04, 0.95), C.ink, [0.32, 0.86, 0.1]), part(flag, C.hot, [0.34, 1.32, 0.08])), parcel("#f3b56b"), group(parcel("#f3b56b"), ...cross),
     group(parcel(C.tape), part(tube([[-0.22, 0.42, 0.52], [-0.05, 0.26, 0.54], [0.28, 0.64, 0.52]], 0.055, 0.1), C.ink), part(ball(0.24), C.hot, [-0.26, 1.3, 0], [0, 0, 0.4], [1.2, 0.75, 0.6]), part(ball(0.24), C.hot, [0.26, 1.3, 0], [0, 0, -0.4], [1.2, 0.75, 0.6]), part(ball(0.11), C.hot, [0, 1.24, 0.06])),
   ];
 };

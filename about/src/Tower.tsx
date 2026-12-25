@@ -51,7 +51,7 @@ function Bedroom() {
         <At x={185} y={366} name="star"><Clip feet={false} face={<Nap />} /></At>
         <At x={256} y={404} name="blanket"><Blanket /></At>
         <g className="zz" fontFamily="Archivo" fontWeight="700" fill="#ffffff"><text x="270" y="330" fontSize="30">z</text><text x="306" y="290" fontSize="42">z</text><text x="350" y="236" fontSize="58">z</text></g>
-        {poke >= 0 && <At x={200} y={232} over><Bubble w={290}>{pokes[poke]}</Bubble></At>}
+        {poke >= 0 && <At x={200} y={186} over><Bubble w={290}>{pokes[poke]}</Bubble></At>}
       </Art>
       <p className="sr-only" role="status">{pokes[poke] ?? ""}</p>
     </section>

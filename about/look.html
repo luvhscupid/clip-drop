@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Many screens at once</title>
-<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places, &plain=1 without scripts, &rects=1 with where things are, &wheel=1 after a turn of the mouse wheel. #3d for the 3D film on a machine without a graphics card -->
+<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places, &plain=1 without scripts, &rects=1 with where things are, &film=1 with only the words that stay with the 3D film, &wheel=1 after a turn of the mouse wheel. #3d for the 3D film on a machine without a graphics card -->
 <style>body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:10px}iframe{border:0;background:#fff}</style><body><script>
 const q = new URLSearchParams(location.search), w = q.get("w") || 390, h = q.get("h") || 760, z = q.get("z") || 1;
 for (const at of (q.get("at") || "0").split(",")) {
@@ -11,6 +11,14 @@ for (const at of (q.get("at") || "0").split(",")) {
     f.contentWindow.console.info = (...all) => document.body.append(all.map((one) => one?.stack || one).join(" "));
     if (location.hash) document.body.append(document.createElement("canvas").getContext("webgl2") ? "webgl2 " : "no webgl2 ");
     if (q.get("big")) f.contentDocument.body.style.fontSize = q.get("big") + "px";
+    if (q.get("film")) setTimeout(() => {
+      const d = f.contentDocument;
+      d.documentElement.classList.add("film");
+      for (const floor of d.querySelectorAll(".floor")) {
+        const svg = floor.querySelector(".art svg");
+        svg.style.setProperty("--drop", floor.offsetHeight - 22 - (svg.getBoundingClientRect().bottom - floor.getBoundingClientRect().top) + "px");
+      }
+    }, 800);
     if (q.get("wheel")) for (let i = 0; i < 12; i++) setTimeout(() => f.contentDocument.body.dispatchEvent(new f.contentWindow.WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })), 1000 + i * 60);
     else { const d = f.contentDocument.documentElement; d.style.setProperty("--notch", (q.get("n") || 0) + "px"); setTimeout(() => f.contentWindow.scrollTo(0, at * (d.scrollHeight - h)), 900); }
   };
