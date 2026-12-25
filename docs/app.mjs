@@ -1450,7 +1450,11 @@ async function showAbout() {
   const frame = document.createElement("iframe");
   frame.title = document.title = "What is clip-drop";
   frame.src = "about/";
+  // Only this page knows how deep an iPhone's notch is, and the one inside has to start below it.
+  const clear = () => frame.contentDocument?.documentElement?.style.setProperty("--notch", `${$("unabout").offsetTop - 12}px`);
+  onresize = clear;
   frame.onload = () => {
+    clear();
     frame.classList.add("in");
     frame.contentWindow.addEventListener("keydown", (event) => event.key === "Escape" && leaveAbout());
   };
@@ -1465,6 +1469,7 @@ function hideAbout() {
   if ($("about").hidden) return;
   $("about").hidden = true;
   $("about").querySelector("iframe").remove();
+  onresize = null;
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
   document.title = "Cupid's clips";
@@ -1473,6 +1478,7 @@ function hideAbout() {
   cameToAbout = false;
 }
 const leaveAbout = () => (cameToAbout ? history.back() : go("./"));
+put($("unabout"), "back");
 $("unabout").onclick = leaveAbout;
 $("made").addEventListener("click", (event) => {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

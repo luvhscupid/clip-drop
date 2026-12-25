@@ -19,7 +19,8 @@ if (self === top) location.replace("../?about");
 --rim:inset 0 0 0 .5px rgba(255,255,255,.4),inset 1.2px 1.4px 1px -.6px rgba(255,255,255,.95),inset -1.2px -1.4px 1px -.6px rgba(255,255,255,.6),0 8px 24px rgba(42,15,24,.18);--sp:cubic-bezier(.3,1.5,.5,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+/* clip-drop's round back button floats over the top left corner, 48px wide and 12px below the notch */
+html{scroll-padding-top:calc(var(--notch,0px) + 28px);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--sky2);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:Archivo,"Arial Black",sans-serif;font-stretch:125%;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h1{font-size:clamp(34px,5.2vw,52px)}h2{font-size:clamp(30px,4.6vw,46px)}h3{font-size:22px;line-height:1.15}
@@ -42,9 +43,9 @@ svg text{font-family:Archivo,"Arial Black",sans-serif;font-stretch:125%;font-wei
 /* top */
 .open{display:grid;gap:18px clamp(28px,5vw,72px)}.words p:first-child{margin-top:0}
 @media(min-width:900px){.open{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr}.open h1{padding-top:clamp(0px,3vw,44px)}.open .words{grid-area:2/1}.open .stage{grid-area:1/2/3/3}}
-#top{background:linear-gradient(var(--sky1),var(--sky2) 82%);padding-top:18px;padding-bottom:clamp(36px,5vw,64px)}
+#top{background:linear-gradient(var(--sky1),var(--sky2) 82%);padding-top:calc(var(--notch,0px) + 12px);padding-bottom:clamp(36px,5vw,64px)}
 nav{display:flex;align-items:center;gap:4px 20px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,48px)}
-nav b{font-family:Archivo,sans-serif;font-stretch:125%;font-size:20px;margin-right:auto}
+nav b{font-family:Archivo,sans-serif;font-stretch:125%;font-size:20px;line-height:48px;margin-right:auto;padding-left:max(0px,calc(76px - max(16px,(100vw - 1180px)/2,5vw)))}
 nav a{font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
 nav a:hover{text-decoration:underline}
 .stage{position:relative}

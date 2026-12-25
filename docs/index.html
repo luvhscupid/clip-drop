@@ -452,10 +452,9 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .hero .cap>.go{flex:none}
 
 /* what clip-drop is: about/, shown inside this page */
-#about{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;color-scheme:light dark;background:light-dark(#ffd3a8,#2a0f18)}
+#about{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;padding:0 var(--sr) 0 var(--sl);color-scheme:light dark;background:light-dark(#ffd3a8,#2a0f18)}
 #about[hidden]{display:none}
-#about div{flex:none;background:#2a0f18;padding:calc(8px + var(--st)) max(16px,var(--sr)) 8px max(16px,var(--sl))}
-#about .pill{background:#ffd23f;color:#2a0f18}
+#unabout{position:absolute;z-index:1;top:calc(12px + var(--st));left:calc(16px + var(--sl));color:#fff;background:rgba(20,6,12,.34);-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
 #about iframe{flex:1;min-height:0;width:100%;border:0;opacity:0;transition:opacity .25s}
 #about iframe.in{opacity:1}
 
@@ -603,7 +602,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
       </div>
     </div>
   </section>
-  <section id="about" aria-label="About clip-drop" hidden><div><button type="button" class="pill press" id="unabout">← Back to clip-drop</button></div></section>
+  <section id="about" aria-label="About clip-drop" hidden><button type="button" class="round glass press" id="unabout" aria-label="Back to clip-drop"></button></section>
   <button type="button" class="pill glass press" id="chip" hidden></button>
   <div id="sheet"></div>
   <div id="leaving" aria-hidden="true" inert></div>
@@ -6341,7 +6340,11 @@ async function showAbout() {
   const frame = document.createElement("iframe");
   frame.title = document.title = "What is clip-drop";
   frame.src = "about/";
+  // Only this page knows how deep an iPhone's notch is, and the one inside has to start below it.
+  const clear = () => frame.contentDocument?.documentElement?.style.setProperty("--notch", `${$("unabout").offsetTop - 12}px`);
+  onresize = clear;
   frame.onload = () => {
+    clear();
     frame.classList.add("in");
     frame.contentWindow.addEventListener("keydown", (event) => event.key === "Escape" && leaveAbout());
   };
@@ -6356,6 +6359,7 @@ function hideAbout() {
   if ($("about").hidden) return;
   $("about").hidden = true;
   $("about").querySelector("iframe").remove();
+  onresize = null;
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
   document.title = "Cupid's clips";
@@ -6364,6 +6368,7 @@ function hideAbout() {
   cameToAbout = false;
 }
 const leaveAbout = () => (cameToAbout ? history.back() : go("./"));
+put($("unabout"), "back");
 $("unabout").onclick = leaveAbout;
 $("made").addEventListener("click", (event) => {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
