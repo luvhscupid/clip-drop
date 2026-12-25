@@ -26,11 +26,22 @@ function set(on: boolean) {
     lenis = null;
   }
 }
+// Very large text doesn't fit on a floor that is as high as the screen. Then the page stays a page.
+const fits = () => [...document.querySelectorAll<HTMLElement>(".floor > .cap")].every((cap) => cap.offsetHeight < innerHeight * 0.75);
 export function startShow() {
   const wish = matchMedia(MOVING);
-  set(wish.matches);
-  wish.addEventListener("change", () => set(wish.matches));
-  document.fonts?.ready.then(() => ScrollTrigger.refresh());
+  const again = () => {
+    set(wish.matches && fits());
+    ScrollTrigger.refresh();
+  };
+  again();
+  wish.addEventListener("change", again);
+  let width = innerWidth;
+  addEventListener("resize", () => {
+    if (width !== innerWidth) again(); // a phone's address bar only changes the height
+    width = innerWidth;
+  });
+  document.fonts?.ready.then(again);
 }
 export const stopShow = () => set(false);
 

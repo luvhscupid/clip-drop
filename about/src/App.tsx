@@ -19,7 +19,7 @@ function Why() {
     });
   }, { scope: box });
   return (
-    <section id="why" ref={box} className="gutter overflow-clip bg-paper py-[14vh]">
+    <section id="why" ref={box} className="gutter overflow-clip bg-paper band">
       <div className="split">
         <div>
           <h2>Why does this exist?</h2>
@@ -57,7 +57,7 @@ function Honest() {
     });
   }, { scope: box });
   return (
-    <section id="honest" ref={box} className="gutter bg-ink py-[14vh] text-paper">
+    <section id="honest" ref={box} className="gutter bg-ink band text-paper">
       <div className="split">
         <div>
           <h2>The small print, in normal size print.</h2>
@@ -70,7 +70,7 @@ function Honest() {
           <div className="pile" style={{ gridTemplateColumns: `repeat(${Math.ceil(Math.sqrt(count * 1.2))}, minmax(0, 1fr))` }}>{Array.from({ length: count }, (_, i) => <i key={i} />)}</div>
         </div>
       </div>
-      <dl className="mt-[10vh] grid gap-x-[7vw] gap-y-10 md:grid-cols-2">
+      <dl className="mt-16 grid gap-x-[7vw] gap-y-10 md:grid-cols-2">
         {truths.map(([name, text]) => <div key={name}><dt className="font-show text-xl leading-tight font-bold text-tape">{name}</dt><dd className="mt-2 max-w-[34em]">{text}</dd></div>)}
       </dl>
     </section>
@@ -83,7 +83,7 @@ const left = [
   ["1", "look at your iPhone", "Face ID makes your key to the page. No iPhone? Then you sign in with Google’s window, about once an hour."],
 ];
 const Get = () => (
-  <section id="get" className="gutter bg-tape py-[14vh]">
+  <section id="get" className="gutter bg-tape band">
     <div className="split items-start!">
       <div>
         <h2>Go ahead, try it. Here’s the instruction.</h2>
@@ -143,7 +143,7 @@ function Team() {
   const [idea, setIdea] = useState(0);
   return (
     <section id="team" className="bg-set">
-      <div className="gutter pt-[14vh] pb-[8vh]">
+      <div className="gutter pt-[clamp(64px,11vw,150px)] pb-10">
         <h2>Want to make a thing like this?</h2>
         <div className="split mt-6 items-start!">
           <p>clip-drop’s first version came out of three <Out to="https://cupidjs.pages.dev/">Cupid.js</Out> jobs, all on one day: December 22, 2026. The uploader, the first page and the script for OBS. After that, Claude kept building on it directly, so Cupid.js doesn’t get to take credit for the glass.</p>
@@ -151,7 +151,7 @@ function Team() {
         </div>
       </div>
       <Belt />
-      <div className="gutter pt-[8vh] pb-[14vh]">
+      <div className="gutter pt-12 pb-[clamp(64px,11vw,150px)]">
         <div className="split items-start!">
           <Paste title="First, give your agent this" text="Read https://cupidjs.pages.dev/setup.md and set up Cupid.js for me." />
           <Paste title="Then ask for something" text={`/js:exec ${ideas[idea]}`} more={<button type="button" className="link" onClick={() => setIdea((n) => (n + 1) % ideas.length)}>Another idea</button>} />
@@ -178,13 +178,13 @@ function End() {
     });
   }, { scope: box });
   return (
-    <footer ref={box} className="gutter relative overflow-clip bg-ink py-[14vh] text-paper">
+    <footer ref={box} className="gutter relative overflow-clip bg-ink band text-paper">
       <div className="split">
         <div className="relative z-1">
           <p className="font-show text-[clamp(42px,8vw,116px)] leading-none font-bold tracking-tight">Go drop something.</p>
           <p className="mt-6">Drive is awake now. It would be rude not to.</p>
           <p className="mt-2"><b>-cupid.js</b> (“js” means “just”)</p>
-          <p className="row mt-8 text-base"><Out to={KIT}>clip-drop on GitHub</Out><Out to="https://github.com/luvhscupid/cupid.js">Cupid.js on GitHub</Out></p>
+          <p className="row mt-6 text-base [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><Out to={KIT}>clip-drop on GitHub</Out><Out to="https://github.com/luvhscupid/cupid.js">Cupid.js on GitHub</Out></p>
         </div>
         <Art className="flow">
           <path d="M330 218L1600 10" stroke="#fff" strokeWidth="13" strokeLinecap="round" />

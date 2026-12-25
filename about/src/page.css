@@ -1,7 +1,8 @@
 @import "tailwindcss" source("./");
 /* Direction. A clip on a film set: chroma green is the wall behind it, ink the projection room, tape yellow the thing that
    holds clip-drop together. One display face, Archivo Expanded, because clip-drop's own titles use it. The film is one shot
-   down through a building; that is the only big move on the page, with the belt further down as its small brother. */
+   down through a building; that is the only big move on the page, with the belt further down as its small brother. Every floor
+   has one wall colour, pink by day and dusk by night in the bedroom, so a change of colour always means another room. */
 @font-face { font-family: Archivo; src: url("../fonts/archivo.woff2") format("woff2"); font-weight: 700; font-stretch: 125%; font-display: swap; }
 @theme {
   --color-*: initial;
@@ -25,10 +26,11 @@
   a { text-decoration: underline; text-underline-offset: 4px; }
   a:hover { text-decoration-thickness: 3px; }
   button, a { cursor: pointer; touch-action: manipulation; }
-  :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--color-paper); border-radius: 6px; } /* light and dark, so it shows on every wall */
 }
 @utility gutter { padding-inline: max(20px, calc((100vw - 1240px) / 2), 4.5vw); }
-@utility cta { display: inline-flex; min-height: 50px; align-items: center; padding: 0 22px; border-radius: 9px; font-weight: 700; text-decoration: none; transition: background-color .15s ease-out, color .15s ease-out; &:hover { background: var(--color-dusk); color: var(--color-paper); } &:active { transform: translateY(1px); } }
+@utility band { padding-block: clamp(64px, 11vw, 150px); }
+@utility cta { display: inline-flex; min-height: 50px; align-items: center; padding: 0 22px; border-radius: 9px; font-weight: 700; text-decoration: none; transition: background-color .15s ease-out, color .15s ease-out; &:hover { background: var(--color-tape); color: var(--color-ink); } &:active { transform: translateY(1px); } }
 @utility link { display: inline-flex; min-height: 44px; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 @utility row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; max-width: none; }
 @utility split { display: grid; gap: 40px 7vw; @media (min-width: 900px) { grid-template-columns: 1fr 1fr; align-items: center; } }

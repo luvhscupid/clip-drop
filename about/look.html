@@ -8,6 +8,7 @@ for (const at of (q.get("at") || "0").split(",")) {
   if (q.get("plain")) f.sandbox = "allow-same-origin";
   f.src = "../docs/about/index.html";
   f.onload = () => {
+    if (q.get("big")) f.contentDocument.body.style.fontSize = q.get("big") + "px";
     if (q.get("wheel")) for (let i = 0; i < 12; i++) setTimeout(() => f.contentDocument.body.dispatchEvent(new f.contentWindow.WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })), 1000 + i * 60);
     else { const d = f.contentDocument.documentElement; d.style.setProperty("--notch", (q.get("n") || 0) + "px"); setTimeout(() => f.contentWindow.scrollTo(0, at * (d.scrollHeight - h)), 900); }
   };
