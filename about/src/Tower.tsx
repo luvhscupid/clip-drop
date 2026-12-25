@@ -1,13 +1,11 @@
 // The film: one shot, straight down through a building. The scroll lowers the camera, and on every floor somebody gets off.
 import { useRef, useState, type ReactNode } from "react";
 import { Art, At, Bed, Blanket, Bubble, Clip, Eyes, Film, Jar, Lamp, Mitt, Nap, Scared, Shades, Tall, Tv } from "./cast";
-import { goTo, gsap, running, SplitText, useGSAP, useScene } from "./show";
+import { goTo, gsap, running, SplitText, takes, useGSAP, useScene } from "./show";
 import { Jump } from "./bits";
+import { END, FLOORS } from "./times";
 
 const INK = "#0c1f16";
-// When each floor is reached and left, in screens of scrolling.
-const FLOORS = [[0, 1.35], [1.8, 2.9], [3.35, 4.55], [5, 6.7]] as const;
-const END = 6.9;
 
 const Mini = ({ tall = false, face }: { tall?: boolean; face?: ReactNode }) => <g transform="scale(.27)">{tall ? <Tall /> : <Clip feet={false} face={face} />}</g>;
 // The glass pipe everyone travels in. It runs along the right side of every floor.
@@ -53,7 +51,7 @@ function Bedroom() {
         <At x={185} y={366} name="star"><Clip feet={false} face={<Nap />} /></At>
         <At x={256} y={404} name="blanket"><Blanket /></At>
         <g className="zz" fontFamily="Archivo" fontWeight="700" fill="#ffffff"><text x="270" y="330" fontSize="30">z</text><text x="306" y="290" fontSize="42">z</text><text x="350" y="236" fontSize="58">z</text></g>
-        {poke >= 0 && <At x={200} y={232}><Bubble w={290}>{pokes[poke]}</Bubble></At>}
+        {poke >= 0 && <At x={200} y={186} over><Bubble w={290}>{pokes[poke]}</Bubble></At>}
       </Art>
       <p className="sr-only" role="status">{pokes[poke] ?? ""}</p>
     </section>
@@ -74,7 +72,7 @@ function Studio() {
         <Spout />
         <At x={264} y={318} s={1.25} name="star"><Clip face={<Shades />} /></At>
         <g clipPath="url(#screen)"><At x={176} y={318} name="mittL"><Mitt /></At><At x={352} y={318} name="mittR"><g transform="scale(-1 1)"><Mitt /></g></At></g>
-        <At x={264} y={176} name="ouch"><Bubble w={210}>Again? Really?</Bubble></At>
+        <At x={264} y={176} name="ouch" over><Bubble w={210}>Again? Really?</Bubble></At>
       </Art>
     </section>
   );
@@ -94,7 +92,7 @@ function CropRoom() {
           <g clipPath="url(#film)"><g className="film"><Film /></g></g><rect className="dimL" x="-670" y="-6" width="674" height="552" fill="#fff" fillOpacity=".72" /><rect className="dimR" x="300" y="-6" width="670" height="552" fill="#fff" fillOpacity=".72" />
           <rect className="win" width="304" height="540" rx="22" fill="none" stroke={INK} strokeWidth="18" />
         </g>
-        <g className="kept" textAnchor="middle" fontSize="25" fontWeight="600" fill={INK}>{kept.map((line) => <text key={line} x="298" y="520">{line}</text>)}</g>
+        <g className="kept over" textAnchor="middle" fontSize="25" fontWeight="600" fill={INK}>{kept.map((line) => <text key={line} x="298" y="520">{line}</text>)}</g>
       </Art>
     </section>
   );
@@ -106,6 +104,7 @@ export function Tower() {
     const floors = gsap.utils.toArray<HTMLElement>(".floor", box.current);
     const [roof, bed, studio, crop] = floors.map((floor) => gsap.utils.selector(floor));
     const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4 } });
+    takes.tower = tl;
     const drop = (who: gsap.TweenTarget, at: number, from: number, to: number, time: number) => tl.fromTo(who, { x: 572, y: from }, { x: 572, y: to, duration: time, ease: "power1.in" }, at);
     gsap.set(box.current!.querySelectorAll(".jar, .blanket, .lamp, .ouch"), { transformOrigin: "50% 100%" });
     gsap.set(box.current!.querySelectorAll(".star"), { transformOrigin: "50% 50%" });

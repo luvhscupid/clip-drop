@@ -9,6 +9,9 @@ import type { RefObject } from "react";
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 export { gsap, SplitText, useGSAP };
 
+// The timelines the 3D film follows, by name.
+export const takes: Record<string, gsap.core.Timeline | undefined> = {};
+
 const MOVING = "(prefers-reduced-motion: no-preference)";
 let lenis: Lenis | null = null;
 type Scene = { build: () => void; box: RefObject<HTMLElement | null>; ctx?: gsap.Context };
@@ -41,6 +44,7 @@ function set(on: boolean) {
     scenes.forEach(play);
   } else if (!on && lenis) {
     scenes.forEach(({ ctx }) => ctx?.revert());
+    film?.stop();
     gsap.ticker.remove(tick);
     lenis.destroy();
     lenis = null;
@@ -64,6 +68,31 @@ export function startShow() {
   document.fonts?.ready.then(again);
 }
 export const stopShow = () => set(false);
+
+// The 3D film is a second file, fetched once the page is there and quiet. #3d takes it on any machine, for looking at it by hand.
+type FilmFile = typeof import("./film");
+let film: ReturnType<FilmFile["start"]> | null = null;
+export async function startFilm() {
+  const force = location.hash === "#3d";
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (!running() || (connection?.saveData && !force)) return;
+  // Asked before anything is fetched: a machine that would have to draw 3D without a graphics card gets the drawings.
+  const probe = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: !force });
+  if (!probe) return;
+  probe.getExtension("WEBGL_lose_context")?.loseContext();
+  const page = window as Window & { clipFilm?: FilmFile };
+  const root = document.documentElement;
+  try {
+    await document.fonts.load('700 78px Archivo');
+    if (!page.clipFilm) await new Promise((done, fail) => document.head.append(Object.assign(document.createElement("script"), { src: "film.js?/*film*/", onload: done, onerror: fail })));
+    film = page.clipFilm!.start({ gsap, takes, force, onStop: () => root.classList.remove("film") });
+    await film.prepared;
+    root.classList.add("film");
+  } catch (error) {
+    console.info("clip-drop: drawings instead of 3D.", error);
+    film?.stop(); // no 3D here: the drawings were there all along
+  }
+}
 
 export function goTo(target: HTMLElement | number) {
   if (lenis) lenis.scrollTo(target, { duration: 1.1, lock: false });
