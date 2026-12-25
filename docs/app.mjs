@@ -566,7 +566,7 @@ const sheets = makeTools({
 function ownButtonsShow() {
   $("edit").hidden = !owner.known();
   $("talk").hidden = !owner.known() && !owner.before();
-  $("talk").querySelector("b").textContent = owner.known() ? "Comment" : "Sign in to comment";
+  $("talk").title = $("talk").ariaLabel = owner.known() ? "Comment" : "Sign in to comment";
 }
 function changed() {
   dock();
@@ -653,16 +653,12 @@ function speak() {
   const fresh = one !== shown;
   shown = one;
   said.hidden = !one || !all || Boolean(composing);
-  if (said.hidden) {
-    said.parentNode.classList.remove("over");
-    return void (shown = null);
-  }
+  if (said.hidden) return void (shown = null);
   if (said.textContent !== one.text) said.textContent = one.text;
   const room = said.parentNode.clientWidth;
   const spot = Math.min(1, one.at / all) * room;
-  const left = Math.max($("talk").offsetWidth ? 44 : 0, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
+  const left = Math.max($("talk").offsetWidth && $("talk").offsetWidth + 8, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
   said.style.left = `${left}px`;
-  said.parentNode.classList.toggle("over", left < $("talk").offsetWidth);
   said.style.setProperty("--tip", `${Math.max(14, Math.min(said.offsetWidth - 14, spot - left))}px`);
   if (fresh && !still.matches) said.animate([{ opacity: 0, transform: "translateY(-10px) scale(.7)" }, { opacity: 1, offset: 0.4 }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
 }
@@ -1698,7 +1694,7 @@ put($("back"), "back");
 put($("share"), "share");
 put($("edit"), "edit");
 put($("gear"), "gear");
-$("talk").insertAdjacentHTML("afterbegin", icon("talk"));
+put($("talk"), "talk");
 put($("unsaid"), "x");
 put($("land"), "send");
 put($("loud"), "off");
