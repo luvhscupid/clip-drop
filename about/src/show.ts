@@ -78,6 +78,10 @@ export async function startFilm() {
   const force = location.hash === "#3d";
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (!running() || (connection?.saveData && !force)) return;
+  // Asked before anything is fetched: a machine that would have to draw 3D without a graphics card gets the drawings.
+  const probe = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: !force });
+  if (!probe) return;
+  probe.getExtension("WEBGL_lose_context")?.loseContext();
   const page = window as Window & { clipFilm?: FilmFile };
   const root = document.documentElement;
   try {
