@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What is clip-drop</title>
+<script>
+// clip-drop shows this page inside itself (showAbout in app.mjs), so an upload that is running goes on. Opened by itself, it goes there.
+if (self === top) location.replace("../?about");
+</script>
+<meta property="og:title" content="What is clip-drop">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="clip-drop gives your Google Drive and your YouTube a job: the original stays home, its stunt double goes on tour.">
+<style>
+@font-face{font-family:Archivo;src:url("../fonts/archivo.woff2") format("woff2");font-weight:700;font-stretch:125%;font-display:swap}
+:root{color-scheme:light dark;--ink:light-dark(#2a0f18,#fff4ec);--plum:#2a0f18;--sun:#ffd23f;--hot:#ff5c3d;
+--sky1:light-dark(#ff9f86,#4a1533);--sky2:light-dark(#ffd3a8,#2a0f18);--floor:light-dark(#f0704f,#1a0810);
+--jobs:light-dark(#ffe3dc,#200b13);--honest:light-dark(#ffd23f,#3d2a05);--get:light-dark(#ff7a5c,#6b2115);--team:light-dark(#ffa8c5,#4d1433);
+--glass:light-dark(rgba(255,255,255,.38),rgba(255,255,255,.13));--line:light-dark(#2a0f18,#ffe3dc);--frame:light-dark(#2a0f18,#5c2338);--jar:light-dark(rgba(255,255,255,.32),rgba(255,227,220,.62));--p1:#4fc3e8;--p2:#1c7f5c;
+--rim:inset 0 0 0 .5px rgba(255,255,255,.4),inset 1.2px 1.4px 1px -.6px rgba(255,255,255,.95),inset -1.2px -1.4px 1px -.6px rgba(255,255,255,.6),0 8px 24px rgba(42,15,24,.18);--sp:cubic-bezier(.3,1.5,.5,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--sky2);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Archivo,"Arial Black",sans-serif;font-stretch:125%;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.2vw,52px)}h2{font-size:clamp(30px,4.6vw,46px)}h3{font-size:22px;line-height:1.15}
+p{margin:14px 0 0;max-width:62ch;text-wrap:pretty}
+a{color:inherit;text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Archivo,"Arial Black",sans-serif;font-stretch:125%;font-weight:700}
+.band{padding:clamp(48px,7vw,96px) max(16px,calc((100vw - 1180px)/2),5vw)}
+.two{display:grid;gap:32px clamp(28px,5vw,72px);align-items:center}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two.wide{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:99px;font-weight:650;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .45s var(--sp)}
+.pill:active{transform:scale(1.07)}
+.solid{background:var(--ink);color:light-dark(#fff,#2a0f18)}
+.glass{background:var(--glass);box-shadow:var(--rim);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px;align-items:center}
+.small{font-size:15px}
+
+/* top */
+.open{display:grid;gap:18px clamp(28px,5vw,72px)}.words p:first-child{margin-top:0}
+@media(min-width:900px){.open{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr}.open h1{padding-top:clamp(0px,3vw,44px)}.open .words{grid-area:2/1}.open .stage{grid-area:1/2/3/3}}
+#top{background:linear-gradient(var(--sky1),var(--sky2) 82%);padding-top:18px;padding-bottom:clamp(36px,5vw,64px)}
+nav{display:flex;align-items:center;gap:4px 20px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,48px)}
+nav b{font-family:Archivo,sans-serif;font-stretch:125%;font-size:20px;margin-right:auto}
+nav a{font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.stage{position:relative}
+#say{min-height:52px;margin:10px auto 0;text-align:center;font-weight:600}
+[role=button]{cursor:pointer}
+.hang{animation:swing 3.2s ease-in-out infinite;transform-origin:0 -260px}
+@keyframes swing{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}
+.boogie{animation:boogie .9s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes boogie{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg) translateY(-5px)}}
+.breath{animation:breath 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes breath{50%{transform:scale(1.02,1.05)}}
+.z{animation:z 3.4s linear infinite;opacity:0}.z:nth-child(2){animation-delay:1.1s}.z:nth-child(3){animation-delay:2.2s}
+@keyframes z{0%{opacity:0;transform:translate(0,10px)}25%{opacity:1}100%{opacity:0;transform:translate(26px,-52px)}}
+.fb{transform-box:fill-box;transform-origin:50% 100%}
+
+/* jobs */
+#what{background:var(--jobs)}
+.jobs{display:grid;gap:36px 40px;margin-top:40px}
+@media(min-width:640px){.jobs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.jobs svg{width:min(100%,250px);margin-bottom:14px}
+.jobs p{margin-top:8px}
+.crop{margin-top:clamp(48px,7vw,88px)}
+.film{position:relative;border-radius:22px;overflow:hidden;cursor:ew-resize;touch-action:pan-y}
+.film i{position:absolute;inset-block:0;background:rgba(20,6,12,.68);pointer-events:none}
+.film u{position:absolute;inset-block:0;border:3px solid #fff;border-radius:12px;pointer-events:none}
+.cropper{display:grid;grid-template-columns:minmax(0,1fr) clamp(92px,24%,190px);gap:clamp(14px,3vw,36px);align-items:center}
+.phone{border-radius:clamp(16px,2.4vw,28px);padding:clamp(5px,.8vw,8px);background:var(--frame);box-shadow:0 14px 30px rgba(42,15,24,.3)}
+.phone div{aspect-ratio:9/16;overflow:hidden;border-radius:clamp(12px,2vw,21px);position:relative}
+.phone svg{position:absolute;top:0;height:100%;width:auto;max-width:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:9px;background:var(--glass);box-shadow:inset 0 0 0 2px var(--ink)}
+input[type=range]::-moz-range-track{height:12px;border-radius:9px;background:var(--glass);box-shadow:inset 0 0 0 2px var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--ink);margin-top:-11px;border:0}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--ink);border:0}
+#kept{font-weight:600;min-height:52px;margin-top:4px}
+
+/* why */
+#why{background:var(--plum);color:#fff4ec}
+#why :focus-visible{outline-color:#fff}
+.tape{overflow:visible}
+
+/* honest */
+#honest{background:var(--honest)}
+.truth{display:grid;gap:0;margin:36px 0 0;padding:0;list-style:none}
+.truth li{padding:18px 0;border-top:2px solid var(--ink)}
+.truth b{display:block;font-family:Archivo,sans-serif;font-stretch:125%;font-size:19px;line-height:1.2;margin-bottom:4px}
+@media(min-width:760px){.truth{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px}}
+#pile{display:grid;gap:3px;height:clamp(180px,26vw,260px);padding:10px;border-radius:18px;background:light-dark(#2a0f18,#1a1003)}
+#pile i{background:var(--sun);border-radius:3px}
+#pile i:nth-child(3n){background:var(--hot)}#pile i:nth-child(5n){background:#4fc3e8}
+.count{display:flex;align-items:baseline;gap:12px;margin-top:14px}
+.count .big{font-size:64px;font-variant-numeric:tabular-nums}
+
+/* paste boxes */
+#get{background:var(--get)}
+.paste{margin-top:20px;border-radius:20px;background:var(--plum);color:#fff4ec;padding:18px;box-shadow:0 10px 26px rgba(42,15,24,.25)}
+.paste code{display:block;font:15px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.paste .row{margin-top:14px}
+.paste button{background:var(--sun);color:var(--plum)}
+.paste button.ghost{background:rgba(255,255,255,.16);color:#fff}
+.paste :focus-visible{outline-color:#fff}
+.you{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:center;margin:0}
+.you dt{font-family:Archivo,sans-serif;font-stretch:125%;font-size:clamp(56px,8vw,84px);line-height:.95;text-align:center;font-variant-numeric:tabular-nums}
+.you dd{margin:0}.you dd b{display:block;font-size:19px}
+
+/* team */
+#team{background:var(--team)}
+.crew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px;text-align:center}
+.crew svg{max-width:210px;margin:auto}
+.crew h3{margin-top:10px}.crew p{margin:6px auto 0;font-size:16px;line-height:1.4}
+.crew .at{animation:hop .5s var(--sp)}
+@keyframes hop{40%{transform:translateY(-16px) scale(1.04)}}
+.steps{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;padding:12px 16px;border-radius:18px;transition:background-color .3s,transform .5s var(--sp)}
+.steps li.on{background:var(--glass);box-shadow:var(--rim)}
+.steps i{width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center}
+.steps i svg{width:20px;transition:opacity .2s}
+.steps.run li:not(.done) i svg{opacity:0}
+footer{background:var(--plum);color:#fff4ec}
+footer .sig{font-size:clamp(34px,6vw,60px)}
+footer :focus-visible{outline-color:#fff}
+#nice{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:9;width:min(440px,calc(100% - 32px));background:var(--plum);color:#fff4ec;border-radius:22px;padding:16px 20px;font-weight:600;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#nice[hidden]{display:none}
+.calm *{animation:none!important;transition:none!important}.calm{scroll-behavior:auto}
+.calm .z{opacity:1}.calm .z:nth-child(2){transform:translate(14px,-22px)}.calm .z:nth-child(3){transform:translate(28px,-44px)}
+@media(max-width:600px){nav a{font-size:15px}nav{column-gap:16px}nav b{width:100%}.stage{margin-inline:-8px}.crew{gap:10px}.crew p{font-size:15px}.crew h3{font-size:19px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <!-- the clip: a little film with feet. Its picture takes --p1 and --p2 -->
+  <g id="body">
+    <path d="M-26 36v22M26 36v22" style="stroke:var(--line)" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-38 60h18M20 60h18" style="stroke:var(--line)" stroke-width="11" stroke-linecap="round"/>
+    <rect x="-66" y="-44" width="132" height="86" rx="18" style="fill:var(--frame)"/>
+    <rect x="-57" y="-35" width="114" height="68" rx="11" style="fill:var(--p1)"/>
+    <circle cx="37" cy="-17" r="9" fill="#ffd23f"/>
+    <path d="M-57 14q22-24 44-6t36-4 34 2v16a11 11 0 01-11 11h-92a11 11 0 01-11-11z" style="fill:var(--p2)"/>
+    <path d="M-57 24q30-12 60-2t54-4v4a11 11 0 01-11 11h-92a11 11 0 01-11-11z" fill="#2a0f18" opacity=".18"/>
+    <path d="M-50-30h60" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+  </g>
+  <g id="awake"><circle cx="-17" cy="-6" r="12" fill="#fff"/><circle cx="17" cy="-6" r="12" fill="#fff"/><circle cx="-15" cy="-3" r="6" fill="#2a0f18"/><circle cx="19" cy="-3" r="6" fill="#2a0f18"/><path d="M-8 14q8 8 16 0" fill="none" stroke="#2a0f18" stroke-width="4" stroke-linecap="round"/></g>
+  <g id="cool"><path d="M-36-16h72" stroke="#2a0f18" stroke-width="6" stroke-linecap="round"/><path d="M-33-16h28q0 21-14 21t-14-21zM5-16h28q0 21-14 21T5-16z" fill="#2a0f18"/><path d="M-27-10l6 0M11-10h6" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M-6 16q10 5 17-4" fill="none" stroke="#2a0f18" stroke-width="4" stroke-linecap="round"/></g>
+  <g id="asleep"><path d="M-28-5q10 9 20 0M8-5q10 9 20 0" fill="none" stroke="#2a0f18" stroke-width="5" stroke-linecap="round"/><ellipse cx="0" cy="15" rx="5" ry="6" fill="#2a0f18"/><path d="M-62-38q34-40 92-28l-6 26z" fill="#ff5c3d"/><path d="M-64-38h90" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="36" cy="-62" r="11" fill="#fff"/></g>
+  <path id="tick" d="M4 11l5 5L18 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the wide film for the crop: a cow going up, a cat on a board, a duck -->
+  <g id="film">
+    <path d="M0 0h960v540H0z" fill="#37306b"/><path d="M0 250h960v290H0z" fill="#e4577a"/><path d="M0 330h960v210H0z" fill="#ff9a5a"/>
+    <circle cx="520" cy="300" r="120" fill="#ffd23f"/>
+    <path d="M0 360q120-90 250-30t260-20 220 10 230-30v250H0z" fill="#7a2f5c"/><path d="M0 420h960v120H0z" fill="#2a0f18"/><path d="M0 420h960v14H0z" fill="#ffb27a"/>
+    <path d="M70 160h180l70 262H0z" fill="#fff6b0" opacity=".55"/><ellipse cx="160" cy="140" rx="116" ry="32" fill="#d7e4f0"/><path d="M60 146h200q-30 30-100 30T60 146z" fill="#8fa5c0"/><path d="M106 118q8-62 54-62t54 62z" fill="#6fe0d2"/><circle cx="96" cy="148" r="7" fill="#ffd23f"/><circle cx="160" cy="155" r="7" fill="#ff5c3d"/><circle cx="224" cy="148" r="7" fill="#ffd23f"/>
+    <g class="cow"><g transform="translate(160 290) rotate(-14)"><path d="M-46 14v36M-24 18v34M20 18v34M42 14v36" stroke="#fff" stroke-width="12" stroke-linecap="round"/><rect x="-60" y="-34" width="116" height="60" rx="28" fill="#fff"/><path d="M-30-34h34q4 24-16 26t-18-26zM20 26q0-22 18-22t16 16z" fill="#2a0f18"/><path d="M-60-10q-26 4-22 34" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><rect x="44" y="-58" width="50" height="48" rx="18" fill="#fff"/><path d="M52-20h36a8 8 0 010 18H60a8 8 0 01-8-18z" fill="#ffb0b8"/><circle cx="62" cy="-38" r="5" fill="#2a0f18"/><circle cx="80" cy="-38" r="5" fill="#2a0f18"/><path d="M50-54l-10-12M88-56l10-10" stroke="#ffd9a0" stroke-width="7" stroke-linecap="round"/></g></g>
+    <g class="cat"><g transform="translate(490 330)"><path d="M-74 72h140l22-12" fill="none" stroke="#4fc3e8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-44" cy="90" r="12" fill="#fff"/><circle cx="40" cy="90" r="12" fill="#fff"/><path d="M-52-6q-54-10-46-62" fill="none" stroke="#f08a24" stroke-width="15" stroke-linecap="round"/><path d="M-34 20v44M26 20v44" stroke="#f08a24" stroke-width="19" stroke-linecap="round"/><rect x="-62" y="-32" width="112" height="66" rx="32" fill="#f08a24"/><path d="M-34-30v24M-14-32v24M6-32v20" stroke="#b85a10" stroke-width="8" stroke-linecap="round"/><path d="M22-86l6-32 24 18h18l24-18 4 32z" fill="#f08a24"/><circle cx="60" cy="-62" r="42" fill="#f08a24"/><path d="M24-76h74" stroke="#2a0f18" stroke-width="7"/><path d="M28-76h30q0 22-15 22t-15-22zM64-76h30q0 22-15 22T64-76z" fill="#2a0f18"/><path d="M50-40q10 10 20 0" fill="none" stroke="#2a0f18" stroke-width="5" stroke-linecap="round"/></g></g>
+    <g class="duck"><g transform="translate(818 376)"><path d="M-12 40v26M16 40v26M-22 68h20M8 68h20" stroke="#ff7a2e" stroke-width="8" stroke-linecap="round"/><path d="M-58-4q-14-26-22-20t10 44q14 28 60 28 50 0 54-40 0-28-32-26-34 6-70 14z" fill="#fff6d8"/><circle cx="34" cy="-46" r="32" fill="#fff6d8"/><path d="M58-50h36a9 9 0 010 18H60z" fill="#ff7a2e"/><circle cx="42" cy="-52" r="6" fill="#2a0f18"/><path d="M-30 6q26 26 54 0" fill="none" stroke="#dcc894" stroke-width="7" stroke-linecap="round"/></g></g>
+  </g>
+</defs></svg>
+
+<header id="top" class="band">
+  <nav aria-label="On this page"><b>clip-drop</b><a href="#what">What it is</a><a href="#why">Why</a><a href="#honest">Honest bit</a><a href="#get">Get it</a><a href="#team">Cupid.js</a></nav>
+  <div class="open">
+      <h1>Give your lazy Google Drive a job.</h1>
+    <div class="stage">
+      <svg viewBox="0 0 800 590" role="group" aria-label="A cartoon clip falls into a glass machine called clip-drop. The original goes to bed in Google Drive. Its copy, in sunglasses, goes on YouTube.">
+        <path d="M0 520h800v22a36 36 0 01-36 36H36a36 36 0 01-36-36z" style="fill:var(--floor)"/>
+        <!-- Drive: a drawer that is a bed -->
+        <g>
+          <path d="M34 262h232a18 18 0 0118 18v240H16V280a18 18 0 0118-18z" fill="#2f7fa8"/><path d="M34 262h232a18 18 0 0118 18v10H16v-10a18 18 0 0118-18z" fill="#6cc0e0"/>
+          <rect x="34" y="306" width="232" height="104" rx="10" fill="#143f57"/>
+          <text x="150" y="246" text-anchor="middle" font-size="27" style="fill:var(--ink)">Google Drive</text>
+          <ellipse cx="86" cy="382" rx="50" ry="24" fill="#fff"/>
+          <g transform="translate(150 366)"><g id="orig" class="fb"><g class="breath" id="poke" role="button" tabindex="0" aria-label="Poke the sleeping original"><use href="#body"/><use href="#asleep"/></g></g></g>
+          <path d="M26 392q32-14 62 0t62 0 62 0 62 0v112a14 14 0 01-14 14H40a14 14 0 01-14-14z" fill="#ffd23f"/><path d="M26 392q32-14 62 0t62 0 62 0 62 0v24q-32 14-62 0t-62 0-62 0-62 0z" fill="#fff"/>
+          <path d="M60 448h30M130 476h30M206 446h30M60 500h30M206 498h30" stroke="#ff5c3d" stroke-width="9" stroke-linecap="round"/>
+          <g transform="translate(212 312)" font-size="28" style="fill:light-dark(#fff,#fff4ec)" id="zz"><text class="z">z</text><text class="z">z</text><text class="z">Z</text></g>
+        </g>
+        <!-- YouTube: a TV on legs -->
+        <g>
+          <path d="M572 486l-22 34M728 486l22 34M610 282l-34-44M668 282l38-48" style="stroke:var(--line)" stroke-width="10" stroke-linecap="round"/><circle cx="576" cy="238" r="9" fill="#ff5c3d"/><circle cx="706" cy="234" r="9" fill="#ff5c3d"/>
+          <text x="640" y="212" text-anchor="middle" font-size="27" style="fill:var(--ink)">YouTube</text>
+          <rect x="516" y="280" width="268" height="212" rx="30" style="fill:var(--frame)"/><rect x="532" y="296" width="236" height="168" rx="18" fill="#ff7fa6"/>
+          <path d="M650 296l-94 168h188z" fill="#ffd3de"/><ellipse cx="650" cy="450" rx="92" ry="12" fill="#d9486f"/>
+          <circle cx="548" cy="478" r="5" fill="#ffd23f"/><rect x="566" y="475" width="190" height="6" rx="3" fill="#fff" opacity=".35"/><rect x="566" y="475" width="70" height="6" rx="3" fill="#ff5c3d"/>
+          <g transform="translate(650 386)"><g id="copy" class="fb"><g class="boogie"><use href="#body"/><use href="#cool"/></g></g></g>
+        </g>
+        <!-- the clip on its string, then the glass machine in front of it -->
+        <g transform="translate(400 112)"><g id="fresh"><g class="hang"><path id="string" d="M0-140V-44" style="stroke:var(--line)" stroke-width="5"/><g id="next" role="button" tabindex="0" aria-label="Drop the clip"><rect x="-80" y="-60" width="160" height="140" fill="transparent"/><use href="#body"/><use href="#awake"/></g></g></g></g>
+        <g id="box" class="fb">
+          <path d="M318 520v-20M482 520v-20" style="stroke:var(--line)" stroke-width="16" stroke-linecap="round"/>
+          <rect x="300" y="276" width="200" height="228" rx="58" style="fill:var(--jar)"/>
+          <rect x="300" y="276" width="200" height="228" rx="58" fill="none" stroke="#fff" stroke-width="5" opacity=".95"/>
+          <path d="M320 344q0-46 44-46" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M480 438q0 46-44 46" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7"/>
+          <rect x="338" y="266" width="124" height="22" rx="11" fill="#2a0f18"/>
+          <circle cx="368" cy="366" r="11" fill="#2a0f18"/><circle cx="432" cy="366" r="11" fill="#2a0f18"/><path id="grin" d="M382 390q18 18 36 0" fill="none" stroke="#2a0f18" stroke-width="7" stroke-linecap="round"/>
+          <text x="400" y="452" text-anchor="middle" font-size="25" fill="#2a0f18">clip-drop</text>
+        </g>
+      </svg>
+      <p id="say" role="status">The original naps. Its stunt double goes on tour.</p>
+    </div>
+    <div class="words">
+      <p>Are you tired of a Google Drive that does nothing all day, and a free YouTube channel with nothing on it? clip-drop puts them both to work.</p>
+      <p>Drop a clip on your own page. A copy goes to your YouTube, ready to share. The original goes to your Google Drive and stays exactly as it was. No squeezing, no edits, not even a haircut.</p>
+      <div class="row"><a class="pill solid" href="#get">Get your own</a><button class="pill glass" id="drop" type="button">Drop a clip</button></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="what" class="band">
+  <h2>One clip goes in. Everybody gets a job.</h2>
+  <div class="jobs">
+    <div>
+      <svg viewBox="-110 -96 220 180" aria-hidden="true"><rect x="-104" y="14" width="208" height="62" rx="18" fill="#2f7fa8"/><use href="#body"/><use href="#asleep"/><path d="M-90 34q30-12 60 0t60 0 60 0v26a14 14 0 01-14 14H-76a14 14 0 01-14-14z" fill="#ffd23f"/></svg>
+      <h3>The original stays home</h3>
+      <p>It goes to your own Google Drive, whole. Nobody touches it. When someone presses Download, this is the one they get.</p>
+    </div>
+    <div>
+      <svg viewBox="-110 -96 220 180" aria-hidden="true"><path d="M0-96l-104 172h208z" fill="#ff7fa6" opacity=".55"/><ellipse cy="70" rx="84" ry="11" fill="#d9486f"/><use href="#body"/><use href="#cool"/></svg>
+      <h3>The stunt double goes on YouTube</h3>
+      <p>Your browser makes a 4K copy on your own device and sends it to your channel. Unlisted, unless you say otherwise. Your page plays that one.</p>
+    </div>
+    <div>
+      <svg viewBox="-110 -96 220 180" aria-hidden="true"><path d="M-16 58v14M16 58v14" style="stroke:var(--line)" stroke-width="8" stroke-linecap="round"/><rect x="-44" y="-90" width="88" height="152" rx="18" style="fill:var(--frame)"/><rect x="-36" y="-82" width="72" height="136" rx="11" style="fill:var(--p1)"/><path d="M-36 22q20-20 38-6t34-4v31a11 11 0 01-11 11h-50a11 11 0 01-11-11z" style="fill:var(--p2)"/><circle cx="20" cy="-62" r="9" fill="#ffd23f"/><g transform="translate(0 -14) scale(.86)"><use href="#awake"/></g></svg>
+      <h3>The tall cousin does TikTok and Instagram</h3>
+      <p>The page makes the copy, saves it and opens the app's site. You press Post yourself, because we don't pretend to be you.</p>
+    </div>
+  </div>
+  <div class="two wide crop">
+    <div>
+      <h3>Phones are tall. Choose who gets cut.</h3>
+      <p>For the tall copy, you drag the bright part to what matters. Or keep the whole picture on a blurred background, if you can't bear to choose.</p>
+      <label for="x" class="small"><b>Move the bright part</b></label>
+      <input type="range" id="x" min="0" max="100" value="52">
+      <p id="kept" role="status">You kept the cat. Correct.</p>
+    </div>
+    <div class="cropper">
+      <div class="film" id="wide"><svg viewBox="0 0 960 540" role="img" aria-label="A drawn clip: a flying saucer takes a cow, a cat in sunglasses rides a skateboard, a duck watches."><use href="#film"/></svg><i id="dl" style="left:0"></i><i id="dr" style="right:0"></i><u id="win"></u></div>
+      <div class="phone"><div><svg viewBox="0 0 960 540" id="tall" aria-hidden="true"><use href="#film"/></svg></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="why" class="band">
+  <div class="two">
+    <div>
+      <h2>Why does this exist?</h2>
+      <p>Because somebody wanted one nice place for their own clips and files, and a cool way to show them to friends.</p>
+      <p>Everything it needed was already lying around for free. Drive could store. YouTube could play. GitHub could hold a page. They just never talked to each other.</p>
+      <p>So clip-drop is mostly tape. Very good tape, with a nice glass finish.</p>
+    </div>
+    <svg class="tape" viewBox="0 0 560 300" role="img" aria-label="Three boxes, Drive, your page and YouTube, held together with tape.">
+      <g transform="rotate(-6 100 160)"><rect x="14" y="82" width="170" height="150" rx="24" fill="#4fa8cf"/><circle cx="76" cy="146" r="9" fill="#2a0f18"/><circle cx="122" cy="146" r="9" fill="#2a0f18"/><path d="M84 172h30" stroke="#2a0f18" stroke-width="7" stroke-linecap="round"/><text x="99" y="214" text-anchor="middle" font-size="24" fill="#2a0f18">Drive</text></g>
+      <g transform="rotate(3 280 140)"><rect x="196" y="52" width="170" height="172" rx="24" fill="#ffd23f"/><circle cx="256" cy="120" r="9" fill="#2a0f18"/><circle cx="304" cy="120" r="9" fill="#2a0f18"/><path d="M262 144q18 18 36 0" fill="none" stroke="#2a0f18" stroke-width="7" stroke-linecap="round"/><text x="281" y="204" text-anchor="middle" font-size="24" fill="#2a0f18">your page</text></g>
+      <g transform="rotate(7 460 160)"><rect x="376" y="84" width="170" height="150" rx="24" fill="#ff7fa6"/><circle cx="438" cy="146" r="9" fill="#2a0f18"/><circle cx="484" cy="146" r="9" fill="#2a0f18"/><ellipse cx="461" cy="174" rx="8" ry="9" fill="#2a0f18"/><text x="461" y="216" text-anchor="middle" font-size="24" fill="#2a0f18">YouTube</text></g>
+      <g fill="#fff4ec" opacity=".88"><path d="M146 92l96-20 3 8 8 0 0 9 6 6-96 22-3-9-8-1 1-8z"/><path d="M324 76l92 26-1 8 7 4-5 8 3 7-94-26 2-8-7-4 5-7z"/></g>
+    </svg>
+  </div>
+</section>
+
+<section id="honest" class="band">
+  <div class="two">
+    <div>
+      <h2>The small print, in normal size print.</h2>
+      <p>A free Google account comes with up to 15 GB, and Gmail and Photos eat from the same plate. Drag to see how many clips that is.</p>
+      <label for="mb" class="small"><b>One clip is <span id="mbt">500</span> MB</b></label>
+      <input type="range" id="mb" min="50" max="1000" step="25" value="500">
+      <div class="count"><span class="big" id="n">30</span><span id="fit">clips, if your Drive starts empty. It doesn't.</span></div>
+    </div>
+    <div id="pile" role="img" aria-label="A box filled with clips"></div>
+  </div>
+  <ul class="truth">
+    <li><b>Everyone with the link can watch</b>Your page and every clip on it are open. That includes your voice chat, and what you said about your own team.</li>
+    <li><b>YouTube squeezes its copy again</b>YouTube does that to everybody. We send it a big 4K copy so there's more left afterwards. If your clip was small, that copy can even be bigger than the original. Yes, we know.</li>
+    <li><b>YouTube has limits</b>15 minutes a video until you verify your account, then 12 hours or 256 GB. Your own clip-drop starts at 100 uploads a day. If you need more, please drink some water.</li>
+    <li><b>Drive gets tired</b>When a file is downloaded a lot, Google holds it back for a while. That's another reason YouTube does the playing.</li>
+    <li><b>The setup is brand new</b>So far it has only been tested with pretend accounts. If yours is the first real one, congratulations, and please tell us what broke.</li>
+    <li><b>None of those apps know us</b>clip-drop isn't made by or connected to Google, YouTube, TikTok or Instagram. They've never even waved.</li>
+  </ul>
+</section>
+
+<section id="get" class="band">
+  <div class="two">
+    <div>
+      <h2>Go ahead, try it. Here's the instruction.</h2>
+      <p>Paste this to an AI agent that can run commands on your computer. It does the boring part.</p>
+      <div class="paste"><code id="kit">Read https://github.com/luvhscupid/clip-drop-kit/blob/main/SETUP-FOR-AGENTS.md and set up my own clip-drop.</code><div class="row"><button class="pill" type="button" data-copy="kit">Copy</button></div></div>
+      <p class="small">Rather read first? Good instinct. Here's the <a href="https://github.com/luvhscupid/clip-drop-kit/blob/main/SETUP-FOR-AGENTS.md" target="_blank" rel="noopener">setup file</a> and <a href="https://github.com/luvhscupid/clip-drop-kit" target="_blank" rel="noopener">all the code</a>, MIT licensed.</p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:20px">What's left for you</h3>
+      <dl class="you">
+        <dt>3</dt><dd><b>sign-ins</b>GitHub, Vercel and Google. The free plans are enough. Vercel's is for personal use, not for a business.</dd>
+        <dt>1</dt><dd><b>Google form</b>About a dozen boxes. Nobody has ever enjoyed it, but it's only once.</dd>
+        <dt>1</dt><dd><b>look at your iPhone</b>Face ID makes your key to the page. No iPhone? Then you sign in with Google's window, about once an hour.</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="team" class="band">
+  <h2>Want to make a thing like this?</h2>
+  <div class="two" style="align-items:start;row-gap:0">
+  <p>clip-drop's first version came out of three <a href="https://cupidjs.pages.dev/" target="_blank" rel="noopener">Cupid.js</a> jobs, all on one day: December 22, 2026. The uploader, the first page and the script for OBS. After that, Claude kept building on it directly, so Cupid.js doesn't get to take credit for the glass.</p>
+  <p>Cupid.js is a free plugin for Claude Code. You keep talking to the agent you already trust, and when there's something to build, it calls in a team. It's young, like everything here, so read what it asks you before you say yes.</p>
+  </div>
+  <div class="crew" id="crew">
+    <div><svg viewBox="0 0 200 180" aria-hidden="true"><path d="M52 138q-34-4-32-36 2-22 22-26-2-40 34-42 14-20 40-12 30-2 34 28 32 8 28 40 4 40-34 46-20 18-46 6-28 14-46-4z" fill="#fff"/><path d="M100 26q-10 18 4 30t-4 26M52 62q14 2 16 16M148 58q-16 2-16 18" fill="none" stroke="#ff7fa6" stroke-width="7" stroke-linecap="round"/><circle cx="74" cy="102" r="20" fill="#ffe3dc" stroke="#2a0f18" stroke-width="6"/><circle cx="126" cy="102" r="20" fill="#ffe3dc" stroke="#2a0f18" stroke-width="6"/><path d="M94 102h12" stroke="#2a0f18" stroke-width="6"/><circle cx="78" cy="102" r="7" fill="#2a0f18"/><circle cx="130" cy="102" r="7" fill="#2a0f18"/><path d="M90 134h20" stroke="#2a0f18" stroke-width="6" stroke-linecap="round"/></svg><h3>Brain</h3><p>Writes the plan. Loves a plan.</p></div>
+    <div><svg viewBox="0 0 200 180" aria-hidden="true"><path d="M36 128l-20 24M164 128l20-32" style="stroke:var(--line)" stroke-width="11" stroke-linecap="round"/><path d="M172 70l28 18-10 14-28-18z" fill="#6b7d92"/><rect x="36" y="66" width="128" height="104" rx="26" fill="#4fc3e8"/><path d="M36 78q0-56 64-56t64 56z" fill="#ffd23f"/><path d="M88 22h24v40H88z" fill="#f0b400"/><rect x="24" y="70" width="152" height="15" rx="7" fill="#f0b400"/><circle cx="78" cy="112" r="9" fill="#2a0f18"/><circle cx="122" cy="112" r="9" fill="#2a0f18"/><path d="M82 138q18 14 36 0" fill="none" stroke="#2a0f18" stroke-width="7" stroke-linecap="round"/></svg><h3>Work</h3><p>Builds it, one piece at a time.</p></div>
+    <div><svg viewBox="0 0 200 180" aria-hidden="true"><path d="M140 128l38 40" style="stroke:var(--line)" stroke-width="20" stroke-linecap="round"/><circle cx="96" cy="84" r="70" style="fill:var(--line)"/><circle cx="96" cy="84" r="56" fill="#fff"/><path d="M58 54l32 12M134 62l-28 4" stroke="#2a0f18" stroke-width="9" stroke-linecap="round"/><circle cx="76" cy="84" r="9" fill="#2a0f18"/><circle cx="118" cy="84" r="9" fill="#2a0f18"/><path d="M80 114q16-12 32 0" fill="none" stroke="#2a0f18" stroke-width="7" stroke-linecap="round"/></svg><h3>Test</h3><p>Tries to break it. Trusts nobody.</p></div>
+  </div>
+  <div class="two" style="align-items:start;margin-top:24px">
+    <ol class="steps" id="steps">
+      <li data-who="0"><i><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#tick"/></svg></i><span>Brain writes a short plan. Nothing is built until you say yes.</span></li>
+      <li data-who="2"><i><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#tick"/></svg></i><span>Test sets the checks. They have to fail first, so nobody can cheat with an empty one.</span></li>
+      <li data-who="1"><i><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#tick"/></svg></i><span>Work builds it in a separate copy of your project.</span></li>
+      <li data-who="2"><i><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#tick"/></svg></i><span>The checks run. If one fails, Work gets it back with the exact error.</span></li>
+      <li data-who="2"><i><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#tick"/></svg></i><span>All of them pass? Test has a last look, and it's yours.</span></li>
+    </ol>
+    <div>
+      <div class="paste"><b>First, give your agent this</b><code id="cjs" style="margin-top:8px">Read https://cupidjs.pages.dev/setup.md and set up Cupid.js for me.</code><div class="row"><button class="pill" type="button" data-copy="cjs">Copy</button></div></div>
+      <div class="paste"><b>Then ask for something</b><code id="idea" style="margin-top:8px;min-height:68px" aria-live="polite">/js:exec make a page where my friends drop their photos from our trip</code><div class="row"><button class="pill" type="button" data-copy="idea">Copy</button><button class="pill ghost" type="button" id="more">Another idea</button></div></div>
+      <p class="small">Idea still blurry? Start it with <b>/js:think</b> and you talk it through first. It's tested on Windows and Linux, and it asks before it installs anything.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <p class="big sig" style="max-width:none;margin:0">Go drop something.</p>
+  <p>Drive is awake now. It would be rude not to.</p>
+  <p><b>-cupid.js</b> <span style="opacity:.8">(“js” means “just”)</span></p>
+  <div class="row small"><a href="https://github.com/luvhscupid/clip-drop-kit" target="_blank" rel="noopener">clip-drop on GitHub</a><a href="https://github.com/luvhscupid/cupid.js" target="_blank" rel="noopener">Cupid.js on GitHub</a><button class="pill" type="button" id="calm" aria-pressed="false" style="background:rgba(255,255,255,.16)">Stop the wiggling</button></div>
+</footer>
+<div id="nice" role="status" hidden></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id), root = document.documentElement;
+const less = matchMedia("(prefers-reduced-motion: reduce)");
+let calm = false;
+const setCalm = (on) => { calm = on; root.classList.toggle("calm", on); $("calm").setAttribute("aria-pressed", on); $("calm").textContent = on ? "Let them wiggle" : "Stop the wiggling"; if (on) document.getAnimations?.().forEach((a) => { if (a.effect.getTiming().iterations !== Infinity) a.finish(); }); };
+
+/* a plain #link would put a step in the browser's history, and going back would take more than one press */
+document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); $(a.hash.slice(1)).scrollIntoView(); }));
+
+/* the drop */
+const looks = [["#4fc3e8", "#1c7f5c"], ["#ff9a5a", "#7a2f5c"], ["#9b8cf0", "#e4577a"], ["#ffe08a", "#2f7fa8"], ["#8fe0b8", "#b3541e"]];
+const lines = ["The original naps. Its stunt double goes on tour.", "Two clips. Drive has stopped complaining about being bored.", "Three. The bed is technically full, but nobody has the heart to say it.", "Four. YouTube is asking who your agent is.", "Five. This is a cartoon, you know. No real clips were harmed."];
+let drops = 0, busy = false;
+const play = (el, frames, ms, more = {}) => el.animate(frames, { duration: ms, fill: "backwards", ...more }).finished.catch(() => {});
+const paint = () => { const [a, b] = looks[drops % looks.length]; root.style.setProperty("--p1", a); root.style.setProperty("--p2", b); };
+async function drop(count = true) {
+  if (busy) return;
+  busy = true;
+  if (count) drops++;
+  const done = () => { $("say").textContent = lines[Math.min(drops, lines.length - 1)]; busy = false; };
+  if (calm) { paint(); done(); return; }
+  $("say").textContent = "Wheee.";
+  const hide = { opacity: 0 };
+  const out = $("orig").animate([hide, hide], { duration: 1e6 }), out2 = $("copy").animate([hide, hide], { duration: 1e6 });
+  $("zz").style.opacity = 0;
+  paint();
+  $("string").style.opacity = 0;
+  await play($("fresh"), [{ transform: "none", easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: "translateY(150px) scale(.95,1.08)", offset: .6 }, { transform: "translateY(252px) scale(.72,.78)", opacity: .9, offset: .9 }, { transform: "translateY(262px) scale(.5,.3)", opacity: 0 }], 720);
+  $("fresh").style.opacity = 0;
+  $("grin").setAttribute("d", "M386 388q14 30 28 0z");
+  await play($("box"), [{ transform: "none" }, { transform: "scale(1.16,.84)" }, { transform: "scale(.9,1.12)" }, { transform: "scale(1.12,.9) rotate(-3deg)" }, { transform: "scale(.94,1.07) rotate(3deg)" }, { transform: "scale(1.08,.94)" }, { transform: "none" }], 1050, { easing: "ease-in-out" });
+  $("grin").setAttribute("d", "M382 390q18 18 36 0");
+  out.cancel(); out2.cancel();
+  await Promise.all([
+    play($("orig"), [{ transform: "translate(250px,30px) scale(.3)", easing: "ease-out" }, { transform: "translate(150px,-190px) scale(1) rotate(-120deg)", offset: .45, easing: "ease-in" }, { transform: "translate(0,6px) scale(1.12,.86) rotate(-360deg)", offset: .82 }, { transform: "scale(.96,1.05) rotate(-360deg)", offset: .92 }, { transform: "rotate(-360deg)" }], 1150),
+    play($("copy"), [{ transform: "translate(-250px,10px) scale(.3)", easing: "ease-out" }, { transform: "translate(-120px,-230px) scale(1) rotate(200deg)", offset: .45, easing: "ease-in" }, { transform: "translate(0,4px) scale(1.14,.84) rotate(360deg)", offset: .82 }, { transform: "scale(.95,1.08) rotate(360deg)", offset: .92 }, { transform: "rotate(360deg)" }], 1150),
+  ]);
+  $("zz").style.opacity = "";
+  $("string").style.opacity = $("fresh").style.opacity = "";
+  done();
+  play($("fresh"), [{ transform: "translateY(-230px)" }, { transform: "none" }], 800, { easing: "cubic-bezier(.3,1.4,.5,1)" });
+}
+const press = (el, act) => { el.addEventListener("click", act); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } }); };
+$("drop").addEventListener("click", () => drop());
+press($("next"), () => drop());
+const mutter = ["Five more minutes.", "Do not compress me.", "I'm the original. Speak to my double.", "Is it 4K outside?", "I sleep in my full bitrate."];
+let poked = 0;
+press($("poke"), () => { if (busy) return; $("say").textContent = "“" + mutter[poked++ % mutter.length] + "”"; if (!calm) play($("orig"), [{ transform: "none" }, { transform: "translateY(-16px) rotate(-6deg)" }, { transform: "rotate(5deg)" }, { transform: "none" }], 420); });
+
+/* the crop: a 9:16 window is 31.64% of a 16:9 picture */
+const W = 9 / 16 / (16 / 9) * 100;
+const crop = () => {
+  const x = +$("x").value / 100, left = x * (100 - W);
+  $("dl").style.width = $("win").style.left = left + "%"; $("win").style.width = W + "%"; $("dr").style.width = 100 - W - left + "%";
+  $("tall").style.left = -left / W * 100 + "%";
+  const text = x < .24 ? "You kept the cow. It's leaving us, so hurry." : x < .4 ? "You kept half a cow and some cat. Art." : x < .7 ? "You kept the cat. Correct." : x < .86 ? "You kept half a cat and half a duck. Nature is confused." : "You kept the duck. Nobody asked for the duck, but here we are.";
+  if ($("kept").textContent !== text) $("kept").textContent = text;
+};
+$("x").addEventListener("input", crop);
+const slide = (e) => { const r = $("wide").getBoundingClientRect(); $("x").value = ((e.clientX - r.left) / r.width * 100 - W / 2) / (100 - W) * 100; crop(); };
+$("wide").addEventListener("pointerdown", (e) => { $("wide").setPointerCapture(e.pointerId); slide(e); });
+$("wide").addEventListener("pointermove", (e) => { if (e.buttons) slide(e); });
+crop();
+
+/* how many clips fit in 15 GB */
+const pile = () => {
+  const mb = +$("mb").value, n = Math.floor(15000 / mb), cols = Math.ceil(Math.sqrt(n * 1.4));
+  $("mbt").textContent = mb; $("n").textContent = n;
+  $("pile").style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
+  $("pile").innerHTML = "<i></i>".repeat(n);
+  $("pile").setAttribute("aria-label", "A box filled with " + n + " clips");
+};
+$("mb").addEventListener("input", pile);
+pile();
+
+/* the team walks through a job, over and over, while it's on screen */
+const steps = [...$("steps").children], crew = [...$("crew").children];
+let at = -1, seen = false;
+const turn = () => {
+  if (calm || !seen || document.hidden) return;
+  at = (at + 1) % (steps.length + 1);
+  $("steps").classList.add("run");
+  steps.forEach((li, i) => { li.classList.toggle("on", i === at); li.classList.toggle("done", i < at); });
+  crew.forEach((el) => el.firstElementChild.classList.remove("at"));
+  if (at < steps.length) { const el = crew[steps[at].dataset.who].firstElementChild; void el.getBoundingClientRect(); el.classList.add("at"); }
+};
+const watchTeam = new IntersectionObserver(([e]) => { seen = e.isIntersecting; });
+watchTeam.observe($("steps"));
+setInterval(turn, 1900);
+
+const ideas = ["make a page where my friends drop their photos from our trip", "make a page that shows whose turn it is to do the dishes, with proof", "make a soundboard of my friends' best voice messages", "make a scoreboard for our game nights that remembers who cheats", "make a page for my cat, with a counter for things knocked off tables", "make a page that keeps every recipe my mom sends me in one place", "make a countdown page for our next holiday, with way too much confetti"];
+let idea = 0;
+$("more").addEventListener("click", () => { idea = (idea + 1) % ideas.length; $("idea").textContent = "/js:exec " + ideas[idea]; });
+
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+  const el = $(b.dataset.copy);
+  try { await navigator.clipboard.writeText(el.textContent); b.textContent = "Copied"; }
+  catch { getSelection().selectAllChildren(el); b.textContent = "Selected, now copy it"; }
+  setTimeout(() => { b.textContent = "Copy"; }, 1800);
+}));
+
+/* somebody will try it */
+let bye;
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (!e.dataTransfer?.files.length) return;
+  $("nice").textContent = "Lovely file, but this is only the brochure. Nothing was uploaded. Get your own page and try that again there.";
+  $("nice").hidden = false; clearTimeout(bye); bye = setTimeout(() => { $("nice").hidden = true; }, 6000);
+});
+
+$("calm").addEventListener("click", () => { setCalm(!calm); if (calm) { $("steps").classList.remove("run"); steps.forEach((li) => li.classList.remove("on")); } });
+less.addEventListener("change", () => setCalm(less.matches));
+setCalm(less.matches);
+if (!calm) setTimeout(() => drop(false), 1100);
+}
+</script>
+</body>
+</html>

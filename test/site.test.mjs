@@ -52,6 +52,17 @@ test("index.html is one file, made from the files as they are now", () => {
   assert.deepEqual(loads, ["./config.js"]);
 });
 
+test("the page about clip-drop opens inside clip-drop, and only when it is wanted", () => {
+  const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
+
+  assert.ok(read("page.html").includes('made with <a id="made" href="?about">cupid.js</a>'));
+  assert.ok(!read("page.html").includes("<iframe"));
+  const about = read("about/index.html");
+  assert.ok(about.includes('if (self === top) location.replace("../?about")'));
+  // A link that opened in place would leave clip-drop, or fail inside it.
+  for (const [link] of about.matchAll(/<a [^>]*href="http[^>]*>/g)) assert.ok(link.includes('target="_blank" rel="noopener"'), link);
+});
+
 test("the index is found with one read when it is at the end, and by walking when it isn't", async () => {
   const box = (type, ...inside) => {
     const body = Buffer.concat(inside);

@@ -46,7 +46,7 @@
   <main id="home">
     <h1 id="head">Cupid's clips</h1>
     <div id="view"><div class="waiting" role="status"><span class="unseen">Loading clips</span></div></div>
-    <footer>made with <a href="https://clip-drop-kit.pages.dev/?from=clip-drop" target="_blank" rel="noopener">cupid.js</a></footer>
+    <footer>made with <a id="made" href="?about">cupid.js</a></footer>
   </main>
   <nav id="dock" aria-label="Sections"></nav>
 
@@ -112,6 +112,7 @@
       </div>
     </div>
   </section>
+  <section id="about" aria-label="About clip-drop" hidden><div><button type="button" class="pill press" id="unabout">← Back to clip-drop</button></div></section>
   <button type="button" class="pill glass press" id="chip" hidden></button>
   <div id="sheet"></div>
   <div id="leaving" aria-hidden="true" inert></div>

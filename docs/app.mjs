@@ -1436,8 +1436,56 @@ async function hidePlayer() {
   card?.focus({ preventScroll: true });
 }
 
-/* ---- addresses: ?v=<clip>&t=<second>, ?files, ?new for the owner, or none ---- */
+/* ---- what clip-drop is ---- */
+// A page of its own in about/, shown over this one: a copy that is being made or sent lives in this page and goes on.
+// It is only asked for when somebody wants it, and leaves with its animations when they go back.
+let cameToAbout = false;
+const wantsAbout = () => new URLSearchParams(location.search).has("about");
+async function showAbout() {
+  if (!$("about").hidden) return;
+  if (current) {
+    await hidePlayer();
+    if (!wantsAbout() || !$("about").hidden) return;
+  }
+  const frame = document.createElement("iframe");
+  frame.title = document.title = "What is clip-drop";
+  frame.src = "about/";
+  frame.onload = () => {
+    frame.classList.add("in");
+    frame.contentWindow.addEventListener("keydown", (event) => event.key === "Escape" && leaveAbout());
+  };
+  $("about").append(frame);
+  $("about").hidden = false;
+  page.classList.add("lock");
+  $("home").inert = $("dock").inert = true;
+  move($("about"), [{ transform: "translateX(44px)", opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
+  $("unabout").focus({ preventScroll: true });
+}
+function hideAbout() {
+  if ($("about").hidden) return;
+  $("about").hidden = true;
+  $("about").querySelector("iframe").remove();
+  page.classList.remove("lock");
+  $("home").inert = $("dock").inert = false;
+  document.title = "Cupid's clips";
+  move($("home"), [{ transform: "translateX(-44px)", opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
+  if (cameToAbout) $("made").focus({ preventScroll: true });
+  cameToAbout = false;
+}
+const leaveAbout = () => (cameToAbout ? history.back() : go("./"));
+$("unabout").onclick = leaveAbout;
+$("made").addEventListener("click", (event) => {
+  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  cameToAbout = true;
+  go("?about");
+});
+
+/* ---- addresses: ?v=<clip>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
 function show() {
+  if (wantsAbout()) return showAbout(); // needs no list, so it doesn't wait for Drive
+  hideAbout();
+  if (!files) return;
   closeSheet();
   const id = selectedId(location.search);
   const asked = new URLSearchParams(location.search);
@@ -1483,7 +1531,7 @@ $("view").addEventListener("click", (event) => {
   const file = event.target.closest("[data-file]");
   if (file) fileSheet(files.find((one) => one.id === file.dataset.file));
 });
-addEventListener("popstate", () => files && show());
+addEventListener("popstate", show);
 const back = () => (cameFromList ? history.back() : go("./"));
 
 /* ---- sheets ---- */
@@ -1691,6 +1739,10 @@ addEventListener("keydown", (event) => {
     }
     return;
   }
+  if (!$("about").hidden) {
+    if (event.key === "Escape") leaveAbout();
+    return;
+  }
   if (!current) {
     if (event.key === "/" && !finding && files) {
       event.preventDefault();
@@ -1773,6 +1825,7 @@ async function reload() {
 
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
+  if (wantsAbout()) showAbout();
   if (new URLSearchParams(location.search).has("files")) tab = "files";
   // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
   // the old list doesn't have waits for the new one.
