@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Many screens at once</title>
-<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places (above 1 it is pixels), &plain=1 without scripts, &rects=1 with where things are, &film=1 with only the words that stay with the 3D film, &wheel=1 after a turn of the mouse wheel. #3d for the 3D film on a machine without a graphics card -->
+<!-- For looking at the page by hand: ?w=390&h=760&n=47&at=0,.1,.2 shows it at those places (above 1 it is pixels), &plain=1 without scripts, &rects=1 with where things are, &film=1 with only the words that stay with the 3D film, &wheel=1 after a turn of the mouse wheel. &fake=1 with a graphics card that draws nothing. #3d for the 3D film on a machine without a graphics card -->
 <style>body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:10px}iframe{border:0;background:#fff}</style><body><script>
 const q = new URLSearchParams(location.search), w = q.get("w") || 390, h = q.get("h") || 760, z = q.get("z") || 1;
 for (const at of (q.get("at") || "0").split(",")) {
@@ -9,6 +9,21 @@ for (const at of (q.get("at") || "0").split(",")) {
   f.src = "../docs/about/index.html" + location.hash;
   f.onload = () => {
     f.contentWindow.console.info = (...all) => document.body.append(all.map((one) => one?.stack || one).join(" "));
+    if (q.get("fake")) { // a graphics card that draws nothing: does the 3D film start, follow and stop?
+      const real = f.contentWindow.HTMLCanvasElement.prototype.getContext, of = f.contentWindow.WebGL2RenderingContext;
+      let drawn = 0;
+      const answers = { getParameter: (k) => (k === of.VERSION ? "WebGL 2.0" : k === of.SCISSOR_BOX || k === of.VIEWPORT ? [0, 0, 1, 1] : 4096), getContextAttributes: () => ({}), getExtension: () => null, getSupportedExtensions: () => [], getShaderPrecisionFormat: () => ({ precision: 23 }), getShaderInfoLog: () => "", getProgramInfoLog: () => "", getShaderParameter: () => true, getProgramParameter: (p, k) => (k === of.LINK_STATUS ? true : 0), checkFramebufferStatus: () => of.FRAMEBUFFER_COMPLETE, isContextLost: () => false, getError: () => 0, drawElements: () => { drawn++; } };
+      f.contentWindow.HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+        return kind.startsWith("webgl") ? (this.gl ??= new Proxy({ canvas: this }, { get: (own, k) => own[k] ?? answers[k] ?? (k in of ? of[k] : () => ({})) })) : real.call(this, kind, ...more);
+      };
+      const d = f.contentDocument, tell = () => document.body.append(`[y ${Math.round(f.contentWindow.scrollY)} class ${d.documentElement.className} big ${d.querySelector(".stage")?.parentElement.className} ${d.querySelector(".stage")?.width}x${d.querySelector(".stage")?.height} small ${[...d.querySelectorAll(".small")].map((c) => c.width + "x" + c.height)} drawn ${drawn}] `);
+      setTimeout(tell, 5000);
+      setTimeout(tell, 8000);
+      setTimeout(() => f.contentWindow.scrollTo(0, d.querySelector("#why").offsetTop), 8100);
+      setTimeout(tell, 10000);
+      setTimeout(() => f.contentWindow.scrollTo(0, d.querySelector(".belt").getBoundingClientRect().top + f.contentWindow.scrollY + 900), 10100);
+      setTimeout(tell, 12000);
+    }
     if (location.hash) document.body.append(document.createElement("canvas").getContext("webgl2") ? "webgl2 " : "no webgl2 ");
     if (q.get("big")) f.contentDocument.body.style.fontSize = q.get("big") + "px";
     if (q.get("film")) setTimeout(() => {
