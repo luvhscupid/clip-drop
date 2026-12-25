@@ -1463,7 +1463,7 @@ async function showAbout() {
   page.classList.add("lock");
   $("home").inert = $("dock").inert = true;
   move($("about"), [{ transform: "translateX(44px)", opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
-  $("unabout").focus({ preventScroll: true });
+  if (cameToAbout) $("unabout").focus({ preventScroll: true }); // on a link that was opened, it would only draw a ring
 }
 function hideAbout() {
   if ($("about").hidden) return;
