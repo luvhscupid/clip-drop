@@ -89,13 +89,29 @@ function makeDrive(...files) {
 }
 const FILM = fs.readFileSync(new URL("./clip.mp4", import.meta.url)); // 16 seconds
 const film = { id: "film", name: "Film 2026-12-20 20-00-00.mp4", mimeType: "video/mp4", size: String(FILM.length), videoMediaMetadata: { durationMillis: "16000" } };
-async function device(drive, { owner = true, address = "", context, worker = false } = {}) {
+// YouTube's player, as far as the page uses it: it starts by itself, and says what it was opened with. seen: every one of them.
+const TUBE = `window.seen = []; window.YT = { Player: class {
+  constructor(spot, { playerVars, events }) {
+    Object.assign(this, { vars: playerVars, events, state: -1, now: playerVars.start, quiet: Boolean(playerVars.mute), heard: false, gone: false });
+    seen.push(this);
+    this.clock = setInterval(() => { if (this.state === 1) { this.now += 0.05; if (!this.quiet) this.heard = true; } }, 50);
+    setTimeout(() => { if (this.gone) return; events.onReady({}); setTimeout(() => this.gone || this.playVideo(), 60); }, 60);
+  }
+  say(state) { this.state = state; setTimeout(() => this.gone || this.events.onStateChange({ data: state })); }
+  playVideo() { this.say(1); } pauseVideo() { this.say(2); }
+  seekTo(to) { this.now = to; } getCurrentTime() { return this.now; } getDuration() { return 16; }
+  mute() { this.quiet = true; } unMute() { this.quiet = false; } isMuted() { return this.quiet; }
+  getPlayerState() { return this.state; } setPlaybackRate() {} getAvailableQualityLevels() { return ["hd2160"]; }
+  destroy() { this.gone = true; clearInterval(this.clock); }
+} }; setTimeout(() => onYouTubeIframeAPIReady());`;
+async function device(drive, { owner = true, address = "", context, worker = false, tube = false } = {}) {
   const place = context ?? (await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: worker ? "allow" : "block" }));
   if (!context) {
     if (owner) await place.addInitScript(() => localStorage.setItem("clip-drop owner", "1"));
     await place.route((url) => url.hostname !== "localhost", async (route) => {
       const { hostname, pathname } = new URL(route.request().url());
       if (hostname === "accounts.google.com") return route.fulfill({ contentType: "text/javascript", body: GSI });
+      if (tube && pathname === "/iframe_api") return route.fulfill({ contentType: "text/javascript", body: TUBE });
       if (hostname !== "www.googleapis.com" || pathname.startsWith("/upload/youtube")) return route.abort();
       if (drive.dead && pathname.endsWith("/film")) return route.abort("connectionreset");
       if (pathname.endsWith("/film") && /alt=media/.test(route.request().url())) {
@@ -733,4 +749,69 @@ test("on a phone the panel is below the clip, and both stay in sight over the ke
   const field = await page.locator("#draft").boundingBox();
   assert.ok(field.y >= 150 && field.y + field.height <= 550, JSON.stringify(field));
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+/* ---- one kind of subtitles at a time ---- */
+const clipWords = { ...worded, name: "clipA.subtitles.vtt" };
+const tubes = (page) => page.evaluate(() => seen.map(({ vars, now, state, heard, gone }) => ({ theirs: vars.cc_load_policy === 1, now, state, heard, gone })));
+const onTube = async (drive) => {
+  const page = await device(drive, { address: "?v=clipA", tube: true });
+  await soon(async () => assert.equal((await tubes(page)).at(-1)?.state, 1));
+  return page;
+};
+
+test("YouTube's subtitles are asked for only when the clip has none of its own", { skip }, async () => {
+  const [bare, own] = [await onTube(makeDrive()), await onTube(makeDrive(clipWords))];
+  assert.deepEqual((await tubes(bare)).map((one) => one.theirs), [true]);
+  assert.deepEqual((await tubes(own)).map((one) => one.theirs), [false]);
+  await bare.waitForTimeout(500);
+  assert.equal((await tubes(bare)).length, 1, "nothing changed, so it is left alone");
+});
+
+test("the first words typed take YouTube's subtitles away, and a paused clip stays where it is, without a sound", { skip }, async () => {
+  const drive = makeDrive();
+  const page = await onTube(drive);
+  await editing(page);
+  await page.click("#words summary");
+  await soon(async () => assert.ok((await tubes(page))[0].now > 1.2));
+  await page.waitForSelector("#play[aria-label=Pause]"); // it went on after the sign-in
+  await page.click("#play");
+  await soon(async () => assert.equal((await tubes(page))[0].state, 2));
+  const [{ now }] = await tubes(page);
+  await page.fill("#draft", "0:00.0 mine and long enough to stay up for a while");
+  await soon(async () => assert.equal((await tubes(page))[1]?.state, 2));
+  await page.waitForTimeout(400);
+  let all = await tubes(page);
+  assert.equal(all.length, 2);
+  assert.deepEqual([all[0].gone, all[1].theirs, all[1].heard], [true, false, false]);
+  assert.ok(Math.abs(all[1].now - now) < 0.1, `${all[1].now} is where it was, ${now}`);
+  assert.equal(await page.getAttribute("#play", "aria-label"), "Play");
+  assert.match(await page.textContent("#lines"), /mine/);
+  await page.fill("#draft", "");
+  await page.fill("#draft", "0:00.0 mine again");
+  assert.equal((await tubes(page)).length, 2, "typing on leaves the player alone");
+  await page.click("#keep");
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+  await page.click("#play");
+  await soon(async () => assert.ok((await tubes(page))[1].heard, "and it plays with sound"));
+  assert.equal((await tubes(page)).length, 2);
+});
+
+test("words that are thrown away give YouTube's subtitles back, and a playing clip plays on", { skip }, async () => {
+  const page = await onTube(makeDrive());
+  await editing(page);
+  if (await page.locator("#play[aria-label=Play]").count()) await page.click("#play");
+  await page.click("#words summary");
+  await page.fill("#draft", "0:00.0 not these");
+  await soon(async () => assert.deepEqual((await tubes(page)).map((one) => [one.theirs, one.state]).at(-1), [false, 1]));
+  await page.click("#sheet .x");
+  await soon(async () => assert.deepEqual((await tubes(page)).map((one) => [one.theirs, one.state]).at(-1), [true, 1]));
+});
+
+test("subtitles that the page only hears of after the clip was opened replace YouTube's", { skip }, async () => {
+  const drive = makeDrive();
+  const first = await onTube(drive);
+  drive.put(clipWords);
+  const page = await device(drive, { address: "?v=clipA", context: first.context() }); // begins with the list of the last visit
+  await soon(async () => assert.deepEqual((await tubes(page)).map((one) => [one.theirs, one.state, one.gone]).at(-1), [false, 1, false]));
 });

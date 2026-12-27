@@ -42,6 +42,7 @@ export function tubeDeck(place) {
   let later;
   let clock;
   let beat = 0;
+  let resting = false; // it plays for a moment, unseen and unheard, only to have its picture there
   const seek = () => {
     clearTimeout(later);
     if (!player || !aim) return;
@@ -50,8 +51,21 @@ export function tubeDeck(place) {
     sent = Date.now();
     player.seekTo(aim.to, true);
   };
+  const rested = () => {
+    if (!resting) return;
+    resting = false;
+    quietAt = Date.now();
+    if (!quiet) player?.unMute();
+    place.classList.add("here");
+  };
   const turned = (state) => {
     if (state === 3) return; // it loads, and goes on as it was
+    if (resting) {
+      if (state !== 1) return;
+      player.pauseVideo();
+      player.seekTo(from, true);
+      return rested();
+    }
     const was = [playing, over].join();
     playing = state === 1;
     over = state === 0;
@@ -60,7 +74,7 @@ export function tubeDeck(place) {
   const tick = () => {
     const state = player.getPlayerState();
     if (state === 0 || state === 2) turned(state); // in case its word about the end got lost
-    if (Date.now() - quietAt > 1000 && player.isMuted() !== quiet) {
+    if (!resting && Date.now() - quietAt > 1000 && player.isMuted() !== quiet) {
       quiet = !quiet; // with YouTube's own buttons
       tell("volumechange");
     }
@@ -70,7 +84,7 @@ export function tubeDeck(place) {
   return Object.assign(Object.defineProperties(deck, {
     currentTime: {
       get() {
-        const now = player?.getCurrentTime() ?? from;
+        const now = (resting ? undefined : player?.getCurrentTime()) ?? from;
         if (aim && (Math.abs(now - aim.to) < 0.7 || Date.now() - aim.at > 2000)) aim = null;
         return aim?.to ?? now;
       },
@@ -89,7 +103,7 @@ export function tubeDeck(place) {
       set(value) {
         quiet = value;
         quietAt = Date.now();
-        value ? player?.mute() : player?.unMute();
+        value ? player?.mute() : resting || player?.unMute();
         tell("volumechange");
       },
     },
@@ -106,16 +120,18 @@ export function tubeDeck(place) {
     classList: { add() {}, remove() {}, contains: () => false },
     getAttribute: () => "youtube",
     async play() {
+      rested();
       if (player) player.playVideo();
       else asked = true;
     },
     pause: () => player?.pauseVideo(),
     sharpThere: () => hasSharp(player?.getAvailableQualityLevels?.()),
-    // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. fail: it can't play. blocked: the browser wants a tap first.
-    open(id, { at = 0, captions = false, own = false, wide = false, fail, blocked, sharp }) {
+    // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. rest: it only gets there, and waits. fail: it can't play. blocked: the browser wants a tap first.
+    open(id, { at = 0, captions = false, own = false, wide = false, rest = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
       from = at;
+      resting = rest;
       asked = true;
       deck.failed = fail;
       const spot = place.appendChild(document.createElement("div"));
@@ -127,12 +143,12 @@ export function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, ...(rest && { mute: 1 }), controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
-              place.classList.add("here"); // until now the clip's own still is there, not a black box
-              if (quiet) player.mute();
+              if (!resting) place.classList.add("here"); // until now the clip's own still is there, not a black box
+              if (quiet || resting) player.mute();
               if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
@@ -140,7 +156,7 @@ export function tubeDeck(place) {
             }),
             onStateChange: mineOnly(({ data }) => turned(data)),
             onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
-            onAutoplayBlocked: mineOnly(blocked),
+            onAutoplayBlocked: mineOnly(() => (resting ? rested() : blocked())),
             onError: mineOnly(({ data }) => fail(data)),
           },
         });
@@ -156,7 +172,7 @@ export function tubeDeck(place) {
         deck.made?.destroy();
       } catch { /* it never got ready */ }
       deck.made = player = undefined;
-      playing = over = false;
+      playing = over = resting = false;
       aim = null;
       place.replaceChildren();
     },

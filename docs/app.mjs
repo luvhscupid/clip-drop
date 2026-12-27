@@ -595,9 +595,13 @@ async function linesOf(file) {
 }
 let draft = null; // { id, lines }: what the owner is writing in the panel beside the clip, shown before it is saved
 const draftOf = (file) => (draft?.id === file.id ? draft.lines : null);
+const hasLines = (file) => (draftOf(file) ? draftOf(file).length > 0 : Boolean(subtitlesOf(texts, file.id)));
+// One kind of subtitles at a time: the clip's own, or YouTube's when it has none. What showTube() puts here sees to it.
+let oneKind = () => {};
 async function showLines(file) {
   const written = draftOf(file);
-  const has = written ? written.length > 0 : Boolean(subtitlesOf(texts, file.id));
+  const has = hasLines(file);
+  if (file === current) oneKind();
   $("cc").hidden = !has && !owner.known(); // the owner can have them made
   $("cc").setAttribute("aria-pressed", has && wantLines);
   $("cc").setAttribute("aria-busy", sheets.making(file));
@@ -1182,7 +1186,15 @@ function showTube(file, at = 0) {
     player.classList.toggle("awaits", on);
     fit();
   };
-  const open = (from) => {
+  // YouTube's documentation names no way to turn its subtitles off again, so a player that was opened with them makes
+  // place for one without. A paused clip stays paused at its moment.
+  let theirs = false;
+  let begun = false; // the player that is there has played
+  let quietly = false; // it wasn't meant to
+  const open = (from, rest = false) => {
+    theirs = wantLines && !hasLines(file);
+    begun = false;
+    quietly = rest;
     wait(false);
     $("sharp").textContent = "HD";
     $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
@@ -1191,7 +1203,8 @@ function showTube(file, at = 0) {
       at: from,
       own: ownButtons || !canFill(),
       wide: !canFill(),
-      captions: wantLines && !subtitlesOf(texts, file.id), // ours are shown when there are any
+      rest,
+      captions: theirs, // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
       blocked() {
         // Whoever comes from a link hasn't tapped anything yet, and sound needs that. It starts without, as from Drive.
@@ -1228,7 +1241,10 @@ function showTube(file, at = 0) {
     open(deck.currentTime);
     if (ownButtons) toast("Pick it under the gear in the video. Then it is clean again");
   };
-  deck.addEventListener("playing", () => wait(false), { signal: closed.signal });
+  deck.addEventListener("playing", () => {
+    begun = true;
+    wait(false);
+  }, { signal: closed.signal });
   // A new video is rough until YouTube has made its 4K version. A player only knows what was there when it was opened,
   // so looking again takes a new one.
   let looks = false;
@@ -1272,7 +1288,7 @@ function showTube(file, at = 0) {
   deck.addEventListener("playing", tidy, { signal: closed.signal });
   SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
-    closeClip = () => {};
+    closeClip = oneKind = () => {};
     closed.abort();
     clearTimeout(slow);
     wait(false);
@@ -1290,6 +1306,11 @@ function showTube(file, at = 0) {
   sideways();
   wake();
   open(at);
+  oneKind = () => {
+    const wants = wantLines && !hasLines(file);
+    if (wants === theirs || (wants && beside)) return; // an empty box may be filled again in a moment
+    open(Math.min(deck.currentTime, Math.max(0, length() - 0.1)), begun ? deck.paused : quietly);
+  };
 }
 
 const moving = () => [reel, $("tube")]; // what goes along with the finger
