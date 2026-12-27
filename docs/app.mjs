@@ -4,7 +4,7 @@ import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, dayName, dow
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
-import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, makeLight, readColours, readGlow } from "./ambient.mjs";
+import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -28,7 +28,7 @@ const onVideo = (type, act) => {
 const player = $("player");
 const stage = $("stage");
 const reel = $("reel");
-const light = makeLight({ place: player.querySelector(".glows"), player, stage, foot: player.querySelector(".foot"), time: () => wanted ?? video.currentTime, still });
+const light = makeLight({ place: player.querySelector(".glows"), player, stage, foot: player.querySelector(".foot"), time: () => wanted ?? video.currentTime, still, words: () => wordsNow() });
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
 
@@ -518,11 +518,37 @@ async function learn(file) {
 /* ---- the light in a clip's own colours. Whatever goes wrong with it, the clip just keeps its still ---- */
 // The colours come when a clip is opened, a few KB, and are kept for the visit. id: the text, or null when it has none.
 const lights = new Map();
-async function askLight(id) {
+// Where on the player the light has to leave words and buttons readable.
+function wordsNow() {
+  const W = player.clientWidth;
+  const at = (one) => {
+    const box = { x: 0, y: 0, w: one.offsetWidth, h: one.offsetHeight };
+    for (let el = one; el && el !== player; el = el.offsetParent) {
+      box.x += el.offsetLeft;
+      box.y += el.offsetTop;
+    }
+    return box;
+  };
+  const picture = at(stage);
+  const buttons = [$("back"), $("share")].filter((one) => one.offsetHeight).map(at);
+  const low = Math.max(0, ...buttons.map((one) => one.y + one.h));
+  const under = [$("lines"), $("asks"), $("info"), player.querySelector(".controls")].filter((one) => one.offsetHeight && !stage.contains(one)).map((one) => at(one).y + (one.id === "lines" ? 12 : parseFloat(getComputedStyle(one).paddingTop) || 0));
+  const top = Math.min(...under);
+  const right = player.classList.contains("aside") ? parseFloat(getComputedStyle(player).paddingRight) || 0 : 0;
+  return [
+    ...(low && picture.y - low >= 24 ? [{ x: 0, y: 0, w: W, h: low }] : buttons), // a row over the picture, or a button on each side of it
+    ...(under.length ? [{ x: 0, y: top, w: W, h: 9999 }] : []),
+    ...(right ? [{ x: W - right, y: 0, w: right, h: 9999 }] : []),
+  ];
+}
+async function askGlow(id) { // { id: the file's, text }, or nothing
   const answer = await fetch(glowUrl(cfg, id));
   if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
-  return (await answer.json()).files.filter((one) => one.name === glowName(id)).map(wordsOf).find(readGlow) ?? null;
+  const all = (await answer.json()).files.filter((one) => one.name === glowName(id)).map((one) => ({ id: one.id, text: wordsOf(one) })).filter((one) => readGlow(one.text));
+  return all.find((one) => !isOld(one.text)) ?? all[0];
 }
+const askLight = async (id) => (await askGlow(id))?.text ?? null;
+const hasLight = (id) => Boolean(lights.get(id)) && !isOld(lights.get(id));
 async function showLight(file) {
   light.show(lights.get(file.id));
   if (lights.has(file.id)) return;
@@ -535,7 +561,7 @@ async function showLight(file) {
 const learning = new Set(); // ids that are at it now
 const PATIENCE = 7 * 864e5; // a clip that couldn't be read is tried again after a week: the browser may have learnt it by then
 async function learnGlow(id, file, wait = 20000, signal = undefined) {
-  if (learning.has(id) || lights.get(id) || Date.now() - Number(kept(`glow ${id}`) ?? 0) < PATIENCE) return;
+  if (learning.has(id) || hasLight(id) || Date.now() - Number(kept(`glow ${id}`) ?? 0) < PATIENCE) return;
   learning.add(id);
   const known = () => clips.some((one) => one.id === id);
   const was = known(); // Drive's list can be a moment behind with a new one
@@ -547,10 +573,11 @@ async function learnGlow(id, file, wait = 20000, signal = undefined) {
       throw error;
     });
     if (!wanted()) return;
-    const there = await askLight(id); // from another tab, or from before
+    const there = await askGlow(id); // from another tab, or from before
     if (!wanted()) return;
-    if (!there) await owner.saveSubtitles(glowName(id), text, undefined, GLOW_TYPE);
-    lights.set(id, there ?? text);
+    const good = there && !isOld(there.text); // one from before gives way to this one
+    if (!good) await owner.saveSubtitles(glowName(id), text, there?.id, GLOW_TYPE);
+    lights.set(id, good ? there.text : text);
     if (current?.id === id) light.show(lights.get(id));
   } catch (error) {
     if (!signal?.aborted) console.error(error);
@@ -572,10 +599,10 @@ async function learnOld() {
     for (const file of clips) {
       if (!calm()) break;
       const { id } = file;
-      if (looked.has(id) || learning.has(id) || lights.get(id)) continue;
+      if (looked.has(id) || learning.has(id) || hasLight(id)) continue;
       const here = (await desk.original(file)).file;
       if (!calm()) break;
-      if (here) have ??= new Set((await (await fetch(glowsUrl(cfg))).json()).files.map((one) => one.name));
+      if (here) have ??= new Set((await (await fetch(glowsUrl(cfg))).json()).files.filter((one) => !isOld(wordsOf(one))).map((one) => one.name));
       if (!calm()) break;
       looked.add(id);
       if (!here || have.has(glowName(id))) continue;

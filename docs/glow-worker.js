@@ -42,11 +42,21 @@ onmessage = async ({ data }) => {
   }
 };
 
+// The light starts where the picture ends, so a cell at an edge is its outermost row or column of points and not all of it.
 function cells(points, w, all, to) {
+  const h = ROWS * EACH;
   const sums = new Float64Array(COLS * ROWS * 3);
-  for (let p = 0; p < points.length / 4; p++) {
-    const cell = Math.floor(Math.floor(p / w) / EACH) * COLS + Math.floor((p % w) / EACH);
+  const many = new Float64Array(COLS * ROWS);
+  for (let p = 0; p < w * h; p++) {
+    const x = p % w;
+    const y = (p - x) / w;
+    const col = Math.floor(x / EACH);
+    const row = Math.floor(y / EACH);
+    const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+    if (!edge && (row === 0 || row === ROWS - 1 || col === 0 || col === COLS - 1)) continue;
+    const cell = row * COLS + col;
+    many[cell]++;
     for (let c = 0; c < 3; c++) sums[cell * 3 + c] += points[p * 4 + c];
   }
-  sums.forEach((sum, n) => (all[to + n] = Math.round(sum / EACH ** 2)));
+  sums.forEach((sum, n) => (all[to + n] = Math.round(sum / many[Math.floor(n / 3)])));
 }

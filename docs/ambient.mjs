@@ -11,16 +11,18 @@ const SIZE = CELLS * 3;
 const MOST = 120; // moments in a file. It then stays under WORDS, the length that a file's description repeats
 const STEP = 0.5; // seconds between them, more for a clip over a minute
 
-/* ---- the file: "glow1", the seconds between two moments, and a letter for each red, green and blue of each cell ---- */
+/* ---- the file: "glow2", the seconds between two moments, and a letter for each red, green and blue of each cell ----
+   In "glow1", from before, a cell at an edge was all of it, and not only what is right at the edge. It still works. */
 const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const FILE = /^[\w-]+\.glow\.txt$/;
 export const glowName = (id) => `${id}.glow.txt`;
+export const isOld = (text) => /^glow1 /.test(text ?? "");
 export const isGlow = (file) => FILE.test(file.name);
 // A type of its own keeps these files out of the list that everybody loads first: with many clips they are most of it.
 export const GLOW_TYPE = "application/x-clip-drop-glow";
 const query = (cfg, what, fields) => `https://www.googleapis.com/drive/v3/files?${new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and ${what}`, fields: `files(${fields})`, pageSize: "1000", key: cfg.apiKey })}`;
-export const glowUrl = (cfg, id) => query(cfg, `name='${glowName(id)}'`, "name,size,description"); // one clip's, with what is in it
-export const glowsUrl = (cfg) => query(cfg, `mimeType='${GLOW_TYPE}'`, "name"); // which clips have one
+export const glowUrl = (cfg, id) => query(cfg, `name='${glowName(id)}'`, "id,name,size,description"); // one clip's, with what is in it
+export const glowsUrl = (cfg) => query(cfg, `mimeType='${GLOW_TYPE}'`, "id,name,size,description"); // those there are. Only the owner's PC asks, now and then
 
 export const momentsOf = (seconds) => {
   if (!(seconds > 0) || !Number.isFinite(seconds)) return { step: STEP, count: 0 };
@@ -28,11 +30,11 @@ export const momentsOf = (seconds) => {
   return { step, count: Math.min(MOST, Math.floor(seconds / step) + 1) };
 };
 // all: a number from 0 to 255 for each red, green and blue.
-export const writeGlow = ({ step, all }) => `glow1 ${step} ${Array.from(all, (one) => ABC[Math.round((one / 255) * 63)]).join("")}`;
+export const writeGlow = ({ step, all }) => `glow2 ${step} ${Array.from(all, (one) => ABC[Math.round((one / 255) * 63)]).join("")}`;
 // null for anything that isn't exactly such a text: the still is there then.
 export function readGlow(text) {
   if (typeof text !== "string" || text.length > WORDS) return null;
-  const [, step, letters] = /^glow1 (\d{1,4}(?:\.\d{1,2})?) ([\w-]+)$/.exec(text.trim()) ?? [];
+  const [, step, letters] = /^glow[12] (\d{1,4}(?:\.\d{1,2})?) ([\w-]+)$/.exec(text.trim()) ?? [];
   if (!(Number(step) >= 0.1) || letters.length % SIZE) return null;
   return { step: Number(step), count: letters.length / SIZE, all: Uint8Array.from(letters, (one) => Math.round((ABC.indexOf(one) / 63) * 255)) };
 }
@@ -64,14 +66,25 @@ const ease = (part) => {
   return x * x * (3 - 2 * x);
 };
 
+// Right at the picture the light is the picture's own edge, as bright as it is, so there is no line where one ends and the other
+// starts. That is behind the player and around it, never over it: YouTube's rules. It is over within RIM of the picture's
+// height, and gone where words and buttons are.
+const RIM = 0.2;
+
+// The pixels between two places.
+const away = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w, 0, b.x - a.x - a.w), Math.max(a.y - b.y - b.h, 0, b.y - a.y - a.h));
+
 // How much every point of a small canvas takes from every cell. Worked out once for a size, so an update is only sums.
-// box: where the picture is, { x, y, w, h }, on a page of W by H.
-export function planLight(W, H, box, dot = 12) {
+// box: where the picture is, { x, y, w, h }, on a page of W by H. words: the same for what has to stay readable.
+export function planLight(W, H, box, words = [], dot = 8) {
   const w = Math.max(8, Math.min(200, Math.round(W / dot)));
   const h = Math.max(8, Math.min(200, Math.round(H / dot)));
   const share = new Float32Array(w * h * CELLS);
   const much = new Float32Array(w * h);
   const most = new Float32Array(w * h);
+  const rim = new Float32Array(w * h);
+  const near = Math.max(W / w, H / h); // the browser mixes a point with its neighbours
+  const clear = words.map((one) => ({ ...one, gap: Math.max(1, away(one, box) - near) }));
   for (let j = 0, p = 0; j < h; j++) for (let i = 0; i < w; i++, p++) {
     const x = ((i + 0.5) / w) * W;
     const y = ((j + 0.5) / h) * H;
@@ -88,8 +101,11 @@ export function planLight(W, H, box, dot = 12) {
     for (let c = 0; c < CELLS; c++) share[p * CELLS + c] /= sum;
     much[p] = Math.exp(-((far / 0.62) ** 1.7));
     most[p] = BESIDE + (UNDER - BESIDE) * ease((y - box.y - box.h * 0.55) / (box.h * 0.4)) + (ABOVE - BESIDE) * ease((box.y + box.h * 0.5 - y) / (box.h * 0.5));
+    rim[p] = Math.exp(-((far / RIM) ** 1.2));
+    // It goes from full at the picture to nothing at a word. Beside the picture it takes longer, so no box shows around the words.
+    for (const one of clear) rim[p] *= Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
   }
-  return { w, h, share, much, most };
+  return { w, h, share, much, most, rim };
 }
 
 // Where the light ends: the dark colour that the page itself would take from these colours (see measure in app.mjs).
@@ -101,7 +117,7 @@ function groundOf(colours) {
 }
 
 // Fills rgba, four numbers for each point.
-export function paintLight({ w, h, share, much, most }, colours, rgba) {
+export function paintLight({ w, h, share, much, most, rim }, colours, rgba) {
   const [R, G, B] = groundOf(colours);
   for (let p = 0, s = 0, o = 0; p < w * h; p++, o += 4) {
     let r = 0, g = 0, b = 0;
@@ -110,6 +126,7 @@ export function paintLight({ w, h, share, much, most }, colours, rgba) {
       g += share[s] * colours[c + 1];
       b += share[s] * colours[c + 2];
     }
+    const [r0, g0, b0] = [r, g, b];
     // A mix of colours is greyer than what it was mixed from, so it gets a little more colour.
     const grey = 0.3 * r + 0.59 * g + 0.11 * b;
     const full = (one, ground) => ground + (Math.max(0, Math.min(255, grey + (one - grey) * 1.4)) - ground) * much[p];
@@ -135,16 +152,17 @@ export function paintLight({ w, h, share, much, most }, colours, rgba) {
         b *= less;
       }
     }
-    rgba[o] = r;
-    rgba[o + 1] = g;
-    rgba[o + 2] = b;
+    rgba[o] = r + (r0 - r) * rim[p];
+    rgba[o + 1] = g + (g0 - g) * rim[p];
+    rgba[o + 2] = b + (b0 - b) * rim[p];
     rgba[o + 3] = 255;
   }
 }
 
 /* ---- on the page ---- */
 // place: what holds the light, behind the player. time(): the second that the player is at. still: the wish for less movement.
-export function makeLight({ place, player, stage, foot, time, still }) {
+// words(): the places on the player of what has to stay readable.
+export function makeLight({ place, player, stage, foot, time, still, words = () => [] }) {
   const canvas = place.appendChild(document.createElement("canvas"));
   canvas.className = "lit";
   const pen = canvas.getContext("2d");
@@ -170,11 +188,12 @@ export function makeLight({ place, player, stage, foot, time, still }) {
     }
     const H = Math.max(player.clientHeight, foot.offsetTop + foot.offsetHeight + (parseFloat(globalThis.getComputedStyle?.(player).paddingBottom) || 0)); // a page that scrolls is longer than the screen
     const box = { x: stage.offsetLeft, y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight };
-    const next = [player.clientWidth, H, ...Object.values(box)].join();
+    const clear = words();
+    const next = [player.clientWidth, H, ...[box, ...clear].flatMap(Object.values)].join();
     if (next === size || !box.h || !player.clientWidth) return;
     size = next;
     place.style.height = `${H}px`;
-    plan = planLight(player.clientWidth, H, box);
+    plan = planLight(player.clientWidth, H, box, clear);
     canvas.width = plan.w;
     canvas.height = plan.h;
     image = pen.createImageData(plan.w, plan.h);
@@ -222,7 +241,7 @@ export function makeLight({ place, player, stage, foot, time, still }) {
 // Gives the text for its glow file. It gets a worker of its own, which ends after it, so nothing of the clip stays in memory.
 export function readColours(file, wait, signal) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./glow-worker.js?1", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./glow-worker.js?2", import.meta.url), { type: "module" });
     const late = setTimeout(() => done(reject, new Error("reading the colours took too long")), wait);
     const done = (act, what) => {
       clearTimeout(late);

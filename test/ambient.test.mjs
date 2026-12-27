@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { COLS, ROWS, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
+import { COLS, ROWS, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
 import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
 
 const SIZE = COLS * ROWS * 3;
@@ -24,7 +24,7 @@ test("a clip's colours come back out of their file, and any length of clip fits 
 
 test("a glow file that is broken, too long or something else is no light", () => {
   const good = writeGlow({ step: 0.5, all: new Uint8Array(SIZE) });
-  for (const bad of [undefined, null, 5, "", "glow1", "glow1 0.5 ", good.slice(0, -1), `${good}A`, good.replace("0.5", "0"), good.replace("0.5", "-1"), good.replace("0.5", "NaN"), good.replace("glow1", "glow2"), good.replace("A", "<"), good.replace("A", "é"), `glow1 0.5 ${"A".repeat(SIZE * 200)}`]) assert.equal(readGlow(bad), null, String(bad).slice(0, 30));
+  for (const bad of [undefined, null, 5, "", "glow1", "glow1 0.5 ", good.slice(0, -1), `${good}A`, good.replace("0.5", "0"), good.replace("0.5", "-1"), good.replace("0.5", "NaN"), good.replace("glow2", "glow3"), good.replace("A", "<"), good.replace("A", "é"), `glow1 0.5 ${"A".repeat(SIZE * 200)}`]) assert.equal(readGlow(bad), null, String(bad).slice(0, 30));
   assert.ok(readGlow(`${good}\n`));
 });
 
@@ -56,21 +56,56 @@ test("white words stay readable over any clip, at any size", () => {
   const mixed = flat(colours[0]);
   for (let i = 0; i < SIZE; i++) mixed.all[i] = colours[Math.floor(i / 3) % colours.length][i % 3];
   for (const [W, H, box] of [[320, 454, { x: 20, y: 58, w: 280, h: 157 }], [390, 739, { x: 0, y: 106, w: 390, h: 219 }], [1440, 813, { x: 359, y: 58, w: 722, h: 406 }], [3840, 2000, { x: 700, y: 58, w: 2440, h: 1372 }]]) {
-    const plan = planLight(W, H, box);
+    const wide = box.y - 58 >= 24 ? [{ x: 0, y: 0, w: W, h: 58 }] : [{ x: 14, y: 10, w: 48, h: 48 }, { x: W - 62, y: 10, w: 48, h: 48 }];
+    const words = [...wide, { x: 0, y: box.y + box.h + 20, w: W, h: 9999 }];
+    const plan = planLight(W, H, box, words);
+    const within = (one, x, y) => Math.hypot(Math.max(one.x - x, 0, x - one.x - one.w), Math.max(one.y - y, 0, y - one.y - one.h)) <= Math.max(W / plan.w, H / plan.h); // and the points that the browser mixes in
     const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
     for (const track of [...colours.map((one) => flat(one)), mixed]) {
       paintLight(plan, coloursAt(track, 0), rgba);
       for (let p = 0; p < plan.w * plan.h; p++) {
         const y = ((Math.floor(p / plan.w) + 0.5) / plan.h) * H;
+        const x = (((p % plan.w) + 0.5) / plan.w) * W;
         const c = [...rgba.slice(p * 4, p * 4 + 3)];
         assert.equal(rgba[p * 4 + 3], 255);
-        if (y > box.y + box.h) {
+        if (within(words.at(-1), x, y)) {
           assert.ok(contrast(1.0, lightness(c)) >= 5.5, `white on ${c} at ${W}`);
           assert.ok(contrast(lightness(c.map((one) => one + (255 - one) * 0.85)), lightness(c)) >= 4.5, `the date on ${c} at ${W}`);
-        } else if (y < box.y) assert.ok(contrast(1.0, lightness(c.map((one) => Math.min(255, one * 1.08) * 0.88 + 255 * 0.12))) >= 2.9, `a button on ${c} at ${W}`);
+        } else if (y < box.y && words.slice(0, -1).some((one) => within(one, x, y))) assert.ok(contrast(1.0, lightness(c.map((one) => Math.min(255, one * 1.08) * 0.88 + 255 * 0.12))) >= 2.9, `a button on ${c} at ${W}`);
       }
     }
   }
+});
+
+test("where the picture ends the light has its colours, as bright as they are, and further away it is held down", () => {
+  const [W, H, box] = [1440, 860, { x: 290, y: 58, w: 860, h: 484 }];
+  const plan = planLight(W, H, box, [{ x: 0, y: 570, w: W, h: 9999 }]);
+  const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
+  const at = (x, y) => [...rgba.slice((Math.floor((y / H) * plan.h) * plan.w + Math.floor((x / W) * plan.w)) * 4).slice(0, 3)];
+  for (const colour of [[255, 255, 255], [250, 180, 190], [20, 20, 60], [120, 110, 90]]) {
+    paintLight(plan, coloursAt(flat(colour), 0), rgba);
+    for (const [x, y] of [[286, 300], [1154, 300], [720, 54], [286, 62]]) assert.ok(at(x, y).every((one, i) => Math.abs(one - colour[i]) <= 12), `${at(x, y)} beside ${colour}`);
+    assert.ok(lightness(at(20, 300)) <= 0.31, "not a white page");
+  }
+});
+
+test("a cell at an edge is what is right at the edge", () => {
+  const code = fs.readFileSync(new URL("../docs/glow-worker.js", import.meta.url), "utf8");
+  const cells = new Function("COLS", "ROWS", "EACH", `${code.slice(code.indexOf("function cells("))}\nreturn cells;`)(COLS, ROWS, 8);
+  const [w, h] = [COLS * 8, ROWS * 8];
+  const points = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) points.set([0, w - 1].includes(p % w) || p < w || p >= w * (h - 1) ? [200, 100, 50, 255] : [0, 0, 250, 255], p * 4);
+  const all = new Uint8Array(SIZE * 2);
+  cells(points, w, all, SIZE);
+  for (let c = 0; c < COLS * ROWS; c++) assert.deepEqual([...all.slice(SIZE + c * 3, SIZE + c * 3 + 3)], c > COLS && c < COLS * 2 - 1 ? [0, 0, 250] : [200, 100, 50], `cell ${c}`);
+  assert.ok(all.slice(0, SIZE).every((one) => one === 0));
+});
+
+test("a file from before still gives a light, and is known to be one", () => {
+  const text = writeGlow(flat([9, 90, 200]));
+  const before = text.replace("glow2", "glow1");
+  assert.deepEqual(readGlow(before), readGlow(text));
+  assert.ok(isOld(before) && ![text, "", null, undefined, "glow12 "].some(isOld));
 });
 
 // Just enough of a page to run the light in: a clock that the test moves, and a canvas that counts.

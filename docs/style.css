@@ -205,6 +205,7 @@ video.hide{opacity:0}
 .wave,.time{grid-column:1/-1}.keys{grid-area:3/2;margin:4px 0 0}.more{display:contents}.more>#sides{grid-area:3/1}.more .two{grid-area:3/3}
 .keys .round.big{width:84px;height:84px}.keys .round{width:54px;height:54px}
 }
+@media(min-width:800px) and (min-height:691px){.info{padding-top:28px}} /* room for the light to go down under the picture */
 /* full screen: no live blur over moving video */
 .full.player{padding:0;background:#000;display:block}
 .full .glows{display:none}
@@ -232,7 +233,7 @@ video.hide{opacity:0}
 .tubed .stage{border-radius:0}
 @media(min-width:800px){.tubed .stage{width:min(calc(var(--pw) - 48px),max(320px,calc((var(--ph) - var(--rest))*16/9)))}}
 .tubed #lines{position:static;display:none;flex:none}
-.tubed.worded #lines{display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
+.tubed.worded #lines{text-shadow:0 0 3px rgba(0,0,0,.7),0 1px 8px rgba(0,0,0,.6);display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
 /* its room stays when nobody speaks, or the picture would jump at every line */
 .tubed.worded:not(.awaits) #lines[hidden]{display:grid!important;visibility:hidden}
 .tubed #lines span{background:none;padding:0}
