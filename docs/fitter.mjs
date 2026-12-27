@@ -2,6 +2,7 @@
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 import { clipText, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
 import { icon } from "./glass.mjs";
+import { putText, waitingHtml } from "./manage.mjs";
 import { nameFor } from "./owner.mjs";
 import { copyStarts, fitting } from "./turns.mjs";
 import { APPS, copyName, keptWidth, plan, tooWide } from "./fitplan.mjs";
@@ -297,8 +298,16 @@ export function makeFitter(page) {
   async function take(files, was, to) {
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
-    if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
+    if (others.length && !owner.known()) toast("Only videos work here");
+    else if (!videos.length) {
+      if (!others.length) return;
+      if (!open() || !job) return page.sheets.addFiles([...also.splice(0), ...others]);
+      also.push(...others); // they wait on the sheet that is there
+      return draw();
+    }
     if (!videos.length) return;
+    // Everything that isn't on the page yet stays on the one sheet, until it is closed.
+    const beside = owner.known() ? [...also, ...page.sheets.waiting(), ...others] : [];
     if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map(newJob);
     // Clips that were not given a place yet make room for the new ones, unless they are still on screen, one by one.
@@ -309,6 +318,7 @@ export function makeFitter(page) {
     jobs.push(...fresh);
     job = fresh[0];
     whyNot = null;
+    also = beside;
     show();
     // Clips that were cut off go on at once: the press on Upload was theirs already.
     const known = asksOne(job) ? fresh.filter((one) => left[keyOf(one.file)]) : [];
@@ -320,6 +330,12 @@ export function makeFitter(page) {
   }
   // The owner's own question is only about the upload. The other apps are behind a button.
   let apart = false;
+  let also = []; // other files that were picked with the clips: they go on the page with the same press
+  let put = []; // and their rows, once they go
+  let pressed = []; // files that got their yes, while the sign-in is still busy. What comes later needs a yes of its own
+  const putPressed = () => (put = [...put, ...page.sheets.putFiles(pressed.splice(0), () => draw())]);
+  const notPut = () => (also = [...pressed.splice(0), ...also]);
+  const putHtml = () => put.map((one, i) => `<div class="sending" data-put="${i}"><strong>${escapeHtml(one.file.name)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("");
   const asksOne = (one) => owner.known() && !one.source && !apart;
   // A wide copy looks better on TikTok than a tall one with the whole clip in it, and cuts nothing off.
   const lookFor = (app) => (APPS[app]?.wide ? kept("wide-look", "blur") : kept("look", "crop"));
@@ -467,6 +483,7 @@ export function makeFitter(page) {
     const all = asksOne(job); // straight up
     entering = true;
     whyNot = null;
+    if (all) pressed = also.splice(0);
     draw();
     for (const one of some.filter((other) => other.source)) {
       await one.finding;
@@ -479,13 +496,17 @@ export function makeFitter(page) {
     } catch (error) {
       console.error(error);
       whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) };
+      notPut();
       return;
     } finally {
       entering = false;
       draw();
       if (whyNot && open()) sheet.querySelector("#fit [role=alert]")?.scrollIntoView({ block: "center" });
     }
-    if (all) return void send(some.map((one) => [one]));
+    if (all) {
+      putPressed();
+      return void send(some.map((one) => [one]));
+    }
     for (const one of some) {
       if (posts) {
         const { privacy, kids, description } = formOf(first);
@@ -674,7 +695,7 @@ export function makeFitter(page) {
     fill();
     if (job === one) {
       job = jobs.find((some) => some.direct);
-      if (!job && open()) return closeSheet();
+      if (!job && open()) return also.length ? choose() : closeSheet(); // files can still wait for a yes
     }
     draw();
   }
@@ -744,11 +765,12 @@ export function makeFitter(page) {
 
   const upBody = (one) => {
     const some = jobs.filter((other) => !other.app).length;
+    const all = some + also.length;
     return `<div class="up">${frame(one)}</div>${one.cant ? `<p class="note">${one.cant.includes("can't be read") ? escapeHtml(one.cant) : "This browser can't make a copy of this clip, so YouTube gets the clip itself."}</p>` : ""}
 <label for="posttitle">Title</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(formOf(one).title)}" autocomplete="off">
 ${howHtml()}
-${whyHtml(whyNot)}
-<div class="act"><button type="button" class="pill w press" id="start"${entering || (some < 2 && one.cant?.includes("can't be read")) ? " disabled" : ""}>${entering ? "One moment" : some > 1 ? `Upload all ${some}` : "Upload"}</button><button type="button" class="pill press" id="others">Other apps</button></div>${certify("Upload")}`;
+${pressed.length + also.length ? `<h3>Also going on your page</h3>${waitingHtml(pressed, false)}${waitingHtml(also)}` : ""}${whyHtml(whyNot)}
+<div class="act"><button type="button" class="pill w press" id="start"${entering || (some < 2 && !also.length && one.cant?.includes("can't be read")) ? " disabled" : ""}>${entering ? "One moment" : all > 1 ? `Upload all ${all}` : "Upload"}</button><button type="button" class="pill press" id="others">Other apps</button></div>${certify("Upload")}`;
   };
   const howHtml = () => `<div class="pick" role="group" aria-label="Who can see it on YouTube">${["unlisted", "public"].map((value) => `<button type="button" data-how="${value}" aria-pressed="${how.privacy === value}">${SEEN[value]}</button>`).join("")}</div><label class="tick"><input type="checkbox" id="howkids"${how.kids ? " checked" : ""}> Made for kids</label>`;
   // Its buttons, on whichever sheet they are.
@@ -771,7 +793,7 @@ ${whyHtml(whyNot)}
   // All that went straight up, one under the other.
   const upsBody = () => {
     const ups = jobs.filter((one) => one.direct);
-    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
+    return `<div class="ups">${putHtml()}${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) && put.every((one) => one.state === "done") ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
   };
   function askBody(one) {
     const some = jobs.filter((other) => !other.app).length;
@@ -839,9 +861,9 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       short: `${{ drive: "From Drive", fit: "Compressing", up: "Uploading" }[leg]}, ${full}`,
     };
   }
-  function body(one) {
+  const body = (one) => (!one.direct && ["ask", "reading"].includes(one.state) && !one.app && asksOne(one) ? upBody(one) : `${bodyOf(one)}${one.direct ? "" : putHtml()}${also.length ? `<h3>Not on your page yet</h3>${waitingHtml(also)}<div class="act"><button type="button" class="pill press" id="putalso">${putText(also)}</button></div>` : ""}`);
+  function bodyOf(one) {
     if (one.direct) return upsBody();
-    if (["ask", "reading"].includes(one.state) && !one.app && asksOne(one)) return upBody(one);
     if (making(one)) return `${frame(one)}${one.post ? "" : tweak(one)}${goingHtml()}${pageLine(one)}`;
     if (one.state === "reading") return `${frame(one)}<p class="note">Reading the clip</p>`;
     if (one.state === "ask") return askBody(one);
@@ -886,6 +908,12 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     const { state, part, why, words } = one.up;
     return { waits: "Waiting", goes: `${Math.floor(part * 100)}% of ${sizeText(one.file)}`, done: `There now. ${words ?? ""}`.trim(), failed: why }[state];
   };
+  const putSaid = ({ file, part, state, why }) => ({
+    waits: { text: "Waiting", part: 0, act: "stop" },
+    goes: { text: `${Math.floor(part * 100)}% of ${sizeText(file)}`, part, act: "stop" },
+    done: { text: "On your page", part: 1 },
+    failed: { text: why, act: "again", bad: true },
+  })[state];
   const stateText = (one) => ({ reading: coming(one) ? `From Drive ${Math.floor((one.part ?? 0) * 100)}%` : "Reading", ask: asksOne(one) ? "Ready" : "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : one.post?.state === "goes" ? going(one).short : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
   function tick() {
     pill();
@@ -896,6 +924,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       row.querySelector("i").style.transform = `scaleX(${part})`;
       row.querySelector("span").textContent = text;
     };
+    for (const row of sheet.querySelectorAll("[data-put]")) putRow(row, putSaid(put[row.dataset.put]));
     for (const row of sheet.querySelectorAll("[data-up]")) if (jobs[row.dataset.up]) putRow(row, saidOf(jobs[row.dataset.up]));
     if (making(job)) {
       const { bar, title, text } = going(job);
@@ -990,6 +1019,29 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       draw();
     });
     wireHow(place);
+    for (const button of place.querySelectorAll("[data-leave]")) button.onclick = () => {
+      also.splice(button.dataset.leave, 1);
+      draw();
+      (place.querySelector("[data-leave]") ?? place.querySelector("#start"))?.focus();
+    };
+    on("#putalso", async (button) => {
+      button.disabled = true;
+      pressed.push(...also.splice(0));
+      try {
+        if (!owner.signedIn()) await owner.signIn();
+        putPressed();
+      } catch (error) {
+        console.error(error);
+        notPut();
+        drawn = "";
+        toast(page.sheets.inWords(error));
+      }
+      draw();
+    });
+    for (const row of place.querySelectorAll("[data-put]")) row.querySelector("button").onclick = () => {
+      const one = put[row.dataset.put];
+      one.state === "failed" ? page.sheets.signedIn(() => page.sheets.again(one)) : page.sheets.halt(one);
+    };
     for (const row of place.querySelectorAll("[data-up]")) row.querySelector("button").onclick = () => { act(jobs[row.dataset.up]); };
     const too = place.querySelector("#too");
     if (too) too.onchange = () => {
@@ -1107,7 +1159,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   // The empty sheet: drop or choose.
   function choose() {
     job = undefined;
-    page.sheets.addSheet();
+    page.sheets.addFiles(also.splice(0));
   }
 
   /* ---- dropping, anywhere on the page ---- */
@@ -1130,6 +1182,8 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   });
 
   function closed() {
+    also = [];
+    put = put.filter((one) => one.state !== "done");
     jobs.filter((one) => one.finished).forEach(drop);
     if (!jobs.includes(job)) job = undefined;
     pill();

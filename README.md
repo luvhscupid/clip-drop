@@ -144,9 +144,9 @@ Chrome and Edge remember the folder. On a later visit they ask once more: choose
 
 Open your page with `?owner` at the end, as in `https://YOUR_USER.github.io/clip-drop/?owner`, and sign in with the Google account your clips are in. A sign-in lasts about an hour, or until you reload. With a sign-in server (`server` in `docs/config.js`) a browser on your PC that you let in opens by itself, and an iPhone asks for Face ID. `keys/` on your page is where devices are let in and removed. To go back to Google's window, take `server` out, commit and push.
 
-- **Add clips or files:** tap **+** and keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
+- **Add clips or files:** tap **+**, choose, and press the button. Nothing goes on your page before that. Keep the page open until it's done. If the connection drops it goes on from where it was. H.264 video plays everywhere.
 - **Change or delete a clip:** open it and tap the pencil beside its title. One sheet holds the title, the note, a comment, subtitles, the YouTube link, posting and deleting. Links you shared keep working. A file is deleted under **Files**.
-- **Deleted things** go to your Google Drive trash for 30 days, where you can restore them.
+- **Deleted things** go to your Google Drive trash for 30 days, where you can restore them. A clip's video on YouTube stays up: the page can't delete it, so do that in YouTube Studio.
 
 The page can change what it added itself and what OBS sent. Something you dropped into the folder in Drive by hand can only be renamed or deleted in Drive. The date and time OBS wrote stay in the file's name when you rename a clip.
 

@@ -1,8 +1,8 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
-import { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
+import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
@@ -456,12 +456,19 @@ try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";
 } catch { /* on, then */ }
 deck.addEventListener("tick", subtitles.draw);
-const read = new Map(); // id of a subtitles file: its lines
-// What a small text file in the folder says. fresh: as it is now, and not when the list was read.
-async function textIn(file, fresh = false) {
-  let about = file;
-  if (fresh) about = await fetch(factsUrl(cfg, file.id), { cache: "no-cache" }).then((answer) => (answer.ok ? answer.json() : file), () => file);
-  const words = wordsOf(about);
+const read = new Map(); // id of a small text file: what it says, or the promise of it
+// Asked for once, also when two ask at the same time. What failed is asked for again.
+function reading(file, how) {
+  if (!read.has(file.id)) {
+    const mine = textIn(file).then(how);
+    read.set(file.id, mine);
+    mine.catch(() => read.get(file.id) === mine && read.delete(file.id));
+  }
+  return read.get(file.id);
+}
+// What a small text file in the folder says.
+async function textIn(file) {
+  const words = wordsOf(file);
   if (words !== null) return words;
   // The owner has more room at Google than the page's own key. The PC comes in without asking anybody.
   if (owner.known() && owner.by === "pc") await owner.signIn().catch(() => {});
@@ -509,10 +516,7 @@ async function learn(file) {
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
   if (!text) return [];
-  if (!read.has(text.id)) {
-    read.set(text.id, fromVtt(await textIn(text)));
-  }
-  return read.get(text.id);
+  return reading(text, fromVtt);
 }
 async function showLines(file) {
   const has = Boolean(subtitlesOf(texts, file.id));
@@ -545,10 +549,12 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  readNotes: (file, fresh) => notesFor(file, fresh),
   // Drive's list can be a moment behind, so what was just written is known from here.
   wrote(file, id, notes) {
-    if (!notesOf(noted, file.id)) noted.push({ id, name: notesName(file.id) });
+    const name = notesName(file.id);
+    noted = noted.filter((one) => one.name !== name);
+    if (!id) return;
+    noted.push({ id, name });
     read.set(id, notes);
     wroteAt.set(id, Date.now());
   },
@@ -610,15 +616,9 @@ $("edit").onclick = () => {
 let comments = [];
 let pointed = null; // the comment under the mouse
 const wroteAt = new Map(); // id of a notes file: when this page wrote it last
-// fresh: as the file is now, since another device may have written in it.
-async function notesFor(file, fresh = false) {
-  const beside = notesOf(noted, file.id);
-  if (!beside) return { note: "", comments: [] };
-  if (fresh && !(Date.now() - wroteAt.get(beside.id) < 60000)) read.delete(beside.id);
-  if (!read.has(beside.id)) {
-    read.set(beside.id, readNotes(await textIn(beside, fresh)));
-  }
-  return read.get(beside.id);
+const lately = (id) => Date.now() - wroteAt.get(id) < 60000; // Drive's list, and what it says of a file, can be behind that long
+async function notesFor(file) {
+  return joinNotes(await Promise.all(notesOf(noted, file.id).map((beside) => reading(beside, readNotes))));
 }
 async function showNotes(file, fresh = true) {
   const put = (notes) => {
@@ -666,6 +666,7 @@ let shown = null; // the comment in the bubble
 
 /* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
 let composing = null; // { file, at, was }
+let unsaved = 0; // comments on their way to Drive
 let landed = null; // the comment that has just come down on the bar
 function follow(all) {
   if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
@@ -707,7 +708,11 @@ function sendComment() {
     marked = 0;
     speak();
     if (was) video.play().catch(() => {});
-    sheets.addComment(file, { at, text }).catch((error) => {
+    unsaved++;
+    sheets.addComment(file, { at, text }).finally(() => unsaved--).then((all) => {
+      // What another device wrote meanwhile shows as well, once nothing of this one is on its way.
+      if (file === current && !composing && !unsaved && JSON.stringify(all) !== JSON.stringify({ note: $("note").textContent, comments })) showNotes(file, false);
+    }, (error) => {
       console.error(error);
       toast(sheets.inWords(error));
       if (file !== current) return;
@@ -1805,14 +1810,21 @@ async function listing() {
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
-  noted = list.filter(isNotes);
+  noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
   files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isLink(file)).map((file) => withLink(file, links));
+}
+// Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
+// isn't asked for again: Google may refuse it the second time.
+function forgetWords(fresh) {
+  const facts = ({ description, size, md5Checksum }) => JSON.stringify([description, size, md5Checksum]);
+  const now = new Map(fresh.map((file) => [file.id, facts(file)]));
+  for (const file of [...noted, ...texts]) if (!lately(file.id) && now.get(file.id) !== facts(file)) read.delete(file.id);
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
   const fresh = await listing();
   keep("list", JSON.stringify(fresh));
-  read.clear();
+  forgetWords(fresh);
   renew(fresh);
   const same = current;
   if (!same || !clips.includes(same)) return;
@@ -1850,8 +1862,12 @@ async function begin() {
   }
   keep("list", JSON.stringify(fresh));
   if (files) {
+    forgetWords(fresh);
     renew(fresh);
-    if (current) showLines(current); // the old list may not have had them
+    if (current) {
+      showLines(current); // the old list may not have had them, or older words
+      showNotes(current, false);
+    }
   } else open(fresh);
   forgetDeleted();
   begun();

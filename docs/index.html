@@ -469,7 +469,8 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .shot.unseen-film::after{content:"No preview in this browser";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
 .keep{position:absolute;top:0;bottom:0;width:calc(var(--kept)*100%);left:calc(var(--spot)*(1 - var(--kept))*100%);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 0 2px #fff;cursor:grab}
 .shot:active .keep{cursor:grabbing}.keep:focus-visible{outline-offset:-6px}
-.fits h3{font:700 21px/1.15 Archivo,-apple-system,sans-serif;font-stretch:125%;letter-spacing:-.02em;margin:4px 0 12px}
+.fits h3,#waiting h3{font:700 21px/1.15 Archivo,-apple-system,sans-serif;font-stretch:125%;letter-spacing:-.02em;margin:4px 0 12px}
+.fits *+h3,#waiting h3{margin-top:22px}#onyoutube{margin-top:12px}
 .apps3{grid-template-columns:repeat(3,1fr)}.fits .pick[class*=apps]{margin-bottom:4px}.pick button:disabled{opacity:.4;cursor:default}
 .extra{margin-top:14px;font-size:14px}.extra summary{min-height:32px;cursor:pointer;font-weight:600}.extra textarea{min-height:90px}.sheet .extra p{font-size:14px}.extra ol{margin:8px 0 0;padding-left:20px;line-height:1.5}.extra li{margin-top:6px}.extra a{text-decoration:underline}
 .sheet label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;font-weight:400;font-size:15px;cursor:pointer}
@@ -615,7 +616,7 @@ function listUrl(cfg) {
   const query = new URLSearchParams({
     q: `'${cfg.folderId}' in parents and trashed=false`,
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description)",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description,md5Checksum)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
     key: cfg.apiKey,
   });
@@ -623,7 +624,6 @@ function listUrl(cfg) {
 }
 
 const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
-const factsUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?fields=size,description&key=${cfg.apiKey}`;
 // What a small text file says, when its description repeats it. Google can stop handing over the contents of any file
 // to a browser for a while, and the comments were gone from the play bar then (seen Dec 24, 2026). It keeps answering for
 // the list of files, so the words travel with that. null: read the file itself, as an older page may have written it.
@@ -828,7 +828,7 @@ if (globalThis.document && !globalThis.reloadFresh) {
   if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
 }
 
-return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
+return { escapeHtml, listUrl, videoUrl, wordsOf, WORDS, downloadUrl, shareUrl, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -1754,7 +1754,9 @@ const COMMENT = 120;
 const STAYS = 4; // seconds a comment stays when playback has reached it
 const notesName = (id) => `${id}.notes.json`;
 const isNotes = (file) => NOTES_FILE.test(file.name);
-const notesOf = (files, id) => files.find((file) => file.name === notesName(id));
+// All there are, oldest first. It should be one, but two devices can each make the first one.
+const notesOf = (files, id) => files.filter((file) => file.name === notesName(id)).sort(byAge);
+const byAge = (a, b) => (Date.parse(a.createdTime) || 0) - (Date.parse(b.createdTime) || 0) || (a.id < b.id ? -1 : 1);
 
 const oneLine = (text, most) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 // Whatever is in the file, what comes out is safe to show.
@@ -1785,13 +1787,24 @@ const withComment = (notes, comment) => {
   if (!one || notes.comments.some(({ at, text }) => at === one.at && text === one.text)) return tidyNotes(notes);
   return tidyNotes({ ...notes, comments: [...notes.comments, one] });
 };
+// Several files as one: every comment once, and the note of the newest file that has one.
+const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, { note: one.note || sum.note, comments: sum.comments }), { note: "", comments: [] });
+// What was changed between before and after, done to now: what another device wrote meanwhile stays.
+function changeNotes(now, before, after) {
+  const has = (list, one) => list.some(({ at, text }) => at === one.at && text === one.text);
+  const [old, next] = [tidyNotes(before), tidyNotes(after)];
+  const gone = old.comments.filter((one) => !has(next.comments, one));
+  const more = next.comments.filter((one) => !has(old.comments, one));
+  const left = { note: next.note === old.note ? now.note : next.note, comments: now.comments.filter((one) => !has(gone, one)) };
+  return more.reduce(withComment, tidyNotes(left));
+}
 // "0:07", "1:02.5" or "7" in seconds, NaN for anything else.
 function secondsOf(text) {
   const found = /^(?:(\d+):)?(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());
   return found ? Number(found[1] ?? 0) * 60 + Number(found[2].replace(",", ".")) : NaN;
 }
 
-return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, tidyNotes, readNotes, commentAt, commentNear, withComment, secondsOf };
+return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, byAge, tidyNotes, readNotes, commentAt, commentNear, withComment, joinNotes, changeNotes, secondsOf };
 })();
 
 // ---- tube.mjs
@@ -2306,7 +2319,8 @@ const in_owner = (() => {
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
 // every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
-const { WORDS, linkName } = in_clips;
+const { WORDS, linkName, videoUrl, wordsOf } = in_clips;
+const { byAge } = in_notes;
 const { makeDoor } = in_passkey;
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
@@ -2463,7 +2477,7 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       if (again) return call(url, init, false);
       throw said("Your sign-in ran out. Sign in again.");
     }
-    if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
+    if (answer.status === 403 || answer.status === 404) throw Object.assign(said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there."), { status: answer.status });
     throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
   };
   // A file's facts and what is in it, in one request.
@@ -2476,6 +2490,7 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
   const mark = () => (store.set(MARK, "1"), store.set(BEFORE, "1"));
   if (store.get(MARK)) store.set(BEFORE, "1");
   const repeat = (text) => ({ description: text.length <= WORDS ? text : "" });
+  const written = new Map(); // id of a small file: { version, text } as this page wrote it last
 
   const owner = {
     before: () => Boolean(cfg.clientId && store.get(BEFORE)),
@@ -2605,8 +2620,26 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
       if (!id) return owner.make(name, type, text);
-      await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id`, { method: "PATCH", ...both(repeat(text), type, text) });
+      const { version } = await (await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id,version`, { method: "PATCH", ...both(repeat(text), type, text) })).json();
+      written.set(id, { version, text });
       return id;
+    },
+    // The small files with this name as Drive holds them now, oldest first: [{ id, text }]. ids: those the page knows of,
+    // because Drive's list can be a moment behind. An answer from before this page's own last change gives way to that.
+    async beside(name, ids = []) {
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and name='${name}'`, fields: "files(id,name)", pageSize: "100" });
+      const { files } = await (await call(`${FILES}?${query}`)).json();
+      const known = new Set([...files.filter((file) => file.name === name).map((file) => file.id), ...ids]);
+      const there = await Promise.all([...known].map(async (id) => {
+        const facts = await call(`${FILES}/${id}?fields=id,createdTime,trashed,size,description,version`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
+          if (error.status !== 404) throw error;
+        });
+        if (!facts || facts.trashed) return;
+        const last = written.get(id);
+        if (last && Number(facts.version) < Number(last.version)) return { ...facts, text: last.text };
+        return { ...facts, text: wordsOf(facts) ?? await (await call(videoUrl(cfg, id), { cache: "no-store" })).text() };
+      }));
+      return there.filter(Boolean).sort(byAge);
     },
     // For a file from before its words were in its description too.
     repeat: (id, text) => call(`${FILES}/${id}?fields=id`, json("PATCH", repeat(text))),
@@ -2632,7 +2665,7 @@ const { clockText, icon } = in_glass;
 const { nameFor } = in_owner;
 const { addressOf, readIndex, settled } = in_player;
 const { readSound, samples, soundTrack } = in_sound;
-const { COMMENT, NOTE, notesName, secondsOf, tidyNotes, withComment } = in_notes;
+const { COMMENT, NOTE, changeNotes, joinNotes, notesName, readNotes, secondsOf, tidyNotes, withComment } = in_notes;
 const { videoIn } = in_tube;
 const { afterFitting, copying, whenQuiet } = in_turns;
 const { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } = in_subtitles;
@@ -2642,6 +2675,13 @@ const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // 
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
+
+// What the owner reads before a clip or a file goes. The page may add videos to the channel, but not take one away.
+const deleteText = (file) => `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${postId(file) ? `<p id="onyoutube"><strong>The video on YouTube stays up.</strong> Anyone with its YouTube link can still watch it. To take that down too, <a href="https://studio.youtube.com/video/${escapeHtml(postId(file))}/edit" target="_blank" rel="noopener">open it in YouTube Studio</a> and delete it there.</p>` : ""}`;
+
+// Files that wait for the owner's yes. can: whether they can still be left out.
+const waitingHtml = (files, can = true) => files.map((file, i) => `<div class="sending"><strong>${escapeHtml(file.name)}</strong><div class="tail"><span>${sizeText(file)}</span>${can ? `<button type="button" data-leave="${i}" aria-label="Leave out ${escapeHtml(file.name)}">Leave out</button>` : ""}</div></div>`).join("");
+const putText = (files) => (files.length > 1 ? `Put ${files.length} files on my page` : "Put it on my page");
 
 // page: what app.mjs lends to these sheets.
 function makeTools(page) {
@@ -2785,6 +2825,11 @@ function makeTools(page) {
   }
   // Gives the id of the new entry, or nothing when the clip itself is on the page already.
   const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
+  function halt(one) {
+    if (one.state === "waits") Object.assign(one, { state: "failed", why: "Stopped" });
+    else one.stop?.abort();
+    drawRows();
+  }
   function again(one) {
     one.state = "waits";
     drawRows();
@@ -2807,15 +2852,47 @@ function makeTools(page) {
       tell("No subtitles could be made.");
     }
   }
-  const addFiles = (files) => signedIn(() => {
-    for (const file of files) sending.push({ file, part: 0, state: "waits" });
-    addSheet();
-    sendNext();
-  });
-  // Videos go on to the question of where they are going; anything else goes on the page.
-  function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+  // Everybody can see what is on the page, so a file only goes there after a press. Gives the rows.
+  function putFiles(files, changed) {
+    const rows = files.map((file) => ({ file, part: 0, state: "waits", changed }));
+    sending.push(...rows);
     drawRows();
+    sendNext();
+    return rows;
+  }
+  let asking = null; // { sheet, files } while files wait for that press. A sheet that is closed forgets them.
+  const waiting = () => (asking?.sheet.isConnected ? asking.files : []);
+  // Signs in first where that is needed. The files stay known meanwhile: another one can be dropped on the sign-in too.
+  function keeping(files, then) {
+    let went = false;
+    signedIn(() => {
+      went = true;
+      then();
+    });
+    if (!went) asking = { sheet: document.getElementById("sheet").firstChild, files };
+  }
+  const addFiles = (files) => addSheet([...waiting(), ...files]);
+  // Videos go on to the question of where they are going; anything else waits here for a yes.
+  function addSheet(files = []) {
+    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    drawRows();
+    asking = { sheet, files };
+    const ask = () => {
+      const place = sheet.querySelector("#waiting");
+      place.innerHTML = files.length ? `<h3>Not on your page yet</h3>${waitingHtml(files)}<div class="act"><button type="button" class="pill w press" id="put">${putText(files)}</button></div>` : "";
+      sheet.querySelector("#choose").classList.toggle("w", !files.length);
+      if (!files.length) return;
+      place.querySelector("#put").onclick = () => keeping(files, () => {
+        addSheet();
+        putFiles(files);
+      });
+      for (const button of place.querySelectorAll("[data-leave]")) button.onclick = () => {
+        files.splice(button.dataset.leave, 1);
+        ask();
+        (place.querySelector("[data-leave]") ?? sheet.querySelector("#choose")).focus();
+      };
+    };
+    ask();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
       if (working()) return toast("Wait until your files are up");
@@ -2835,17 +2912,12 @@ function makeTools(page) {
       const one = sending[event.target.dataset.row];
       if (!one) return;
       if (one.state === "failed") {
-        signedIn(() => {
-          addSheet();
+        const files = waiting();
+        keeping(files, () => {
+          addSheet(files);
           again(one);
         });
-      } else if (one.state === "waits") {
-        one.state = "failed";
-        one.why = "Stopped";
-      } else {
-        one.stop?.abort();
-      }
-      drawRows();
+      } else halt(one);
     };
   }
 
@@ -2854,16 +2926,18 @@ function makeTools(page) {
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
-    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
+    const sheet = openSheet(`Delete "${name}"?`, `${deleteText(file)}${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
     const gone = sheet.querySelector("#gone");
     gone.disabled = !owner.can(file.id);
     sheet.querySelector("#keep").onclick = closeSheet;
     gone.onclick = async () => {
       gone.disabled = true;
       try {
-        const beside = [page.textOf(file), page.notesOf(file), page.linkOf(file)];
+        // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
+        const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
+        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), page.linkOf(file)];
         await owner.trash(file.id);
-        for (const one of beside) if (one && owner.can(one.id)) await owner.trash(one.id).catch(() => {}); // on its own it shows nowhere
+        for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -3018,8 +3092,8 @@ function makeTools(page) {
       alert(`The ${what} did not load, so you can't change them now. The rest can be saved.`);
     };
     const loading = Promise.all([
-      page.readNotes(file).then((got) => {
-        notes = got;
+      notesNow(file).then((got) => {
+        notes = got.notes;
         $("said-note").value = notes.note;
         sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
         $("said-note").disabled = $("fresh").disabled = false;
@@ -3088,8 +3162,8 @@ function makeTools(page) {
         if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
         const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
         if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
-          await saveNotes(file, next);
-          notes = next;
+          await saveNotes(file, (now) => changeNotes(now, notes, next));
+          notes = next; // as this sheet has it: what another device added isn't in its rows
         });
       }
       if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
@@ -3124,36 +3198,50 @@ function makeTools(page) {
       if ((await save()) && sheet.isConnected) page.pass(file);
     };
   });
-  async function saveNotes(file, { note, comments }) {
-    const old = page.notesOf(file);
-    const id = note || comments.length ? await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json") : null;
-    if (id) page.wrote(file, id, { note, comments });
-    else if (old) await owner.trash(old.id);
-    const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
-    if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
+  // A clip's note and comments as Drive holds them now, and the files they are in.
+  async function notesNow(file) {
+    const there = await owner.beside(notesName(file.id), page.notesOf(file).map((one) => one.id));
+    return { there, notes: joinNotes(there.map((one) => readNotes(one.text))) };
   }
-
-  // A comment from the player itself. One after the other, each on top of what the file holds by then.
+  // Every change to a clip's note and comments, one after the other. change gets them as Drive holds them now and gives
+  // what they should be, because another device may have written since this page last looked.
   let writing = Promise.resolve();
-  function addComment(file, comment) {
+  function saveNotes(file, change) {
     const mine = writing.then(async () => {
-      const now = await page.readNotes(file, true);
-      const next = withComment(now, comment);
-      if (JSON.stringify(next) !== JSON.stringify(now)) await saveNotes(file, next);
+      const { there: [keeper, ...spare], notes: now } = await notesNow(file);
+      const next = tidyNotes(change(now));
+      const some = next.note || next.comments.length;
+      if (!spare.length && JSON.stringify(next) === JSON.stringify(now)) {
+        page.wrote(file, keeper?.id, now);
+        return now;
+      }
+      const id = some ? await owner.saveSubtitles(notesName(file.id), JSON.stringify(next), keeper?.id, "application/json") : undefined;
+      if (!some && keeper) await owner.trash(keeper.id);
+      page.wrote(file, id, next);
+      // Their words are in the first one now. What was taken out would come back with one that stays, so that isn't saved yet.
+      const less = next.note !== now.note || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
+      for (const one of spare) await owner.trash(one.id).catch((error) => {
+        console.error(error);
+        if (less) throw error;
+      });
+      const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
+      if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
       return next;
     });
     writing = mine.catch(() => {});
     return mine;
   }
+  // A comment from the player itself.
+  const addComment = (file, comment) => saveNotes(file, (now) => withComment(now, comment));
 
   const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }
 
-return { makeTools };
+return { deleteText, waitingHtml, putText, makeTools };
 })();
 
 // ---- fitplan.mjs
@@ -3285,6 +3373,7 @@ const in_fitter = (() => {
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 const { clipText, escapeHtml, postId, recordedAt, sizeText } = in_clips;
 const { icon } = in_glass;
+const { putText, waitingHtml } = in_manage;
 const { nameFor } = in_owner;
 const { copyStarts, fitting } = in_turns;
 const { APPS, copyName, keptWidth, plan, tooWide } = in_fitplan;
@@ -3580,8 +3669,16 @@ function makeFitter(page) {
   async function take(files, was, to) {
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
-    if (others.length) owner.known() ? page.sheets.addFiles(others) : toast("Only videos work here");
+    if (others.length && !owner.known()) toast("Only videos work here");
+    else if (!videos.length) {
+      if (!others.length) return;
+      if (!open() || !job) return page.sheets.addFiles([...also.splice(0), ...others]);
+      also.push(...others); // they wait on the sheet that is there
+      return draw();
+    }
     if (!videos.length) return;
+    // Everything that isn't on the page yet stays on the one sheet, until it is closed.
+    const beside = owner.known() ? [...also, ...page.sheets.waiting(), ...others] : [];
     if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map(newJob);
     // Clips that were not given a place yet make room for the new ones, unless they are still on screen, one by one.
@@ -3592,6 +3689,7 @@ function makeFitter(page) {
     jobs.push(...fresh);
     job = fresh[0];
     whyNot = null;
+    also = beside;
     show();
     // Clips that were cut off go on at once: the press on Upload was theirs already.
     const known = asksOne(job) ? fresh.filter((one) => left[keyOf(one.file)]) : [];
@@ -3603,6 +3701,12 @@ function makeFitter(page) {
   }
   // The owner's own question is only about the upload. The other apps are behind a button.
   let apart = false;
+  let also = []; // other files that were picked with the clips: they go on the page with the same press
+  let put = []; // and their rows, once they go
+  let pressed = []; // files that got their yes, while the sign-in is still busy. What comes later needs a yes of its own
+  const putPressed = () => (put = [...put, ...page.sheets.putFiles(pressed.splice(0), () => draw())]);
+  const notPut = () => (also = [...pressed.splice(0), ...also]);
+  const putHtml = () => put.map((one, i) => `<div class="sending" data-put="${i}"><strong>${escapeHtml(one.file.name)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("");
   const asksOne = (one) => owner.known() && !one.source && !apart;
   // A wide copy looks better on TikTok than a tall one with the whole clip in it, and cuts nothing off.
   const lookFor = (app) => (APPS[app]?.wide ? kept("wide-look", "blur") : kept("look", "crop"));
@@ -3750,6 +3854,7 @@ function makeFitter(page) {
     const all = asksOne(job); // straight up
     entering = true;
     whyNot = null;
+    if (all) pressed = also.splice(0);
     draw();
     for (const one of some.filter((other) => other.source)) {
       await one.finding;
@@ -3762,13 +3867,17 @@ function makeFitter(page) {
     } catch (error) {
       console.error(error);
       whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) };
+      notPut();
       return;
     } finally {
       entering = false;
       draw();
       if (whyNot && open()) sheet.querySelector("#fit [role=alert]")?.scrollIntoView({ block: "center" });
     }
-    if (all) return void send(some.map((one) => [one]));
+    if (all) {
+      putPressed();
+      return void send(some.map((one) => [one]));
+    }
     for (const one of some) {
       if (posts) {
         const { privacy, kids, description } = formOf(first);
@@ -3957,7 +4066,7 @@ function makeFitter(page) {
     fill();
     if (job === one) {
       job = jobs.find((some) => some.direct);
-      if (!job && open()) return closeSheet();
+      if (!job && open()) return also.length ? choose() : closeSheet(); // files can still wait for a yes
     }
     draw();
   }
@@ -4027,11 +4136,12 @@ function makeFitter(page) {
 
   const upBody = (one) => {
     const some = jobs.filter((other) => !other.app).length;
+    const all = some + also.length;
     return `<div class="up">${frame(one)}</div>${one.cant ? `<p class="note">${one.cant.includes("can't be read") ? escapeHtml(one.cant) : "This browser can't make a copy of this clip, so YouTube gets the clip itself."}</p>` : ""}
 <label for="posttitle">Title</label><input type="text" id="posttitle" maxlength="100" value="${escapeHtml(formOf(one).title)}" autocomplete="off">
 ${howHtml()}
-${whyHtml(whyNot)}
-<div class="act"><button type="button" class="pill w press" id="start"${entering || (some < 2 && one.cant?.includes("can't be read")) ? " disabled" : ""}>${entering ? "One moment" : some > 1 ? `Upload all ${some}` : "Upload"}</button><button type="button" class="pill press" id="others">Other apps</button></div>${certify("Upload")}`;
+${pressed.length + also.length ? `<h3>Also going on your page</h3>${waitingHtml(pressed, false)}${waitingHtml(also)}` : ""}${whyHtml(whyNot)}
+<div class="act"><button type="button" class="pill w press" id="start"${entering || (some < 2 && !also.length && one.cant?.includes("can't be read")) ? " disabled" : ""}>${entering ? "One moment" : all > 1 ? `Upload all ${all}` : "Upload"}</button><button type="button" class="pill press" id="others">Other apps</button></div>${certify("Upload")}`;
   };
   const howHtml = () => `<div class="pick" role="group" aria-label="Who can see it on YouTube">${["unlisted", "public"].map((value) => `<button type="button" data-how="${value}" aria-pressed="${how.privacy === value}">${SEEN[value]}</button>`).join("")}</div><label class="tick"><input type="checkbox" id="howkids"${how.kids ? " checked" : ""}> Made for kids</label>`;
   // Its buttons, on whichever sheet they are.
@@ -4054,7 +4164,7 @@ ${whyHtml(whyNot)}
   // All that went straight up, one under the other.
   const upsBody = () => {
     const ups = jobs.filter((one) => one.direct);
-    return `<div class="ups">${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
+    return `<div class="ups">${putHtml()}${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) && put.every((one) => one.state === "done") ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
   };
   function askBody(one) {
     const some = jobs.filter((other) => !other.app).length;
@@ -4122,9 +4232,9 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       short: `${{ drive: "From Drive", fit: "Compressing", up: "Uploading" }[leg]}, ${full}`,
     };
   }
-  function body(one) {
+  const body = (one) => (!one.direct && ["ask", "reading"].includes(one.state) && !one.app && asksOne(one) ? upBody(one) : `${bodyOf(one)}${one.direct ? "" : putHtml()}${also.length ? `<h3>Not on your page yet</h3>${waitingHtml(also)}<div class="act"><button type="button" class="pill press" id="putalso">${putText(also)}</button></div>` : ""}`);
+  function bodyOf(one) {
     if (one.direct) return upsBody();
-    if (["ask", "reading"].includes(one.state) && !one.app && asksOne(one)) return upBody(one);
     if (making(one)) return `${frame(one)}${one.post ? "" : tweak(one)}${goingHtml()}${pageLine(one)}`;
     if (one.state === "reading") return `${frame(one)}<p class="note">Reading the clip</p>`;
     if (one.state === "ask") return askBody(one);
@@ -4169,6 +4279,12 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     const { state, part, why, words } = one.up;
     return { waits: "Waiting", goes: `${Math.floor(part * 100)}% of ${sizeText(one.file)}`, done: `There now. ${words ?? ""}`.trim(), failed: why }[state];
   };
+  const putSaid = ({ file, part, state, why }) => ({
+    waits: { text: "Waiting", part: 0, act: "stop" },
+    goes: { text: `${Math.floor(part * 100)}% of ${sizeText(file)}`, part, act: "stop" },
+    done: { text: "On your page", part: 1 },
+    failed: { text: why, act: "again", bad: true },
+  })[state];
   const stateText = (one) => ({ reading: coming(one) ? `From Drive ${Math.floor((one.part ?? 0) * 100)}%` : "Reading", ask: asksOne(one) ? "Ready" : "Where to?", queued: "Waiting", working: `${APPS[one.app]?.name} ${Math.floor((one.part ?? 0) * 100)}%`, done: one.post?.state === "done" ? "Posted" : one.post?.state === "goes" ? going(one).short : `${APPS[one.app]?.name} copy ready`, failed: "Didn't work", kept: "Your page" })[one.state];
   function tick() {
     pill();
@@ -4179,6 +4295,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       row.querySelector("i").style.transform = `scaleX(${part})`;
       row.querySelector("span").textContent = text;
     };
+    for (const row of sheet.querySelectorAll("[data-put]")) putRow(row, putSaid(put[row.dataset.put]));
     for (const row of sheet.querySelectorAll("[data-up]")) if (jobs[row.dataset.up]) putRow(row, saidOf(jobs[row.dataset.up]));
     if (making(job)) {
       const { bar, title, text } = going(job);
@@ -4273,6 +4390,29 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       draw();
     });
     wireHow(place);
+    for (const button of place.querySelectorAll("[data-leave]")) button.onclick = () => {
+      also.splice(button.dataset.leave, 1);
+      draw();
+      (place.querySelector("[data-leave]") ?? place.querySelector("#start"))?.focus();
+    };
+    on("#putalso", async (button) => {
+      button.disabled = true;
+      pressed.push(...also.splice(0));
+      try {
+        if (!owner.signedIn()) await owner.signIn();
+        putPressed();
+      } catch (error) {
+        console.error(error);
+        notPut();
+        drawn = "";
+        toast(page.sheets.inWords(error));
+      }
+      draw();
+    });
+    for (const row of place.querySelectorAll("[data-put]")) row.querySelector("button").onclick = () => {
+      const one = put[row.dataset.put];
+      one.state === "failed" ? page.sheets.signedIn(() => page.sheets.again(one)) : page.sheets.halt(one);
+    };
     for (const row of place.querySelectorAll("[data-up]")) row.querySelector("button").onclick = () => { act(jobs[row.dataset.up]); };
     const too = place.querySelector("#too");
     if (too) too.onchange = () => {
@@ -4390,7 +4530,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   // The empty sheet: drop or choose.
   function choose() {
     job = undefined;
-    page.sheets.addSheet();
+    page.sheets.addFiles(also.splice(0));
   }
 
   /* ---- dropping, anywhere on the page ---- */
@@ -4413,6 +4553,8 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   });
 
   function closed() {
+    also = [];
+    put = put.filter((one) => one.state !== "done");
     jobs.filter((one) => one.finished).forEach(drop);
     if (!jobs.includes(job)) job = undefined;
     pill();
@@ -4925,9 +5067,9 @@ return { games, visit, gameName, makeDesk };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, factsUrl, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
+const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
-const { commentAt, commentNear, isNotes, notesName, notesOf, readNotes, withComment } = in_notes;
+const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
 const { tubeDeck } = in_tube;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
@@ -5381,12 +5523,19 @@ try {
   wantLines = localStorage["clip-drop subtitles"] !== "off";
 } catch { /* on, then */ }
 deck.addEventListener("tick", subtitles.draw);
-const read = new Map(); // id of a subtitles file: its lines
-// What a small text file in the folder says. fresh: as it is now, and not when the list was read.
-async function textIn(file, fresh = false) {
-  let about = file;
-  if (fresh) about = await fetch(factsUrl(cfg, file.id), { cache: "no-cache" }).then((answer) => (answer.ok ? answer.json() : file), () => file);
-  const words = wordsOf(about);
+const read = new Map(); // id of a small text file: what it says, or the promise of it
+// Asked for once, also when two ask at the same time. What failed is asked for again.
+function reading(file, how) {
+  if (!read.has(file.id)) {
+    const mine = textIn(file).then(how);
+    read.set(file.id, mine);
+    mine.catch(() => read.get(file.id) === mine && read.delete(file.id));
+  }
+  return read.get(file.id);
+}
+// What a small text file in the folder says.
+async function textIn(file) {
+  const words = wordsOf(file);
   if (words !== null) return words;
   // The owner has more room at Google than the page's own key. The PC comes in without asking anybody.
   if (owner.known() && owner.by === "pc") await owner.signIn().catch(() => {});
@@ -5434,10 +5583,7 @@ async function learn(file) {
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
   if (!text) return [];
-  if (!read.has(text.id)) {
-    read.set(text.id, fromVtt(await textIn(text)));
-  }
-  return read.get(text.id);
+  return reading(text, fromVtt);
 }
 async function showLines(file) {
   const has = Boolean(subtitlesOf(texts, file.id));
@@ -5470,10 +5616,12 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  readNotes: (file, fresh) => notesFor(file, fresh),
   // Drive's list can be a moment behind, so what was just written is known from here.
   wrote(file, id, notes) {
-    if (!notesOf(noted, file.id)) noted.push({ id, name: notesName(file.id) });
+    const name = notesName(file.id);
+    noted = noted.filter((one) => one.name !== name);
+    if (!id) return;
+    noted.push({ id, name });
     read.set(id, notes);
     wroteAt.set(id, Date.now());
   },
@@ -5535,15 +5683,9 @@ $("edit").onclick = () => {
 let comments = [];
 let pointed = null; // the comment under the mouse
 const wroteAt = new Map(); // id of a notes file: when this page wrote it last
-// fresh: as the file is now, since another device may have written in it.
-async function notesFor(file, fresh = false) {
-  const beside = notesOf(noted, file.id);
-  if (!beside) return { note: "", comments: [] };
-  if (fresh && !(Date.now() - wroteAt.get(beside.id) < 60000)) read.delete(beside.id);
-  if (!read.has(beside.id)) {
-    read.set(beside.id, readNotes(await textIn(beside, fresh)));
-  }
-  return read.get(beside.id);
+const lately = (id) => Date.now() - wroteAt.get(id) < 60000; // Drive's list, and what it says of a file, can be behind that long
+async function notesFor(file) {
+  return joinNotes(await Promise.all(notesOf(noted, file.id).map((beside) => reading(beside, readNotes))));
 }
 async function showNotes(file, fresh = true) {
   const put = (notes) => {
@@ -5591,6 +5733,7 @@ let shown = null; // the comment in the bubble
 
 /* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
 let composing = null; // { file, at, was }
+let unsaved = 0; // comments on their way to Drive
 let landed = null; // the comment that has just come down on the bar
 function follow(all) {
   if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
@@ -5632,7 +5775,11 @@ function sendComment() {
     marked = 0;
     speak();
     if (was) video.play().catch(() => {});
-    sheets.addComment(file, { at, text }).catch((error) => {
+    unsaved++;
+    sheets.addComment(file, { at, text }).finally(() => unsaved--).then((all) => {
+      // What another device wrote meanwhile shows as well, once nothing of this one is on its way.
+      if (file === current && !composing && !unsaved && JSON.stringify(all) !== JSON.stringify({ note: $("note").textContent, comments })) showNotes(file, false);
+    }, (error) => {
       console.error(error);
       toast(sheets.inWords(error));
       if (file !== current) return;
@@ -6730,14 +6877,21 @@ async function listing() {
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
-  noted = list.filter(isNotes);
+  noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
   files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isLink(file)).map((file) => withLink(file, links));
+}
+// Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
+// isn't asked for again: Google may refuse it the second time.
+function forgetWords(fresh) {
+  const facts = ({ description, size, md5Checksum }) => JSON.stringify([description, size, md5Checksum]);
+  const now = new Map(fresh.map((file) => [file.id, facts(file)]));
+  for (const file of [...noted, ...texts]) if (!lately(file.id) && now.get(file.id) !== facts(file)) read.delete(file.id);
 }
 // After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
   const fresh = await listing();
   keep("list", JSON.stringify(fresh));
-  read.clear();
+  forgetWords(fresh);
   renew(fresh);
   const same = current;
   if (!same || !clips.includes(same)) return;
@@ -6775,8 +6929,12 @@ async function begin() {
   }
   keep("list", JSON.stringify(fresh));
   if (files) {
+    forgetWords(fresh);
     renew(fresh);
-    if (current) showLines(current); // the old list may not have had them
+    if (current) {
+      showLines(current); // the old list may not have had them, or older words
+      showNotes(current, false);
+    }
   } else open(fresh);
   forgetDeleted();
   begun();

@@ -6,7 +6,7 @@ export function listUrl(cfg) {
   const query = new URLSearchParams({
     q: `'${cfg.folderId}' in parents and trashed=false`,
     orderBy: "createdTime desc",
-    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description)",
+    fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description,md5Checksum)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there
     key: cfg.apiKey,
   });
@@ -14,7 +14,6 @@ export function listUrl(cfg) {
 }
 
 export const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
-export const factsUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?fields=size,description&key=${cfg.apiKey}`;
 // What a small text file says, when its description repeats it. Google can stop handing over the contents of any file
 // to a browser for a while, and the comments were gone from the play bar then (seen Dec 24, 2026). It keeps answering for
 // the list of files, so the words travel with that. null: read the file itself, as an older page may have written it.

@@ -1,0 +1,386 @@
+// The page in real browsers, two of them at once, over one pretend Google Drive. It needs Playwright and a Chromium,
+// which this project doesn't bring along, so without them these tests are skipped:
+//   PLAYWRIGHT=/path/to/node_modules/playwright CHROMIUM=/path/to/chromium node --test test/two-devices.test.mjs
+// DOCS picks another copy of docs/, to see that they fail on older code.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const { PLAYWRIGHT, CHROMIUM } = process.env;
+const skip = !PLAYWRIGHT && "needs PLAYWRIGHT and CHROMIUM";
+const DOCS = process.env.DOCS ?? fileURLToPath(new URL("../docs", import.meta.url));
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
+const CONFIG = 'export default { apiKey: "k", folderId: "folder", siteUrl: "http://localhost", clientId: "c" };';
+const GSI = `window.google = { accounts: { oauth2: {
+  initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "good", expires_in: 3599 }), window.signInTakes ?? 50) }),
+  hasGrantedAllScopes: () => true, revoke() {},
+} } };`;
+let browser;
+let server;
+let home;
+before(async () => {
+  if (skip) return;
+  browser = await createRequire(import.meta.url)(PLAYWRIGHT).chromium.launch({ executablePath: CHROMIUM, args: ["--no-sandbox", "--headless=shell", "--proxy-server=direct://"] });
+  server = http.createServer((ask, answer) => {
+    const name = new URL(ask.url, "http://x").pathname.replace(/\/$/, "/index.html");
+    const file = path.join(DOCS, name);
+    if (name === "/config.js") return answer.writeHead(200, { "content-type": "text/javascript" }).end(CONFIG);
+    if (!fs.existsSync(file)) return answer.writeHead(404).end();
+    answer.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" }).end(fs.readFileSync(file));
+  }).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  home = `http://localhost:${server.address().port}/`;
+});
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+const words = (notes) => ({ description: JSON.stringify(notes), size: String(Buffer.byteLength(JSON.stringify(notes))), text: JSON.stringify(notes) });
+// One Drive for every device. behind: a list of files that the folder's listing still shows as they were.
+function makeDrive(...files) {
+  let count = 0;
+  const drive = { files: new Map(), changes: [], sessions: new Map(), behind: null, slow: 0, refuse: () => false, reads: 0 };
+  const put = (file) => drive.files.set(file.id, { createdTime: `2026-12-22T15:00:0${count++}Z`, version: "1", ...file });
+  drive.put = put;
+  drive.notes = () => [...drive.files.values()].filter((file) => file.name.endsWith(".notes.json") && !file.trashed).map((file) => JSON.parse(file.text));
+  put({ id: "clipA", name: "Win 2026-12-22 22-18-47.mp4", mimeType: "video/mp4", size: "1000", videoMediaMetadata: { durationMillis: "16000" }, properties: { youtube: "abcdefghijk" } });
+  files.forEach(put);
+  const shape = ({ text, ...file }) => ({ ...file, capabilities: { canTrash: true, canAddChildren: true } });
+  const parts = (body) => body.split(/\r\n\r\n/).slice(1).map((one) => one.split("\r\n--")[0]);
+  drive.answer = (ask) => {
+    const url = new URL(ask.url());
+    const method = ask.method();
+    const id = url.pathname.split("/files/")[1]?.split("/")[0];
+    if (method === "PUT") {
+      const facts = drive.sessions.get(url.pathname);
+      if (!facts) return { status: 404 };
+      put({ id: `up${count}`, mimeType: "x", size: "9", ...facts });
+      return { json: { id: `up${count - 1}` } };
+    }
+    if (method === "GET" && url.pathname.endsWith("/files")) {
+      const name = /name='([^']+)'/.exec(url.searchParams.get("q"))?.[1];
+      const list = drive.behind ?? [...drive.files.values()].filter((file) => !file.trashed);
+      return { json: { files: list.filter((file) => !name || file.name === name).map(shape).reverse() } };
+    }
+    if (id === "folder") return { json: shape({}) };
+    const file = drive.files.get(id);
+    if (method === "GET" && url.searchParams.get("alt") === "media" && file?.text) drive.reads++;
+    if (method === "GET") return !file ? { status: 404 } : url.searchParams.get("alt") === "media" ? { body: file.text ?? "" } : { json: shape(file) };
+    if (url.pathname.endsWith("/permissions")) return { json: {} };
+    drive.changes.push(`${method} ${file?.name ?? "new"}`);
+    if (drive.refuse(file, ask)) return { status: 500 };
+    if (url.searchParams.get("uploadType") === "resumable") {
+      const session = `/session${++count}`;
+      drive.sessions.set(session, ask.postDataJSON());
+      return { status: 200, headers: { location: `https://www.googleapis.com${session}` }, json: {} };
+    }
+    const [facts, text] = url.searchParams.get("uploadType") === "multipart" ? [JSON.parse(parts(ask.postData())[0]), parts(ask.postData())[1]] : [ask.postDataJSON()];
+    const next = { ...file, ...facts, ...(text !== undefined && { text, size: String(Buffer.byteLength(text)) }), version: String(Number(file?.version ?? 0) + 1) };
+    next.id ??= `made${++count}`;
+    put(next);
+    return { json: { id: next.id, version: next.version } };
+  };
+  return drive;
+}
+async function device(drive, { owner = true, address = "", context } = {}) {
+  const place = context ?? (await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: "block" }));
+  if (!context) {
+    if (owner) await place.addInitScript(() => localStorage.setItem("clip-drop owner", "1"));
+    await place.route((url) => url.hostname !== "localhost", async (route) => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname === "accounts.google.com") return route.fulfill({ contentType: "text/javascript", body: GSI });
+      if (hostname !== "www.googleapis.com" || pathname.startsWith("/upload/youtube")) return route.abort();
+      const { headers, ...answer } = drive.answer(route.request());
+      if (drive.slow && route.request().method() !== "GET") await new Promise((resolve) => setTimeout(resolve, drive.slow));
+      return route.fulfill({ ...answer, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "location", ...headers } });
+    });
+  }
+  const page = await place.newPage();
+  await page.goto(home + address);
+  await page.waitForFunction(() => window.clipsReady);
+  return page;
+}
+const enter = async (page) => {
+  const button = page.locator("#sheet #enter");
+  if (await button.waitFor({ timeout: 1500 }).then(() => true, () => false)) await button.click();
+};
+async function comment(page, text) {
+  await page.click("#talk");
+  await page.fill("#saying", text);
+  await page.press("#saying", "Enter");
+  await enter(page);
+}
+const soon = async (check) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await check();
+    } catch (error) {
+      if (i > 40) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+};
+const said = (drive) => drive.notes().flatMap((one) => one.comments.map(({ text }) => text)).sort();
+const OLD = { note: "old note", comments: [{ at: 1, text: "first" }, { at: 3, text: "second" }] };
+const notes = (id, all) => ({ id, name: "clipA.notes.json", mimeType: "application/json", ...words(all) });
+
+test("an edit on the PC keeps the comment that the iPhone wrote meanwhile", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const [pc, phone] = [await device(drive, { address: "?v=clipA" }), await device(drive, { address: "?v=clipA" })];
+  await pc.click("#edit");
+  await enter(pc);
+  await pc.waitForSelector("#said-note:enabled");
+  await comment(phone, "from the phone");
+  await soon(() => assert.ok(said(drive).includes("from the phone")));
+  await pc.fill("#said-note", "new note");
+  await pc.locator(".talks button").first().click();
+  await pc.click("#keep");
+  await soon(() => assert.equal(drive.notes()[0].note, "new note"));
+  assert.deepEqual(said(drive), ["from the phone", "second"]);
+});
+
+test("a second comment right after the first keeps what came from the iPhone in between", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const [pc, phone] = [await device(drive, { address: "?v=clipA" }), await device(drive, { address: "?v=clipA" })];
+  await comment(pc, "pc one");
+  await soon(() => assert.ok(said(drive).includes("pc one")));
+  await comment(phone, "from the phone");
+  await soon(() => assert.ok(said(drive).includes("from the phone")));
+  await comment(pc, "pc two");
+  await soon(() => assert.ok(said(drive).includes("pc two")));
+  assert.deepEqual(said(drive), ["first", "from the phone", "pc one", "pc two", "second"]);
+  await soon(async () => assert.equal(await pc.locator("#wave .marks i").count(), 5));
+});
+
+test("the first comment from two devices makes one file, also when Drive's list is behind", { skip }, async () => {
+  const drive = makeDrive();
+  const [pc, phone] = [await device(drive, { address: "?v=clipA" }), await device(drive, { address: "?v=clipA" })];
+  await comment(phone, "from the phone");
+  await soon(() => assert.deepEqual(said(drive), ["from the phone"]));
+  await comment(pc, "from the pc");
+  await soon(() => assert.deepEqual(said(drive), ["from the pc", "from the phone"]));
+  assert.equal(drive.notes().length, 1);
+  drive.behind = [drive.files.get("clipA")]; // no notes file in it at all
+  await comment(pc, "pc again");
+  await soon(() => assert.ok(said(drive).includes("pc again")));
+  assert.equal(drive.notes().length, 1);
+});
+
+test("two comment files from before show together, and become one at the next change", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD), notes("m", { note: "", comments: [{ at: 5, text: "lost one" }] }));
+  const pc = await device(drive, { address: "?v=clipA" });
+  await soon(async () => assert.equal(await pc.locator("#wave .marks i").count(), 3));
+  await comment(pc, "new");
+  await soon(() => assert.equal(drive.notes().length, 1));
+  assert.deepEqual(said(drive), ["first", "lost one", "new", "second"]);
+});
+
+test("a friend who comes back sees the new comments without a reload", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const first = await device(drive, { owner: false, address: "?v=clipA" });
+  await first.waitForSelector("#wave .marks i", { state: "attached" });
+  drive.put(notes("n", { note: "new note", comments: [...OLD.comments, { at: 5, text: "new" }] }));
+  const again = await device(drive, { address: "?v=clipA", context: first.context() });
+  await soon(async () => assert.deepEqual([await again.locator("#note").textContent(), await again.locator("#wave .marks i").count()], ["new note", 3]));
+});
+
+test("the bar never loses a comment while the one before it is still being saved", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const pc = await device(drive, { address: "?v=clipA" });
+  await comment(pc, "one");
+  await soon(() => assert.ok(said(drive).includes("one")));
+  drive.slow = 700;
+  await comment(pc, "two");
+  await pc.click("#talk");
+  await pc.fill("#saying", "three");
+  await pc.press("#saying", "Enter");
+  let least = 9;
+  for (let i = 0; i < 25; i++) {
+    least = Math.min(least, await pc.locator("#wave .marks i").count());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(least, 5);
+  assert.deepEqual(said(drive), ["first", "one", "second", "three", "two"]);
+});
+
+test("the sheet shows what the iPhone changed right after a comment of the PC", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const pc = await device(drive, { address: "?v=clipA" });
+  await comment(pc, "one");
+  await soon(() => assert.ok(said(drive).includes("one")));
+  drive.put({ ...drive.files.get("n"), version: "9", ...words({ ...drive.notes()[0], note: "from the phone" }) });
+  await pc.click("#edit");
+  await pc.waitForSelector("#said-note:enabled");
+  assert.equal(await pc.inputValue("#said-note"), "from the phone");
+});
+
+test("a deleted comment that a second file still holds isn't called saved", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD), notes("m", { note: "", comments: [{ at: 5, text: "goes" }] }));
+  const pc = await device(drive, { address: "?v=clipA" });
+  drive.refuse = (file, ask) => file?.id === "m" && /trashed/.test(ask.postData());
+  await pc.click("#edit");
+  await enter(pc);
+  await pc.waitForSelector("#said-note:enabled");
+  await pc.locator(".talks button").nth(2).click();
+  await pc.click("#keep");
+  await soon(async () => assert.match(await pc.locator("#sheet [role=alert]").textContent(), /Try again/i));
+  drive.refuse = () => false;
+  await pc.click("#keep");
+  await soon(() => assert.equal(drive.notes().length, 1));
+  assert.deepEqual(said(drive), ["first", "second"]);
+});
+
+test("words that didn't change aren't asked for again on a later visit", { skip }, async () => {
+  const drive = makeDrive({ ...notes("n", OLD), description: undefined, md5Checksum: "same" });
+  const first = await device(drive, { owner: false, address: "?v=clipA" });
+  await first.waitForSelector("#wave .marks i", { state: "attached" });
+  drive.reads = 0;
+  const again = await device(drive, { address: "?v=clipA", context: first.context() });
+  await again.waitForSelector("#wave .marks i", { state: "attached" });
+  await quiet();
+  assert.equal(drive.reads, 1);
+});
+
+const PDF = { name: "passport scan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(500, 1) };
+const CLIP = { name: "win.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(900, 1) };
+const there = (drive, name) => [...drive.files.values()].some((file) => file.name === name);
+const quiet = () => new Promise((resolve) => setTimeout(resolve, 1500));
+
+test("a file goes on the page after the press, not before", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive);
+  await pc.click("#add");
+  await pc.setInputFiles("#pick", [PDF, { ...PDF, name: "other.txt", mimeType: "text/plain" }]);
+  await enter(pc);
+  await quiet();
+  assert.deepEqual(drive.changes, []);
+  await pc.click('[data-leave="1"]');
+  await pc.click("#put");
+  await enter(pc);
+  await soon(() => assert.ok(there(drive, PDF.name)));
+  await quiet();
+  assert.ok(!there(drive, "other.txt"), "what was left out stays out");
+});
+
+test("a file that was picked with a video waits for the same press", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive);
+  const pick = async () => {
+    await pc.click("#add");
+    await pc.setInputFiles("#pick", [PDF, CLIP]);
+    await enter(pc);
+    await quiet();
+  };
+  await pick();
+  assert.deepEqual(drive.changes, []);
+  assert.match(await pc.locator(".sheet").textContent(), /passport scan\.pdf/);
+  await pc.keyboard.press("Escape");
+  await quiet();
+  assert.deepEqual(drive.changes, [], "closed is no");
+  await pick();
+  await pc.click("#start:enabled");
+  await soon(() => assert.ok(there(drive, PDF.name)));
+});
+
+const names = (drive) => [...drive.files.values()].map((file) => file.name).filter((name) => /pdf|txt/.test(name)).sort();
+const more = (page, name) => page.evaluate((name) => {
+  const data = new DataTransfer();
+  data.items.add(new File(["late"], name, { type: "text/plain" }));
+  dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+}, name);
+
+test("a press covers the files that were there, however the sign-in goes", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive);
+  await pc.evaluate(() => (window.signInTakes = 1500));
+  await pc.click("#add");
+  await pc.setInputFiles("#pick", [PDF, CLIP]);
+  await pc.click("#start:enabled");
+  await more(pc, "late.txt");
+  await soon(() => assert.deepEqual(names(drive), [PDF.name]));
+  await quiet();
+  assert.deepEqual(names(drive), [PDF.name], "late.txt has no yes");
+  assert.match(await pc.locator("#sheet").textContent(), /Not on your page yet.*late\.txt/);
+
+  const other = makeDrive();
+  const phone = await device(other);
+  await phone.evaluate(() => (window.signInTakes = 1500));
+  await phone.click("#add");
+  await phone.setInputFiles("#pick", [PDF, CLIP]);
+  await phone.click("#start:enabled");
+  await phone.keyboard.press("Escape");
+  await soon(() => assert.deepEqual(names(other), [PDF.name]));
+});
+
+test("files that wait stay when another one comes, on every sheet", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive);
+  await pc.click("#add");
+  await pc.setInputFiles("#pick", [PDF, CLIP]);
+  await pc.click("#others");
+  await more(pc, "late.txt");
+  assert.match(await pc.locator("#sheet").textContent(), /passport scan\.pdf.*late\.txt/);
+  await pc.keyboard.press("Escape");
+  await pc.click("#add");
+  await pc.setInputFiles("#pick", [PDF]);
+  await pc.click("#put"); // asks for the sign-in
+  await pc.waitForSelector("#sheet #enter");
+  await more(pc, "late.txt");
+  assert.match(await pc.locator("#sheet").textContent(), /passport scan\.pdf.*late\.txt/);
+  assert.deepEqual(drive.changes, []);
+  await pc.click("#put");
+  await enter(pc);
+  await soon(() => assert.deepEqual(names(drive), ["late.txt", PDF.name]));
+});
+
+test("files that wait stay when a clip that went on is stopped", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive);
+  await pc.evaluate(() => {
+    localStorage["clip-drop fit left"] = JSON.stringify({ "win.mp4|900": { name: "win.mp4", title: "win", privacy: "unlisted", kids: false } });
+  });
+  await pc.reload();
+  await pc.waitForFunction(() => window.clipsReady);
+  await pc.keyboard.press("Escape");
+  await pc.click("#add");
+  await pc.route("**/fit-worker.js*", () => {}); // never gets to it
+  await pc.setInputFiles("#pick", [PDF, CLIP]);
+  await pc.locator("#sheet [data-up] button").click();
+  await soon(async () => assert.match(await pc.locator("#sheet").textContent(), /passport scan\.pdf/));
+  assert.ok(await pc.locator("#put").isVisible());
+  assert.deepEqual(names(drive), []);
+});
+
+test("deleting also takes the comments that another device made since", { skip }, async () => {
+  const drive = makeDrive();
+  const pc = await device(drive, { address: "?v=clipA" });
+  await pc.click("#edit");
+  await enter(pc);
+  await pc.waitForSelector("#said-note:enabled");
+  drive.put(notes("n", OLD));
+  await pc.click("#sheet #gone");
+  await pc.click("#sheet #gone.press:enabled:text-is('Delete')");
+  await soon(() => assert.ok(drive.files.get("clipA").trashed && drive.files.get("n").trashed));
+});
+
+test("deleting says that the video on YouTube stays, and only when there is one", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD), notes("m", OLD), { id: "clipB", name: "Plain 2026-12-21 20-00-00.mp4", mimeType: "video/mp4", size: "2000" });
+  const ask = async (id) => {
+    const pc = await device(drive, { address: `?v=${id}` });
+    await pc.click("#edit");
+    await enter(pc);
+    await pc.click(".sheet #gone");
+    return pc;
+  };
+  assert.doesNotMatch(await (await ask("clipB")).locator(".sheet").textContent(), /YouTube/);
+  const pc = await ask("clipA");
+  assert.match(await pc.locator(".sheet").textContent(), /YouTube stays up/);
+  assert.equal(await pc.locator(".sheet a").getAttribute("href"), "https://studio.youtube.com/video/abcdefghijk/edit");
+  await pc.click(".sheet #gone");
+  await soon(() => assert.ok(["clipA", "n", "m"].every((id) => drive.files.get(id).trashed)));
+});

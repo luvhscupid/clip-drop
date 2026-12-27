@@ -1,7 +1,8 @@
 // What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
 // every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
 // The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
-import { WORDS, linkName } from "./clips.mjs";
+import { WORDS, linkName, videoUrl, wordsOf } from "./clips.mjs";
+import { byAge } from "./notes.mjs";
 import { makeDoor } from "./passkey.mjs";
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
@@ -158,7 +159,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       if (again) return call(url, init, false);
       throw said("Your sign-in ran out. Sign in again.");
     }
-    if (answer.status === 403 || answer.status === 404) throw said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there.");
+    if (answer.status === 403 || answer.status === 404) throw Object.assign(said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there."), { status: answer.status });
     throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
   };
   // A file's facts and what is in it, in one request.
@@ -171,6 +172,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
   const mark = () => (store.set(MARK, "1"), store.set(BEFORE, "1"));
   if (store.get(MARK)) store.set(BEFORE, "1");
   const repeat = (text) => ({ description: text.length <= WORDS ? text : "" });
+  const written = new Map(); // id of a small file: { version, text } as this page wrote it last
 
   const owner = {
     before: () => Boolean(cfg.clientId && store.get(BEFORE)),
@@ -300,8 +302,26 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
       if (!id) return owner.make(name, type, text);
-      await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id`, { method: "PATCH", ...both(repeat(text), type, text) });
+      const { version } = await (await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id,version`, { method: "PATCH", ...both(repeat(text), type, text) })).json();
+      written.set(id, { version, text });
       return id;
+    },
+    // The small files with this name as Drive holds them now, oldest first: [{ id, text }]. ids: those the page knows of,
+    // because Drive's list can be a moment behind. An answer from before this page's own last change gives way to that.
+    async beside(name, ids = []) {
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and name='${name}'`, fields: "files(id,name)", pageSize: "100" });
+      const { files } = await (await call(`${FILES}?${query}`)).json();
+      const known = new Set([...files.filter((file) => file.name === name).map((file) => file.id), ...ids]);
+      const there = await Promise.all([...known].map(async (id) => {
+        const facts = await call(`${FILES}/${id}?fields=id,createdTime,trashed,size,description,version`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
+          if (error.status !== 404) throw error;
+        });
+        if (!facts || facts.trashed) return;
+        const last = written.get(id);
+        if (last && Number(facts.version) < Number(last.version)) return { ...facts, text: last.text };
+        return { ...facts, text: wordsOf(facts) ?? await (await call(videoUrl(cfg, id), { cache: "no-store" })).text() };
+      }));
+      return there.filter(Boolean).sort(byAge);
     },
     // For a file from before its words were in its description too.
     repeat: (id, text) => call(`${FILES}/${id}?fields=id`, json("PATCH", repeat(text))),

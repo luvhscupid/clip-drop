@@ -4,7 +4,7 @@ import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
-import { COMMENT, NOTE, notesName, secondsOf, tidyNotes, withComment } from "./notes.mjs";
+import { COMMENT, NOTE, changeNotes, joinNotes, notesName, readNotes, secondsOf, tidyNotes, withComment } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
 import { afterFitting, copying, whenQuiet } from "./turns.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
@@ -14,6 +14,13 @@ const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // 
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
+
+// What the owner reads before a clip or a file goes. The page may add videos to the channel, but not take one away.
+export const deleteText = (file) => `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${postId(file) ? `<p id="onyoutube"><strong>The video on YouTube stays up.</strong> Anyone with its YouTube link can still watch it. To take that down too, <a href="https://studio.youtube.com/video/${escapeHtml(postId(file))}/edit" target="_blank" rel="noopener">open it in YouTube Studio</a> and delete it there.</p>` : ""}`;
+
+// Files that wait for the owner's yes. can: whether they can still be left out.
+export const waitingHtml = (files, can = true) => files.map((file, i) => `<div class="sending"><strong>${escapeHtml(file.name)}</strong><div class="tail"><span>${sizeText(file)}</span>${can ? `<button type="button" data-leave="${i}" aria-label="Leave out ${escapeHtml(file.name)}">Leave out</button>` : ""}</div></div>`).join("");
+export const putText = (files) => (files.length > 1 ? `Put ${files.length} files on my page` : "Put it on my page");
 
 // page: what app.mjs lends to these sheets.
 export function makeTools(page) {
@@ -157,6 +164,11 @@ export function makeTools(page) {
   }
   // Gives the id of the new entry, or nothing when the clip itself is on the page already.
   const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
+  function halt(one) {
+    if (one.state === "waits") Object.assign(one, { state: "failed", why: "Stopped" });
+    else one.stop?.abort();
+    drawRows();
+  }
   function again(one) {
     one.state = "waits";
     drawRows();
@@ -179,15 +191,47 @@ export function makeTools(page) {
       tell("No subtitles could be made.");
     }
   }
-  const addFiles = (files) => signedIn(() => {
-    for (const file of files) sending.push({ file, part: 0, state: "waits" });
-    addSheet();
-    sendNext();
-  });
-  // Videos go on to the question of where they are going; anything else goes on the page.
-  function addSheet() {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+  // Everybody can see what is on the page, so a file only goes there after a press. Gives the rows.
+  function putFiles(files, changed) {
+    const rows = files.map((file) => ({ file, part: 0, state: "waits", changed }));
+    sending.push(...rows);
     drawRows();
+    sendNext();
+    return rows;
+  }
+  let asking = null; // { sheet, files } while files wait for that press. A sheet that is closed forgets them.
+  const waiting = () => (asking?.sheet.isConnected ? asking.files : []);
+  // Signs in first where that is needed. The files stay known meanwhile: another one can be dropped on the sign-in too.
+  function keeping(files, then) {
+    let went = false;
+    signedIn(() => {
+      went = true;
+      then();
+    });
+    if (!went) asking = { sheet: document.getElementById("sheet").firstChild, files };
+  }
+  const addFiles = (files) => addSheet([...waiting(), ...files]);
+  // Videos go on to the question of where they are going; anything else waits here for a yes.
+  function addSheet(files = []) {
+    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    drawRows();
+    asking = { sheet, files };
+    const ask = () => {
+      const place = sheet.querySelector("#waiting");
+      place.innerHTML = files.length ? `<h3>Not on your page yet</h3>${waitingHtml(files)}<div class="act"><button type="button" class="pill w press" id="put">${putText(files)}</button></div>` : "";
+      sheet.querySelector("#choose").classList.toggle("w", !files.length);
+      if (!files.length) return;
+      place.querySelector("#put").onclick = () => keeping(files, () => {
+        addSheet();
+        putFiles(files);
+      });
+      for (const button of place.querySelectorAll("[data-leave]")) button.onclick = () => {
+        files.splice(button.dataset.leave, 1);
+        ask();
+        (place.querySelector("[data-leave]") ?? sheet.querySelector("#choose")).focus();
+      };
+    };
+    ask();
     const out = sheet.querySelector("#out");
     if (out) out.onclick = () => {
       if (working()) return toast("Wait until your files are up");
@@ -207,17 +251,12 @@ export function makeTools(page) {
       const one = sending[event.target.dataset.row];
       if (!one) return;
       if (one.state === "failed") {
-        signedIn(() => {
-          addSheet();
+        const files = waiting();
+        keeping(files, () => {
+          addSheet(files);
           again(one);
         });
-      } else if (one.state === "waits") {
-        one.state = "failed";
-        one.why = "Stopped";
-      } else {
-        one.stop?.abort();
-      }
-      drawRows();
+      } else halt(one);
     };
   }
 
@@ -226,16 +265,18 @@ export function makeTools(page) {
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
-    const sheet = openSheet(`Delete "${name}"?`, `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
+    const sheet = openSheet(`Delete "${name}"?`, `${deleteText(file)}${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
     const gone = sheet.querySelector("#gone");
     gone.disabled = !owner.can(file.id);
     sheet.querySelector("#keep").onclick = closeSheet;
     gone.onclick = async () => {
       gone.disabled = true;
       try {
-        const beside = [page.textOf(file), page.notesOf(file), page.linkOf(file)];
+        // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
+        const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
+        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), page.linkOf(file)];
         await owner.trash(file.id);
-        for (const one of beside) if (one && owner.can(one.id)) await owner.trash(one.id).catch(() => {}); // on its own it shows nowhere
+        for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -390,8 +431,8 @@ export function makeTools(page) {
       alert(`The ${what} did not load, so you can't change them now. The rest can be saved.`);
     };
     const loading = Promise.all([
-      page.readNotes(file).then((got) => {
-        notes = got;
+      notesNow(file).then((got) => {
+        notes = got.notes;
         $("said-note").value = notes.note;
         sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
         $("said-note").disabled = $("fresh").disabled = false;
@@ -460,8 +501,8 @@ export function makeTools(page) {
         if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
         const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
         if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
-          await saveNotes(file, next);
-          notes = next;
+          await saveNotes(file, (now) => changeNotes(now, notes, next));
+          notes = next; // as this sheet has it: what another device added isn't in its rows
         });
       }
       if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
@@ -496,31 +537,45 @@ export function makeTools(page) {
       if ((await save()) && sheet.isConnected) page.pass(file);
     };
   });
-  async function saveNotes(file, { note, comments }) {
-    const old = page.notesOf(file);
-    const id = note || comments.length ? await owner.saveSubtitles(notesName(file.id), JSON.stringify({ note, comments }), old?.id, "application/json") : null;
-    if (id) page.wrote(file, id, { note, comments });
-    else if (old) await owner.trash(old.id);
-    const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
-    if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
+  // A clip's note and comments as Drive holds them now, and the files they are in.
+  async function notesNow(file) {
+    const there = await owner.beside(notesName(file.id), page.notesOf(file).map((one) => one.id));
+    return { there, notes: joinNotes(there.map((one) => readNotes(one.text))) };
   }
-
-  // A comment from the player itself. One after the other, each on top of what the file holds by then.
+  // Every change to a clip's note and comments, one after the other. change gets them as Drive holds them now and gives
+  // what they should be, because another device may have written since this page last looked.
   let writing = Promise.resolve();
-  function addComment(file, comment) {
+  function saveNotes(file, change) {
     const mine = writing.then(async () => {
-      const now = await page.readNotes(file, true);
-      const next = withComment(now, comment);
-      if (JSON.stringify(next) !== JSON.stringify(now)) await saveNotes(file, next);
+      const { there: [keeper, ...spare], notes: now } = await notesNow(file);
+      const next = tidyNotes(change(now));
+      const some = next.note || next.comments.length;
+      if (!spare.length && JSON.stringify(next) === JSON.stringify(now)) {
+        page.wrote(file, keeper?.id, now);
+        return now;
+      }
+      const id = some ? await owner.saveSubtitles(notesName(file.id), JSON.stringify(next), keeper?.id, "application/json") : undefined;
+      if (!some && keeper) await owner.trash(keeper.id);
+      page.wrote(file, id, next);
+      // Their words are in the first one now. What was taken out would come back with one that stays, so that isn't saved yet.
+      const less = next.note !== now.note || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
+      for (const one of spare) await owner.trash(one.id).catch((error) => {
+        console.error(error);
+        if (less) throw error;
+      });
+      const bars = !file.properties?.bars && owner.can(file.id) && page.barsText(file);
+      if (bars) await owner.note(file.id, { bars }).catch(() => {}); // the play bar's shape, for whoever only sees YouTube
       return next;
     });
     writing = mine.catch(() => {});
     return mine;
   }
+  // A comment from the player itself.
+  const addComment = (file, comment) => saveNotes(file, (now) => withComment(now, comment));
 
   const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, addSheet, addFiles, deleteSheet, clipSheet };
+  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }
