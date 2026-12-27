@@ -120,7 +120,7 @@ function forgetDeleted() {
   tidyKept(clips.map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
-      const id = /^clip-drop (?:still|shape|glow) (.+)$/.exec(key)?.[1];
+      const id = /^clip-drop (?:still|shape|glow|look) (.+)$/.exec(key)?.[1];
       if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
@@ -175,6 +175,10 @@ function measure(source) {
 }
 function lookOf(file) {
   if (!looks.has(file.id)) {
+    // Known from the last visit, as long as it is the same picture: then nothing is asked for, and the cover needn't wait.
+    const which = made.has(file.id) ? "own" : file.cover ?? "drive";
+    const [picture, dark, colour] = (kept(`look ${file.id}`) ?? "").split("|");
+    if (colour && picture === which) return looks.set(file.id, Promise.resolve({ dark: dark === "dark", colour })).get(file.id);
     looks.set(file.id, new Promise((resolve) => {
       const image = new Image();
       image.crossOrigin = "anonymous";
@@ -182,7 +186,9 @@ function lookOf(file) {
       image.onerror = () => resolve({ colour: NEUTRAL, dark: false });
       image.onload = () => {
         try {
-          resolve(measure(image));
+          const look = measure(image);
+          resolve(look);
+          keep(`look ${file.id}`, [which, look.dark ? "dark" : "", look.colour].join("|"));
         } catch {
           image.onerror();
         }
