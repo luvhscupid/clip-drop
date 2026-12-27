@@ -639,8 +639,11 @@ function wordsOf(file) {
 const WORDS = 6000; // the longest text that is repeated
 // Google answers this with a file to save, whatever its size, and shows no page of its own.
 const downloadUrl = videoUrl;
-// at is the second to start at.
-const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
+// at is the second to start at. cfg.cards is the small server that gives chat apps a clip's title and picture and sends
+// people on to the clip here. Without one the link leads here straight away, and looks bare in a chat.
+const shareUrl = (cfg, id, at = 0) => (cfg.cards ? `${cfg.cards}/${id}${at > 0 ? `?t=${Math.floor(at)}` : ""}` : `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`);
+// The YouTube copy: chat apps have a player for it. post is its id there.
+const chatUrl = (post, at = 0) => `https://youtu.be/${post}${at > 0 ? `?t=${Math.floor(at)}` : ""}`;
 
 // Where a link can start: a moment in the last two seconds would only show the end, so that is the start of the clip.
 // long is its length, 0 when that isn't known.
@@ -838,7 +841,7 @@ if (globalThis.document && !globalThis.reloadFresh) {
   if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
 }
 
-return { escapeHtml, listUrl, videoUrl, wordsOf, WORDS, downloadUrl, shareUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
+return { escapeHtml, listUrl, videoUrl, wordsOf, WORDS, downloadUrl, shareUrl, chatUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -5361,7 +5364,7 @@ return { games, visit, gameName, makeDesk };
 // ---- app.mjs
 const in_app = (() => {
 // build.mjs puts this and the files it imports into index.html.
-const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
+const { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
 const { tubeDeck } = in_tube;
@@ -7124,15 +7127,25 @@ function shareSheet() {
   video.pause();
   const file = current;
   const at = Math.floor(startIn(video.currentTime, Math.min(length(), Number(file.videoMediaMetadata?.durationMillis) / 1000 || Infinity)));
+  const post = postId(file);
   let here = false; // the whole clip, unless the moment is asked for
-  const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
-  const link = () => shareUrl(cfg, file.id, here ? at : 0);
+  let chat = Boolean(post); // the YouTube link, when there is one: a chat can play it
+  const pick = (name, first, second) => `<div class="pick"><button type="button" data-${name[0]}>${first}</button><button type="button" data-${name[1]}>${second}</button></div>`;
+  const sheet = openSheet("Share this clip", `${post ? pick(['kind="chat"', 'kind="page"'], "Plays in chat", "clip-drop link") : ""}${at ? pick(['from="0"', 'from="1"'], "From the start", `From ${clockText(at)}`) : ""}<div class="url"></div><p class="says"></p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
+  const link = () => (chat ? chatUrl(post, here ? at : 0) : shareUrl(cfg, file.id, here ? at : 0));
   const mark = () => {
     for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);
+    for (const button of sheet.querySelectorAll("[data-kind]")) button.setAttribute("aria-pressed", (button.dataset.kind === "chat") === chat);
     sheet.querySelector(".url").textContent = link();
+    sheet.querySelector(".says").textContent = chat ? "Sends the YouTube copy, which chat apps can play. Some phones open YouTube for it."
+      : cfg.cards ? "Shows the clip's picture and title, and opens it here. Anyone with the link can watch and download it." : "Anyone with the link can watch and download it.";
   };
   for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
     here = button.dataset.from === "1";
+    mark();
+  };
+  for (const button of sheet.querySelectorAll("[data-kind]")) button.onclick = () => {
+    chat = button.dataset.kind === "chat";
     mark();
   };
   mark();

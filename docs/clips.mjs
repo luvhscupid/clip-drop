@@ -25,8 +25,11 @@ export function wordsOf(file) {
 export const WORDS = 6000; // the longest text that is repeated
 // Google answers this with a file to save, whatever its size, and shows no page of its own.
 export const downloadUrl = videoUrl;
-// at is the second to start at.
-export const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
+// at is the second to start at. cfg.cards is the small server that gives chat apps a clip's title and picture and sends
+// people on to the clip here. Without one the link leads here straight away, and looks bare in a chat.
+export const shareUrl = (cfg, id, at = 0) => (cfg.cards ? `${cfg.cards}/${id}${at > 0 ? `?t=${Math.floor(at)}` : ""}` : `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`);
+// The YouTube copy: chat apps have a player for it. post is its id there.
+export const chatUrl = (post, at = 0) => `https://youtu.be/${post}${at > 0 ? `?t=${Math.floor(at)}` : ""}`;
 
 // Where a link can start: a moment in the last two seconds would only show the end, so that is the start of the clip.
 // long is its length, 0 when that isn't known.

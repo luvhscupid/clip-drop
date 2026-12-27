@@ -98,7 +98,7 @@ This lets you, and only you, pick clips on your PC, and add, rename and delete c
 2. Under **Authorized JavaScript origins** add `https://YOUR_USER.github.io`, then click **Create**.
 3. Copy the **Client ID**, the one that ends in `.apps.googleusercontent.com`. The page doesn't need the client secret, so leave that where it is.
 4. Add it to `docs/config.js` as `clientId: "..."`, commit and push. This id is public, like the key.
-5. Take the `server` entry out of `docs/config.js`. It is the address of this page owner's own sign-in server, which remembers one iPhone and two browsers on a PC. Without it the page signs you in with Google's window.
+5. Take the `server` entry out of `docs/config.js`. It is the address of this page owner's own sign-in server, which remembers one iPhone and two browsers on a PC. Without it the page signs you in with Google's window. Take out `cards` too: it is the address of this page owner's server that gives a shared link its title and picture in chat apps. Without it Share gives the page's own address.
 
 Use the same Google Cloud project as in step 3, or the page can't change the clips OBS sent.
 

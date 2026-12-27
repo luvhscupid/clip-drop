@@ -4,7 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
@@ -105,6 +105,11 @@ test("kept clips are cleared after half an hour away, never in a tab that stayed
 test("a shared link can start at a second", () => {
   assert.equal(shareUrl(cfg, "id1"), "https://me.github.io/clip-drop/?v=id1");
   assert.equal(shareUrl(cfg, "id1", 7.9), "https://me.github.io/clip-drop/?v=id1&t=7");
+  const cards = { ...cfg, cards: "https://cards.example" }; // where chat apps find a title and a picture
+  assert.equal(shareUrl(cards, "id1"), "https://cards.example/id1");
+  assert.equal(shareUrl(cards, "id1", 7.9), "https://cards.example/id1?t=7");
+  assert.equal(chatUrl("abcdefghijk"), "https://youtu.be/abcdefghijk");
+  assert.equal(chatUrl("abcdefghijk", 7.9), "https://youtu.be/abcdefghijk?t=7");
   assert.equal(startAt("?v=id1&t=7"), 7);
   for (const search of ["?v=id1", "?t=x", "?t=-3"]) assert.equal(startAt(search), 0, search);
 });

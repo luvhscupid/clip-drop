@@ -14,7 +14,7 @@ const { PLAYWRIGHT, CHROMIUM } = process.env;
 const skip = !PLAYWRIGHT && "needs PLAYWRIGHT and CHROMIUM";
 const DOCS = process.env.DOCS ?? fileURLToPath(new URL("../docs", import.meta.url));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const CONFIG = 'export default { apiKey: "k", folderId: "folder", siteUrl: "http://localhost", clientId: "c" };';
+const CONFIG = 'export default { apiKey: "k", folderId: "folder", siteUrl: "http://localhost", cards: "https://cards.example", clientId: "c" };';
 const GSI = `window.google = { accounts: { oauth2: {
   initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "good", expires_in: 3599 }), window.signInTakes ?? 50) }),
   hasGrantedAllScopes: () => true, revoke() {},
@@ -412,10 +412,10 @@ test("Share gives the whole clip, and the moment only when it is asked for", { s
   await jump(page, 7);
   await soon(async () => assert.ok((await now(page)) > 7));
   await page.click("#share");
-  assert.match(await page.locator("#sheet .url").textContent(), /\?v=film$/);
+  assert.equal(await page.locator("#sheet .url").textContent(), "https://cards.example/film");
   assert.match(await page.locator('#sheet [aria-pressed="true"]').textContent(), /start/);
   await page.click('#sheet [data-from="1"]');
-  assert.match(await page.locator("#sheet .url").textContent(), /&t=7$/);
+  assert.match(await page.locator("#sheet .url").textContent(), /\?t=7$/);
   await page.keyboard.press("Escape");
   await jump(page, 15);
   await page.click("#share");
@@ -425,6 +425,27 @@ test("Share gives the whole clip, and the moment only when it is asked for", { s
   const end = await device(drive, { address: "?v=film&t=16", context: page.context() });
   await soon(async () => assert.ok((await now(end)) > 0.2));
   assert.ok((await now(end)) < 10, "a link to the end plays from the start");
+});
+
+test("Share offers the YouTube link that plays in a chat, and the clip-drop link", { skip }, async () => {
+  const drive = makeDrive({ ...film, properties: { youtube: "abcdefghijk" } }, { ...film, id: "bare", name: "bare.mp4" });
+  const page = await device(drive, { owner: false, address: "?v=film" });
+  await page.click("#share");
+  const url = page.locator("#sheet .url");
+  const says = page.locator("#sheet .says");
+  assert.equal(await url.textContent(), "https://youtu.be/abcdefghijk");
+  assert.match(await says.textContent(), /YouTube/);
+  assert.equal(await page.locator('#sheet [data-kind][aria-pressed="true"]').textContent(), "Plays in chat");
+  await page.evaluate(() => (navigator.clipboard.writeText = async (text) => (window.copied = text)));
+  await page.click('#sheet [data-kind="page"]');
+  assert.equal(await url.textContent(), "https://cards.example/film");
+  assert.match(await says.textContent(), /picture/);
+  await page.click("#copy");
+  assert.equal(await page.evaluate(() => window.copied), "https://cards.example/film");
+  const bare = await device(drive, { owner: false, address: "?v=bare", context: page.context() });
+  await bare.click("#share");
+  assert.equal(await bare.locator("#sheet [data-kind]").count(), 0, "no choice without a YouTube copy");
+  assert.equal(await bare.locator("#sheet .url").textContent(), "https://cards.example/bare");
 });
 
 /* ---- what was typed ---- */
