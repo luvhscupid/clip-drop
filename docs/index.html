@@ -172,6 +172,8 @@ section h2{font-size:20px;margin:30px 0 14px}
 /* the light in the clip's own colours, over that still when there is one (ambient.mjs). A few points, which the browser makes large: no blur to work out again */
 .lit{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s;pointer-events:none}
 .lit.on{opacity:1}
+/* once it is there, the two blurred stills under it can't be seen, and the graphics card is spared their blur */
+.glows:has(.lit.on) .glow{visibility:hidden;transition:opacity .6s,visibility 0s .6s}
 .player>:not(.glows,.toast,:where(#leaving)){position:relative}
 /* A slow press is a press: nothing out here is text to select. In a sheet it is. */
 .player,#dock{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -2251,7 +2253,7 @@ function paintLight({ share, cell, from, much, most, rim, all, seen }, colours, 
 function makeLight({ place, player, stage, foot, time, still, words = () => [] }) {
   const canvas = place.appendChild(document.createElement("canvas"));
   canvas.className = "lit";
-  const pen = canvas.getContext("2d");
+  const pen = canvas.getContext("2d", { alpha: false }); // nothing shows through it, so what is under it needn't be drawn
   let track = null;
   let now = null; // the colours on the page. They come a little after the clip's, so a cut or a flash is a swell
   let goal;

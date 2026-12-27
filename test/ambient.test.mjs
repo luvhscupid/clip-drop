@@ -89,6 +89,25 @@ test("where the picture ends the light has its colours, as bright as they are, a
   }
 });
 
+test("while it plays only what the picture leaves free is painted, and it is the same as painting all of it", () => {
+  const [W, H, box] = [1440, 860, { x: 190, y: 75, w: 1060, h: 596 }];
+  const plan = planLight(W, H, box, [{ x: 0, y: 700, w: W, h: 9999 }]);
+  assert.ok(plan.seen.length < plan.w * plan.h * 0.62 && plan.share.length < plan.w * plan.h * 6);
+  const colours = coloursAt(flat([255, 30, 60]), 0).map((one, i) => (i < SIZE / 2 ? one : 200 - one / 2));
+  const [part, whole] = [0, 0].map(() => new Uint8ClampedArray(plan.w * plan.h * 4));
+  paintLight(plan, colours, part, false);
+  paintLight(plan, colours, whole);
+  for (let p = 0; p < plan.w * plan.h; p++) {
+    const x = (((p % plan.w) + 0.5) / plan.w) * W;
+    const y = ((Math.floor(p / plan.w) + 0.5) / plan.h) * H;
+    const covered = x > box.x + 24 && x < box.x + box.w - 24 && y > box.y + 24 && y < box.y + box.h - 24;
+    if (!covered) assert.deepEqual(part.slice(p * 4, p * 4 + 4), whole.slice(p * 4, p * 4 + 4), `${x}, ${y}`);
+    assert.equal(whole[p * 4 + 3], 255); // the canvas says that nothing shows through it
+  }
+  const app = fs.readFileSync(new URL("../docs/app.mjs", import.meta.url), "utf8");
+  assert.ok(app.indexOf("light.whole()") < app.indexOf("await fly(card, false, top)") && app.includes("light.whole()"), "all of it again before the picture leaves its place");
+});
+
 test("a cell at an edge is what is right at the edge", () => {
   const code = fs.readFileSync(new URL("../docs/glow-worker.js", import.meta.url), "utf8");
   const cells = new Function("COLS", "ROWS", "EACH", `${code.slice(code.indexOf("function cells("))}\nreturn cells;`)(COLS, ROWS, 8);

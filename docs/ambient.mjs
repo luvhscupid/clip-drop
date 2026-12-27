@@ -189,7 +189,7 @@ export function paintLight({ share, cell, from, much, most, rim, all, seen }, co
 export function makeLight({ place, player, stage, foot, time, still, words = () => [] }) {
   const canvas = place.appendChild(document.createElement("canvas"));
   canvas.className = "lit";
-  const pen = canvas.getContext("2d");
+  const pen = canvas.getContext("2d", { alpha: false }); // nothing shows through it, so what is under it needn't be drawn
   let track = null;
   let now = null; // the colours on the page. They come a little after the clip's, so a cut or a flash is a swell
   let goal;
