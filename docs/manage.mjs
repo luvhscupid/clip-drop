@@ -1,5 +1,5 @@
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
-import { clipText, escapeHtml, postId, sizeText, videoUrl } from "./clips.mjs";
+import { clipText, coverName, escapeHtml, postId, sizeText, videoUrl } from "./clips.mjs";
 import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { addressOf, readIndex, settled } from "./player.mjs";
@@ -279,7 +279,7 @@ export function makeTools(page) {
       try {
         // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
-        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), page.linkOf(file)];
+        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
         await owner.trash(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
         closeSheet();

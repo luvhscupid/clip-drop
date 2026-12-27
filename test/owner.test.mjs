@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { clipText, recordedAt } from "../docs/clips.mjs";
-import { nameFor, sendAll } from "../docs/owner.mjs";
+import { makeOwner, nameFor, sendAll } from "../docs/owner.mjs";
 import { soundTrack } from "../docs/sound.mjs";
 import { badRows, captions, fromDraft, fromVtt, isSubtitles, phrases, subtitlesName, subtitlesOf, tidy, toDraft, toVtt } from "../docs/subtitles.mjs";
 
@@ -37,6 +37,27 @@ test("a lost session gives null, a full Drive and a dead connection give a messa
   assert.equal(await sendAll("u", file, drive(() => ({ status: 404 }))), null);
   await assert.rejects(sendAll("u", file, drive(() => ({ status: 403 }))), { plain: true, message: /may be full/ });
   await assert.rejects(sendAll("u", file, { ...drive(...Array(20).fill(() => ({ status: 0 }))), tries: 3 }), { plain: true, message: /keeps breaking/ });
+});
+
+test("a cover goes up byte for byte, with its name, its place and its kind", async () => {
+  const [old, sent] = [globalThis.fetch, []];
+  globalThis.fetch = async (url, init = {}) => (sent.push([url, init]), Response.json({ id: "c1" }));
+  try {
+    const door = { signedIn: () => true, pass: async () => "t", signOut() {} };
+    const bytes = Uint8Array.from({ length: 5000 }, (_, i) => (i * 37) % 256);
+    assert.equal(await makeOwner({ folderId: "f", server: "s", apiKey: "k" }, door).picture("a.cover.jpg", new Blob([bytes], { type: "image/jpeg" })), "c1");
+    const [url, { method, headers, body }] = sent[0];
+    assert.ok(method === "POST" && url.includes("uploadType=multipart") && headers.Authorization === "Bearer t");
+    const all = Buffer.from(await body.arrayBuffer());
+    const edge = `--${headers["Content-Type"].split("boundary=")[1]}`;
+    const [, facts, picture, end] = all.toString("latin1").split(edge);
+    assert.deepEqual(JSON.parse(facts.split("\r\n\r\n")[1]), { name: "a.cover.jpg", parents: ["f"], mimeType: "image/jpeg" });
+    const from = picture.indexOf("\r\n\r\n") + 4;
+    assert.ok(Buffer.from(picture.slice(from, -2), "latin1").equals(Buffer.from(bytes)));
+    assert.equal(end, "--");
+  } finally {
+    globalThis.fetch = old;
+  }
 });
 
 test("a new title keeps the time OBS wrote and the ending", () => {

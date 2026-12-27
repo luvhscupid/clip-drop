@@ -205,6 +205,8 @@ Drive holds a clip back for a while when it was loaded too often, so nothing of 
 
 The page behind "made with cupid.js", `docs/about/index.html`, is made too: from `about/` (React, Tailwind, GSAP and Lenis, and three.js for the 3D film in `docs/about/film.js`). Change the files there, then run `pnpm install` and `pnpm run build` in that folder.
 
+A clip that starts dark gets a brighter frame as its cover. The first browser of yours that finds one saves it as a small `.cover.jpg` beside the clip, so nobody else has to load the clip for it.
+
 A clip somebody opens is kept in their browser, in pieces, so playing or seeking it again doesn't ask Drive. It stays as long as their tab does. The next visit clears it if they were away for more than 30 minutes. `docs/media-worker.js` does the keeping: raise the number after its name in `docs/player.mjs` with every change to it. Add `&stats` to a clip's link to see whether it came from Drive or from the browser.
 
 ## If something goes wrong

@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
@@ -35,6 +35,7 @@ const HEAVY = 100; // Mbps
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
 let noted = []; // the notes and comments in it
+let covers = []; // the bright covers of clips that start dark
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
 let tab = "clips"; // or "files", or "new": the clips on the owner's PC
@@ -213,7 +214,8 @@ const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 const PLACES = [0.5, 0.85, 0.25, 0.97];
 const BRIGHT = 70; // of 255, the average over the picture
 let stopLooking = () => {};
-function brightFrame(file) {
+// here: the clip's file on this device, if there is one. Then nothing comes from Drive.
+function brightFrame(file, here) {
   return new Promise((resolve) => {
     let best = { top: 0, picture: BLACK };
     const clip = document.createElement("video");
@@ -227,8 +229,10 @@ function brightFrame(file) {
       clip.removeAttribute("src");
       clip.load();
       clip.remove();
+      if (here) URL.revokeObjectURL(address);
       resolve(picture);
     };
+    const address = here ? URL.createObjectURL(here) : videoUrl(cfg, file.id);
     const late = setTimeout(done, 30000);
     stopLooking = () => done();
     const look = () => (place < PLACES.length ? (clip.currentTime = clip.duration * PLACES[place++]) : done(best.picture));
@@ -264,7 +268,7 @@ function brightFrame(file) {
     };
     clip.className = "peek";
     clip.setAttribute("aria-hidden", "true");
-    clip.src = videoUrl(cfg, file.id);
+    clip.src = address;
     document.body.append(clip);
   });
 }
@@ -302,7 +306,7 @@ async function fixDarkStills() {
   dark.length = Math.min(dark.length, 24);
   // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
   for (const file of dark) {
-    if (shapeOf(file)) continue;
+    if (barsOf(file)) continue; // known, and drawn already
     await closed();
     const read = async (start, end) => {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
@@ -318,7 +322,7 @@ async function fixDarkStills() {
     let picture;
     do {
       await closed();
-      picture = await brightFrame(file);
+      picture = await brightFrame(file, owner.known() ? (await desk.original(file).catch(() => ({}))).file : null);
     } while (!picture && current); // a clip was opened meanwhile
     if (!picture) continue;
     keep(`still ${file.id}`, picture);
@@ -330,9 +334,23 @@ async function fixDarkStills() {
     if (file === showing()) tint(file);
   }
 }
+// What was found is kept beside the clip, once, by the owner: no other browser has to load the clip to look for it again.
+const covered = new Set();
+async function shareCovers() {
+  const some = clips.filter((file) => made.has(file.id) && !covered.has(file.id) && !covers.some(({ name }) => name === coverName(file.id)));
+  if (!some.length || (!owner.signedIn() && owner.by !== "pc")) return; // nobody is asked for Face ID for this
+  for (const { id } of some) covered.add(id);
+  try {
+    await owner.signIn();
+    for (const { id } of some) if (clips.some((file) => file.id === id)) await owner.picture(coverName(id), await (await fetch(made.get(id))).blob());
+  } catch (error) {
+    console.error(error); // the next visit, then
+  }
+}
 async function begun() {
   if (owner.known() && owner.by === "pc") mend();
   await fixDarkStills();
+  if (owner.known()) shareCovers();
   if (!current && tab === "clips") ready(clips[0]);
 }
 
@@ -700,7 +718,10 @@ function ownButtonsShow() {
 function changed() {
   dock();
   ownButtonsShow();
-  if (owner.signedIn()) mend();
+  if (owner.signedIn()) {
+    mend();
+    shareCovers();
+  }
   looked = new Set(); // the clip folder may be open now
   learnOld();
   if (tab === "new" && !owner.known()) go("./");
@@ -2086,8 +2107,9 @@ async function listing() {
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
+  covers = list.filter(isCover);
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
-  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file)).map((file) => withLink(file, links));
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file)).map((file) => withCover(withLink(file, links), covers));
 }
 // Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
 // isn't asked for again: Google may refuse it the second time.
@@ -2171,7 +2193,7 @@ function open(list) {
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
-  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), postId(file)]));
+  const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
   const old = files;
   take(fresh);
   const shown = files;

@@ -323,6 +323,15 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       }));
       return there.filter(Boolean).sort(byAge);
     },
+    // A picture beside a clip, seen by whoever sees the clips.
+    async picture(name, blob) {
+      const { headers, body } = both({ name, parents: [cfg.folderId], mimeType: blob.type }, blob.type, "");
+      const end = body.lastIndexOf("\r\n--");
+      const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers, body: new Blob([body.slice(0, end), blob, body.slice(end)]) })).json();
+      mine.add(made.id);
+      await owner.open(made.id);
+      return made.id;
+    },
     // For a file from before its words were in its description too.
     repeat: (id, text) => call(`${FILES}/${id}?fields=id`, json("PATCH", repeat(text))),
     // A small text file in the folder, seen by whoever sees the clips.

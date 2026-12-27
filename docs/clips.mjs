@@ -115,6 +115,15 @@ export const withLink = (file, links) => {
   return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2], tubed: link.properties?.tubed } } : file;
 };
 
+// A clip that starts dark has its cover beside it: a brighter frame, which the owner's browser put there. Google's pictures of
+// that one stand in for its picture of the clip.
+export const coverName = (id) => `${id}.cover.jpg`;
+export const isCover = (file) => /^[\w-]+\.cover\.jpg$/.test(file.name);
+export const withCover = (file, covers) => {
+  const one = covers.find(({ name }) => name === coverName(file.id));
+  return one && stillUrl(one, 32) ? { ...file, cover: one.id, thumbnailLink: one.thumbnailLink } : { ...file, cover: undefined };
+};
+
 const MEGA = 1024 * 1024;
 export function sizeText(file) {
   const bytes = Number(file.size) || 0;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLink, linkName, linkOf, postId, withLink } from "../docs/clips.mjs";
+import { coverName, isCover, isLink, linkName, linkOf, postId, stillUrl, withCover, withLink } from "../docs/clips.mjs";
 import { tubeDeck, videoIn } from "../docs/tube.mjs";
 
 test("a YouTube video is found in every address people paste, and nowhere else", () => {
@@ -16,6 +16,19 @@ test("the YouTube version comes from the clip itself or from the small file besi
   assert.equal(postId(withLink({ id: "clipA", properties: { youtube: "12345678901" } }, links)), "12345678901");
   assert.equal(postId({ properties: { youtube: '"><script>' } }), "");
   assert.equal(linkOf(links, "clipA"), undefined);
+});
+
+test("a clip that starts dark is shown by the cover beside it, once Google has a picture of that", () => {
+  const link = (name) => `https://lh3.googleusercontent.com/${name}=s220`;
+  const clip = { id: "clipB", name: "x.mp4", thumbnailLink: link("dark") };
+  const cover = { id: "c1", name: coverName("clipB"), thumbnailLink: link("bright") };
+  assert.ok(isCover(cover) && !isCover({ name: "my cover.jpg" }) && !isCover({ name: "clipB.cover.jpg.exe" }));
+  assert.equal(stillUrl(withCover(clip, [cover]), 640), "https://lh3.googleusercontent.com/bright=s640");
+  assert.equal(withCover(clip, [cover]).cover, "c1");
+  for (const covers of [[], [{ ...cover, thumbnailLink: undefined }], [{ ...cover, thumbnailLink: "https://x.test/a=s1" }], [{ ...cover, name: coverName("clipA") }]]) {
+    assert.equal(withCover({ ...clip, cover: "gone" }, covers).thumbnailLink, link("dark"));
+    assert.equal(withCover({ ...clip, cover: "gone" }, covers).cover, undefined);
+  }
 });
 
 test("YouTube's player answers like a video, and late answers for a closed clip are dropped", async () => {
