@@ -2134,40 +2134,59 @@ const ease = (part) => {
 const RIM = 0.2;
 
 // The pixels between two places.
-const away = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w, 0, b.x - a.x - a.w), Math.max(a.y - b.y - b.h, 0, b.y - a.y - a.h));
+const away = (a, b) => far(Math.max(a.x - b.x - b.w, 0, b.x - a.x - a.w), Math.max(a.y - b.y - b.h, 0, b.y - a.y - a.h));
+const far = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot is many times slower
+const FAINT = 0.001; // a cell's share of a point that nobody can see: it is left out
+const ROUND = 24; // how much the corners of the picture are cut off at most
 
 // How much every point of a small canvas takes from every cell. Worked out once for a size, so an update is only sums.
 // box: where the picture is, { x, y, w, h }, on a page of W by H. words: the same for what has to stay readable.
 function planLight(W, H, box, words = [], dot = 8) {
   const w = Math.max(8, Math.min(200, Math.round(W / dot)));
   const h = Math.max(8, Math.min(200, Math.round(H / dot)));
-  const share = new Float32Array(w * h * CELLS);
+  const share = new Float32Array(w * h * CELLS); // one after the other, and only those that count
+  const cell = new Uint8Array(w * h * CELLS); // which cell each of them is, times three
+  const from = new Uint32Array(w * h + 1); // where a point's own begin
+  const all = new Uint32Array(w * h).map((_, p) => p);
+  const seen = []; // the points that the picture doesn't cover
   const much = new Float32Array(w * h);
   const most = new Float32Array(w * h);
   const rim = new Float32Array(w * h);
   const near = Math.max(W / w, H / h); // the browser mixes a point with its neighbours
   const clear = words.map((one) => ({ ...one, gap: Math.max(1, away(one, box) - near) }));
-  for (let j = 0, p = 0; j < h; j++) for (let i = 0; i < w; i++, p++) {
+  const under = near * 2 + ROUND;
+  const mix = new Float32Array(CELLS);
+  const across = new Float32Array(COLS);
+  for (let j = 0, p = 0, s = 0; j < h; j++) for (let i = 0; i < w; i++, p++) {
     const x = ((i + 0.5) / w) * W;
     const y = ((j + 0.5) / h) * H;
     const nx = Math.max(box.x, Math.min(box.x + box.w, x)); // the closest place on the picture
     const ny = Math.max(box.y, Math.min(box.y + box.h, y));
-    const far = Math.hypot(x - nx, y - ny) / box.h;
-    const reach = (0.07 + 0.12 * far) * box.w; // colours mix more, further away
+    if (x < box.x + under || x > box.x + box.w - under || y < box.y + under || y > box.y + box.h - under) seen.push(p);
+    const out = far(x - nx, y - ny) / box.h;
+    const reach = (0.07 + 0.12 * out) * box.w; // colours mix more, further away
+    const wide = 1 / (2 * reach * reach);
+    for (let c = 0; c < COLS; c++) across[c] = Math.exp(-((box.x + ((c + 0.5) / COLS) * box.w - nx) ** 2) * wide);
     let sum = 0;
-    for (let c = 0; c < CELLS; c++) {
-      const cx = box.x + (((c % COLS) + 0.5) / COLS) * box.w;
-      const cy = box.y + ((Math.floor(c / COLS) + 0.5) / ROWS) * box.h;
-      sum += share[p * CELLS + c] = Math.exp(-((cx - nx) ** 2 + (cy - ny) ** 2) / (2 * reach * reach)) + 1e-9;
+    for (let row = 0, c = 0; row < ROWS; row++) {
+      const down = Math.exp(-((box.y + ((row + 0.5) / ROWS) * box.h - ny) ** 2) * wide);
+      for (let col = 0; col < COLS; col++, c++) sum += mix[c] = down * across[col] + 1e-9;
     }
-    for (let c = 0; c < CELLS; c++) share[p * CELLS + c] /= sum;
-    much[p] = Math.exp(-((far / 0.62) ** 1.7));
+    let left = 0;
+    from[p] = s;
+    for (let c = 0; c < CELLS; c++) if (mix[c] > sum * FAINT) {
+      left += share[s] = mix[c];
+      cell[s++] = c * 3;
+    }
+    for (let i = from[p]; i < s; i++) share[i] /= left;
+    from[p + 1] = s;
+    much[p] = Math.exp(-((out / 0.62) ** 1.7));
     most[p] = BESIDE + (UNDER - BESIDE) * ease((y - box.y - box.h * 0.55) / (box.h * 0.4)) + (ABOVE - BESIDE) * ease((box.y + box.h * 0.5 - y) / (box.h * 0.5));
-    rim[p] = Math.exp(-((far / RIM) ** 1.2));
+    rim[p] = Math.exp(-((out / RIM) ** 1.2));
     // It goes from full at the picture to nothing at a word. Beside the picture it takes longer, so no box shows around the words.
     for (const one of clear) rim[p] *= Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
   }
-  return { w, h, share, much, most, rim };
+  return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, all, seen: Uint32Array.from(seen) };
 }
 
 // Where the light ends: the dark colour that the page itself would take from these colours (see measure in app.mjs).
@@ -2178,15 +2197,20 @@ function groundOf(colours) {
   return mean.map((one) => Math.max(8, 44 * (one / top) ** 1.6) * Math.min(1, 0.35 + top / 60));
 }
 
-// Fills rgba, four numbers for each point.
-function paintLight({ w, h, share, much, most, rim }, colours, rgba) {
+// Fills rgba, four numbers for each point. whole: also where the picture lies over it, about half of them.
+function paintLight({ share, cell, from, much, most, rim, all, seen }, colours, rgba, whole = true) {
   const [R, G, B] = groundOf(colours);
-  for (let p = 0, s = 0, o = 0; p < w * h; p++, o += 4) {
+  const points = whole ? all : seen;
+  for (let n = 0; n < points.length; n++) {
+    const p = points[n];
+    const o = p * 4;
     let r = 0, g = 0, b = 0;
-    for (let c = 0; c < SIZE; c += 3, s++) {
-      r += share[s] * colours[c];
-      g += share[s] * colours[c + 1];
-      b += share[s] * colours[c + 2];
+    for (let s = from[p]; s < from[p + 1]; s++) {
+      const c = cell[s];
+      const part = share[s];
+      r += part * colours[c];
+      g += part * colours[c + 1];
+      b += part * colours[c + 2];
     }
     const [r0, g0, b0] = [r, g, b];
     // A mix of colours is greyer than what it was mixed from, so it gets a little more colour.
@@ -2237,9 +2261,9 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
   let clock;
   let last = 0;
 
-  const put = () => {
+  const put = (whole = true) => {
     if (!plan || !now) return;
-    paintLight(plan, now, image.data);
+    paintLight(plan, now, image.data, whole);
     pen.putImageData(image, 0, 0);
   };
   // Gives whether it drew. The picture's place, without the moves that are on it: it may be on its way from the list, or under a finger.
@@ -2276,7 +2300,7 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
       now[i] += step;
       most = Math.max(most, Math.abs(step));
     }
-    if (most > 0.15) put();
+    if (most > 0.15) put(false);
   }
   return {
     fit,
@@ -2291,6 +2315,8 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
       if (!fit()) put();
       clock = setInterval(follow, 100);
     },
+    // The picture is about to leave its place, so what it covered has to be right too.
+    whole: () => put(),
     // The player closes.
     stop() {
       clearInterval(clock);
@@ -7065,6 +7091,7 @@ async function hidePlayer() {
   unready();
   const file = current;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  light.whole();
   const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
