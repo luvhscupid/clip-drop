@@ -377,6 +377,7 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @media(min-width:800px){@keyframes down{to{transform:translateY(30px) scale(.94);opacity:0}}}
 @keyframes up{from{transform:translateY(70%) scale(.92)}}
 @media(min-width:800px){.sheet{align-items:center}}
+.sure{position:sticky;bottom:-22px;z-index:2;margin:18px -22px -22px;padding:18px 22px 22px;background:#2b1a22;border-top:1px solid rgba(255,255,255,.18);animation:fade .2s}.sure b{display:block;font-size:17px}
 .sheet header{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
 /* on a phone a sheet is pulled down by its top */
 .sheet header{touch-action:none}

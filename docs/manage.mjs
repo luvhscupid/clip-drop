@@ -12,6 +12,7 @@ import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // where the iPhone and the PC are let in
+const changed = (place) => place.dispatchEvent(new Event("input", { bubbles: true })); // not by typing, but closing would lose it too
 const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
@@ -25,7 +26,7 @@ export const putText = (files) => (files.length > 1 ? `Put ${files.length} files
 
 // page: what app.mjs lends to these sheets.
 export function makeTools(page) {
-  const { cfg, owner, openSheet, closeSheet, toast, reload } = page;
+  const { cfg, owner, openSheet, closeSheet, leave, toast, reload } = page;
 
   // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
@@ -209,7 +210,9 @@ export function makeTools(page) {
       went = true;
       then();
     });
-    if (!went) asking = { sheet: document.getElementById("sheet").firstChild, files };
+    if (went) return;
+    asking = { sheet: document.getElementById("sheet").firstChild, files };
+    asking.sheet.unsaved = () => files.length > 0;
   }
   const addFiles = (files) => addSheet([...waiting(), ...files]);
   // Videos go on to the question of where they are going; anything else waits here for a yes.
@@ -217,6 +220,7 @@ export function makeTools(page) {
     const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
     asking = { sheet, files };
+    sheet.unsaved = () => files.length > 0;
     const ask = () => {
       const place = sheet.querySelector("#waiting");
       place.innerHTML = files.length ? `<h3>Not on your page yet</h3>${waitingHtml(files)}<div class="act"><button type="button" class="pill w press" id="put">${putText(files)}</button></div>` : "";
@@ -419,8 +423,13 @@ export function makeTools(page) {
       watcher.disconnect();
       closed.abort();
     }).observe(document.getElementById("sheet"), { childList: true });
-    $("gone").onclick = () => deleteSheet(file);
-    sheet.querySelector(".talks").onclick = (event) => event.target.closest("button")?.parentNode.remove();
+    $("gone").onclick = () => leave(() => deleteSheet(file));
+    sheet.querySelector(".talks").onclick = (event) => {
+      const row = event.target.closest("button")?.parentNode;
+      if (!row) return;
+      changed(row.parentNode);
+      row.remove();
+    };
 
     // What is there is read before anything can be written over it. What didn't load stays shut, and as it is.
     let notes = null;
@@ -462,7 +471,10 @@ export function makeTools(page) {
       try {
         const lines = await listen(from ?? inDrive(file, closed.signal), $("tongue").value, tell, closed.signal);
         heard = lines;
-        if (lines.length) $("draft").value = toDraft(lines);
+        if (lines.length) {
+          $("draft").value = toDraft(lines);
+          changed($("draft"));
+        }
         tell(lines.length ? "Check the words: game noise and slang can come out wrong. Then save." : "No speech found in this clip.");
       } catch (error) {
         if (closed.signal.aborted) return;
@@ -516,7 +528,7 @@ export function makeTools(page) {
       const steps = changes();
       if (typeof steps === "string") return alert(steps);
       if (!steps.length) return true;
-      $("keep").disabled = $("send").disabled = true;
+      $("keep").disabled = $("send").disabled = sheet.saving = true;
       alert("");
       try {
         for (const step of steps) await step();
@@ -528,6 +540,8 @@ export function makeTools(page) {
         if (!sheet.isConnected) return void toast(inWords(error));
         alert(inWords(error));
         $("keep").disabled = $("send").disabled = false;
+      } finally {
+        sheet.saving = false;
       }
     }
     sheet.querySelector("form").onsubmit = async (event) => {

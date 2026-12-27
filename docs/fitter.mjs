@@ -872,10 +872,13 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     return `${frame(one)}${tweak(one)}${doneBody(one)}${pageLine(one)}<div class="ends"><button type="button" class="out" id="other">Make it for another app</button><button type="button" class="out" id="more">Add another clip</button></div>`;
   }
 
+  const idle = (one) => !one.app && !one.direct && !one.source && ["ask", "reading"].includes(one.state); // it waits for a press
   function show() {
     if (!job) return choose();
     sheet = openSheet(titleOf(job), `<div id="fit"></div>`);
     sheet.classList.add("fits");
+    // Clips and files that wait for their press. What was typed for the others is kept with them.
+    sheet.unsaved = () => also.length > 0 || (!entering && jobs.some(idle));
     drawn = "";
     draw();
   }
@@ -1184,6 +1187,7 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
   function closed() {
     also = [];
     put = put.filter((one) => one.state !== "done");
+    if (!entering) jobs.filter(idle).forEach(drop);
     jobs.filter((one) => one.finished).forEach(drop);
     if (!jobs.includes(job)) job = undefined;
     pill();

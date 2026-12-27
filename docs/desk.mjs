@@ -344,6 +344,7 @@ export function makeDesk(page) {
   function watch(clip) {
     const sheet = openSheet(titleOf(clip), `<video class="film" controls playsinline></video><p class="note bad" role="alert"></p><form><label for="pcname">Title</label><input type="text" id="pcname" maxlength="90" autocomplete="off" enterkeyhint="done"></form><div class="act"><button type="button" class="pill press" id="before">Previous</button><button type="button" class="pill press" id="pcpick"></button><button type="button" class="pill w press" id="pcup"></button><button type="button" class="pill press" id="after">Next</button></div><div class="note" id="pchow"></div>`);
     sheet.classList.add("films");
+    sheet.unsaved = () => false; // a title is kept as it is typed
     const $ = (id) => sheet.querySelector(`#${id}`);
     const film = sheet.querySelector(".film");
     const alert = sheet.querySelector("[role=alert]");

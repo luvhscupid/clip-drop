@@ -28,6 +28,10 @@ export const downloadUrl = videoUrl;
 // at is the second to start at.
 export const shareUrl = (cfg, id, at = 0) => `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`;
 
+// Where a link can start: a moment in the last two seconds would only show the end, so that is the start of the clip.
+// long is its length, 0 when that isn't known.
+export const startIn = (at, long) => (at > 0 && !(long && at > long - 2) ? at : 0);
+
 export function selectedId(search) {
   const id = new URLSearchParams(search).get("v");
   return id && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
@@ -188,6 +192,8 @@ const AGAIN = '<button type="button" class="pill w" data-again>Try again</button
 const onTube = (id) => `<a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a>`;
 // When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
 export const cantPlayHtml = (cfg, file, tube) => `<div class="heavy" role="alert"><b>This browser can't play this clip${tube ? " from Drive" : ""}</b><p>${tube ? "YouTube has it as well." : "Save it to watch it."}</p><div>${tube ? TO_TUBE : ""}<a class="pill${tube ? "" : " w"}" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
+// Nothing came, so nobody can say whether it plays. at: the moment it goes on from, as words, or "".
+export const lostHtml = (at) => `<div class="heavy" role="alert"><b>The clip didn't get here</b><p>The connection dropped, or Google didn't answer.${at ? ` It goes on from ${escapeHtml(at)}.` : ""}</p><div>${AGAIN}</div></div>`;
 // YouTube says no to a video that is private, gone, or still being made ready.
 export const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play from Drive</button>${onTube(id)}</div></div>`;
 // Neither side has it. why: Google's reason, or null when Drive gave the clip but the browser can't play it.

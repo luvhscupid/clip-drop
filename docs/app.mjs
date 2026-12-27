@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
@@ -620,7 +620,7 @@ $("cc").onclick = () => {
 /* ---- the owner's buttons. What they do is in manage.mjs ---- */
 const owner = makeOwner(cfg);
 const sheets = makeTools({
-  cfg, owner, openSheet, closeSheet, toast, linesOf, reload,
+  cfg, owner, openSheet, closeSheet, leave, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
@@ -753,7 +753,9 @@ function follow(all) {
   if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: "ghost", textContent: "C" })));
   ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
 }
-function compose(on) {
+const drafts = new Map(); // id of a clip: a comment that was written there and not sent
+// done: the words were sent, or crossed out. Otherwise they are there again the next time.
+function compose(on, done) {
   if (Boolean(composing) === on) return;
   const before = composing;
   composing = on ? { file: current, at: 0, was: !video.paused } : null;
@@ -761,10 +763,14 @@ function compose(on) {
   player.classList.toggle("writes", on);
   if (on) {
     video.pause();
+    $("saying").value = drafts.get(current.id) ?? "";
     composing.at = Math.round(video.currentTime * 10) / 10;
     $("saying").focus({ preventScroll: true }); // inside the tap, or an iPhone keeps its keyboard down
     $("saying").scrollIntoView({ block: "nearest" });
   } else {
+    const text = $("saying").value;
+    if (done || !text.trim()) drafts.delete(before.file.id);
+    else drafts.set(before.file.id, text);
     $("saying").value = "";
     $("saying").blur();
     $("wave").querySelector(".ghost")?.remove();
@@ -778,7 +784,7 @@ function sendComment() {
   if (!text.trim()) return $("saying").focus();
   sheets.signedIn(() => {
     if (!composing) return;
-    const { file, at, was } = compose(false);
+    const { file, at, was } = compose(false, true);
     const old = { note: $("note").textContent, comments };
     const next = withComment(old, { at, text });
     landed = next.comments.find((one) => one.at === at && !comments.includes(one));
@@ -793,20 +799,23 @@ function sendComment() {
     }, (error) => {
       console.error(error);
       toast(sheets.inWords(error));
-      if (file !== current) return;
+      // The words aren't lost, wherever the owner is by now.
+      const join = (other) => [text, other].filter((one) => one?.trim()).join(" ");
+      if (file !== current) return void drafts.set(file.id, join(drafts.get(file.id)));
+      if (composing) $("saying").value = join($("saying").value);
       comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
       marked = 0;
       speak();
       if (composing) return;
-      compose(true); // the words aren't lost
+      compose(true);
       seekTo(at);
       $("saying").value = text;
     });
   });
 }
 $("talk").onclick = () => (owner.known() ? compose(true) : sheets.signedIn(() => compose(true)));
-const unsay = () => compose(false).was && video.play().catch(() => {});
-$("unsaid").onclick = () => void unsay();
+const unsay = (done) => compose(false, done).was && video.play().catch(() => {});
+$("unsaid").onclick = () => void unsay(true);
 $("write").onsubmit = (event) => {
   event.preventDefault();
   sendComment();
@@ -961,7 +970,7 @@ function skip(seconds) {
   wake();
 }
 function toggle() {
-  const heavy = $("over").querySelector("[data-heavy]");
+  const heavy = $("over").querySelector("[data-heavy], [data-again]");
   if (heavy) return heavy.click();
   if (!video.getAttribute("src")) return;
   if (video.paused) video.play().catch(() => {});
@@ -1008,29 +1017,34 @@ function start(file, from) {
   const closed = new AbortController();
   const { signal } = closed;
   let waiting = from;
+  let moment = from; // where it is, also after the video was taken away: another way to it goes on from there
   const place = () => {
     if (waiting) video.currentTime = Math.min(waiting, Math.max(0, video.duration - 1));
   };
   if (video.readyState) place();
   video.addEventListener("loadedmetadata", place, { signal });
   video.addEventListener("playing", () => (waiting = 0), { signal });
+  video.addEventListener("timeupdate", () => !waiting && video.readyState && (moment = video.currentTime), { signal });
+  video.addEventListener("seeking", () => video.readyState && (moment = video.currentTime), { signal }); // it may never get there
+  video.addEventListener("emptied", () => (waiting = moment = wanted ?? moment), { signal });
   engine = watch(cfg, file, video, (part) => {
     ring(part ?? undefined);
     if (part === null) setTimeout(() => video.paused && !signal.aborted && ring(null), 300); // the phone refused to start it
-  }, (refused, why) => {
+  }, (refused, why, lost) => {
+    moment = wanted ?? moment;
     ring(null);
     if (wantStats && refused) say(`Google: ${why || "no reason"}`, "", true);
     video.pause();
     const post = postId(file);
-    $("over").innerHTML = post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
+    $("over").innerHTML = lost ? lostHtml(moment >= 1 ? clockText(moment) : "") : post && noTube.has(file.id) ? neitherHtml(post, refused ? why : null) : refused ? refusedHtml(post, why) : cantPlayHtml(cfg, file, post);
     const tube = $("over").querySelector("[data-tube]");
     if (tube) tube.onclick = () => {
-      showTube(file, from);
+      showTube(file, moment);
     };
     const again = $("over").querySelector("[data-again]");
     if (again) again.onclick = () => {
       const side = noTube.delete(file.id) ? undefined : "drive"; // both once more, or the one that was asked for
-      openClip(file, from, side);
+      openClip(file, moment, side);
     };
   }, shapeOf(file));
   if (video.paused) ring(null);
@@ -1573,6 +1587,7 @@ $("made").addEventListener("click", (event) => {
 
 /* ---- addresses: ?v=<clip>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
 function show() {
+  shownAt = location.href;
   if (wantsAbout()) return showAbout(); // needs no list, so it doesn't wait for Drive
   hideAbout();
   if (!files) return;
@@ -1582,7 +1597,7 @@ function show() {
   const wantedTab = asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
   if (id) {
     const file = clips.find((one) => one.id === id);
-    if (file) return showPlayer(file, startAt(location.search));
+    if (file) return showPlayer(file, startIn(startAt(location.search), Number(file.videoMediaMetadata?.durationMillis) / 1000));
     hidePlayer();
     // The id is not repeated: anyone can put anything in a link.
     home();
@@ -1621,7 +1636,13 @@ $("view").addEventListener("click", (event) => {
   const file = event.target.closest("[data-file]");
   if (file) fileSheet(files.find((one) => one.id === file.dataset.file));
 });
-addEventListener("popstate", show);
+let shownAt = location.href; // the address of what is on screen
+addEventListener("popstate", () => {
+  if (!wouldLose()) return show();
+  history.pushState(null, "", shownAt); // back to where it was, until that is settled
+  leave(() => history.back());
+});
+addEventListener("beforeunload", (event) => wouldLose() && event.preventDefault());
 const back = () => (cameFromList ? history.back() : go("./"));
 
 /* ---- sheets ---- */
@@ -1635,6 +1656,41 @@ function closeSheet() {
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
   fitter.closed();
+}
+// Whether closing the sheet loses something: what was typed since it opened, or what the sheet itself says.
+const typed = new Map(); // a field: what it said before. null: something that wasn't typed has changed
+const wouldLose = () => {
+  const sheet = $("sheet").firstChild;
+  return Boolean(sheet) && (sheet.unsaved ? sheet.unsaved() : [...typed].some(([field, before]) => field.edited && field.value !== before));
+};
+$("sheet").addEventListener("focusin", ({ target }) => target.matches("input, textarea") && !typed.has(target) && typed.set(target, target.value));
+$("sheet").addEventListener("input", ({ target }) => {
+  if (target.matches("select, [type=file], [type=checkbox]")) return;
+  if (!typed.has(target)) typed.set(target, null);
+  target.edited = true;
+  $("sheet").querySelector(".sure")?.remove();
+});
+// Every way out that can be taken by accident. The X, and what a button of the sheet does, just closes it.
+function leave(then = () => {}) {
+  if ($("sheet").firstChild?.saving) return; // a moment, and it closes by itself or says what went wrong
+  if (!wouldLose()) {
+    closeSheet();
+    return void then();
+  }
+  const box = $("sheet").querySelector("[role=dialog]");
+  const from = box.querySelector(".sure") ? null : document.activeElement;
+  box.querySelector(".sure")?.remove();
+  box.insertAdjacentHTML("beforeend", '<div class="sure" role="alertdialog" aria-label="Close this?"><b>Close this? What\'s here isn\'t saved yet.</b><div class="act"><button type="button" class="pill w press">Keep it open</button><button type="button" class="pill press">Throw it away</button></div></div>');
+  const [keep, drop] = box.querySelectorAll(".sure button");
+  keep.onclick = () => {
+    keep.closest(".sure").remove();
+    (from?.isConnected ? from : box.querySelector(".x")).focus({ preventScroll: true });
+  };
+  drop.onclick = () => {
+    closeSheet();
+    then();
+  };
+  keep.focus({ preventScroll: true });
 }
 // The sheet itself is gone at once. What is seen leaving is a copy that nothing can touch.
 function sendOff(sheet) {
@@ -1675,7 +1731,10 @@ function pullable(sheet) {
   const end = (event) => {
     if (from === null) return;
     from = null;
-    if (event.type === "pointerup" && by > 0 && (by > Math.min(160, box.offsetHeight / 3) || last.speed > 0.5)) return closeSheet();
+    if (event.type === "pointerup" && by > 0 && (by > Math.min(160, box.offsetHeight / 3) || last.speed > 0.5)) {
+      leave();
+      if (!sheet.isConnected) return;
+    }
     move(box, [{ transform: `translateY(${by}px)` }, { transform: "none" }], 380);
     box.style.transform = "";
     sheet.style.removeProperty("--shade");
@@ -1687,11 +1746,12 @@ function openSheet(title, body) {
   showGears(false);
   sheetFrom = document.activeElement;
   $("leaving").replaceChildren();
+  typed.clear();
   $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
   // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
   sheet.onclick = (event) => {
-    if (event.target === sheet) closeSheet();
+    if (event.target === sheet) leave();
   };
   sheet.querySelector(".x").onclick = closeSheet;
   pullable(sheet);
@@ -1702,8 +1762,8 @@ function openSheet(title, body) {
 function shareSheet() {
   video.pause();
   const file = current;
-  const at = Math.floor(video.currentTime);
-  let here = at > 0;
+  const at = Math.floor(startIn(video.currentTime, Math.min(length(), Number(file.videoMediaMetadata?.durationMillis) / 1000 || Infinity)));
+  let here = false; // the whole clip, unless the moment is asked for
   const sheet = openSheet("Share this clip", `${at ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>Anyone with the link can watch and download it.</p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
   const link = () => shareUrl(cfg, file.id, here ? at : 0);
   const mark = () => {
@@ -1818,7 +1878,7 @@ addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const sheet = $("sheet").firstChild;
   if (sheet) {
-    if (event.key === "Escape") closeSheet();
+    if (event.key === "Escape") leave();
     if (event.key === "Tab") {
       const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
       const at = stops.indexOf(document.activeElement);

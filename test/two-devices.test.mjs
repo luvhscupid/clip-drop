@@ -44,7 +44,7 @@ const words = (notes) => ({ description: JSON.stringify(notes), size: String(Buf
 // One Drive for every device. behind: a list of files that the folder's listing still shows as they were.
 function makeDrive(...files) {
   let count = 0;
-  const drive = { files: new Map(), changes: [], sessions: new Map(), behind: null, slow: 0, refuse: () => false, reads: 0 };
+  const drive = { files: new Map(), changes: [], sessions: new Map(), behind: null, slow: 0, dead: false, says: 0, refuse: () => false, reads: 0 };
   const put = (file) => drive.files.set(file.id, { createdTime: `2026-12-22T15:00:0${count++}Z`, version: "1", ...file });
   drive.put = put;
   drive.notes = () => [...drive.files.values()].filter((file) => file.name.endsWith(".notes.json") && !file.trashed).map((file) => JSON.parse(file.text));
@@ -87,14 +87,24 @@ function makeDrive(...files) {
   };
   return drive;
 }
-async function device(drive, { owner = true, address = "", context } = {}) {
-  const place = context ?? (await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: "block" }));
+const FILM = fs.readFileSync(new URL("./clip.mp4", import.meta.url)); // 16 seconds
+const film = { id: "film", name: "Film 2026-12-20 20-00-00.mp4", mimeType: "video/mp4", size: String(FILM.length), videoMediaMetadata: { durationMillis: "16000" } };
+async function device(drive, { owner = true, address = "", context, worker = false } = {}) {
+  const place = context ?? (await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: worker ? "allow" : "block" }));
   if (!context) {
     if (owner) await place.addInitScript(() => localStorage.setItem("clip-drop owner", "1"));
     await place.route((url) => url.hostname !== "localhost", async (route) => {
       const { hostname, pathname } = new URL(route.request().url());
       if (hostname === "accounts.google.com") return route.fulfill({ contentType: "text/javascript", body: GSI });
       if (hostname !== "www.googleapis.com" || pathname.startsWith("/upload/youtube")) return route.abort();
+      if (drive.dead && pathname.endsWith("/film")) return route.abort("connectionreset");
+      if (pathname.endsWith("/film") && /alt=media/.test(route.request().url())) {
+        if (drive.says) return route.fulfill({ status: drive.says, json: { error: { errors: [{ reason: "downloadQuotaExceeded" }] } }, headers: { "access-control-allow-origin": "*" } });
+        const body = drive.film ?? FILM;
+        const [, from, to] = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? "bytes=0-");
+        const end = Math.min(to ? Number(to) : body.length - 1, body.length - 1);
+        return route.fulfill({ status: 206, body: body.subarray(Number(from), end + 1), headers: { "access-control-allow-origin": "*", "content-type": "video/mp4", "accept-ranges": "bytes", "content-range": `bytes ${from}-${end}/${body.length}` } });
+      }
       const { headers, ...answer } = drive.answer(route.request());
       if (drive.slow && route.request().method() !== "GET") await new Promise((resolve) => setTimeout(resolve, drive.slow));
       return route.fulfill({ ...answer, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "location", ...headers } });
@@ -235,6 +245,10 @@ test("a deleted comment that a second file still holds isn't called saved", { sk
   assert.deepEqual(said(drive), ["first", "second"]);
 });
 
+const throwAway = async (page) => {
+  await page.keyboard.press("Escape");
+  await page.click("#sheet .sure .pill:not(.w)");
+};
 test("words that didn't change aren't asked for again on a later visit", { skip }, async () => {
   const drive = makeDrive({ ...notes("n", OLD), description: undefined, md5Checksum: "same" });
   const first = await device(drive, { owner: false, address: "?v=clipA" });
@@ -279,7 +293,7 @@ test("a file that was picked with a video waits for the same press", { skip }, a
   await pick();
   assert.deepEqual(drive.changes, []);
   assert.match(await pc.locator(".sheet").textContent(), /passport scan\.pdf/);
-  await pc.keyboard.press("Escape");
+  await throwAway(pc);
   await quiet();
   assert.deepEqual(drive.changes, [], "closed is no");
   await pick();
@@ -325,7 +339,7 @@ test("files that wait stay when another one comes, on every sheet", { skip }, as
   await pc.click("#others");
   await more(pc, "late.txt");
   assert.match(await pc.locator("#sheet").textContent(), /passport scan\.pdf.*late\.txt/);
-  await pc.keyboard.press("Escape");
+  await throwAway(pc);
   await pc.click("#add");
   await pc.setInputFiles("#pick", [PDF]);
   await pc.click("#put"); // asks for the sign-in
@@ -383,4 +397,208 @@ test("deleting says that the video on YouTube stays, and only when there is one"
   assert.equal(await pc.locator(".sheet a").getAttribute("href"), "https://studio.youtube.com/video/abcdefghijk/edit");
   await pc.click(".sheet #gone");
   await soon(() => assert.ok(["clipA", "n", "m"].every((id) => drive.files.get(id).trashed)));
+});
+
+/* ---- sharing ---- */
+const now = (page) => page.evaluate(() => Math.max(...[...document.querySelectorAll("video")].map((one) => one.currentTime)));
+const jump = async (page, to) => {
+  await soon(async () => assert.ok((await now(page)) > 0));
+  await page.evaluate((to) => ([...document.querySelectorAll("video")].find((one) => one.readyState).currentTime = to), to);
+};
+
+test("Share gives the whole clip, and the moment only when it is asked for", { skip }, async () => {
+  const drive = makeDrive(film);
+  const page = await device(drive, { owner: false, address: "?v=film" });
+  await jump(page, 7);
+  await soon(async () => assert.ok((await now(page)) > 7));
+  await page.click("#share");
+  assert.match(await page.locator("#sheet .url").textContent(), /\?v=film$/);
+  assert.match(await page.locator('#sheet [aria-pressed="true"]').textContent(), /start/);
+  await page.click('#sheet [data-from="1"]');
+  assert.match(await page.locator("#sheet .url").textContent(), /&t=7$/);
+  await page.keyboard.press("Escape");
+  await jump(page, 15);
+  await page.click("#share");
+  assert.equal(await page.locator("#sheet [data-from]").count(), 0, "the last seconds are no place to start");
+  const old = await device(drive, { address: "?v=film&t=7", context: page.context() });
+  await soon(async () => assert.ok((await now(old)) >= 7));
+  const end = await device(drive, { address: "?v=film&t=16", context: page.context() });
+  await soon(async () => assert.ok((await now(end)) > 0.2));
+  assert.ok((await now(end)) < 10, "a link to the end plays from the start");
+});
+
+/* ---- what was typed ---- */
+const editing = async (page) => {
+  await page.click("#edit");
+  await enter(page);
+  await page.waitForSelector("#said-note:enabled");
+};
+const ways = {
+  "a tap beside it": (page) => page.mouse.click(5, 5),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "the Back button": (page) => page.evaluate(() => history.back()),
+  "a pull": (page) => page.evaluate(() => {
+    const top = document.querySelector("#sheet header");
+    top.setPointerCapture = () => {};
+    const send = (type, y) => top.dispatchEvent(new PointerEvent(type, { pointerId: 5, isPrimary: true, pointerType: "touch", clientX: 300, clientY: y, bubbles: true }));
+    send("pointerdown", 100);
+    send("pointermove", 500);
+    send("pointerup", 500);
+  }),
+};
+for (const [way, take] of Object.entries(ways)) {
+  test(`what was typed survives ${way}`, { skip }, async () => {
+    const page = await device(makeDrive(notes("n", OLD)));
+    await page.click("[data-id=clipA]");
+    await editing(page);
+    await take(page);
+    await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0, "nothing was changed, so it closes"));
+    if (way === "the Back button") await page.click("[data-id=clipA]");
+    await editing(page);
+    await page.fill("#called", "My title");
+    await take(page);
+    await page.waitForSelector("#sheet .sure");
+    assert.equal(await page.inputValue("#called"), "My title");
+    assert.match(page.url(), /v=clipA/);
+    await page.click("#sheet .sure .w");
+    assert.equal(await page.inputValue("#called"), "My title");
+    await take(page);
+    await page.click("#sheet .sure .pill:not(.w)");
+    await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+    if (way === "the Back button") await soon(async () => assert.doesNotMatch(page.url(), /v=/));
+  });
+}
+
+test("the X closes, a save closes, and a removed comment counts as a change", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD));
+  const page = await device(drive, { address: "?v=clipA" });
+  await editing(page);
+  await page.fill("#said-note", "typed");
+  await page.click("#sheet .x");
+  assert.equal(await page.locator("#sheet .sheet").count(), 0);
+  await editing(page);
+  await page.locator(".talks button").first().click();
+  await page.keyboard.press("Escape");
+  await page.click("#sheet .sure .w");
+  await page.click("#keep");
+  await soon(() => assert.deepEqual(said(drive), ["second"]));
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+});
+
+test("picked clips and files aren't dropped by a stray tap, and an upload that goes on doesn't ask", { skip }, async () => {
+  const drive = makeDrive();
+  const page = await device(drive);
+  for (const some of [[PDF], [CLIP], [PDF, CLIP]]) {
+    await page.click("#add");
+    await page.setInputFiles("#pick", some);
+    await quiet();
+    await page.mouse.click(5, 5);
+    await page.click("#sheet .sure .w");
+    assert.match(await page.locator("#sheet").textContent(), some[0] === PDF ? /passport/ : /win/);
+    await page.keyboard.press("Escape");
+    await page.click("#sheet .sure .pill:not(.w)");
+  }
+  await page.click("#add");
+  await page.setInputFiles("#pick", [PDF]);
+  await page.click("#put");
+  await enter(page);
+  await page.waitForSelector("#sheet .sending");
+  await page.mouse.click(5, 5);
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+});
+
+test("a comment that wasn't sent is there the next time, until it is crossed out", { skip }, async () => {
+  const page = await device(makeDrive(), { address: "?v=clipA" });
+  await page.click("#talk");
+  await page.fill("#saying", "half a thought");
+  await page.press("#saying", "Escape");
+  await page.click("#talk");
+  assert.equal(await page.inputValue("#saying"), "half a thought");
+  await page.click("#unsaid");
+  await page.click("#talk");
+  assert.equal(await page.inputValue("#saying"), "");
+});
+
+test("a clip that was thrown away beside an upload isn't asked about again", { skip }, async () => {
+  const page = await device(makeDrive());
+  await page.route("**/fit-worker.js*", () => {});
+  await page.click("#add");
+  await page.setInputFiles("#pick", [CLIP]);
+  await page.click("#start:enabled");
+  await page.waitForSelector("#sheet [data-up]");
+  await page.keyboard.press("Escape");
+  await page.click("#add");
+  await page.click("#more");
+  await page.setInputFiles("#pick", [{ ...CLIP, name: "second.mp4", buffer: Buffer.alloc(800, 2) }]);
+  await page.waitForSelector("#start");
+  await throwAway(page);
+  await page.click("#add");
+  await page.keyboard.press("Escape");
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+});
+
+test("asked twice, the focus stays, and Delete asks before typed words go", { skip }, async () => {
+  const page = await device(makeDrive(notes("n", OLD)), { address: "?v=clipA" });
+  await editing(page);
+  await page.fill("#called", "My title");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.click("#sheet .sure .w");
+  assert.ok(await page.evaluate(() => document.querySelector("#sheet").contains(document.activeElement)));
+  await page.click("#sheet #gone");
+  await page.click("#sheet .sure .w");
+  assert.equal(await page.inputValue("#called"), "My title");
+  await page.click("#sheet #gone");
+  await page.click("#sheet .sure .pill:not(.w)");
+  assert.match(await page.locator("#sheet").textContent(), /YouTube stays up/);
+});
+
+test("a comment that Drive didn't take is there when the clip is opened again", { skip }, async () => {
+  const drive = makeDrive(film);
+  const page = await device(drive, { address: "?v=clipA" });
+  drive.refuse = () => true;
+  drive.slow = 700;
+  await comment(page, "not lost");
+  await page.click("#back");
+  await quiet();
+  await page.click("[data-id=clipA]");
+  await page.click("#talk");
+  assert.equal(await page.inputValue("#saying"), "not lost");
+});
+
+/* ---- why a clip doesn't play ---- */
+const why = (page) => page.locator("#over .heavy").textContent({ timeout: 25000 });
+for (const worker of [false, true]) {
+  test(`a lost connection is called that, and Try again goes on from there${worker ? ", with the page's worker" : ""}`, { skip }, async () => {
+    const drive = makeDrive(film);
+    drive.dead = true;
+    const page = await device(drive, { owner: false, worker });
+    await page.click("[data-id=film]");
+    assert.match(await why(page), /didn't get here/);
+    drive.dead = false;
+    await page.click("#over [data-again]");
+    await jump(page, 9);
+    await soon(async () => assert.ok((await now(page)) > 9));
+    if (worker) return; // it has the rest of such a small clip by now
+    drive.dead = true;
+    await page.evaluate(async () => {
+      const film = [...document.querySelectorAll("video")].find((one) => one.readyState);
+      film.pause();
+      film.currentTime = 12;
+      await new Promise((resolve) => film.addEventListener("seeking", resolve, { once: true }));
+      film.src = film.src.replace(/#.*|$/, `${film.src.includes("?") ? "&" : "?"}broken`); // as when the bytes run out
+    });
+    assert.match(await why(page), /goes on from 0:12/);
+    drive.dead = false;
+    await page.click("#over [data-again]");
+    await soon(async () => assert.ok((await now(page)) >= 12));
+  });
+}
+
+test("a clip that can't be played, and one that Google holds back, are still called that", { skip }, async () => {
+  const drive = makeDrive(film);
+  drive.film = Buffer.alloc(FILM.length, 7);
+  assert.match(await why(await device(drive, { owner: false, address: "?v=film" })), /can't play this clip/);
+  drive.says = 403;
+  assert.match(await why(await device(drive, { owner: false, address: "?v=film" })), /Google Drive is holding this clip back/);
 });

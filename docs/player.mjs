@@ -176,6 +176,7 @@ async function startWorker() {
 }
 
 // onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
+// giveUp gets whether Google refused it, Google's word for that, and whether it was the connection.
 // Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
 // known, if this browser has read the clip's index before, is { label }.
 export function watch(cfg, file, video, onProgress, giveUp, known) {
@@ -224,7 +225,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     take("native");
   };
   const whole = async (signal) => {
-    if (!size || size > LARGEST) throw new Error("too big to fetch first");
+    if (!size || size > LARGEST) throw Object.assign(new Error("too big to fetch first"), { big: true });
     await there;
     if (signal.aborted) return;
     onProgress(0);
@@ -268,21 +269,37 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      if (error.refused) giveUp(true, why);
-      else failed(name);
+      refused ||= Boolean(error.refused);
+      lost ||= name === "whole" && !error.big;
+      failed(name);
     }
   };
   let refused = false; // Drive has said no to this clip
+  let lost = false; // the connection broke off
+  let ending = false;
+  // Nothing worked. Whether that is the browser or the connection shows when one byte is asked for.
+  const end = async () => {
+    if (ending) return;
+    ending = true;
+    onProgress(); // still busy
+    if (!refused && !lost) {
+      const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: "bytes=0-0" }, cache: "no-store", signal: AbortSignal.timeout(6000) }).catch(() => null);
+      if (answer?.status === 403 || answer?.status === 429) {
+        refused = true;
+        why ||= (await answer.json().catch(() => null))?.error?.errors?.[0]?.reason ?? "";
+      } else lost = !answer?.ok;
+    }
+    if (!stopped.signal.aborted) giveUp(refused, why, !refused && lost);
+  };
   // blind: it plays, but without a picture
   const failed = async (name, blind) => {
     if (name !== facts.path) return;
-    if (refused) return giveUp(true, why);
-    if (name === "worker") return giveUp();
+    if (refused || name === "worker") return end();
     if (name === "whole") return take("worker");
     // H.265 that is no fault of the label: this browser can't play it, however it arrives.
     const h265 = (await label) > 0;
     if (facts.path !== "native") return;
-    if (h265 && !APPLE && (blind || direct)) return giveUp();
+    if (h265 && !APPLE && (blind || direct)) return end();
     if (!(h265 && APPLE) && !direct && video.getAttribute("src")?.startsWith("media/")) goDirect();
     else take("whole");
   };
@@ -293,7 +310,11 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     refused = true;
     why ||= data.why ?? "";
   }, { signal });
-  video.addEventListener("error", () => video.getAttribute("src") && failed(facts.path), { signal });
+  video.addEventListener("error", () => {
+    if (!video.getAttribute("src")) return;
+    lost ||= video.error?.code === MediaError.MEDIA_ERR_NETWORK;
+    failed(facts.path);
+  }, { signal });
   // Some browsers play only the sound of a video they can't decode, and report no error.
   const check = () => video.videoWidth || failed(facts.path, true);
   if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
