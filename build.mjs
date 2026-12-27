@@ -6,12 +6,14 @@ import { crc32 } from "node:zlib";
 
 const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url), "utf8");
 const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
+const NOTES = /^[ \t]*\/\/.*\n/gm; // lines that are only a comment: they stay in the files here, visitors don't need them
 const LOCAL = /^import (\{[^}]+\}) from "\.\/([\w-]+)\.mjs";$/gm;
 
 // A module becomes a function that gives its exports, so names in different files can't clash.
 function wrap(file) {
   const names = [];
   const code = read(file)
+    .replace(NOTES, "")
     .replace(/^import (\w+) from "\.\/config\.js";\n/m, "") // stays outside: see below
     .replace(LOCAL, (_, what, from) => `const ${what} = in_${from};`)
     .replace(/\bimport\("\.\/([\w-]+)\.mjs"\)/g, "Promise.resolve(in_$1)")
@@ -27,7 +29,7 @@ export function build() {
     if (!page.includes(mark)) throw new Error(`docs/page.html lacks ${mark}`);
     return page.replace(mark, () => text);
   };
-  let page = put(read("page.html"), '<link rel="stylesheet" href="style.css">', `<style>\n${read("style.css")}</style>`);
+  let page = put(read("page.html"), '<link rel="stylesheet" href="style.css">', `<style>\n${read("style.css").replace(/^\/\*[^*]*\*\/\n/gm, "")}</style>`);
   page = put(page, '<script type="module" src="app.mjs"></script>', `<script type="module">\n${script}</script>`);
   return page.replace("<!doctype html>", "<!doctype html>\n<!-- Made by build.mjs from page.html, style.css and the .mjs files. Change those, not this. -->");
 }

@@ -42,13 +42,9 @@
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
   <style>
-/* The page takes its colour from the clip, and glass is only on things that float.
-   Nothing blurred or animated sits on a playing video: the phone needs all it has for the picture. */
 @font-face{font-family:Archivo;src:url("fonts/archivo.woff2") format("woff2");font-weight:700;font-stretch:125%;font-display:swap}
 :root{color-scheme:dark;--ground:#17120f;--mut:rgba(255,255,255,.72);--sp:cubic-bezier(.3,1.4,.5,1);--mo:cubic-bezier(.3,.8,.3,1);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
 --rim:inset 0 0 0 .5px rgba(255,255,255,.22),inset 1.2px 1.4px 1px -.6px rgba(255,255,255,.85),inset -1.2px -1.4px 1px -.6px rgba(255,255,255,.5),inset 0 -8px 14px -10px rgba(255,255,255,.35),0 8px 28px rgba(0,0,0,.28)}
-/* --sp moves things. It has to stay a cubic-bezier: Safari hands those moves to the graphics chip, but does a linear() curve
-   itself, at 30 frames a second when the phone saves power. --mo is for sizes, which no browser can hand over anyway. */
 @supports (transition-timing-function:linear(0,1)){:root{--mo:linear(0,.038,.128,.242,.363,.48,.586,.678,.756,.819,.869,.909,.938,.96,.976,.988,.995,1,1.003,1.005,1.005,1.005,1.004,1.002,1)}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -65,13 +61,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 svg.i .f{fill:currentColor;stroke:none}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
-/* glass: only on things that float */
 .glass{position:relative;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);backdrop-filter:blur(14px) saturate(1.8) brightness(1.08);box-shadow:var(--rim)}
 .press{transition:transform .55s var(--sp),background-color .2s}
 .press:is(:active,.down){transform:scale(1.1);background-color:rgba(255,255,255,.28);transition-duration:.12s}
 @media(hover:hover){.press:hover{background-color:rgba(255,255,255,.22)}}
 
-/* home */
 #home{max-width:1240px;margin:auto;padding:calc(20px + var(--st)) max(16px,var(--sr)) calc(128px + var(--sb)) max(16px,var(--sl))}
 h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .clip{display:block;width:100%}
@@ -80,7 +74,6 @@ h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 .clip:is(:active,.down) .still{transform:scale(.965);transition-duration:.12s}
 .clip.out .still{visibility:hidden}
 @media(hover:hover){.clip:hover img{transform:scale(1.04)}.clip img{transition:transform .6s var(--sp)}}
-/* hidden until it is known not to be a black frame */
 .still img{opacity:0}.still img.seen{opacity:1;transition:opacity .4s,transform .6s var(--sp)}
 .cover{position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.17),rgba(255,255,255,.09));display:grid;place-items:center}
 .cover svg{width:72%;height:44%;opacity:.55}
@@ -108,7 +101,6 @@ section h2{font-size:20px;margin:30px 0 14px}
 #view{animation:in .5s var(--sp)}
 @keyframes in{from{opacity:0;transform:translateY(18px)}}
 
-/* files */
 .file{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.13)}
 .file .open{flex:1;display:flex;align-items:center;gap:14px;min-height:56px}
 .kind{width:52px;height:60px;border-radius:12px;background:#fff;color:var(--ground);display:grid;place-items:center;overflow:hidden;flex:none;transition:transform .5s var(--sp)}
@@ -120,17 +112,13 @@ section h2{font-size:20px;margin:30px 0 14px}
 .file .round{background:rgba(255,255,255,.12)}
 .files{max-width:860px}
 
-/* floating tab bar */
 #dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
 #dock>*{pointer-events:auto}
 #dock .round{width:60px;height:60px;transition:width .42s var(--mo),height .42s var(--mo),transform .55s var(--sp),background-color .2s}
-/* As wide as fits: both choices, the search button and, for the owner, the add button. */
 #dock .seg{--tab:min(112px,(100vw - 110px)/2);height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
 #dock:has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
 #dock .seg b{font-weight:inherit;transition:opacity .16s .16s}
 @media(max-width:350px){#dock .seg .run>span{font-size:14px;gap:5px}#dock:has(#add) .seg .run>span{font-size:13px;gap:3px}#dock:has(#add) .seg svg{width:20px;height:20px}}
-/* Scrolled down on a phone: only the tab you're on is left, as a circle. A tap brings the rest back.
-   The words keep their places and fade before the glass closes over them; the picture of the tab goes to the middle. */
 #dock.tiny .round{width:48px;height:48px}
 #dock.tiny .seg{--lx:0px;--lw:40px;width:48px;height:48px}
 #dock.tiny .stops{transform:translateX(calc(-1*var(--at)*var(--tab)));pointer-events:none}
@@ -140,9 +128,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 #dock .words .on{transition:opacity 0s .42s}#dock.tiny .words .on{transition:none}
 #dock.tiny .lens .run{transform:translateX(calc(var(--lw)/2 - 1.1*(var(--to) + var(--tab)/2 - var(--mid,0px)))) scale(1.1)}
 #dock.sizing .lens,#dock.sizing .run,#dock.sizing .side{transition-duration:.42s;transition-timing-function:var(--mo)}
-/* darker than the rest: bright clips slide under it */
 #dock .glass{-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
-/* --to: where the choice is. --lx and --lw: where the lens is and how wide. They only differ while the bar is small. */
 .seg{--tab:112px;--to:calc(var(--at,0)*var(--tab));--lx:var(--to);--lw:var(--tab);--all:calc(var(--n)*var(--tab));flex:none;width:calc(var(--all) + 8px);height:60px;border-radius:99px;touch-action:none;user-select:none;-webkit-user-select:none}
 .stops,.words{position:absolute;inset:4px;border-radius:99px}
 .stops{display:flex}.stops button{flex:none;width:var(--tab);border-radius:99px}
@@ -164,24 +150,19 @@ section h2{font-size:20px;margin:30px 0 14px}
 .find input::placeholder{color:rgba(255,255,255,.75)}
 .find:focus-within{outline:2px solid rgba(255,255,255,.8)}
 
-/* player */
 .player{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;padding:calc(10px + var(--st)) 0 calc(14px + var(--sb));overflow:hidden auto;scrollbar-width:none;background:var(--ground)}
 .glow{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.5);transition:opacity .6s;opacity:0;pointer-events:none}
 .glow.on{opacity:1}
 .glows{position:absolute;inset:0;overflow:hidden}
-/* the light in the clip's own colours, over that still when there is one (ambient.mjs). A few points, which the browser makes large: no blur to work out again */
 .lit{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s;pointer-events:none}
 .lit.on{opacity:1}
-/* once it is there, the two blurred stills under it can't be seen, and the graphics card is spared their blur */
 .glows:has(.lit.on) .glow{visibility:hidden;transition:opacity .6s,visibility 0s .6s}
 .player>:not(.glows,.toast,:where(#leaving)){position:relative}
-/* A slow press is a press: nothing out here is text to select. In a sheet it is. */
 .player,#dock{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sheet,.sheet input,.sheet textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.sheet button{user-select:none;-webkit-user-select:none}
 .player{--rest:430px;--pw:100vw;--ph:100dvh;touch-action:none}.player.tall{touch-action:pan-y}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:3}
 .bar span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-/* The player's box seldom ends on a whole pixel, and what plays in it does. So what lies under it, the black and the still, ends 2 pixels earlier: the light shows there and no line */
 .stage{width:min(100%,max(280px,calc((var(--ph) - var(--rest))*16/9)));aspect-ratio:16/9;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:linear-gradient(#000,#000) center/calc(100% - 4px) calc(100% - 4px) no-repeat;transform-origin:0 0;flex:none;z-index:2;cursor:pointer}
 .reel{position:absolute;inset:0}
 .pane{position:absolute;left:0;width:100%;height:100%}
@@ -216,7 +197,6 @@ video.hide{opacity:0}
 .wave .dim{opacity:.42}
 .wave .done{position:absolute;inset:0;overflow:hidden}
 .wave .done>div{position:absolute;inset:0}
-/* while it plays, the scrubber glides from one time update to the next */
 .wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
 .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp)}
 .loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--ground) 62%,#fff);box-shadow:var(--rim);transition:scale .5s var(--sp)}
@@ -227,7 +207,6 @@ video.hide{opacity:0}
 .wave.leap .done,.wave.leap .done>div,.wave.leap .mag{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp)}
 .tip{position:absolute;z-index:2;left:0;top:-40px;width:68px;margin-left:-34px;padding:5px 0;border-radius:99px;background:#fff;color:#1b0a10;font-size:16px;font-weight:700;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transform:translateY(22px) scale(.5);transition:transform .35s var(--sp),opacity .15s}
-/* where a mouse is, before it presses */
 .aim{position:absolute;left:0;top:10px;bottom:10px;width:2px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.7);opacity:0;transition:opacity .15s;pointer-events:none}
 .aim::before{content:attr(data-time);position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .wave.aims:not(.grab) .aim{opacity:1}
@@ -244,7 +223,6 @@ video.hide{opacity:0}
 .rise{animation:rise .55s var(--sp) backwards}
 @keyframes rise{from{opacity:0;transform:translateY(40px)}}
 @media(max-height:690px){.keys{margin:4px 0 10px}.keys .round.big{width:72px;height:72px}.keys .round{width:56px;height:56px}.info{padding-top:12px}.info h2{font-size:25px}.wave{height:64px;margin-top:2px}.wave svg{height:48px}.loupe{height:64px}.loupe .mag{top:-18px}}
-/* wide */
 @media(min-width:800px){
 .player{padding-bottom:22px}
 .stage{width:min(1180px,calc(var(--pw) - 48px),max(320px,calc((var(--ph) - var(--rest))*16/9)));margin:auto;border-radius:24px}
@@ -254,7 +232,6 @@ video.hide{opacity:0}
 .keys .round.big{width:84px;height:84px}.keys .round{width:54px;height:54px}
 }
 @media(min-width:800px) and (min-height:691px){.info{padding-top:28px}} /* room for the light to go down under the picture */
-/* full screen: no live blur over moving video */
 .full.player{padding:0;background:#000;display:block}
 .full .glows{display:none}
 .full .stage{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;margin:0}
@@ -271,7 +248,6 @@ video.hide{opacity:0}
 .full.idle .bar,.full.idle .foot{opacity:0;pointer-events:none}
 .full.idle .stage{cursor:none}
 
-/* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
 #sides{justify-self:start;min-height:48px;font-size:14px}
 #tube{position:absolute;inset:0}
 #tube:not(.here) iframe{opacity:0}
@@ -282,11 +258,9 @@ video.hide{opacity:0}
 @media(min-width:800px){.tubed .stage{width:min(calc(var(--pw) - 48px),max(320px,calc((var(--ph) - var(--rest))*16/9)))}}
 .tubed #lines{position:static;display:none;flex:none}
 .tubed.worded #lines{text-shadow:0 0 3px rgba(0,0,0,.7),0 1px 8px rgba(0,0,0,.6);display:grid;place-items:center;height:56px;padding:0 16px;font-size:clamp(14px,1.5vw,20px);line-height:1.35}
-/* its room stays when nobody speaks, or the picture would jump at every line */
 .tubed.worded:not(.awaits) #lines[hidden]{display:grid!important;visibility:hidden}
 .tubed #lines span{background:none;padding:0}
 .lost .controls{display:none}
-/* where to tap, when the browser wants a tap in YouTube's picture itself */
 #asks{display:none;flex:none;align-items:center;justify-content:center;gap:8px;margin:0;height:56px;padding:0 12px;font-size:16px;font-weight:700}
 .awaits #asks{display:flex}
 #asks .i{width:17px;height:17px;padding:5px 9px;box-sizing:content-box;border-radius:8px;background:#f03;color:#fff}
@@ -295,7 +269,6 @@ video.hide{opacity:0}
 .full.tubed .bar{display:none}
 .full.tubed .stage{position:relative;inset:auto;width:100%;flex:1;min-height:0;height:auto}
 .full.tubed .foot{position:static;background:#000;padding:4px max(16px,var(--sb)) max(8px,env(safe-area-inset-bottom))}
-/* upright, the two groups of buttons don't fit side by side */
 @media(max-width:699px){
 .full .controls{grid-template-columns:minmax(0,1fr)}
 .full .keys{grid-area:auto;gap:28px;margin:2px 0 8px}
@@ -309,7 +282,6 @@ video.hide{opacity:0}
 .full.tubed .round,.full.tubed .keys .round,.full.tubed .keys .round.big,.full.tubed .more .round{width:44px;height:44px}
 }
 .more .two{gap:8px}
-/* the sound button is there only while the sound is off */
 @media(max-width:389px){.more:has(#loud:not([hidden])) .round{width:44px;height:44px}.more:has(#loud:not([hidden])) .two{gap:6px}}
 @media(max-width:899px){.full.tubed .more>#sides{display:none}}
 @media(max-width:799px){.tubed.worded #lines,#asks{height:44px;font-size:14px}#asks{font-size:15px}}
@@ -319,7 +291,6 @@ video.hide{opacity:0}
 #cc[aria-busy=true]{animation:hears 1.1s ease-in-out infinite alternate}
 @keyframes hears{to{opacity:.35}}
 
-/* subtitles: small, on a dark strip, so they read over snow and over night */
 #lines{position:absolute;z-index:1;left:4%;right:4%;bottom:5%;margin:0;text-align:center;pointer-events:none;white-space:pre-line;font:600 clamp(13px,1.9cqw,24px)/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.005em;text-wrap:balance}
 #lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .stage{container-type:size}
@@ -327,11 +298,9 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
 
-/* the owner's note under the title, and comments on the play bar */
 .info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 
-/* the gear's sheet lies over the buttons, never over the picture */
 #gears{position:absolute;z-index:4;right:16px;left:16px;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border-radius:30px;background:rgba(46,34,38,.72);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--rim);transform-origin:calc(100% - 80px) 100%;visibility:hidden;opacity:0;scale:.86;transition:scale .2s ease-in,opacity .18s,visibility 0s .2s}
 .geared #gears{visibility:visible;opacity:1;scale:1;transition:scale .42s var(--sp),opacity .16s}
 #gears #speed{grid-column:1/-1}#gears .seg.small{--tab:calc((100cqw - 8px)/3)}#speed{container-type:inline-size}
@@ -355,10 +324,8 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .marks i.on{scale:1.3;z-index:1}
 .marks i.lands{animation:lands .6s var(--sp)}
 @keyframes lands{from{opacity:0;transform:translateY(34px) scale(2)}}
-/* where the comment being written will land */
 .ghost{position:absolute;bottom:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:2px dashed #fff;background:var(--ground);color:#fff;font:800 10px/16px Archivo,sans-serif;text-align:center;pointer-events:none;animation:hears .7s ease-in-out infinite alternate}
 .time{position:relative}
-/* the owner's way in to a comment is a round glass button right under the bar, and the times move over for it */
 .time:has(#talk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}
 .time{--talk:44px}
 #talk{width:var(--talk);height:var(--talk)}
@@ -372,13 +339,10 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @keyframes opens{from{opacity:0;transform:scaleX(.5)}}
 #write button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
 #write #land{background:#fff;color:#1b0a10}#write svg{width:20px;height:20px}
-/* 16 px, or an iPhone zooms in on it */
 #write input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}
 #write input::placeholder{color:rgba(255,255,255,.72)}
-/* on a wide screen the marks are easy to see */
 @media(min-width:800px){
 .player:not(.full) .marks i{width:26px;height:26px;margin-left:-13px;bottom:-5px;font-size:14px;line-height:26px}}
-/* full screen on YouTube: beside the bar, and while one is written it has a row of its own */
 @media(min-width:700px),(min-width:540px) and (orientation:landscape){
 .full.tubed .time:has(#talk:not([hidden])){height:auto;margin-top:0}
 .full.tubed #talk{position:absolute;right:calc(100% + 14px);bottom:5px;pointer-events:auto}
@@ -397,7 +361,6 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .sheet .talks input,.sheet .say-now input{padding:11px 10px}
 .talks button{display:grid;place-items:center}
 
-/* the owner's sheets */
 .sheet .out{min-height:44px;margin-top:8px;text-decoration:underline;font-size:14px}
 .sheet label:not(.pill){display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:0;border-radius:14px;background:rgba(0,0,0,.36);color:#fff;font-size:16px;padding:13px 14px}
@@ -412,13 +375,10 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .sending .tail{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
 .sending .tail button{min-height:44px;text-decoration:underline;flex:none}
 
-/* sheets */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + var(--sb))}
-/* the shade is a layer of its own: glass inside something half see-through loses its blur until the end */
 .sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:var(--shade,1);animation:fade .25s}
 @keyframes fade{from{opacity:0}}
 .sheet>div{width:min(480px,100%);max-height:86dvh;overflow:auto;border-radius:34px;padding:22px;animation:up .6s var(--sp);background:rgba(38,22,30,.5);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
-/* a closed sheet is only a picture of itself, on its way out */
 #leaving{pointer-events:none}
 #leaving .sheet::before{animation:fade .22s ease-in reverse forwards}
 #leaving .sheet>div{animation:down .22s ease-in forwards}
@@ -428,13 +388,11 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 @media(min-width:800px){.sheet{align-items:center}}
 .sure{position:sticky;bottom:-22px;z-index:2;margin:18px -22px -22px;padding:18px 22px 22px;background:#2b1a22;border-top:1px solid rgba(255,255,255,.18);animation:fade .2s}.sure b{display:block;font-size:17px}
 .sheet header{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
-/* on a phone a sheet is pulled down by its top */
 .sheet header{touch-action:none}
 @media(max-width:799px){.sheet header{position:relative;margin-top:-22px;padding-top:26px}.sheet header::before{content:"";position:absolute;top:9px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.42)}}
 .sheet h2{flex:1;font-size:23px;overflow-wrap:anywhere}
 .sheet .x{background:rgba(255,255,255,.14);margin:-6px -6px 0 0;width:44px;height:44px}
 .sheet p{font-size:15px;color:rgba(255,255,255,.85)}
-/* off to the side rather than hidden: Safari may refuse to open the picker of an input that isn't shown */
 #pick{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .pick button{min-height:52px;border-radius:16px;background:rgba(255,255,255,.12);text-align:center;font-weight:600;padding:0 8px}
@@ -448,8 +406,6 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
 body:has(.full.tubed) .toast{top:auto;bottom:10px}
 
-/* a panel beside the clip, which plays on. --seen and --pushed: what a phone's keyboard leaves of the page, and how far it
-   pushed it up. --under: where the player ends when the panel is below it (app.mjs measures them) */
 :root{--panel:clamp(320px,31vw,460px);--seen:100dvh;--pushed:0px;--under:50dvh}
 .player.beside{--ph:var(--seen);padding-top:calc(10px + var(--st) + var(--pushed))}
 .player.aside{--pw:calc(100vw - var(--panel) - 12px - var(--sr));padding-right:calc(var(--panel) + 12px + var(--sr))}
@@ -462,7 +418,6 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 .beside #draft{height:max(120px,calc(var(--seen)*.36));max-height:none}
 @keyframes aside{from{opacity:0;transform:translateX(60px)}}
 }
-/* on a small screen: the picture, and one row under it */
 .lean.player{padding-top:calc(var(--st) + var(--pushed));padding-bottom:0}
 .lean :is(.bar,.info,#fwd,#sides,#gear,#talk,#write){display:none}
 .lean .stage{margin:0 auto;border-radius:0;width:min(100%,max(356px,calc(var(--ph)*.5*16/9)))}
@@ -483,14 +438,12 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 @media(hover:hover){footer a:hover{color:#fff}}
 .hero .cap>.go{flex:none}
 
-/* what clip-drop is: about/, shown inside this page */
 #about{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;padding:0 var(--sr) 0 var(--sl);color-scheme:light dark;background:light-dark(#ffd3a8,#2a0f18)}
 #about[hidden]{display:none}
 #unabout{position:absolute;z-index:1;top:calc(12px + var(--st));left:calc(16px + var(--sl));color:#fff;background:rgba(20,6,12,.34);-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
 #about iframe{flex:1;min-height:0;width:100%;border:0;opacity:0;transition:opacity .25s}
 #about iframe.in{opacity:1}
 
-/* the clip fitter */
 #chip{position:fixed;z-index:15;right:max(16px,var(--sr));top:calc(16px + var(--st));font-variant-numeric:tabular-nums;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55)}
 .dropping body::after{content:"Drop it";position:fixed;inset:14px;z-index:40;border-radius:34px;border:3px solid #fff;background:rgba(0,0,0,.55);display:grid;place-items:center;font:700 clamp(34px,8vw,64px) Archivo,sans-serif;font-stretch:125%;pointer-events:none;animation:fade .2s}
 .drop{border-radius:24px;background:rgba(0,0,0,.28);padding:34px 18px;text-align:center;margin-bottom:14px}
@@ -520,7 +473,6 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .jobs [aria-pressed=true]{background:#fff;color:#1b0a10}
 .jobs strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobs span{font-size:13px;opacity:.8}
 
-/* the clips on the owner's PC */
 #dock:has([data-value=new]) .seg{--tab:min(112px,(100vw - 190px)/3)}
 .from{color:var(--mut);font-size:15px;margin-top:-6px}.from button{text-decoration:underline;text-underline-offset:3px;min-height:32px;margin-left:4px}
 .desk section:first-of-type h2{margin-top:20px}
@@ -546,12 +498,10 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
 .film{display:block;width:100%;aspect-ratio:16/9;max-height:60dvh;border-radius:20px;background:#000}
 .films .bad:empty{display:none}#pchow p{font-size:inherit;margin:4px 0 0}
 
-/* ?stats */
 #stats{grid-column:1/-1;margin-top:14px}
 #stats pre{margin:0 0 8px;padding:14px;border-radius:14px;background:rgba(0,0,0,.5);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 #stats button{min-height:44px;text-decoration:underline}
 
-/* privacy policy */
 .text header,.text main{max-width:680px;margin:auto;padding:20px max(16px,var(--sr)) 0 max(16px,var(--sl))}
 .text main{padding-bottom:80px}
 .text h1{font-size:20px}.text h1 a{text-decoration:none}
@@ -561,7 +511,6 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;transition-delay:0s!important}}
 
-/* the video a cover is taken from: on the page, since an iPhone may not load it otherwise, but not seen */
 .peek { position: fixed; bottom: 0; left: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
 </style>
 </head>
@@ -645,7 +594,6 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
 import cfg from "./config.js";
 // ---- clips.mjs
 const in_clips = (() => {
-// Pure helpers for the page. cfg = { apiKey, folderId, siteUrl }.
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ENTITIES[char]);
 
@@ -661,25 +609,16 @@ function listUrl(cfg) {
 }
 
 const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
-// What a small text file says, when its description repeats it. Google can stop handing over the contents of any file
-// to a browser for a while, and the comments were gone from the play bar then (seen Dec 24, 2026). It keeps answering for
-// the list of files, so the words travel with that. null: read the file itself, as an older page may have written it.
 function wordsOf(file) {
   if (!file?.description) return null;
   const more = Number(file.size) - new TextEncoder().encode(file.description).length;
   return more >= 0 && more <= 2 ? file.description : null; // a line's end at the end can get lost
 }
 const WORDS = 6000; // the longest text that is repeated
-// Google answers this with a file to save, whatever its size, and shows no page of its own.
 const downloadUrl = videoUrl;
-// at is the second to start at. cfg.cards is the small server that gives chat apps a clip's title and picture and sends
-// people on to the clip here. Without one the link leads here straight away, and looks bare in a chat.
 const shareUrl = (cfg, id, at = 0) => (cfg.cards ? `${cfg.cards}/${id}${at > 0 ? `?t=${Math.floor(at)}` : ""}` : `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`);
-// The YouTube copy: chat apps have a player for it. post is its id there.
 const chatUrl = (post, at = 0) => `https://youtu.be/${post}${at > 0 ? `?t=${Math.floor(at)}` : ""}`;
 
-// Where a link can start: a moment in the last two seconds would only show the end, so that is the start of the clip.
-// long is its length, 0 when that isn't known.
 const startIn = (at, long) => (at > 0 && !(long && at > long - 2) ? at : 0);
 
 function selectedId(search) {
@@ -689,12 +628,9 @@ function selectedId(search) {
 
 const startAt = (search) => Math.max(0, Number(new URLSearchParams(search).get("t")) || 0);
 
-// The folder holds clips and any other file dropped into it. Folders and Google's own documents are left out.
 const isClip = (file) => String(file.mimeType ?? "video/").startsWith("video/");
 const isFile = (file) => !isClip(file) && !file.mimeType.startsWith("application/vnd.google-apps");
 
-// OBS names a replay "Replay 2026-12-22 20-53-37.mp4". That is when it happened; createdTime is only when it was uploaded.
-// A title can stand before or after that, or replace it.
 const OBS_STAMP = /(?:\bReplay[ _]+)?(\d{4})-(\d\d)-(\d\d)[ _](\d\d)-(\d\d)-(\d\d)/i;
 
 function recordedAt(file) {
@@ -704,8 +640,6 @@ function recordedAt(file) {
   return new Date(year, month - 1, ...rest);
 }
 
-// Whether a file on the PC is the clip on the page: the same number of bytes, recorded at the same second. A new title
-// leaves OBS's date in the name. Without that date the whole name has to be the same.
 function sameClip(file, clip) {
   const stamp = ({ name }) => OBS_STAMP.exec(name)?.slice(1).join() ?? name;
   return Number(file.size) > 0 && Number(file.size) === Number(clip.size) && stamp(file) === stamp(clip);
@@ -724,7 +658,6 @@ function dayName(date, now = new Date()) {
   return date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year }).replace(",", "");
 }
 
-// The title is the file's name in Drive. A clip that still has only its OBS name is called by its time.
 function clipText(file, now) {
   const made = recordedAt(file);
   const time = clock(made);
@@ -738,21 +671,16 @@ function clipLength(file) {
   return seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
 }
 
-// Drive has no still until it has processed a new clip. Anything but Google's own image host is ignored.
 function stillUrl(file, size) {
   const link = String(file.thumbnailLink ?? "");
   return /^https:\/\/lh\d+\.googleusercontent\.com\/[^\s"'<>]+$/.test(link) ? `${link.replace(/=s\d+$/, "")}=s${size}` : "";
 }
 
-// The id of the clip's own post on YouTube, when the owner made one. Anything but a video id is ignored.
 function postId(file) {
   const id = String(file.properties?.youtube ?? "");
   return /^[\w-]{11}$/.test(id) ? id : "";
 }
-// Whether YouTube can still be making the 4K version: it shows a new video in low quality first. properties.tubed says when a
-// 4K copy got there. It took a few minutes the one time it was watched, and after an hour the page stops saying so.
 const maybeRough = (file, now = Date.now()) => Boolean(postId(file)) && now - Number(file.properties.tubed || NaN) < 3600e3;
-// The page may not write on a clip that was put in the folder by hand. Its post is told by the name of a small file beside it.
 const LINK = /^([\w-]+)\.youtube\.([\w-]{11})\.txt$/;
 const linkName = (id, post) => `${id}.youtube.${post}.txt`;
 const isLink = (file) => LINK.test(file.name);
@@ -762,8 +690,6 @@ const withLink = (file, links) => {
   return link ? { ...file, properties: { ...file.properties, youtube: LINK.exec(link.name)[2], tubed: link.properties?.tubed } } : file;
 };
 
-// A clip that starts dark has its cover beside it: a brighter frame, which the owner's browser put there. Google's pictures of
-// that one stand in for its picture of the clip.
 const coverName = (id) => `${id}.cover.jpg`;
 const isCover = (file) => /^[\w-]+\.cover\.jpg$/.test(file.name);
 const withCover = (file, covers) => {
@@ -779,7 +705,6 @@ function sizeText(file) {
   return bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : "";
 }
 
-// Megabits a second the phone has to fetch and decode, or 0 while Drive hasn't measured the clip.
 function bitrate(file) {
   const seconds = Number(file.videoMediaMetadata?.durationMillis) / 1000;
   return seconds > 0 ? (Number(file.size) * 8) / seconds / 1e6 || 0 : 0;
@@ -817,7 +742,6 @@ function cardHtml(file, now) {
   return `<a class="clip" ${link(file)}>${still(file, "(max-width: 50rem) 50vw, 25rem")}<strong>${escapeHtml(text.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
 }
 
-// The newest clip large, then the rest by day.
 function listHtml(files, now) {
   const [first, ...rest] = newestFirst(files);
   if (!first) return "";
@@ -829,7 +753,6 @@ function listHtml(files, now) {
   return heroHtml(first, now) + [...days].map(([day, clips]) => `<section><h2>${escapeHtml(day)}</h2><div class="grid">${clips.map((file) => cardHtml(file, now)).join("")}</div></section>`).join("");
 }
 
-// icon(name) gives the drawing.
 function fileHtml(cfg, file, icon, now) {
   const { kind, icon: drawing } = fileKind(file);
   const small = drawing === "picture" && stillUrl(file, 160);
@@ -849,19 +772,12 @@ function find(files, words, now) {
 const TO_TUBE = '<button type="button" class="pill w" data-tube>Back to YouTube</button>';
 const AGAIN = '<button type="button" class="pill w" data-again>Try again</button>';
 const onTube = (id) => `<a class="pill" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open YouTube</a>`;
-// When a browser can't play a clip. Some have no H.265, which OBS can record in. Nobody is sent to another site for it.
 const cantPlayHtml = (cfg, file, tube) => `<div class="heavy" role="alert"><b>This browser can't play this clip${tube ? " from Drive" : ""}</b><p>${tube ? "YouTube has it as well." : "Save it to watch it."}</p><div>${tube ? TO_TUBE : ""}<a class="pill${tube ? "" : " w"}" href="${escapeHtml(downloadUrl(cfg, file.id))}">Download</a></div></div>`;
-// Nothing came, so nobody can say whether it plays. at: the moment it goes on from, as words, or "".
 const lostHtml = (at) => `<div class="heavy" role="alert"><b>The clip didn't get here</b><p>The connection dropped, or Google didn't answer.${at ? ` It goes on from ${escapeHtml(at)}.` : ""}</p><div>${AGAIN}</div></div>`;
-// YouTube says no to a video that is private, gone, or still being made ready.
 const noTubeHtml = (id) => `<div class="heavy" role="alert"><b>YouTube won't play it here</b><p>A new upload can take a while. A private one plays only on YouTube, for its owner.</p><div><button type="button" class="pill w" data-back>Play from Drive</button>${onTube(id)}</div></div>`;
-// Neither side has it. why: Google's reason, or null when Drive gave the clip but the browser can't play it.
 const neitherHtml = (id, why) => `<div class="heavy" role="alert"><b>This clip won't play right now</b><p>YouTube won't show it here, and ${why === null ? "this browser can't play the one in Drive" : "Google Drive is holding it back for a while"}.</p><div>${AGAIN}${onTube(id)}</div></div>`;
-// What YouTube's number for a failure means, in a few words. undefined: its player didn't load.
 const tubeWhy = (code) => ({ 100: "YouTube doesn't have it, or it's private", 101: "YouTube won't show it here", 150: "YouTube won't show it here" })[code] ?? "YouTube didn't load";
 
-// Drive stops giving out a file for a while when it was watched or downloaded too often.
-// Too many loads is the clip's own limit. For anything else Google may only be turning this visitor away.
 const refusedHtml = (tube, why = "downloadQuotaExceeded") => `<div class="heavy" role="alert"><b>Google Drive is holding this clip back</b><p>${/quota|^$/i.test(why) ? "It was loaded too often, so nobody gets it for a while." : "This browser doesn't get it right now."} ${tube ? "The YouTube version works." : "Try again later."}</p><div>${tube ? TO_TUBE : ""}<button type="button" class="pill${tube ? "" : " w"}" data-again>Try again</button></div></div>`;
 
 /* ---- pages from before December 23 ----
@@ -888,7 +804,6 @@ return { escapeHtml, listUrl, videoUrl, wordsOf, WORDS, downloadUrl, shareUrl, c
 
 // ---- glass.mjs
 const in_glass = (() => {
-// The glass controls: a row of choices with a sliding lens, and a scrubber with a magnifier.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const DRAW = {
@@ -931,10 +846,6 @@ const clockText = (seconds) => {
 
 const between = (low, value, high) => Math.max(low, Math.min(high, value));
 
-// items: [{ value, label, html }]. The lens holds a larger copy of the labels, so it magnifies in every browser.
-// The labels beside it are seen through two windows that end where it begins, so none shows twice. Lens, windows and labels
-// only ever move by transform, which a phone's graphics chip does by itself, also while the page is busy with its list.
-// The buttons are there for the keyboard and screen readers. Returns a function that moves the lens to a value.
 function choices(host, items, value, pick, small = false) {
   const run = `<span class="run">${items.map((item) => `<span>${item.html}</span>`).join("")}</span>`;
   host.innerHTML = `<div class="seg glass ${small ? "small" : ""}" role="group" style="--n:${items.length}"><span class="stops">${items.map((item) => `<button type="button" data-value="${item.value}" aria-label="${item.label}"></button>`).join("")}</span><span class="words" aria-hidden="true"><span class="side l">${run}</span><span class="side r">${run}</span></span><span class="lens" aria-hidden="true">${run}</span></div>`;
@@ -943,7 +854,6 @@ function choices(host, items, value, pick, small = false) {
   const runs = [...row.querySelectorAll(".run")].map((one) => [...one.children]);
   const width = () => buttons[0].offsetWidth;
 
-  // The style sheet puts the lens on choice number --at, whatever the width of a choice is. --to is the finger's place.
   const set = (wanted) => {
     const at = Math.max(0, items.findIndex((item) => String(item.value) === String(wanted)));
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === at));
@@ -1002,8 +912,6 @@ const barsSvg = (heights) => `<svg viewBox="0 0 ${BARS * 2} 100" preserveAspectR
   return `<rect x="${i * 2 + 0.35}" y="${50 - tall / 2}" width="1.3" height="${tall}" rx=".6"/>`;
 }).join("")}</svg>`;
 
-// seek(part, "start" | "move" | "end"); part is null when the finger was lost.
-// Everything that moves during playback is a transform, so the phone's graphics chip does it.
 function scrubber(place, seek) {
   place.innerHTML = '<div class="dim"></div><div class="done"><div></div></div><div class="loupe"><div class="mag"></div></div><div class="marks"></div><div class="aim" aria-hidden="true"></div><div class="tip" aria-hidden="true"></div>';
   const [dim, done, loupe] = place.children;
@@ -1018,7 +926,6 @@ function scrubber(place, seek) {
     const x = part * width;
     done.style.transform = `translateX(${x - width}px)`;
     played.style.transform = `translateX(${width - x}px)`;
-    // At the ends the glass stays on the bar, and its line moves inside it.
     const glass = between(20, x, Math.max(20, width - 20));
     loupe.style.translate = tip.style.translate = `${glass}px`;
     loupe.style.setProperty("--off", `${x - glass}px`);
@@ -1055,14 +962,12 @@ function scrubber(place, seek) {
     seek(event.type === "pointerup" ? part(event) : null, "end");
   };
   bars();
-  // To a place further on it glides, also when a finger comes down there.
   let landing;
   const leap = () => {
     place.classList.add("leap");
     clearTimeout(landing);
     landing = setTimeout(() => place.classList.remove("leap"), 300);
   };
-  // part: where the mouse is on the bar, or null when it has gone.
   const aim = (part, text) => {
     place.classList.toggle("aims", part !== null);
     if (part === null) return;
@@ -1079,11 +984,6 @@ return { still, icon, clockText, choices, BARS, barsSvg, scrubber };
 
 // ---- player.mjs
 const in_player = (() => {
-// Plays the original clip with as little as possible between the file and the phone.
-// 1. The browser streams it, by way of media-worker.js, which keeps what comes past. Where that can't run, straight
-//    from Drive.
-// 2. H.265 on Apple devices, which they refuse as it is labelled: the whole clip is fetched, relabelled, then played.
-// 3. "Play now", or a clip too big for 2: the same worker relabels it while it streams.
 const { videoUrl } = in_clips;
 
 const PIECE = 4 * 1024 * 1024;
@@ -1091,16 +991,12 @@ const LANES = 4; // pieces fetched at the same time
 const LARGEST = 600 * 1024 * 1024; // more than this is too much for a phone to hold
 const APPLE = globalThis.navigator?.vendor?.startsWith("Apple") ?? false;
 
-// Somebody who pays for every megabyte, as far as the browser says. Safari doesn't.
 const thrifty = () => {
   const line = globalThis.navigator?.connection;
   return Boolean(line?.saveData || /2g|3g/.test(line?.effectiveType ?? ""));
 };
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
-// The index of an MP4 ("moov"), and where it starts. read(start, end) gives the bytes from start up to end.
-// OBS writes the index last, and Drive can take a second over every request, so the end of the file is read first:
-// one request in place of five.
 const TAIL = 256 * 1024;
 async function readIndex(read, size) {
   const from = Math.max(0, size - TAIL);
@@ -1109,7 +1005,6 @@ async function readIndex(read, size) {
   for (let i = tail.length - 8; i >= 4; i--) {
     if (tail[i] !== 0x6d || ascii(tail, i) !== "moov") continue;
     const length = ends.getUint32(i - 4);
-    // Its first box is always "mvhd": the same four letters inside the video don't have that
     if (length > 16 && i - 4 + length <= tail.length && ascii(tail, i + 8) === "mvhd") return { at: from + i - 4, bytes: tail.slice(i - 4, i - 4 + length) };
   }
   let at = 0;
@@ -1126,19 +1021,14 @@ async function readIndex(read, size) {
   return null;
 }
 
-// Apple devices refuse H.265 in an MP4 when it is labelled "hev1" and play the same video labelled "hvc1".
-// Returns where that label sits in the file, or -1.
 function hev1Offset(index) {
   const moov = index?.bytes ?? [];
-  // "stsd", version and count (8 bytes), then the first entry's size (4 bytes) and its label
   for (let i = 0; i + 20 <= moov.length; i++) {
     if (moov[i] === 0x73 && ascii(moov, i) === "stsd" && ascii(moov, i + 16) === "hev1") return index.at + i + 16;
   }
   return -1;
 }
 
-// How busy the picture is over the clip, as count numbers from 0 to 1. The index lists the size of every frame,
-// and a fight takes more bytes than a loading screen. Null when the index doesn't say.
 function busyness(index, count) {
   const moov = index?.bytes;
   if (!moov) return null;
@@ -1168,14 +1058,12 @@ function busyness(index, count) {
     for (let frame = from; frame < to; frame++) sum += view.getUint32(sizes.from + 12 + frame * 4);
     return sum / (to - from);
   });
-  // A few whole pictures are far bigger than the rest: they must not flatten everything else.
   const sorted = [...sums].sort((a, b) => a - b);
   const low = sorted[Math.floor(count * 0.03)];
   const high = sorted[Math.floor(count * 0.97)];
   return high > low ? sums.map((sum) => Math.max(0, Math.min(1, (sum - low) / (high - low)))) : null;
 }
 
-// Fetches the whole clip in pieces with get(start, end), which gives a Blob.
 async function download(get, size, onProgress) {
   const pieces = new Array(Math.ceil(size / PIECE));
   let next = 0;
@@ -1227,17 +1115,14 @@ function beginVisit() {
     through = true;
   })().catch(() => {});
 }
-// Lets go of clips that are no longer in the folder.
 async function tidyKept(ids, store = globalThis.caches) {
   for (const name of (await store?.keys()) ?? []) if (name.startsWith(SHELF) && !ids.includes(name.slice(SHELF.length).split(" ")[0])) await store.delete(name);
 }
-// How much of a clip is here, 0 to 1.
 async function shareKept(file) {
   const name = `${SHELF}${file.id} ${Number(file.size)}`;
   if (!(await caches.has(name))) return 0;
   return Math.min(1, ((await (await caches.open(name)).keys()).length * 512 * 1024) / Number(file.size));
 }
-// A page can be ready before the worker is. That is worth a moment, but not more.
 const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));
 const mediaUrl = (cfg, file, label = 0) => `media/${file.id}?${new URLSearchParams({ size: Number(file.size), label, type: file.mimeType ?? "", key: cfg.apiKey })}`;
 const addressOf = (cfg, file) => (through && Number(file.size) ? mediaUrl(cfg, file) : videoUrl(cfg, file.id));
@@ -1261,10 +1146,6 @@ async function startWorker() {
   }
 }
 
-// onProgress gets 0 to 1 while a clip has to be fetched first, and null when it can play.
-// giveUp gets whether Google refused it, Google's word for that, and whether it was the connection.
-// Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
-// known, if this browser has read the clip's index before, is { label }.
 function watch(cfg, file, video, onProgress, giveUp, known) {
   const size = Number(file.size) || 0;
   const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0, from: "Drive", kept: 0 };
@@ -1283,7 +1164,6 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
     }
     return response;
   };
-  // The clip's index, at its end. Also asked for when it is known: the player needs it next, and then it is here.
   const reading = there.then(() => (known && !through ? null : readIndex(async (start, end) => new Uint8Array(await (await range(start, end, stopped.signal)).arrayBuffer()), size))).catch(() => null);
   const index = known ? Promise.resolve(null) : reading;
   const label = known ? Promise.resolve(known.label) : index.then(hev1Offset);
@@ -1291,7 +1171,6 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   const play = (url) => {
     onProgress(null);
     if (video.getAttribute("src") !== url) video.src = url; // it may be loading already
-    // Sound needs a tap first, so a shared link starts without it. Low Power Mode refuses that too: the play button is there.
     video.play().catch((error) => {
       if (error.name !== "NotAllowedError" || video.muted) return;
       video.muted = true;
@@ -1363,7 +1242,6 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   let refused = false; // Drive has said no to this clip
   let lost = false; // the connection broke off
   let ending = false;
-  // Nothing worked. Whether that is the browser or the connection shows when one byte is asked for.
   const end = async () => {
     if (ending) return;
     ending = true;
@@ -1377,12 +1255,10 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
     }
     if (!stopped.signal.aborted) giveUp(refused, why, !refused && lost);
   };
-  // blind: it plays, but without a picture
   const failed = async (name, blind) => {
     if (name !== facts.path) return;
     if (refused || name === "worker") return end();
     if (name === "whole") return take("worker");
-    // H.265 that is no fault of the label: this browser can't play it, however it arrives.
     const h265 = (await label) > 0;
     if (facts.path !== "native") return;
     if (h265 && !APPLE && (blind || direct)) return end();
@@ -1401,7 +1277,6 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
     lost ||= video.error?.code === MediaError.MEDIA_ERR_NETWORK;
     failed(facts.path);
   }, { signal });
-  // Some browsers play only the sound of a video they can't decode, and report no error.
   const check = () => video.videoWidth || failed(facts.path, true);
   if (video.error) video.removeAttribute("src"); // it failed while it was getting ready: try once more
   video.addEventListener("loadedmetadata", check, { signal });
@@ -1409,7 +1284,6 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   take(APPLE && known?.label > 0 ? "whole" : "native");
   if (video.readyState) check();
 
-  // What the player hasn't asked for yet comes too, once it has plenty. On a phone only while nothing plays.
   const count = (facts.count = () => shareKept(file).then((share) => (facts.kept = share), () => {}));
   if (globalThis.caches) shareKept(file).then((share) => (facts.from = share === 1 ? "this browser" : share > 0 ? `this browser (${Math.round(share * 100)}%), then Drive` : "Drive"), () => {});
   const plenty = () => {
@@ -1447,8 +1321,6 @@ return { APPLE, thrifty, readIndex, hev1Offset, busyness, download, isStale, beg
 
 // ---- stats.mjs
 const in_stats = (() => {
-// Numbers for finding out why a clip doesn't play smoothly on some device. Only loaded when the address has "stats",
-// as in ?v=<id>&stats. They stay on the screen: nothing is stored or sent.
 const megabits = (bytes, seconds) => (seconds > 0 ? `${((bytes * 8) / seconds / 1e6).toFixed(0)} Mbps` : "?");
 
 function showStats(place, video, facts, signal) {
@@ -1478,7 +1350,6 @@ function showStats(place, video, facts, signal) {
   for (const type of ["playing", "pause", "seeking"]) video.addEventListener(type, flowing, { signal });
   video.addEventListener("playing", () => (firstFrame ||= performance.now()), { signal });
 
-  // Frames that reached the screen against the time they cover. Waiting for data isn't counted, late frames are.
   let shown = 0;
   let covered = 0;
   let late = 0;
@@ -1530,8 +1401,6 @@ function showStats(place, video, facts, signal) {
   signal.addEventListener("abort", () => clearInterval(timer));
 }
 
-// The same for the page itself: when the list and the covers came, and how fast Drive answers for each clip.
-// probe(file) gives lines about one clip.
 function showPageStats(place, times, clips, probe) {
   const box = document.createElement("div");
   box.id = "stats";
@@ -1552,7 +1421,6 @@ function showPageStats(place, times, clips, probe) {
   draw();
   const timer = setInterval(draw, 500);
   setTimeout(() => clearInterval(timer), 60000);
-  // After the page has had its time, so that these don't slow what is measured above
   setTimeout(async () => {
     for (const file of clips.slice(0, 6)) lines.push(...(await probe(file)));
     draw();
@@ -1564,15 +1432,11 @@ return { showStats, showPageStats };
 
 // ---- sound.mjs
 const in_sound = (() => {
-// Takes the sound out of a clip: the MP4 index says where every piece of it sits. The clip itself is only read.
-// OBS cuts the sound into hundreds of pieces with picture in between, so most of the clip is fetched all the same,
-// a part at a time, and only the sound is kept.
 const ascii = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
 const NEAR = 128 * 1024; // pieces closer than this are fetched as one
 const MOST = 60; // requests for one clip: Drive is slow to start each one, so a few large ones win
 const LANES = 6;
 
-// The sound track of an MP4 index: { config, pieces: [{ at, sizes }] }, or null. Only AAC, which is what OBS writes.
 function soundTrack(index) {
   const moov = index?.bytes;
   if (!moov) return null;
@@ -1596,7 +1460,6 @@ function soundTrack(index) {
     const table = inside(track, "mdia", "minf", "stbl");
     const [stsd, stsz, stsc, stco, co64] = ["stsd", "stsz", "stsc", "stco", "co64"].map((type) => table && inside(table, type));
     if (!stsd || !stsz || !stsc || !(stco || co64) || ascii(moov, stsd.from + 12) !== "mp4a") continue;
-    // In the "esds" box, tag 5 holds the decoder's settings. Its length can take one to four bytes.
     let config;
     for (let at = stsd.from; at + 8 < stsd.to && !config; at++) {
       if (ascii(moov, at) !== "esds") continue;
@@ -1632,7 +1495,6 @@ function soundTrack(index) {
   return null;
 }
 
-// Plain AAC with a short header (ADTS) before every frame, which browsers can decode by itself.
 async function readSound(read, track, onProgress = () => {}) {
   const [a, b] = track.config;
   const type = a >> 3;
@@ -1676,7 +1538,6 @@ async function readSound(read, track, onProgress = () => {}) {
   return new Blob(parts.flat(), { type: "audio/aac" });
 }
 
-// 16,000 numbers a second in one channel, which is what the speech model listens to.
 async function samples(sound) {
   const heard = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await sound.arrayBuffer());
   const mixed = new Float32Array(heard.length);
@@ -1692,7 +1553,6 @@ return { soundTrack, readSound, samples };
 
 // ---- subtitles.mjs
 const in_subtitles = (() => {
-// Subtitles are a WebVTT text file beside the clip in Drive, named after the clip's id, so renaming a clip keeps them.
 const NAME = /^([\w-]+)\.subtitles\.vtt$/;
 const subtitlesName = (id) => `${id}.subtitles.vtt`;
 const isSubtitles = (file) => NAME.test(file.name);
@@ -1717,7 +1577,6 @@ function fromVtt(text) {
   });
 }
 
-// For correcting by hand: one line of text for each, as in "0:03.2 behind you". The end follows by itself.
 const short = (at) => `${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}`;
 const toDraft = (lines) => lines.map(({ from, text }) => `${short(from)} ${text.replace(/\s+/g, " ")}`).join("\n");
 function fromDraft(draft, before = []) {
@@ -1731,10 +1590,8 @@ function fromDraft(draft, before = []) {
     return { ...line, to: Math.max(line.from + 0.2, Math.min(to, lines[i + 1]?.from ?? Infinity)) };
   });
 }
-// Rows that aren't "time text", to point at instead of dropping them silently.
 const badRows = (draft) => draft.split("\n").filter((row) => row.trim() && !/^\s*\d+:\d\d(?:[.,]\d+)?\s+\S/.test(row));
 
-// Words with their times, joined into what was said in one go: a pause or the end of a sentence starts a new line.
 function phrases(words) {
   const said = [];
   for (const { from, to = from + 0.4, text } of words) {
@@ -1749,8 +1606,6 @@ function phrases(words) {
   return said.map(({ from, to, text }) => ({ from, to: to + 0.4, text }));
 }
 
-// What the speech model wrote, made fit to read: noise tags, sentences it repeats and stock phrases it makes up in noise go,
-// long sentences are cut to two short rows, and no line stays up long after it was said.
 const MADE_UP = /^(thanks? (you )?for watching.*|thank you\.?|please subscribe.*|terima kasih( telah menonton| sudah menonton)?.*|sampai jumpa.*|subtitles? by.*|you|bye\.?|\.+)$/i;
 const JUNK = /\uFFFD|[\u0250-\u02FF]{3}/; // sound-writing signs it falls into when there is nothing to hear
 const LONGEST = 62;
@@ -1776,8 +1631,6 @@ function tidy(chunks, length = Infinity) {
   return lines.map(({ from, to, text }, i) => ({ from, to: lines[i + 1]?.from > from ? Math.min(to, lines[i + 1].from) : to, text }));
 }
 
-// Shows them on a video. The browser says when a line starts or ends, so nothing runs in between.
-// The page draws them itself; an iPhone's own full screen draws them from the same track.
 function captions(videos, now, host) {
   const tracks = new Map(videos.filter((one) => one.addTextTrack).map((one) => [one, one.addTextTrack("captions", "Subtitles")]));
   const place = host.appendChild(document.createElement("span"));
@@ -1827,20 +1680,16 @@ return { subtitlesName, isSubtitles, subtitlesOf, toVtt, fromVtt, short, toDraft
 
 // ---- notes.mjs
 const in_notes = (() => {
-// What the owner writes at a clip: a note under its title, and comments at moments on the play bar.
-// Both are one small file beside the clip, like the subtitles: { note, comments: [{ at, text }] }.
 const NOTES_FILE = /^[\w-]+\.notes\.json$/;
 const NOTE = 200;
 const COMMENT = 120;
 const STAYS = 4; // seconds a comment stays when playback has reached it
 const notesName = (id) => `${id}.notes.json`;
 const isNotes = (file) => NOTES_FILE.test(file.name);
-// All there are, oldest first. It should be one, but two devices can each make the first one.
 const notesOf = (files, id) => files.filter((file) => file.name === notesName(id)).sort(byAge);
 const byAge = (a, b) => (Date.parse(a.createdTime) || 0) - (Date.parse(b.createdTime) || 0) || (a.id < b.id ? -1 : 1);
 
 const oneLine = (text, most) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
-// Whatever is in the file, what comes out is safe to show.
 function tidyNotes(notes) {
   const comments = (Array.isArray(notes?.comments) ? notes.comments : [])
     .map((one) => ({ at: Math.round(Number(one?.at) * 10) / 10, text: oneLine(one?.text, COMMENT) }))
@@ -1850,9 +1699,7 @@ function tidyNotes(notes) {
 }
 const readNotes = (text) => tidyNotes(JSON.parse(text));
 
-// The comment that playback is at. Of two close together, the later one, once it is reached.
 const commentAt = (comments, now) => comments.findLast(({ at }) => at <= now + 0.05 && now < at + STAYS);
-// The comment whose mark is closest to a place on the bar, no more than reach pixels away.
 function commentNear(comments, part, length, width, reach = 11) {
   let best;
   let least = reach;
@@ -1862,15 +1709,12 @@ function commentNear(comments, part, length, width, reach = 11) {
   }
   return best;
 }
-// Whatever was written meanwhile on another device stays: the new one is added to what is there now.
 const withComment = (notes, comment) => {
   const [one] = tidyNotes({ comments: [comment] }).comments;
   if (!one || notes.comments.some(({ at, text }) => at === one.at && text === one.text)) return tidyNotes(notes);
   return tidyNotes({ ...notes, comments: [...notes.comments, one] });
 };
-// Several files as one: every comment once, and the note of the newest file that has one.
 const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, { note: one.note || sum.note, comments: sum.comments }), { note: "", comments: [] });
-// What was changed between before and after, done to now: what another device wrote meanwhile stays.
 function changeNotes(now, before, after) {
   const has = (list, one) => list.some(({ at, text }) => at === one.at && text === one.text);
   const [old, next] = [tidyNotes(before), tidyNotes(after)];
@@ -1879,7 +1723,6 @@ function changeNotes(now, before, after) {
   const left = { note: next.note === old.note ? now.note : next.note, comments: now.comments.filter((one) => !has(gone, one)) };
   return more.reduce(withComment, tidyNotes(left));
 }
-// "0:07", "1:02.5" or "7" in seconds, NaN for anything else.
 function secondsOf(text) {
   const found = /^(?:(\d+):)?(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());
   return found ? Number(found[1] ?? 0) * 60 + Number(found[2].replace(",", ".")) : NaN;
@@ -1890,8 +1733,6 @@ return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, byAge, tidyNotes, re
 
 // ---- tube.mjs
 const in_tube = (() => {
-// The YouTube version of a clip, in YouTube's own player. Nothing of YouTube is loaded before somebody asks for it.
-// Its rules: nothing over the player, no change to it that its documentation doesn't name. Hiding its buttons is named.
 let library;
 const load = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.YT?.Player) return resolve();
@@ -1905,18 +1746,12 @@ const load = () => (library ??= new Promise((resolve, reject) => {
   document.head.append(script);
 }));
 
-// The id in an address of a YouTube video, or in an id by itself. "" when there is none.
 const videoIn = (text) => /^(?:(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)))?([\w-]{11})(?:[?&#/].*)?$/.exec(text.trim())?.[1] ?? "";
 
-// What YouTube calls the quality it plays. The page can't choose it: YouTube goes by the size of the player and the
-// connection, and has ignored every wish of a page since 2019. It does tell what it picked.
 const sharpness = (name) => ({ tiny: "144p", small: "240p", medium: "360p", large: "480p", hd720: "720p", hd1080: "1080p", hd1440: "1440p", hd2160: "4K", hd2880: "5K", highres: "8K" })[name] ?? "";
 
-// Whether its 4K version is there, from the list the player gives. null: it hasn't said yet.
 const hasSharp = (levels) => (levels?.length ? levels.some((name) => ["hd2160", "hd2880", "highres"].includes(name)) : null);
 
-// YouTube's player behind the same names as a <video>, so the page's own buttons work it.
-// They stay beside the player: nothing may lie over it.
 function tubeDeck(place) {
   const deck = new EventTarget();
   const tell = (...types) => types.forEach((type) => deck.dispatchEvent(new Event(type)));
@@ -2018,7 +1853,6 @@ function tubeDeck(place) {
     },
     pause: () => player?.pauseVideo(),
     sharpThere: () => hasSharp(player?.getAvailableQualityLevels?.()),
-    // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. rest: it only gets there, and waits. fail: it can't play. blocked: the browser wants a tap first.
     open(id, { at = 0, captions = false, own = false, wide = false, rest = false, fail, blocked, sharp }) {
       deck.stop();
       const mine = run;
@@ -2076,10 +1910,6 @@ return { videoIn, sharpness, hasSharp, tubeDeck };
 
 // ---- ambient.mjs
 const in_ambient = (() => {
-// The light around the picture, in the clip's own colours, in step with it.
-// A page can't see into YouTube's player. So the owner's browser reads the colours from the clip itself once, and keeps them
-// as a small text file beside it, like the subtitles. Whoever opens the clip gets that text, a few KB, and the page follows
-// it by the player's clock. No clip is loaded for it, and a clip without such a file has its still, as before.
 const { WORDS } = in_clips;
 
 const COLS = 5;
@@ -2096,7 +1926,6 @@ const FILE = /^[\w-]+\.glow\.txt$/;
 const glowName = (id) => `${id}.glow.txt`;
 const isOld = (text) => /^glow1 /.test(text ?? "");
 const isGlow = (file) => FILE.test(file.name);
-// A type of its own keeps these files out of the list that everybody loads first: with many clips they are most of it.
 const GLOW_TYPE = "application/x-clip-drop-glow";
 const query = (cfg, what, fields) => `https://www.googleapis.com/drive/v3/files?${new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and ${what}`, fields: `files(${fields})`, pageSize: "1000", key: cfg.apiKey })}`;
 const glowUrl = (cfg, id) => query(cfg, `name='${glowName(id)}'`, "id,name,size,description"); // one clip's, with what is in it
@@ -2107,9 +1936,7 @@ const momentsOf = (seconds) => {
   const step = Math.max(STEP, Math.ceil((seconds / (MOST - 1)) * 100) / 100);
   return { step, count: Math.min(MOST, Math.floor(seconds / step) + 1) };
 };
-// all: a number from 0 to 255 for each red, green and blue.
 const writeGlow = ({ step, all }) => `glow2 ${step} ${Array.from(all, (one) => ABC[Math.round((one / 255) * 63)]).join("")}`;
-// null for anything that isn't exactly such a text: the still is there then.
 function readGlow(text) {
   if (typeof text !== "string" || text.length > WORDS) return null;
   const [, step, letters] = /^glow[12] (\d{1,4}(?:\.\d{1,2})?) ([\w-]+)$/.exec(text.trim()) ?? [];
@@ -2117,7 +1944,6 @@ function readGlow(text) {
   return { step: Number(step), count: letters.length / SIZE, all: Uint8Array.from(letters, (one) => Math.round((ABC.indexOf(one) / 63) * 255)) };
 }
 
-// The colours at a moment, between the two that were kept around it.
 function coloursAt({ all, step, count }, time, out = new Float32Array(SIZE)) {
   const at = Math.max(0, Math.min(count - 1, time / step || 0));
   const a = Math.floor(at);
@@ -2132,8 +1958,6 @@ function averageOf({ all, count }) {
 }
 
 /* ---- the light ---- */
-// White words stay readable over it, so it is held down: least beside the picture, more above it, where two buttons are, and
-// most under it, where the words are. These are relative luminances, the measure that contrast is reckoned with.
 const BESIDE = 0.3;
 const ABOVE = 0.19;
 const UNDER = 0.115;
@@ -2144,19 +1968,13 @@ const ease = (part) => {
   return x * x * (3 - 2 * x);
 };
 
-// Right at the picture the light is the picture's own edge, as bright as it is, so there is no line where one ends and the other
-// starts. That is behind the player and around it, never over it: YouTube's rules. It is over within RIM of the picture's
-// height, and gone where words and buttons are.
 const RIM = 0.2;
 
-// The pixels between two places.
 const away = (a, b) => far(Math.max(a.x - b.x - b.w, 0, b.x - a.x - a.w), Math.max(a.y - b.y - b.h, 0, b.y - a.y - a.h));
 const far = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot is many times slower
 const FAINT = 0.001; // a cell's share of a point that nobody can see: it is left out
 const ROUND = 24; // how much the corners of the picture are cut off at most
 
-// How much every point of a small canvas takes from every cell. Worked out once for a size, so an update is only sums.
-// box: where the picture is, { x, y, w, h }, on a page of W by H. words: the same for what has to stay readable.
 function planLight(W, H, box, words = [], dot = 8) {
   const w = Math.max(8, Math.min(200, Math.round(W / dot)));
   const h = Math.max(8, Math.min(200, Math.round(H / dot)));
@@ -2199,13 +2017,11 @@ function planLight(W, H, box, words = [], dot = 8) {
     much[p] = Math.exp(-((out / 0.62) ** 1.7));
     most[p] = BESIDE + (UNDER - BESIDE) * ease((y - box.y - box.h * 0.55) / (box.h * 0.4)) + (ABOVE - BESIDE) * ease((box.y + box.h * 0.5 - y) / (box.h * 0.5));
     rim[p] = Math.exp(-((out / RIM) ** 1.2));
-    // It goes from full at the picture to nothing at a word. Beside the picture it takes longer, so no box shows around the words.
     for (const one of clear) rim[p] *= Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
   }
   return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, all, seen: Uint32Array.from(seen) };
 }
 
-// Where the light ends: the dark colour that the page itself would take from these colours (see measure in app.mjs).
 function groundOf(colours) {
   const mean = [0, 0, 0];
   for (let i = 0; i < SIZE; i++) mean[i % 3] += colours[i] / CELLS;
@@ -2213,7 +2029,6 @@ function groundOf(colours) {
   return mean.map((one) => Math.max(8, 44 * (one / top) ** 1.6) * Math.min(1, 0.35 + top / 60));
 }
 
-// Fills rgba, four numbers for each point. whole: also where the picture lies over it, about half of them.
 function paintLight({ share, cell, from, much, most, rim, all, seen }, colours, rgba, whole = true) {
   const [R, G, B] = groundOf(colours);
   const points = whole ? all : seen;
@@ -2229,13 +2044,11 @@ function paintLight({ share, cell, from, much, most, rim, all, seen }, colours, 
       b += part * colours[c + 2];
     }
     const [r0, g0, b0] = [r, g, b];
-    // A mix of colours is greyer than what it was mixed from, so it gets a little more colour.
     const grey = 0.3 * r + 0.59 * g + 0.11 * b;
     const full = (one, ground) => ground + (Math.max(0, Math.min(255, grey + (one - grey) * 1.4)) - ground) * much[p];
     r = full(r, R);
     g = full(g, G);
     b = full(b, B);
-    // Too light for white words: darker, softly, and with some of the colour back that pale colours lose by it.
     const light = lightOf(r, g, b);
     const half = most[p] / 2;
     if (light > half) {
@@ -2262,8 +2075,6 @@ function paintLight({ share, cell, from, much, most, rim, all, seen }, colours, 
 }
 
 /* ---- on the page ---- */
-// place: what holds the light, behind the player. time(): the second that the player is at. still: the wish for less movement.
-// words(): the places on the player of what has to stay readable.
 function makeLight({ place, player, stage, foot, time, still, words = () => [] }) {
   const canvas = place.appendChild(document.createElement("canvas"));
   canvas.className = "lit";
@@ -2282,7 +2093,6 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
     paintLight(plan, now, image.data, whole);
     pen.putImageData(image, 0, 0);
   };
-  // Gives whether it drew. The picture's place, without the moves that are on it: it may be on its way from the list, or under a finger.
   function fit() {
     if (!track || player.classList.contains("full")) {
       size = "";
@@ -2302,7 +2112,6 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
     put();
     return true;
   }
-  // Ten times a second is plenty for something this soft. Nothing is drawn while the colours stay the same.
   function follow() {
     const at = performance.now();
     const passed = Math.min(1, (at - last) / 1000);
@@ -2320,7 +2129,6 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
   }
   return {
     fit,
-    // text: what the clip's glow file says, or nothing.
     show(text) {
       track = readGlow(text);
       canvas.classList.toggle("on", Boolean(track));
@@ -2331,9 +2139,7 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
       if (!fit()) put();
       clock = setInterval(follow, 100);
     },
-    // The picture is about to leave its place, so what it covered has to be right too.
     whole: () => put(),
-    // The player closes.
     stop() {
       clearInterval(clock);
       now = track = null;
@@ -2342,7 +2148,6 @@ function makeLight({ place, player, stage, foot, time, still, words = () => [] }
 }
 
 /* ---- the owner's part: a clip's colours, from its file on this device ---- */
-// Gives the text for its glow file. It gets a worker of its own, which ends after it, so nothing of the clip stays in memory.
 function readColours(file, wait, signal) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./glow-worker.js?2", import.meta.url), { type: "module" });
@@ -2364,8 +2169,6 @@ return { COLS, ROWS, glowName, isOld, isGlow, GLOW_TYPE, glowUrl, glowsUrl, mome
 
 // ---- turns.mjs
 const in_turns = (() => {
-// One heavy job at a time. A phone's browser closes the whole page when it runs out of memory, and making a copy
-// and listening for subtitles together was enough for that. A copy goes first: the listening stops and starts over after it.
 let copies = 0;
 let over = Promise.resolve();
 let end = () => {};
@@ -2373,7 +2176,6 @@ const quit = new Set();
 
 const copying = () => copies > 0;
 
-// Called when a copy starts. Gives what to call when it has ended, however it ended.
 function copyStarts() {
   if (!copies++) over = new Promise((resolve) => (end = resolve));
   for (const stop of quit) stop();
@@ -2383,7 +2185,6 @@ function copyStarts() {
   };
 }
 
-// While a copy is being compressed, a phone sends nothing else up either.
 let fits = false;
 let fitted = Promise.resolve();
 let made = () => {};
@@ -2395,7 +2196,6 @@ function fitting(on) {
 }
 const afterFitting = () => fitted;
 
-// work gets a signal that says "stop, a copy needs the room", and is called again once that copy is made.
 async function whenQuiet(work) {
   for (;;) {
     while (copies) await over;
@@ -2417,9 +2217,6 @@ return { copying, copyStarts, fitting, afterFitting, whenQuiet };
 
 // ---- passkey.mjs
 const in_passkey = (() => {
-// The owner's way in, instead of Google's window. The iPhone uses a passkey (Face ID). On the PC up to two browsers are
-// remembered: each holds a key that scripts can use but not read, let in once from the iPhone. A small server on Vercel checks either one
-// and gives this page a Google pass that lasts an hour, kept in memory only.
 const RENEW = 2 * 60_000; // get a new pass when less than this is left
 const STALE = 4 * 60_000; // options fetched ahead are good for five minutes at the server
 const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
@@ -2465,7 +2262,6 @@ const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).
 const toBytes = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
 const ids = (list = []) => list.map((one) => ({ ...one, id: toBytes(one.id), type: "public-key" }));
 
-// Google's pop-up with a one-time code for the server. Call googleReady() first: phones block a window that opens late.
 let library;
 const googleReady = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.google?.accounts?.oauth2) return resolve();
@@ -2490,10 +2286,8 @@ const googleCode = (clientId) => new Promise((resolve, reject) => {
 
 const isPhone = () => /iPhone|iPad|iPod|Android/.test(globalThis.navigator?.userAgent ?? "");
 
-// Its name on the owner's screens. Edge and Opera also say Chrome, so they come first.
 const browserName = (navigator = globalThis.navigator) => (navigator?.brave ? "Brave" : [["Firefox", /Firefox\//], ["Edge", /Edg\//], ["Opera", /OPR\//], ["Chrome", /Chrome\//], ["Safari", /Safari\//]].find(([, sign]) => sign.test(navigator?.userAgent ?? ""))?.[0]);
 
-// Where the PC's key lives. IndexedDB can keep a key without ever showing it to a script.
 const keptKey = (() => {
   const open = () => new Promise((resolve, reject) => {
     const request = indexedDB.open("clip-drop owner", 1);
@@ -2516,7 +2310,6 @@ const keptKey = (() => {
   };
   return { get: () => run("readonly", (store) => store.get("key")), set: (value) => run("readwrite", (store) => store.put(value, "key")) };
 })();
-// One tab at a time: each sign-in changes the step the next one needs.
 const oneByOne = (run) => (globalThis.navigator?.locks ? navigator.locks.request("clip-drop pc", run) : run());
 
 function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = browserName(), origin = globalThis.location?.origin, fetch = globalThis.fetch.bind(globalThis), credentials = globalThis.navigator?.credentials, askGoogle = googleCode, now = Date.now }) {
@@ -2563,7 +2356,6 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
     }
   };
   const base = (made, response) => ({ id: made.id, rawId: toText(made.rawId), type: made.type, authenticatorAttachment: made.authenticatorAttachment ?? undefined, clientExtensionResults: made.getClientExtensionResults(), response });
-  // Tells the device to forget a passkey the server won't take, where the browser can.
   const forget = (options, id) => globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId: options.rp?.id ?? options.rpId, credentialId: id })?.catch?.(() => {});
   const phoneIn = async () => {
     if (!ahead || now() - ahead.at > STALE) await door.prepare();
@@ -2610,23 +2402,18 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
 
   const door = {
     phone,
-    // { ready: the server has its Google secret, setUp: the iPhone is in }
     status: () => ask("status"),
     signedIn: () => Boolean(session && now() < sessionEnds),
     needsGoogle: () => Boolean(door.signedIn() && !google),
     canYouTube: () => Boolean(google?.youtube),
 
-    // iPhone, before the tap: with the options at hand Face ID can open at once.
     async prepare() {
       const { options } = await ask("sign-in-options");
       ahead = { options, at: now() };
     },
-    // PC: silent, nothing shows. iPhone: opens Face ID; on "cancelled" show a button that calls this again.
-    // "unknown_pc", "pc_moved_on", "bad_pc": this browser isn't let in, send the owner to keys/.
     signIn: () => (phone ? phoneIn() : pcIn()),
     signOut: leave,
 
-    // Google's token for Drive and YouTube, good for at least two more minutes. The PC comes back in by itself after an hour.
     async pass() {
       if (!door.signedIn()) {
         if (phone) throw said("signed_out");
@@ -2641,7 +2428,6 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
     },
 
     /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */
-    // On the PC this gives { link, qr, expiresIn } for the iPhone, and the PC gets in with it. On an iPhone it is ready for makePasskey.
     async connectGoogle({ startOver = false } = {}) {
       const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey(), name }) });
       place = { ticket: answer.ticket };
@@ -2650,7 +2436,6 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
     async reconnectGoogle() {
       take((await fromGoogle({ session })).google);
     },
-    // What a link opened on this device wants: "pair", "approve" or null.
     linkIn: (hash) => /^#(pair|approve)=[\w.-]+$/.exec(hash)?.[1] ?? null,
     async join(hash) {
       const ticket = hash.slice("#pair=".length);
@@ -2681,7 +2466,6 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
       return Boolean(mine && (await ask("pc-in", { publicKey: mine.publicKey })).in);
     },
     lookPc: (hash) => ask("pc-look", { request: hash.slice("#approve=".length) }), // on the iPhone: { code, name }, the code the same as on the PC
-    // "pcs_full": two are in already, removePc one of them and call this again.
     approvePc: (hash) => ask("pc-approve", { session, request: hash.slice("#approve=".length) }),
 
     /* ---- looking after the devices. The last two and approvePc want a Face ID from the last five minutes: on "passkey_again" call signIn() and repeat ---- */
@@ -2701,9 +2485,6 @@ return { words, googleReady, isPhone, browserName, makeDoor };
 
 // ---- owner.mjs
 const in_owner = (() => {
-// What only the owner can do: upload, rename, delete, save subtitles. Google does the checking, not this page:
-// every change needs a token that Google gives for the owner alone, and Drive refuses everybody else.
-// The permission (drive.file) covers only files made by this Google project: the OBS uploader's and this page's.
 const { WORDS, linkName, videoUrl, wordsOf } = in_clips;
 const { byAge } = in_notes;
 const { makeDoor } = in_passkey;
@@ -2724,7 +2505,6 @@ const store = {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const said = (text) => Object.assign(new Error(text), { plain: true }); // a message fit for the screen
 
-// The name to give a clip in Drive for a title. The date OBS wrote stays, because the page reads the time from it.
 function nameFor(file, title) {
   const [ending = ""] = /\.\w{2,4}$/.exec(file.name) ?? [];
   const [stamp = ""] = /\d{4}-\d\d-\d\d[ _]\d\d-\d\d-\d\d/.exec(file.name) ?? [];
@@ -2732,7 +2512,6 @@ function nameFor(file, title) {
   return `${[words || (stamp ? "Replay" : "Clip"), stamp].filter(Boolean).join(" ")}${ending}`;
 }
 
-// One PUT of an upload. Gives { status, range, text }, with status 0 when the connection broke.
 function put(url, body, range, onSent, signal) {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest(); // fetch can't tell how much has been sent
@@ -2746,8 +2525,6 @@ function put(url, body, range, onSent, signal) {
   });
 }
 
-// Sends the rest of a file through a resumable session. After a break Drive is asked what it has, and that is where it goes on.
-// Gives Drive's answer, or null when the session is gone and a new one is needed.
 async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, send = put, wait = pause, tries = 8, to = "Google Drive" } = {}) {
   let offset = 0;
   let broken = 0;
@@ -2776,14 +2553,12 @@ async function sendAll(url, file, { onProgress = () => {}, signal, ask = false, 
   }
 }
 
-// Google's own window as the way in, for a page without the sign-in server: take `server` out of config.js and this is used.
 function googleDoor(cfg) {
   let token = null;
   let until = 0;
   let youtubeToo = false;
   let library;
   const door = {
-    // Google's sign-in code, loaded before the tap that needs it: phones block a window that opens late.
     prepare: () => (library ??= new Promise((resolve, reject) => {
       if (globalThis.google?.accounts?.oauth2) return resolve();
       const script = document.createElement("script");
@@ -2840,7 +2615,6 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
   let entering;
   let passing;
 
-  // A token for one request, never kept here. Past the hour the PC comes back in by itself, and the iPhone asks for Face ID.
   const fresh = async (again = by !== "google") => {
     try {
       if (by === "phone" && !door.signedIn()) await door.signIn();
@@ -2865,7 +2639,6 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     if (answer.status === 403 || answer.status === 404) throw Object.assign(said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there."), { status: answer.status });
     throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
   };
-  // A file's facts and what is in it, in one request.
   const both = (facts, type, text) => {
     const edge = "clip-drop-edge";
     return { headers: { "Content-Type": `multipart/related; boundary=${edge}` }, body: `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(facts)}\r\n--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${text}\r\n--${edge}--` };
@@ -2885,12 +2658,9 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
     signedIn: () => inside && (by === "pc" || door.signedIn()),
     wantsKeys: (error) => by !== "google" && TO_KEYS.includes(error?.code),
     can: (id) => mine.has(id),
-    // Google limits how much anyone can fetch with the page's own key; as the owner there is far more room.
     pass: async (id) => (owner.signedIn() && mine.has(id) ? { Authorization: `Bearer ${await pass()}` } : {}),
-    // Before a tap, so that Face ID or Google's window can open at once. The PC needs nothing.
     prepare: async () => void (by !== "pc" && !owner.signedIn() && (await door.prepare())),
 
-    // The PC: nothing shows. The iPhone: Face ID. Each one costs a write at the server, so only when there is something to do.
     async signIn(youtube = false) {
       if (!owner.signedIn() || (by === "google" && youtube && !door.canYouTube())) {
         await (entering ??= (async () => {
@@ -2911,14 +2681,12 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       mine = new Set();
       store.drop(MARK);
     },
-    // Asked with the owner's token, Drive lists only what this page may change.
     async look() {
       const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false`, fields: "files(id,capabilities(canTrash))", pageSize: "1000" });
       const { files } = await (await call(`${FILES}?${query}`)).json();
       mine = new Set(files.filter((file) => file.capabilities?.canTrash).map((file) => file.id));
     },
 
-    // into: the entry that begin() made for it.
     async upload(file, onProgress, signal, into = "") {
       if (!file.size) throw said("This file is empty.");
       const key = `${LEFT}${file.name}|${file.size}|${file.lastModified}${into && `|${into}`}`;
@@ -2940,22 +2708,17 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       await owner.open(made.id);
       return made.id;
     },
-    // A clip that is on YouTube is on the page before its file is in Drive: empty at first, and upload() fills it. Gives its id.
     async begin(file, post, tubed) {
       const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post, ...(tubed && { tubed }) } }))).json();
       mine.add(made.id);
       await owner.open(made.id);
       return made.id;
     },
-    // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.
     async open(id) {
       const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
       if (!seen?.ok) await call(`${FILES}/${id}/permissions`, json("POST", { type: "anyone", role: "reader" }));
     },
-    // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
     note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
-    // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
-    // about.session is what a broken try left: it may have arrived after all, and a second one would be a second video.
     async post(file, about, onProgress, signal) {
       const { title, description = "", privacy, kids } = about;
       const sent = (made) => ({ id: made.id, channel: made.snippet?.channelTitle ?? "" });
@@ -2991,26 +2754,20 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       return sent(made);
     },
     rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
-    // Drive's trash, not gone: it can be put back for 30 days.
     trash: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: true })),
     restore: (id) => call(`${FILES}/${id}?fields=id`, json("PATCH", { trashed: false })),
 
-    // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
-    // tubed: when a 4K copy got there, see maybeRough.
     async tie(id, post, link, bars, tubed) {
       if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, tubed: tubed || null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, { ...(bars && { bars }), ...(tubed && { tubed }) });
     },
-    // Subtitles are a small text file beside the clip, and so are notes. The clip itself is never touched. Gives its id.
     async saveSubtitles(name, text, id, type = "text/vtt") {
       if (!id) return owner.make(name, type, text);
       const { version } = await (await call(`${UPLOAD}/${id}?uploadType=multipart&fields=id,version`, { method: "PATCH", ...both(repeat(text), type, text) })).json();
       written.set(id, { version, text });
       return id;
     },
-    // The small files with this name as Drive holds them now, oldest first: [{ id, text }]. ids: those the page knows of,
-    // because Drive's list can be a moment behind. An answer from before this page's own last change gives way to that.
     async beside(name, ids = []) {
       const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and name='${name}'`, fields: "files(id,name)", pageSize: "100" });
       const { files } = await (await call(`${FILES}?${query}`)).json();
@@ -3026,7 +2783,6 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       }));
       return there.filter(Boolean).sort(byAge);
     },
-    // A picture beside a clip, seen by whoever sees the clips.
     async picture(name, blob) {
       const { headers, body } = both({ name, parents: [cfg.folderId], mimeType: blob.type }, blob.type, "");
       const end = body.lastIndexOf("\r\n--");
@@ -3035,9 +2791,7 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       await owner.open(made.id);
       return made.id;
     },
-    // For a file from before its words were in its description too.
     repeat: (id, text) => call(`${FILES}/${id}?fields=id`, json("PATCH", repeat(text))),
-    // A small text file in the folder, seen by whoever sees the clips.
     async make(name, type, text, properties) {
       const made = await (await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", ...both({ name, parents: [cfg.folderId], mimeType: type, properties, ...repeat(text) }, type, text) })).json();
       mine.add(made.id);
@@ -3053,7 +2807,6 @@ return { nameFor, put, sendAll, makeOwner };
 
 // ---- manage.mjs
 const in_manage = (() => {
-// The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
 const { clipText, coverName, escapeHtml, postId, sizeText, videoUrl } = in_clips;
 const { clockText, icon } = in_glass;
 const { nameFor } = in_owner;
@@ -3072,18 +2825,14 @@ const PHONE = matchMedia("(pointer: coarse)").matches;
 const SMALL = "onnx-community/whisper-base_timestamped"; // light enough for a phone
 const BETTER = "onnx-community/whisper-small_timestamped";
 
-// What the owner reads before a clip or a file goes. The page may add videos to the channel, but not take one away.
 const deleteText = (file) => `<p>It leaves your page now, and links to it stop working here. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${postId(file) ? `<p id="onyoutube"><strong>The video on YouTube stays up.</strong> Anyone with its YouTube link can still watch it. To take that down too, <a href="https://studio.youtube.com/video/${escapeHtml(postId(file))}/edit" target="_blank" rel="noopener">open it in YouTube Studio</a> and delete it there.</p>` : ""}`;
 
-// Files that wait for the owner's yes. can: whether they can still be left out.
 const waitingHtml = (files, can = true) => files.map((file, i) => `<div class="sending"><strong>${escapeHtml(file.name)}</strong><div class="tail"><span>${sizeText(file)}</span>${can ? `<button type="button" data-leave="${i}" aria-label="Leave out ${escapeHtml(file.name)}">Leave out</button>` : ""}</div></div>`).join("");
 const putText = (files) => (files.length > 1 ? `Put ${files.length} files on my page` : "Put it on my page");
 
-// page: what app.mjs lends to these sheets.
 function makeTools(page) {
   const { cfg, owner, openSheet, closeSheet, leave, toast, reload } = page;
 
-  // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
     const { title, text, press } = {
       pc: { title: "One moment", text: "Checking this browser.", press: "Try again" },
@@ -3117,7 +2866,6 @@ function makeTools(page) {
         if (then) then();
         else toast(owner.by === "google" ? "Signed in" : "You're in");
       } catch (error) {
-        // Phones may refuse Face ID without a tap, so the first try fails quietly and leaves the button.
         if (asked || error.code !== "cancelled") return problem(error);
         button.disabled = false;
         owner.prepare().catch(() => {});
@@ -3133,7 +2881,6 @@ function makeTools(page) {
   const sending = []; // { file, part, state, why, id, stop }
   let awake;
   const working = () => sending.some((one) => one.state === "waits" || one.state === "goes");
-  // A phone that locks its screen stops the upload.
   const stayAwake = async () => {
     if (working()) awake ??= await navigator.wakeLock?.request("screen").catch(() => undefined);
     else {
@@ -3202,9 +2949,6 @@ function makeTools(page) {
     busy = false;
     stayAwake();
   }
-  // The same line-up for the clip fitter. Gives what a row holds: { file, part, state, why, id, words }.
-  // A clip that is on the page already isn't sent twice. It gets its subtitles, if it has none.
-  // into: the empty entry that is on the page for it.
   function send(file, changed, into) {
     const one = { file, part: 0, state: "waits", changed, into };
     sending.push(one);
@@ -3219,7 +2963,6 @@ function makeTools(page) {
     sendNext();
     return one;
   }
-  // Gives the id of the new entry, or nothing when the clip itself is on the page already.
   const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
   function halt(one) {
     if (one.state === "waits") Object.assign(one, { state: "failed", why: "Stopped" });
@@ -3231,7 +2974,6 @@ function makeTools(page) {
     drawRows();
     sendNext();
   }
-  // A new clip gets its subtitles by itself, from the file that is still at hand. Nobody speaks: no subtitles.
   async function addWords(one) {
     const tell = (words) => {
       one.words = words;
@@ -3248,7 +2990,6 @@ function makeTools(page) {
       tell("No subtitles could be made.");
     }
   }
-  // Everybody can see what is on the page, so a file only goes there after a press. Gives the rows.
   function putFiles(files, changed) {
     const rows = files.map((file) => ({ file, part: 0, state: "waits", changed }));
     sending.push(...rows);
@@ -3258,7 +2999,6 @@ function makeTools(page) {
   }
   let asking = null; // { sheet, files } while files wait for that press. A sheet that is closed forgets them.
   const waiting = () => (asking?.sheet.isConnected ? asking.files : []);
-  // Signs in first where that is needed. The files stay known meanwhile: another one can be dropped on the sign-in too.
   function keeping(files, then) {
     let went = false;
     signedIn(() => {
@@ -3270,7 +3010,6 @@ function makeTools(page) {
     asking.sheet.unsaved = () => files.length > 0;
   }
   const addFiles = (files) => addSheet([...waiting(), ...files]);
-  // Videos go on to the question of where they are going; anything else waits here for a yes.
   function addSheet(files = []) {
     const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
@@ -3332,7 +3071,6 @@ function makeTools(page) {
     gone.onclick = async () => {
       gone.disabled = true;
       try {
-        // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
         const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
         await owner.trash(file.id);
@@ -3350,10 +3088,8 @@ function makeTools(page) {
   });
 
   /* ---- subtitles ---- */
-  // Where a clip's bytes come from: Drive, or a file on this device.
   const inDrive = (file, signal) => ({
     size: Number(file.size),
-    // First the way the player goes: what this browser has kept of the clip doesn't come from Drive again. Then as the owner.
     async read(start, end) {
       await settled();
       const Range = `bytes=${start}-${end - 1}`;
@@ -3365,14 +3101,11 @@ function makeTools(page) {
   });
   const atHand = (file) => ({ size: file.size, read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer()) });
 
-  // One clip at a time: the speech model needs a lot of memory.
   let heardAll = Promise.resolve();
-  // Not while a copy is being made either.
   const listen = (from, language, tell, signal) => {
     if (copying()) tell("Subtitles come after the copy");
     return (heardAll = heardAll.catch(() => {}).then(() => whenQuiet((room) => hear(from, language, tell, signal, room))));
   };
-  // Gives lines { from, to, text } from what is said in the clip. Everything happens in this browser.
   async function hear({ size, read: get }, language, tell, signal, room) {
     const go = () => {
       if (signal.aborted || room.aborted) throw new Error("closed");
@@ -3410,7 +3143,6 @@ function makeTools(page) {
 
   /* ---- subtitles at one tap ---- */
   const nowMaking = new Set();
-  // Gives lines, or null when it was stopped. from: { size, read } of the clip.
   async function makeLines(file, from) {
     if (nowMaking.has(file.id)) return toast("Still listening");
     if (!owner.signedIn()) return signInSheet(() => makeLines(file, from));
@@ -3433,7 +3165,6 @@ function makeTools(page) {
       page.busy(file);
     }
   }
-  // Drive says no for a day when a clip was loaded too often. The file it came from does as well.
   function heldSheet(file) {
     const sheet = openSheet("Drive holds this clip back", `<p>It was loaded too often, so Google doesn't hand it over for a while, and there is nothing to listen to. If you still have the clip on this device, choose it. It isn't uploaded again.</p><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="here">Choose the file</button></div>`);
     sheet.querySelector("#here").onclick = () => fileFor(file, (text) => (sheet.querySelector("[role=alert]").textContent = text), (one) => {
@@ -3453,8 +3184,6 @@ function makeTools(page) {
   }
 
   /* ---- everything about one clip that only the owner changes ---- */
-  // Beside the clip, which can play meanwhile. Links go by the clip's id, so a new title breaks none.
-  // ready: called when it is there.
   const clipSheet = (file, ready) => signedIn(async () => {
     const moment = () => Math.round(page.time() * 10) / 10;
     let at = moment(); // where a new comment goes: with the clip, until its first letter is typed
@@ -3499,7 +3228,6 @@ function makeTools(page) {
       row.remove();
     };
 
-    // What is there is read before anything can be written over it. What didn't load stays shut, and as it is.
     let notes = null;
     let before = null;
     let heard = [];
@@ -3556,7 +3284,6 @@ function makeTools(page) {
       $("listen").disabled = $("keep").disabled = $("send").disabled = false;
     };
 
-    // The steps that saving takes: one for each thing that was changed. A text says what is wrong instead.
     function changes() {
       const steps = [];
       const title = $("called").value.trim();
@@ -3590,7 +3317,6 @@ function makeTools(page) {
       if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
       return steps;
     }
-    // Gives whether everything is safe.
     async function save() {
       await loading;
       const steps = changes();
@@ -3620,13 +3346,10 @@ function makeTools(page) {
       if ((await save()) && sheet.isConnected) page.pass(file);
     };
   });
-  // A clip's note and comments as Drive holds them now, and the files they are in.
   async function notesNow(file) {
     const there = await owner.beside(notesName(file.id), page.notesOf(file).map((one) => one.id));
     return { there, notes: joinNotes(there.map((one) => readNotes(one.text))) };
   }
-  // Every change to a clip's note and comments, one after the other. change gets them as Drive holds them now and gives
-  // what they should be, because another device may have written since this page last looked.
   let writing = Promise.resolve();
   function saveNotes(file, change) {
     const mine = writing.then(async () => {
@@ -3640,7 +3363,6 @@ function makeTools(page) {
       const id = some ? await owner.saveSubtitles(notesName(file.id), JSON.stringify(next), keeper?.id, "application/json") : undefined;
       if (!some && keeper) await owner.trash(keeper.id);
       page.wrote(file, id, next);
-      // Their words are in the first one now. What was taken out would come back with one that stays, so that isn't saved yet.
       const less = next.note !== now.note || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
       for (const one of spare) await owner.trash(one.id).catch((error) => {
         console.error(error);
@@ -3653,7 +3375,6 @@ function makeTools(page) {
     writing = mine.catch(() => {});
     return mine;
   }
-  // A comment from the player itself.
   const addComment = (file, comment) => saveNotes(file, (now) => withComment(now, comment));
 
   const tie = async (id, post, video, tubed) => {
@@ -3668,17 +3389,9 @@ return { deleteText, waitingHtml, putText, makeTools };
 
 // ---- fitplan.mjs
 const in_fitplan = (() => {
-// What a copy for each app has to be, worked out from what the clip is. No side effects, so the tests can check it.
-// The limits are the apps' own (their pages for makers of tools, read Dec 23, 2026); the bitrates are our choice.
-// Never ask an encoder for more than 65 Mbps: on an RX 6700 XT, Chrome's one counts to 65,535 kbps and starts again at 0,
-// so 84 came out as 14 (measured Dec 23, 2026).
 const MB = 1e6;
-// What an app takes as it is, by the start of a codec's full name: 8 or 10 bit, ordinary (4:2:0) colour.
 const H264 = ["avc1.64", "avc1.4d", "avc1.42", "avc3.64", "avc3.4d", "avc3.42"];
 const H265 = ["hvc1.1.", "hvc1.2.", "hev1.1.", "hev1.2."];
-// wide: a whole clip goes there as it is shaped, without a tall frame around it. TikTok names its versions by their short side
-// ("540P" is 1024 × 576 of a wide clip), so in a tall frame the game had a third of the pixels, at 0.5 to 1 Mbps (read from
-// TikTok's own page data on Dec 25, 2026). Below 1080P it plays at 30 fps, whatever it gets.
 const APPS = {
   youtube: { name: "YouTube", mbps: 64, maxSeconds: 12 * 3600, takes: [...H264, ...H265, "av01.0", "vp09.00"], sounds: ["aac", "opus"] },
   tiktok: { name: "TikTok", tall: true, wide: true, mbps: 40, maxBytes: 4000 * MB, maxSeconds: 600, takes: [...H264, ...H265], sounds: ["aac"] },
@@ -3688,14 +3401,9 @@ const APPS = {
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
 const said = (text) => Object.assign(new Error(text), { plain: true });
 
-// Whether a clip is wide enough that a tall screen can't show it whole.
 const tooWide = (clip) => clip.w > clip.h * (9 / 16) * 1.01;
-// The part of the clip's width a crop keeps.
 const keptWidth = (clip) => Math.min(1, (clip.h * 9) / 16 / clip.w);
 
-// clip: { w, h, fps, seconds, bytes, hdr }. how: { look: "crop" | "blur", x: 0 to 1, where the crop sits, size }.
-// "blur" is the whole picture: over a blurred copy of itself, or just wide where the app takes that well.
-// Gives the picture's size, the bitrate, the frame rate to hold (0: the clip's own), and where the clip goes in it.
 function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   const want = APPS[app];
   if (!want) throw new Error(`no app called ${app}`);
@@ -3710,7 +3418,6 @@ function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   if (want.tall) {
     [w, h] = [1080, 1920];
     if (tooWide(clip) && look === "crop") {
-      // Whole pairs of pixels, so colours stay lined up with the picture.
       const kept = 2 * Math.floor((clip.h * 9) / 32);
       const left = 2 * Math.floor(((clip.w - kept) * Math.min(1, Math.max(0, x))) / 2);
       part = [left / clip.w, 0, kept / clip.w, 1];
@@ -3726,7 +3433,6 @@ function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
       blur = pw < w || ph < h;
     }
   } else {
-    // Made larger, because YouTube gives a 4K upload more to work with than a smaller one. Encoders stop at 4096 across.
     const k = Math.min(Math.max(1, size / Math.min(clip.w, clip.h)), 3840 / Math.max(clip.w, clip.h));
     [w, h] = [even(clip.w * k), even(clip.h * k)];
     place = [0, 0, w, h];
@@ -3737,7 +3443,6 @@ function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   else if (want.tall && clip.fps < 23) fps = 30;
   const rate = fps || clip.fps;
 
-  // The most this app gets, less for a smaller or slower picture. A clip that was small to begin with has less to keep.
   let mbps = want.mbps * (want.tall ? 1 : (w * h) / (3840 * 2160)) * Math.max(0.6, Math.min(1, rate / 60));
   const had = (clip.bytes * 8) / clip.seconds / 1e6;
   mbps = Math.min(mbps, Math.max(want.tall ? 16 : 40, had * 3));
@@ -3745,8 +3450,6 @@ function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   return { w, h, part, place, blur, fps, rate, bitrate: Math.round(mbps * 1e6), bytes: Math.round((mbps * 1e6 * clip.seconds) / 8) };
 }
 
-// Whether a clip is already what the app wants, so its picture can go over as it is: nothing decoded, nothing lost.
-// For YouTube that means 4K, because a smaller clip looks better there once it is made 4K.
 function asItIs(clip, app, { look = "crop" } = {}) {
   const want = APPS[app];
   const [short, long] = [Math.min(clip.w, clip.h), Math.max(clip.w, clip.h)];
@@ -3758,7 +3461,6 @@ function asItIs(clip, app, { look = "crop" } = {}) {
   return clip.bytes <= want.maxBytes && (clip.bytes * 8) / clip.seconds / 1e6 <= (want.maxMbps ?? Infinity);
 }
 
-// The moments of a steady frame rate that a frame shown from `from` to `to` covers.
 function ticks(from, to, fps) {
   const first = Math.ceil(from * fps - 1e-3) + 0; // never "-0"
   const list = [];
@@ -3766,11 +3468,8 @@ function ticks(from, to, fps) {
   return list;
 }
 
-// "Replay 2026-12-23 20-53-10.mp4" becomes "Replay 2026-12-23 20-53-10 TikTok.mp4".
 const copyName = (name, app) => `${String(name).replace(/\.\w{2,4}$/, "")} ${APPS[app].name}.mp4`;
 
-// Where a clip is cut into pieces of about `long` seconds. packets: { at, key } in order of time. A cut goes to a picture
-// that stands on its own where one is near, because a piece has to be read from there.
 function cutAt(packets, long) {
   const cuts = [];
   for (let i = 0; i < packets.length; ) {
@@ -3779,7 +3478,6 @@ function cutAt(packets, long) {
     const near = (low, high, key) => packets.findIndex((one, n) => n > i && one.at >= from + low && one.at <= from + high && (!key || one.key));
     let next = near(long * 0.75, long * 1.5, true);
     if (next < 0) next = near(long, Infinity, false);
-    // No crumbs at the end.
     if (next < 0 || packets.at(-1).at - packets[next].at < long * 0.4) break;
     i = next;
   }
@@ -3791,8 +3489,6 @@ return { APPS, tooWide, keptWidth, plan, asItIs, ticks, copyName, cutAt };
 
 // ---- fitter.mjs
 const in_fitter = (() => {
-// Drop a clip, say where it is going, and it is made ready for there. The clip itself goes on this page as it is,
-// when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 const { clipText, escapeHtml, postId, recordedAt, sizeText } = in_clips;
 const { icon } = in_glass;
 const { putText, waitingHtml } = in_manage;
@@ -3810,7 +3506,6 @@ const WHERE = {
 };
 const SEEN = { unlisted: "Unlisted", public: "Public", private: "Private" };
 const VIDEO = /\.(mp4|mov|m4v|mkv|webm)$/i;
-// The small Chrome helper in docs/helper/, for someone who has it: it puts the copy in TikTok Studio. See clip.js there.
 const CHROME = !PHONE && Boolean(navigator.userAgentData?.brands.some((one) => one.brand === "Chromium"));
 const HOW = `<details class="extra"><summary>Skip the saving next time</summary><p>A small helper for Chrome puts the copy into TikTok Studio for you. It only works on this page and on TikTok's upload page, and it never presses Post.</p><ol><li><a href="helper/clip-drop-tiktok.zip" download>Download the helper</a>, then right-click the file and choose <b>Extract all</b>. Keep that folder.</li><li>Type <b>chrome://extensions</b> in the address bar and press Enter.</li><li>Turn on <b>Developer mode</b> at the top right, press <b>Load unpacked</b> and choose the folder.</li><li>Reload this page. Your next TikTok copy goes over with one press.</li></ol></details>`;
 const isVideo = (file) => file.type.startsWith("video/") || VIDEO.test(file.name);
@@ -3832,14 +3527,12 @@ const forget = (name) => {
     delete localStorage[`clip-drop fit ${name}`];
   } catch { /* a private window */ }
 };
-// "about 20 seconds", said roughly on purpose.
 function leftText(part, took) {
   if (part < 0.04 || took < 2500) return "";
   const left = (took / part - took) / 1000;
   return left < 8 ? "a few seconds left" : left < 75 ? `about ${Math.ceil(left / 10) * 10} seconds left` : `about ${Math.round(left / 60)} ${Math.round(left / 60) === 1 ? "minute" : "minutes"} left`;
 }
 
-// A line for a clip on its way, filled from saidOf.
 const ACTS = { stop: "Stop", again: "Try again", keys: "Your devices" };
 function putRow(row, said) {
   row.classList.toggle("bad", Boolean(said.bad));
@@ -3851,7 +3544,6 @@ function putRow(row, said) {
   button.hidden = !said.act && !said.id;
 }
 
-// page: what app.mjs lends. page.sheets: the owner's upload line, from manage.mjs.
 function makeFitter(page) {
   const { owner, openSheet, closeSheet, toast, chip } = page;
   const jobs = [];
@@ -3868,12 +3560,10 @@ function makeFitter(page) {
     draw();
   });
   window.postMessage({ clipdrop: "hello" }, location.origin);
-  // A clip that goes straight up from the My PC tab, see upload(). before: it isn't on YouTube yet, and still can be.
   const whyOf = (one) => (one.state === "failed" ? one.why : one.post?.why);
   const before = (one) => Boolean(one.direct && !one.landed && !whyOf(one));
   const coming = (one) => Boolean(one.state === "reading" && one.source && one.app);
   const busy = () => jobs.some((one) => ["queued", "working"].includes(one.state) || coming(one) || one.post?.state === "goes" || before(one) || (one.landed && !one.up));
-  // A phone that locks its screen stops all of it.
   let awake;
   const stayAwake = () => {
     if (busy() && !document.hidden) return void (awake ??= navigator.wakeLock?.request("screen").catch(() => undefined));
@@ -3899,7 +3589,6 @@ function makeFitter(page) {
     if (!quiet) {
       quiet = copyStarts();
       wrote = 0;
-      // A closed page comes back from what the browser has stored for its address, and that can be a very old page.
       fetch(location.href, { cache: "reload" }).catch(() => {});
       navigator.locks?.request(LOCK, () => new Promise((resolve) => (busy() ? (unlock = resolve) : resolve()))).catch(() => {});
     }
@@ -3912,7 +3601,6 @@ function makeFitter(page) {
     keep("cut", JSON.stringify({ title: titleOf(one), name: one.file?.name ?? one.source.name, source: one.source?.id, app: one.app, look: one.look, x: one.x, form: { title, description, privacy, kids }, leg, part: (leg === "up" ? one.post.part : one.part) ?? 0, clip: one.clip, size: one.file?.size ?? one.source?.size }));
   };
   addEventListener("pagehide", () => quiet && forget("cut")); // closed on purpose
-  // Said on the next visit, once, with a way to start it again.
   async function wasCut(find) {
     const was = JSON.parse(kept("cut", "null"));
     const some = Object.values(left);
@@ -3940,7 +3628,6 @@ function makeFitter(page) {
     };
   }
 
-  // The same, for clips that went straight up. The browser gives no file back by itself, so they are chosen once more.
   function wereCut(some) {
     if (new URLSearchParams(location.search).has("new")) return; // the My PC tab has the files, and says so itself
     const cut = openSheet(some.length === 1 ? "An upload was cut off" : `${some.length} uploads were cut off`, `<ul>${some.map((one) => `<li><strong>${escapeHtml(one.title)}</strong> ${one.youtube ? "is on YouTube, but its original isn't in Drive yet" : "isn't on YouTube yet"}</li>`).join("")}</ul><p>Choose the same ${some.length === 1 ? "clip" : "clips"} again, and ${some.length === 1 ? "it goes" : "they go"} on without another question. Nothing goes up twice.</p><div class="act"><button type="button" class="pill w press" id="afresh">Choose ${some.length === 1 ? "it" : "them"}</button><button type="button" class="pill press" id="leave">Forget ${some.length === 1 ? "it" : "them"}</button></div>`);
@@ -3955,7 +3642,6 @@ function makeFitter(page) {
     };
   }
 
-  // Copies stay in the browser's own storage until they are saved. What an earlier visit left there goes after some hours.
   (async () => {
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(SHELF);
     for await (const [name, handle] of folder) if (Date.now() - (await handle.getFile()).lastModified > 6 * 3600e3) await folder.removeEntry(name);
@@ -3980,8 +3666,6 @@ function makeFitter(page) {
     };
     one.postMessage(about);
   });
-  // On a phone a copy is made in short pieces, each by a worker of its own, so nothing piles up in memory. A piece that
-  // is done stays in the browser's storage: the same clip goes on from there, also after the page was closed.
   const alone = (about, onPart) => ask(about, onPart).finally(() => {
     worker?.terminate();
     worker = undefined;
@@ -4023,7 +3707,6 @@ function makeFitter(page) {
       return (await ask(about, onPart)).done; // in one go, as on a computer
     }
   }
-  // Stops what is being made and clears it away.
   async function halt() {
     const old = worker;
     worker = undefined;
@@ -4072,7 +3755,6 @@ function makeFitter(page) {
     worker?.terminate(); // gives its memory back
     worker = undefined;
   }
-  // From the start again, with another crop, look or app.
   async function make(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     const was = one.state;
@@ -4086,8 +3768,6 @@ function makeFitter(page) {
   }
 
   /* ---- taking clips in ---- */
-  // was: what a cut off clip had, to go on with.
-  // to: the app that is picked at first.
   async function take(files, was, to) {
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
@@ -4099,11 +3779,9 @@ function makeFitter(page) {
       return draw();
     }
     if (!videos.length) return;
-    // Everything that isn't on the page yet stays on the one sheet, until it is closed.
     const beside = owner.known() ? [...also, ...page.sheets.waiting(), ...others] : [];
     if (owner.known()) owner.prepare().catch(() => {}); // so Face ID opens on the tap that answers
     const fresh = videos.map(newJob);
-    // Clips that were not given a place yet make room for the new ones, unless they are still on screen, one by one.
     if (!(open() && job && asksOne(job)) || to || was) clear();
     apart = Boolean(to || was);
     if (to) want = to;
@@ -4113,7 +3791,6 @@ function makeFitter(page) {
     whyNot = null;
     also = beside;
     show();
-    // Clips that were cut off go on at once: the press on Upload was theirs already.
     const known = asksOne(job) ? fresh.filter((one) => left[keyOf(one.file)]) : [];
     if (known.length) {
       if (await owner.signIn(true).then(() => true, (error) => void (whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) }))) send(known.map((one) => [one]));
@@ -4121,7 +3798,6 @@ function makeFitter(page) {
     }
     for (const one of fresh) if (!one.direct && jobs.includes(one) && !one.looks && one.state === "reading") await look(one);
   }
-  // The owner's own question is only about the upload. The other apps are behind a button.
   let apart = false;
   let also = []; // other files that were picked with the clips: they go on the page with the same press
   let put = []; // and their rows, once they go
@@ -4130,7 +3806,6 @@ function makeFitter(page) {
   const notPut = () => (also = [...pressed.splice(0), ...also]);
   const putHtml = () => put.map((one, i) => `<div class="sending" data-put="${i}"><strong>${escapeHtml(one.file.name)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("");
   const asksOne = (one) => owner.known() && !one.source && !apart;
-  // A wide copy looks better on TikTok than a tall one with the whole clip in it, and cuts nothing off.
   const lookFor = (app) => (APPS[app]?.wide ? kept("wide-look", "blur") : kept("look", "crop"));
   const goOn = (one, { app, look, x, form }) => {
     Object.assign(one, { look, chosen: look, x, form });
@@ -4140,7 +3815,6 @@ function makeFitter(page) {
   async function look(one) {
     one.looks = true;
     try {
-      // Its own worker, so a copy that is being made goes on.
       const reader = new Worker(new URL("./fit-worker.js?9", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
@@ -4177,8 +3851,6 @@ function makeFitter(page) {
     const one = job;
     if (!one.file && one.state === "ask") one.finding = onDisk(one).catch(console.error);
   }
-  // At the PC the clip's original can still be in the owner's folder. Then nothing has to come from Drive.
-  // ask: whether the browser may put its own question about the folder, which it only does after a tap.
   async function onDisk(one, ask) {
     const { file, why } = await page.original(one.source, ask);
     if (one.file || one.app || !jobs.includes(one)) return;
@@ -4189,14 +3861,12 @@ function makeFitter(page) {
     one.url = URL.createObjectURL(one.file);
     await look(one); // the question stays on screen meanwhile
   }
-  // The file can have gone from the folder in the meantime.
   async function redo(one) {
     if (one.source && one.disk && !(await one.file.slice(0, 1).arrayBuffer().catch(() => null))) Object.assign(one, { file: undefined, disk: false, near: "gone", clip: undefined, legs: ["drive", ...one.legs] });
     if (one.source && !one.file) pull(one);
     else if (one.cant) again(one);
     else make(one);
   }
-  // It comes to this device first, in parts. They go to the browser's storage: a phone has no memory for a whole clip.
   async function pull(one) {
     const { signal } = (one.stop = new AbortController());
     Object.assign(one, { state: "reading", part: 0, why: "", held: false });
@@ -4207,7 +3877,6 @@ function makeFitter(page) {
       const { size, read } = page.sheets.inDrive(source, signal);
       const name = `from-drive ${source.id}`;
       const folder = await navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(SHELF, { create: true })).catch(() => null);
-      // All of it can be here still, from a time that was cut off. A part of it is never kept under this name.
       const had = await folder?.getFileHandle(name).then((there) => there.getFile()).catch(() => null);
       const whole = had?.size === size;
       const handle = whole ? null : await folder?.getFileHandle(name, { create: true }).catch(() => null);
@@ -4263,7 +3932,6 @@ function makeFitter(page) {
   }
   const titleOf = (one) => clipText(one.source ?? { name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
 
-  // The one press. It goes for every clip that was dropped with this one, and for YouTube it is the yes to the upload as well.
   let want = "youtube"; // the app that is picked on screen
   let entering = false;
   let whyNot = null; // { why, keys } when the sign-in failed
@@ -4321,9 +3989,7 @@ function makeFitter(page) {
     draw();
     if (some.some((one) => one.wantsPage)) await addToPage(some, app === "youtube");
   }
-  // What goes to YouTube with a clip.
   const formOf = (one) => (one.form ??= { title: titleOf(one), description: "", privacy: "unlisted", kids: false });
-  // Straight from a tap, since Face ID and Google's window want one.
   async function addToPage(some, youtube = false) {
     const waiting = some.filter((one) => one.wantsPage && !one.up);
     for (const one of waiting) one.pageWhy = one.pageKeys = "";
@@ -4344,7 +4010,6 @@ function makeFitter(page) {
     one.pageWhy = error.plain ? error.message : "The sign-in didn't work.";
     one.pageKeys = owner.wantsKeys(error);
   }
-  // The clip on the page gets a link to its post, once both are up.
   async function noteLink(one) {
     if (one.up?.state !== "done" || one.post?.state !== "done" || one.linked || one.post.privacy === "private") return;
     one.linked = true;
@@ -4384,8 +4049,6 @@ function makeFitter(page) {
      First every copy goes to YouTube, and each clip is on the page from then on. Then the originals go to Drive. */
   const how = { privacy: "unlisted", kids: false, ...JSON.parse(kept("how", "{}")) }; // how they go on YouTube
   const howText = () => `${{ unlisted: "Unlisted", public: "Public" }[how.privacy]}, ${how.kids ? "made for kids" : "not made for kids"}`;
-  // What isn't finished, also after the page was closed. key: { name, title, privacy, kids, youtube, page }, the last two
-  // being the ids it got so far. A clip is known by its name and its size.
   const left = JSON.parse(kept("left", "{}"));
   const keyOf = (file) => `${file.name}|${file.size}`;
   const wentOn = (one, news) => {
@@ -4394,10 +4057,8 @@ function makeFitter(page) {
     keep("left", JSON.stringify(left));
   };
   const jobOf = (file) => jobs.find((one) => one.direct && !one.finished && one.key === keyOf(file));
-  // Whether another tab of this page is at work.
   const elsewhere = async () => !busy() && Boolean((await navigator.locks?.query().catch(() => null))?.held.some((lock) => lock.name === LOCK));
   const newJob = (file) => ({ file, url: URL.createObjectURL(file), state: "reading", look: kept("look", "crop"), x: Number(kept("x", 0.5)) });
-  // key: what the clip is known by, when its file goes up under another name.
   async function straight(one, key = keyOf(one.file)) {
     const { file } = one;
     const was = left[key];
@@ -4419,7 +4080,6 @@ function makeFitter(page) {
     if (one.state === "reading") return one.looks ? undefined : look(one);
     setOut(one);
   }
-  // Clips from the My PC tab: [{ file, key }].
   function upload(items) {
     const some = items.map(({ file, key }) => [newJob(file), key]);
     jobs.push(...some.map(([one]) => one));
@@ -4431,7 +4091,6 @@ function makeFitter(page) {
     for (const [one, key] of some) if (jobs.includes(one)) await straight(one, key);
     draw();
   }
-  // HDR, or a kind of video this browser can't open: YouTube can, so it gets the clip itself.
   function asItIs(one) {
     const { w, h } = one.clip ?? {};
     const copy = new File([one.file], one.file.name, { type: one.file.type || "video/mp4" });
@@ -4462,7 +4121,6 @@ function makeFitter(page) {
     fill();
     draw();
   }
-  // The originals, once nothing waits for YouTube any more.
   function fill() {
     if (jobs.some(before)) return;
     for (const one of jobs.filter((some) => some.direct && some.landed && !some.up)) {
@@ -4480,7 +4138,6 @@ function makeFitter(page) {
     if (!open()) drop(one);
     draw();
   }
-  // Stopped before it was on YouTube: nothing of it is anywhere.
   function end(one) {
     if (!jobs.includes(one)) return;
     drop(one);
@@ -4492,7 +4149,6 @@ function makeFitter(page) {
     }
     draw();
   }
-  // How it is going with such a clip: { text, part, act }. act is what its button does: "stop", "again", "keys" or nothing.
   function saidOf(one) {
     const why = whyOf(one);
     if (why) return { text: why, act: one.post.keys ? "keys" : "again", bad: true };
@@ -4507,7 +4163,6 @@ function makeFitter(page) {
     const { short, bar } = going(one);
     return { text: one.post.state === "goes" ? short.replace("Uploading", "To YouTube") : short, part: bar, act: "stop" };
   }
-  // From a tap.
   function act(one) {
     const { act: what } = saidOf(one);
     if (what === "stop") one.post.state === "goes" ? one.post.stop.abort() : stop(one);
@@ -4527,7 +4182,6 @@ function makeFitter(page) {
   const copyLink = (id) => navigator.clipboard.writeText(page.link(id)).then(() => toast(page.rough(id) ? "Link copied. The sharp version may need a few more minutes" : "Link copied"), () => toast("Your browser didn't let me copy it"));
 
   /* ---- the screen ---- */
-  // While a phone works on a clip, one picture of it takes the place of the film, which would need a decoder and its memory.
   const stillFor = (one) => PHONE && making(one) && one.still;
   function grab(film, one) {
     if (!PHONE || one.still || !film.videoWidth || film.readyState < 2) return;
@@ -4566,7 +4220,6 @@ ${pressed.length + also.length ? `<h3>Also going on your page</h3>${waitingHtml(
 <div class="act"><button type="button" class="pill w press" id="start"${entering || (some < 2 && !also.length && one.cant?.includes("can't be read")) ? " disabled" : ""}>${entering ? "One moment" : all > 1 ? `Upload all ${all}` : "Upload"}</button><button type="button" class="pill press" id="others">Other apps</button></div>${certify("Upload")}`;
   };
   const howHtml = () => `<div class="pick" role="group" aria-label="Who can see it on YouTube">${["unlisted", "public"].map((value) => `<button type="button" data-how="${value}" aria-pressed="${how.privacy === value}">${SEEN[value]}</button>`).join("")}</div><label class="tick"><input type="checkbox" id="howkids"${how.kids ? " checked" : ""}> Made for kids</label>`;
-  // Its buttons, on whichever sheet they are.
   function wireHow(place, then = () => {}) {
     const save = () => {
       keep("how", JSON.stringify(how));
@@ -4583,7 +4236,6 @@ ${pressed.length + also.length ? `<h3>Also going on your page</h3>${waitingHtml(
       save();
     };
   }
-  // All that went straight up, one under the other.
   const upsBody = () => {
     const ups = jobs.filter((one) => one.direct);
     return `<div class="ups">${putHtml()}${ups.map((one) => `<div class="sending" data-up="${jobs.indexOf(one)}"><strong>${escapeHtml(one.post.title ?? titleOf(one))}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button"></button></div></div>`).join("")}</div><p class="note">${ups.every((one) => one.finished) && put.every((one) => one.state === "done") ? ups.some((one) => one.post.tubed) ? "All done. YouTube is still making the sharp version, so give it a few minutes before you share." : "All done. Your friends can watch now." : "Keep this page open until it's done. You can close this window meanwhile."}</p><div class="act"><button type="button" class="pill press" id="more">Add more</button></div>`;
@@ -4613,7 +4265,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     const { w, h, card, same, close } = one.done;
     const less = one.copy.size < one.file.size ? ` instead of ${sizeText(one.file)}` : "";
     const how = same ? `. ${APPS[one.app].name} takes this clip as it is, so its picture wasn't compressed` : card ? ", made on your graphics card" : "";
-    // From the worst of five moments, before the app compresses it again. 40 dB and up is very hard to tell apart by eye.
     const kept = close ? ` Checked against your clip: ${close >= 40 ? "very hard to tell apart" : close >= 35 ? "close, with a little fine detail lost" : "some fine detail is lost"} (${Math.round(close)} dB).` : "";
     const facts = `<p class="note">${w ? `${w} × ${h}, ` : ""}${sizeText(one.copy)}${less}${how}.${kept}</p>`;
     const save = `<a class="pill press" id="keepit" href="${one.copyUrl}" download="${escapeHtml(one.copy.name)}">${icon("down")}Save the copy</a>`;
@@ -4635,7 +4286,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     if (state === "done") return `<p>It's on YouTube${channel ? `, on ${escapeHtml(channel)}` : ""}, ${SEEN[privacy].toLowerCase()}. YouTube may need a while before it shows 4K.</p>${facts}<div class="act"><a class="pill w press" href="https://youtu.be/${escapeHtml(id)}" target="_blank" rel="noopener">Open on YouTube</a>${save}</div>`;
     return `${facts}${formHtml(one.post)}${whyHtml(one.post)}${certify("Upload to YouTube")}<div class="act"><button type="button" class="pill w press" id="upload">Upload to YouTube</button>${save}</div>`;
   }
-  // One line for all of it: from Drive, compressing, uploading.
   const HEAVY = { drive: 3, fit: 4, up: 3 };
   const legOf = (one) => (coming(one) ? "drive" : one.post?.state === "goes" ? "up" : "fit");
   const making = (one) => coming(one) || ["queued", "working"].includes(one.state) || one.post?.state === "goes";
@@ -4670,7 +4320,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     if (!job) return choose();
     sheet = openSheet(titleOf(job), `<div id="fit"></div>`);
     sheet.classList.add("fits");
-    // Clips and files that wait for their press. What was typed for the others is kept with them.
     sheet.unsaved = () => also.length > 0 || (!entering && jobs.some(idle));
     drawn = "";
     draw();
@@ -4682,7 +4331,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     const place = sheet.querySelector("#fit");
     if (!place) return;
     sheet.querySelector("header h2").textContent = job.direct ? "Your uploads" : asksOne(job) && !job.app && jobs.filter((one) => !one.app).length > 1 ? "Your clips" : titleOf(job);
-    // The film keeps playing where only the words under it change.
     const film = place.querySelector(".shot video");
     const at = film?.currentTime;
     if (film && making(job) && film.src === job.url) grab(film, job);
@@ -4736,7 +4384,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     }
     sheet.querySelectorAll("[data-job]").forEach((button) => (button.querySelector("span").textContent = stateText(jobs[button.dataset.job])));
   }
-  // While the sheet is closed, a small button leads back to the work.
   function pill() {
     stayAwake();
     forWork();
@@ -4761,7 +4408,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     if (film) {
       if (at) film.currentTime = at;
       film.onerror = () => film.parentElement.classList.add("unseen-film");
-      // The graphics card is wanted elsewhere while a copy is made.
       if (["queued", "working"].includes(job.state)) film.onloadeddata = () => {
         film.pause();
         grab(film, job);
@@ -4798,7 +4444,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       keep(APPS[job.app]?.wide ? "wide-look" : "look", job.look);
       make(job);
     };
-    // What is typed is kept at once, so nothing that is drawn anew loses it.
     const form = job.post?.state === "ready" ? job.post : formOf(job);
     for (const button of place.querySelectorAll("[data-seen]")) button.onclick = () => {
       form.privacy = button.dataset.seen;
@@ -4849,7 +4494,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     on("#intotiktok", () => {
       job.handId ??= crypto.randomUUID();
       job.handed = "goes";
-      // TikTok starts the caption with the file's name, so the clip's title goes there.
       window.postMessage({ clipdrop: "tiktok", id: job.handId, file: job.copy, name: `${titleOf(job).replace(/[\\/]/g, " ")}.mp4` }, location.origin);
       draw();
     });
@@ -4871,7 +4515,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     });
     crop(place.querySelector(".keep"));
   }
-  // Once this device is let in over there, the same button tries again.
   function toKeys(one) {
     window.open("keys/", "_blank");
     one.pageKeys = false;
@@ -4895,7 +4538,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     pumping = false;
     halt().then(pump);
   }
-  // Back to the question, with the same clip. What is on the page already stays there.
   function again(one) {
     if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     Object.assign(one, { app: undefined, state: "ask", copy: undefined, copyUrl: undefined, done: undefined, handed: undefined, handId: undefined, post: undefined, auto: false, seen: false, linked: false });
@@ -4903,7 +4545,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     draw();
   }
 
-  // The bright part of the picture is what a tall screen keeps.
   function crop(part) {
     if (!part) return;
     const shot = part.parentElement;
@@ -4928,7 +4569,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
       const box = shot.getBoundingClientRect();
       const under = (event.clientX - box.left) / box.width;
       const left = one.x * (1 - keptPart);
-      // A press outside the bright part brings it there.
       if (under < left || under > left + keptPart) put((under - keptPart / 2) / (1 - keptPart));
       from = { at: event.clientX, x: one.x, wide: box.width * (1 - keptPart), was: left };
       clearTimeout(timer);
@@ -4952,7 +4592,6 @@ ${from || after || postId(one.source ?? {}) ? `<p class="note">${from}${after}${
     };
   }
 
-  // The empty sheet: drop or choose.
   function choose() {
     job = undefined;
     page.sheets.addFiles(also.splice(0));
@@ -4999,8 +4638,6 @@ return { isVideo, leftText, putRow, makeFitter };
 
 // ---- desk.mjs
 const in_desk = (() => {
-// The clips on the owner's PC, before any of them is shared: watch, name and pick them, and one press on Upload does the rest.
-// The folder is only ever read, and nothing leaves the PC before that press. Chrome and Edge remember it; other browsers are asked each time.
 const { clipText, dayName, escapeHtml, postId, recordedAt, sameClip, sizeText } = in_clips;
 const { clockText, icon } = in_glass;
 const { nameFor } = in_owner;
@@ -5012,7 +4649,6 @@ const MANY = 24; // clips shown at first
 const PLACES = [0.8, 0.5, 0.2]; // where a cover is taken from: a replay is saved right after what it is about
 const NOTHING = 14; // of 255: as good as black
 
-// clips: [{ at }], newest first. Gives them game by game.
 function games(clips) {
   const all = [];
   for (const clip of clips) {
@@ -5023,8 +4659,6 @@ function games(clips) {
   return all;
 }
 
-// What counts as new. was: { before, top, last } from earlier visits, or null the first time, when the last game is new.
-// Clips made after `before` are new. It moves up to the newest clip that was seen once the owner has been away.
 function visit(was, clips, now) {
   if (!clips.length) return was ?? { before: 0, top: 0, last: now };
   const newest = clips[0].at;
@@ -5054,7 +4688,6 @@ const store = async (mode, act) => {
     ask.onerror = () => reject(ask.error);
   });
 };
-// A private window can refuse: then it is asked for again.
 const read = (key) => store("readonly", (all) => all.get(key)).catch(() => undefined);
 const write = (key, value) => store("readwrite", (all) => all.put(value, key)).catch(() => {});
 const small = (name, value) => {
@@ -5065,7 +4698,6 @@ const small = (name, value) => {
   return null;
 };
 
-// A picture from the clip and how long it is. Gives { picture, length }, or null when this browser can't show the clip.
 function coverOf(file) {
   return new Promise((resolve) => {
     const film = document.createElement("video");
@@ -5103,8 +4735,6 @@ function coverOf(file) {
   });
 }
 
-// page: what app.mjs lends. twin(file): the same clip on the page, if it is there. fitter: does the uploads. take(files):
-// its sheet, for the other apps.
 function makeDesk(page) {
   const { openSheet, closeSheet, toast, twin, take, fitter } = page;
   const here = !matchMedia("(pointer: coarse)").matches;
@@ -5137,7 +4767,6 @@ function makeDesk(page) {
     if (!files) {
       const handles = [];
       for await (const one of folder.values()) if (one.kind === "file" && isVideo({ name: one.name, type: "" })) handles.push(one);
-      // A file can go while it is looked at.
       files = (await Promise.all(handles.map((one) => one.getFile().catch(() => null)))).filter(Boolean);
     }
     clips = files.filter((file) => file.size)
@@ -5148,7 +4777,6 @@ function makeDesk(page) {
     for (const key of picked) if (!find(key)) picked.delete(key);
     state = "open";
   }
-  // Again when the owner comes back to the page: there may be new clips.
   let looking;
   const look = () => (looking ??= (async () => {
     const now = () => `${state} ${since.before} ${cut().length} ${clips.map((clip) => clip.key)}`;
@@ -5182,7 +4810,6 @@ function makeDesk(page) {
     await write("folder", folder);
     await look();
   }
-  // From a tap: the browser asks its own question.
   async function open() {
     try {
       if ((await folder.requestPermission({ mode: "read" })) !== "granted") return toast("The page may not look in that folder");
@@ -5195,10 +4822,8 @@ function makeDesk(page) {
   /* ---- uploading: a copy to YouTube, where the page plays it from, and the clip itself to Drive ---- */
   const cut = () => (elsewhere ? [] : clips.filter((clip) => fitter.isLeft(clip.file) && !fitter.jobOf(clip.file)));
   const wrongHtml = () => (wrong ? `<p class="bad" role="alert">${escapeHtml(wrong.text)}${wrong.keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : "");
-  // The title goes along as the file's name, where the page and every app take it from.
   const named = (clip, name = titles[clip.name] ? nameFor({ name: clip.name }, titles[clip.name]) : clip.name) => new File([clip.file], name, { type: clip.file.type || "video/mp4", lastModified: clip.file.lastModified });
   const done = (clip) => Boolean(shared(clip) && postId(shared(clip)));
-  // Each clip goes up once. One that was cut off goes on where it was.
   async function upload(some) {
     if (entering) return;
     const fresh = some.filter((clip) => !fitter.jobOf(clip.file) && (fitter.isLeft(clip.file) || !done(clip)));
@@ -5290,7 +4915,6 @@ function makeDesk(page) {
     paint();
   }
   const place = (clip) => root.querySelector(`[data-key="${CSS.escape(clip.key)}"]`);
-  // Covers one at a time, from the top, and only while the list is on screen.
   let painting = false;
   async function paint() {
     if (painting) return;
@@ -5332,7 +4956,6 @@ function makeDesk(page) {
   const chosen = () => clips.filter((clip) => picked.has(clip.key)).reverse(); // in the order they were made
   function share() {
     take(chosen().map((clip) => named(clip)));
-    // The ticks stay until the clips are on their way, so closing that sheet loses nothing.
     const sheet = document.getElementById("sheet");
     new MutationObserver((_, watcher) => {
       const going = sheet.querySelector("#fit :is(#making, #onpage, #keepit)");
@@ -5444,8 +5067,6 @@ function makeDesk(page) {
   addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
 
-  // The original of a clip that is on the page, if it is in the folder. Gives { file }, or { why }: "unset" without a
-  // folder, "ask" when the browser wants to be asked (ask: from a tap), "gone" when it isn't there. Nothing on a phone.
   async function original(clip, ask = false) {
     if (!here) return {};
     const readable = (file) => file.slice(0, 1).arrayBuffer().then(() => file, () => null);
@@ -5473,7 +5094,6 @@ function makeDesk(page) {
     here, // a phone has no folder to look in
     original,
     moved, // something changed in the uploads
-    // Puts the list in its place, or draws it again there: what is on the page may have changed.
     show(view) {
       visible = true;
       if (!bar.isConnected) document.body.append(bar);
@@ -5493,7 +5113,6 @@ return { games, visit, gameName, makeDesk };
 
 // ---- app.mjs
 const in_app = (() => {
-// build.mjs puts this and the files it imports into index.html.
 const { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
@@ -5512,7 +5131,6 @@ const mark = (name) => (times[name] ??= Math.round(performance.now()));
 mark("script");
 const $ = (name) => document.getElementById(name);
 const page = document.documentElement;
-// Two video elements: one shows the open clip, the other gets the clip that is likely next ready. They swap places.
 let video = $("video");
 let spare = $("spare");
 const deck = tubeDeck($("tube")); // YouTube's player, which takes the place of the open one
@@ -5542,11 +5160,8 @@ let cameFromList = false;
 let rate = 1;
 let full = false;
 
-// A short move, for who wants moves. The curve is one that a phone's graphics chip can do by itself.
 const move = (one, frames, duration, easing = POP) => (still.matches ? undefined : one?.animate(frames, { duration, easing }));
 
-// Everything that can be pressed gives way under the finger, also at a tap that is over at once. In a list it waits a
-// moment, since a finger there may be about to scroll.
 let pushed = null; // { one, at, later }
 document.addEventListener("pointerdown", (event) => {
   const one = event.button ? null : event.target.closest?.(".press, .clip, .open");
@@ -5585,8 +5200,6 @@ const put = (button, name, label) => {
   if (label) button.ariaLabel = label;
 };
 document.addEventListener("load", (event) => event.target.matches?.("#view .still img") && mark("first cover"), true);
-// A still that won't load leaves the plain tile behind it.
-// Drive's links to stills run out after some hours, so one from a kept list gets a second chance with the new link.
 let broken = false;
 document.addEventListener("error", (event) => {
   const image = event.target;
@@ -5599,8 +5212,6 @@ document.addEventListener("error", (event) => {
 const NEUTRAL = "#17120f";
 const looks = new Map(); // id: { colour, dark }
 
-// Small things kept in this browser so the next visit has them at once: the list, covers and shapes.
-// A private window can refuse, and the storage can be full: then they are asked for again.
 const keep = (name, value) => {
   try {
     localStorage[`clip-drop ${name}`] = value;
@@ -5630,7 +5241,6 @@ function loadStills() {
   }
 }
 
-// What a clip's index says: { bars, label }. bars is its shape, or null; label is where H.265 is labelled, or -1.
 const shapes = new Map();
 function shapeOf(file) {
   if (!shapes.has(file.id)) {
@@ -5648,7 +5258,6 @@ function setShape(file, index) {
   keep(`shape ${file.id}`, JSON.stringify(shape));
 }
 
-// The shape is also kept with the clip, a letter for each bar, so that a clip on YouTube needs nothing from its video in Drive.
 const barsText = (file) => shapeOf(file)?.bars?.map((bar) => Math.round(bar * 35).toString(36)).join("") ?? "";
 const savedBars = (file) => String(file.properties?.bars ?? linkOf(links, file.id)?.properties?.bars ?? "");
 function barsOf(file) {
@@ -5656,7 +5265,6 @@ function barsOf(file) {
   return shapeOf(file)?.bars ?? (text.length === BARS && /^[0-9a-z]+$/.test(text) ? [...text].map((one) => parseInt(one, 36) / 35) : undefined);
 }
 
-// source is a picture or canvas this page may read.
 function measure(source) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -5670,7 +5278,6 @@ function measure(source) {
 }
 function lookOf(file) {
   if (!looks.has(file.id)) {
-    // Known from the last visit, as long as it is the same picture: then nothing is asked for, and the cover needn't wait.
     const which = made.has(file.id) ? "own" : file.cover ?? "drive";
     const [picture, dark, colour] = (kept(`look ${file.id}`) ?? "").split("|");
     if (colour && picture === which) return looks.set(file.id, Promise.resolve({ dark: dark === "dark", colour })).get(file.id);
@@ -5702,13 +5309,9 @@ async function tint(file) {
 }
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
-// Drive takes its still from the start of a clip, which is often a black loading screen. Such a clip gets the
-// brightest frame from these places, or the first that is bright enough. Gives a data address, BLACK when there is
-// nothing to see anywhere, or "" when it could not look.
 const PLACES = [0.5, 0.85, 0.25, 0.97];
 const BRIGHT = 70; // of 255, the average over the picture
 let stopLooking = () => {};
-// here: the clip's file on this device, if there is one. Then nothing comes from Drive.
 function brightFrame(file, here) {
   return new Promise((resolve) => {
     let best = { top: 0, picture: BLACK };
@@ -5734,8 +5337,6 @@ function brightFrame(file, here) {
     clip.muted = clip.playsInline = true;
     clip.preload = "auto";
     clip.onerror = () => done();
-    // An iPhone draws nothing from a video that has never played, so it plays muted for a moment first. If that is
-    // refused (Low Power Mode), the seek is tried all the same.
     clip.onloadedmetadata = async () => {
       if (!clip.videoWidth) return done();
       await Promise.race([clip.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]);
@@ -5744,7 +5345,6 @@ function brightFrame(file, here) {
       look();
     };
     clip.onseeked = async () => {
-      // "seeked" can come before the frame is ready to draw
       await new Promise((resolve) => {
         clip.requestVideoFrameCallback?.(resolve);
         setTimeout(resolve, 400);
@@ -5768,7 +5368,6 @@ function brightFrame(file, here) {
 }
 
 const bright = new Set(); // covers that have been seen: they are there at once the next time
-// A dark clip never shows as a black box: until a frame is found, and if none is, its cover is the clip's own shape.
 const placeOf = (file) => $("view").querySelector(`[data-id="${file.id}"] .still`);
 async function cover(file) {
   const place = placeOf(file);
@@ -5798,7 +5397,6 @@ async function fixDarkStills() {
   const dark = [];
   for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
   dark.length = Math.min(dark.length, 24);
-  // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
   for (const file of dark) {
     if (barsOf(file)) continue; // known, and drawn already
     await closed();
@@ -5828,7 +5426,6 @@ async function fixDarkStills() {
     if (file === showing()) tint(file);
   }
 }
-// What was found is kept beside the clip, once, by the owner: no other browser has to load the clip to look for it again.
 const covered = new Set();
 async function shareCovers() {
   const some = clips.filter((file) => made.has(file.id) && !covered.has(file.id) && !covers.some(({ name }) => name === coverName(file.id)));
@@ -5901,7 +5498,6 @@ function dock() {
       if (!owner.signedIn()) setTab(tab); // it goes there once the owner is in
       sheets.signedIn(() => go("?new"));
     });
-    // How far a tab's picture is from the middle of it, for when the bar is small.
     const middle = () => {
       const one = place.querySelector(".lens .on");
       place.style.setProperty("--mid", `${(one.lastChild.offsetWidth + parseFloat(getComputedStyle(one).columnGap)) / 2}px`);
@@ -5940,7 +5536,6 @@ function dock() {
   };
 }
 
-// On a phone the bar gets small on the way down and comes back on the way up, at the top, or at a touch.
 let sizing;
 function shrink(small) {
   if ($("dock").classList.contains("tiny") === small) return;
@@ -5977,7 +5572,6 @@ try {
 } catch { /* on, then */ }
 deck.addEventListener("tick", subtitles.draw);
 const read = new Map(); // id of a small text file: what it says, or the promise of it
-// Asked for once, also when two ask at the same time. What failed is asked for again.
 function reading(file, how) {
   if (!read.has(file.id)) {
     const mine = textIn(file).then(how);
@@ -5986,11 +5580,9 @@ function reading(file, how) {
   }
   return read.get(file.id);
 }
-// What a small text file in the folder says.
 async function textIn(file) {
   const words = wordsOf(file);
   if (words !== null) return words;
-  // The owner has more room at Google than the page's own key. The PC comes in without asking anybody.
   if (owner.known() && owner.by === "pc") await owner.signIn().catch(() => {});
   const theirs = await owner.pass(file.id).catch(() => ({}));
   const answer = await fetch(videoUrl(cfg, file.id), { cache: "no-cache", headers: theirs });
@@ -5999,8 +5591,6 @@ async function textIn(file) {
   if (theirs.Authorization) await owner.repeat(file.id, text).catch(console.error); // so that everybody gets it with the list
   return text;
 }
-// Once, for the owner: what Google may hold back later goes where everybody can always read it. That is the words of
-// files from before Dec 24, 2026, and the shape of clips that play from YouTube.
 let mending;
 const mend = () => (mending ??= (async () => {
   const old = [...noted, ...texts].filter((file) => wordsOf(file) === null && Number(file.size) <= WORDS);
@@ -6021,7 +5611,6 @@ const mend = () => (mending ??= (async () => {
     if (file === current) wave.bars(barsOf(file));
   }
 })().catch(console.error));
-// The shape of a clip from its small index: from the file on this PC, or else a bit of the one in Drive.
 async function learn(file) {
   const here = (await desk.original(file).catch(() => ({}))).file;
   const read = here
@@ -6034,9 +5623,7 @@ async function learn(file) {
   setShape(file, await readIndex(read, Number(file.size)));
 }
 /* ---- the light in a clip's own colours. Whatever goes wrong with it, the clip just keeps its still ---- */
-// The colours come when a clip is opened, a few KB, and are kept for the visit. id: the text, or null when it has none.
 const lights = new Map();
-// Where on the player the light has to leave words and buttons readable.
 function wordsNow() {
   const W = player.clientWidth;
   const at = (one) => {
@@ -6075,7 +5662,6 @@ async function showLight(file) {
   if (!lights.get(file.id)) lights.set(file.id, text);
   if (file === current) light.show(lights.get(file.id));
 }
-// The owner's part: reads them from the clip's file on this device and keeps them beside it for everybody.
 const learning = new Set(); // ids that are at it now
 const PATIENCE = 7 * 864e5; // a clip that couldn't be read is tried again after a week: the browser may have learnt it by then
 async function learnGlow(id, file, wait = 20000, signal = undefined) {
@@ -6083,7 +5669,6 @@ async function learnGlow(id, file, wait = 20000, signal = undefined) {
   learning.add(id);
   const known = () => clips.some((one) => one.id === id);
   const was = known(); // Drive's list can be a moment behind with a new one
-  // Meanwhile the clip can be deleted, or the owner gone.
   const wanted = () => !signal?.aborted && owner.known() && (!was || known());
   try {
     const text = await readColours(file, wait, signal).catch((error) => {
@@ -6103,8 +5688,6 @@ async function learnGlow(id, file, wait = 20000, signal = undefined) {
     learning.delete(id);
   }
 }
-// Clips from before there was such a light: on the owner's PC, from the clip folder, while nothing else is going on. It stops
-// when a clip is opened and goes on when it is closed. Nothing comes from Drive for it, and nobody is asked for anything.
 let reader = null; // what stops it, while it runs
 let looked = new Set(); // clips that were looked for on this visit
 async function learnOld() {
@@ -6141,7 +5724,6 @@ async function linesOf(file) {
 let draft = null; // { id, lines }: what the owner is writing in the panel beside the clip, shown before it is saved
 const draftOf = (file) => (draft?.id === file.id ? draft.lines : null);
 const hasLines = (file) => (draftOf(file) ? draftOf(file).length > 0 : Boolean(subtitlesOf(texts, file.id)));
-// One kind of subtitles at a time: the clip's own, or YouTube's when it has none. What showTube() puts here sees to it.
 let oneKind = () => {};
 async function showLines(file) {
   const written = draftOf(file);
@@ -6177,7 +5759,6 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  // Drive's list can be a moment behind, so what was just written is known from here.
   wrote(file, id, notes) {
     const name = notesName(file.id);
     noted = noted.filter((one) => one.name !== name);
@@ -6188,12 +5769,10 @@ const sheets = makeTools({
   },
   linkOf: (file) => linkOf(links, file.id),
   learnGlow,
-  // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
   barsText,
   learnShape: async (file, { read, size }) => setShape(file, await readIndex(read, size).catch(() => null)),
   busy: (file) => file === current && showLines(file),
-  // Subtitles as they are being written.
   preview(file, lines) {
     if (file !== current || !beside) return;
     draft = { id: file.id, lines };
@@ -6203,7 +5782,6 @@ const sheets = makeTools({
   take: (files) => fitter.take(files),
   pass: (file) => fitter.pass(file),
 });
-// Friends see comments and no button. Where the owner has been, the button stays and leads back in.
 function ownButtonsShow() {
   $("edit").hidden = !owner.known();
   $("talk").hidden = !owner.known() && !owner.before();
@@ -6317,7 +5895,6 @@ function follow(all) {
   ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
 }
 const drafts = new Map(); // id of a clip: a comment that was written there and not sent
-// done: the words were sent, or crossed out. Otherwise they are there again the next time.
 function compose(on, done) {
   if (Boolean(composing) === on) return;
   const before = composing;
@@ -6357,12 +5934,10 @@ function sendComment() {
     if (was) video.play().catch(() => {});
     unsaved++;
     sheets.addComment(file, { at, text }).finally(() => unsaved--).then((all) => {
-      // What another device wrote meanwhile shows as well, once nothing of this one is on its way.
       if (file === current && !composing && !unsaved && JSON.stringify(all) !== JSON.stringify({ note: $("note").textContent, comments })) showNotes(file, false);
     }, (error) => {
       console.error(error);
       toast(sheets.inWords(error));
-      // The words aren't lost, wherever the owner is by now.
       const join = (other) => [text, other].filter((one) => one?.trim()).join(" ");
       if (file !== current) return void drafts.set(file.id, join(drafts.get(file.id)));
       if (composing) $("saying").value = join($("saying").value);
@@ -6387,7 +5962,6 @@ $("write").onkeydown = (event) => {
   event.stopPropagation(); // letters are words here, not the player's keys
   if (event.key === "Escape") unsay();
 };
-// A tap beside it puts away an empty one. Words stay until they are sent or crossed out.
 player.addEventListener("pointerdown", (event) => {
   if (!composing || event.target.closest("#write, #wave, .keys, #sheet")) return;
   event.stopPropagation();
@@ -6490,7 +6064,6 @@ const loaded = () => video.duration && video.buffered.length && video.buffered.e
 const readyNext = () => current && video !== deck && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
 onVideo("ended", readyNext);
 onVideo("progress", readyNext);
-// A finger that stays on a card for a moment is a tap, not a scroll.
 let resting;
 const rest = (event) => {
   clearTimeout(resting);
@@ -6549,7 +6122,6 @@ for (const type of ["play", "pause", "ended", "volumechange", "loadedmetadata"])
   draw();
   wake();
 });
-// Four times a second is enough for the scrubber: it glides in between, and the phone is left to the video.
 onVideo("timeupdate", () => {
   if (wanted !== null || $("wave").classList.contains("grab")) return;
   $("wave").classList.toggle("run", !video.paused);
@@ -6624,7 +6196,6 @@ function start(file, from) {
   };
 }
 
-// A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
 function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
   compose(false);
   closeClip();
@@ -6689,7 +6260,6 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
 }
 
 /* ---- the YouTube version of a clip. Drive is for downloads, for clips that aren't posted, and for when YouTube fails ---- */
-// Only then there is a way back. What failed a moment ago gets a new chance.
 $("sides").onclick = () => {
   noTube.delete(current.id);
   openClip(current, video.currentTime);
@@ -6702,9 +6272,6 @@ function showPost(file) {
   $("sides").hidden = !postId(file) || player.classList.contains("tubed");
   if (!postId(file) && player.classList.contains("tubed")) openClip(file);
 }
-// The same buttons as for the clip itself. ownButtons: with YouTube's in the picture as well, for its quality menu, and
-// only for the clip that is open. They go again when the mouse leaves the picture after using them. That takes a
-// new player, and YouTube keeps the picked quality for it (seen in Chrome on Dec 24, 2026; its documentation doesn't say).
 let ownButtons = false;
 const canFill = () => Boolean(player.requestFullscreen);
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
@@ -6726,16 +6293,12 @@ function showTube(file, at = 0) {
   player.classList.add("tubed");
   fit();
   const id = postId(file);
-  // An iPhone gives its whole screen to a video only, never to a page. A tap on this page doesn't count in
-  // YouTube's picture, so only YouTube's own full screen button can do it. On an iPhone YouTube's buttons are always on.
   const closed = new AbortController();
   let slow; // its player never answers: something on the way holds it back
   const wait = (on = true) => {
     player.classList.toggle("awaits", on);
     fit();
   };
-  // YouTube's documentation names no way to turn its subtitles off again, so a player that was opened with them makes
-  // place for one without. A paused clip stays paused at its moment.
   let theirs = false;
   let begun = false; // the player that is there has played
   let quietly = false; // it wasn't meant to
@@ -6755,8 +6318,6 @@ function showTube(file, at = 0) {
       captions: theirs, // ours are shown when there are any
       sharp: (label) => ($("sharp").textContent = label || "HD"),
       blocked() {
-        // Whoever comes from a link hasn't tapped anything yet, and sound needs that. It starts without, as from Drive.
-        // An iPhone stops when the sound comes on later, so there it asks for the tap.
         if (APPLE || deck.muted || navigator.userActivation?.hasBeenActive !== false) return wait();
         deck.muted = true;
         deck.play();
@@ -6793,8 +6354,6 @@ function showTube(file, at = 0) {
     begun = true;
     wait(false);
   }, { signal: closed.signal });
-  // A new video is rough until YouTube has made its 4K version. A player only knows what was there when it was opened,
-  // so looking again takes a new one.
   let looks = false;
   const rough = () => {
     const there = deck.sharpThere();
@@ -6814,7 +6373,6 @@ function showTube(file, at = 0) {
     looks = true;
     open(deck.currentTime);
   };
-  // The page can't see what is pressed in YouTube's picture, only that something was, and that the mouse has left.
   let done = false;
   let tidying;
   const tidy = () => {
@@ -6894,7 +6452,6 @@ for (const area of [stage, player]) {
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
     if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet, #write") || player.classList.contains("tall")) return;
-    // A thumb rolls a little on a button, and that is still a press.
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
@@ -6962,7 +6519,6 @@ player.addEventListener("click", (event) => {
   event.preventDefault();
   event.stopPropagation();
 }, true);
-// A mouse has a wheel. One roll is one clip: what a touchpad sends on afterwards doesn't count.
 let rolled = 0;
 let quiet;
 player.addEventListener("wheel", (event) => {
@@ -6975,7 +6531,6 @@ player.addEventListener("wheel", (event) => {
   step(Math.sign(rolled));
   rolled = null;
 }, { passive: true });
-// Nothing on the page shows that a swipe works, so it is said once.
 const learnt = () => keep("swipes", "yes");
 function teach() {
   if (clips.length < 2 || kept("swipes")) return;
@@ -6995,7 +6550,6 @@ function showGears(on) {
   if (full) fit();
   wake();
 }
-// A tap beside it only puts it away.
 player.addEventListener("pointerdown", (event) => {
   if (!geared() || event.target.closest("#gears, #gear, #sheet")) return;
   if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
@@ -7041,7 +6595,6 @@ function besideFit() {
   if (Math.abs(height - seen) > 40) requestAnimationFrame(showField); // a keyboard came or went
   seen = height;
 }
-// The field that is typed in stays in sight. Not by scrollIntoView: that would move the page as well.
 function showField() {
   const field = document.activeElement;
   const box = $("sheet").querySelector(".beside [role=dialog]");
@@ -7088,7 +6641,6 @@ function setFull(on) {
   full = on;
   player.classList.toggle("full", full);
   showGears(false);
-  // A computer in full screen shows only what is inside the player.
   (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("leaving"), $("toast"));
   buttons();
   wake();
@@ -7105,7 +6657,6 @@ async function fly(card, opening, top) {
   const to = stage.getBoundingClientRect();
   const scale = from.width / to.width;
   const cut = Math.max(0, (to.height * scale - from.height) / 2);
-  // Two moves, since only the first is one that a phone's graphics chip can do.
   const placed = [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top - cut}px) scale(${scale})` }, { transform: `translateY(${opening ? 0 : top - to.top}px)` }];
   const shaped = [{ clipPath: `inset(${cut / scale}px 0 round ${parseFloat(getComputedStyle(small).borderRadius) / scale}px)` }, { clipPath: `inset(0px 0 round ${getComputedStyle(stage).borderRadius})` }];
   if (!opening) [placed, shaped].forEach((frames) => frames.reverse());
@@ -7168,8 +6719,6 @@ async function hidePlayer() {
 }
 
 /* ---- what clip-drop is ---- */
-// A page of its own in about/, shown over this one: a copy that is being made or sent lives in this page and goes on.
-// It is only asked for when somebody wants it, and leaves with its animations when they go back.
 let cameToAbout = false;
 const wantsAbout = () => new URLSearchParams(location.search).has("about");
 async function showAbout() {
@@ -7181,7 +6730,6 @@ async function showAbout() {
   const frame = document.createElement("iframe");
   frame.title = document.title = "What is clip-drop";
   frame.src = "about/";
-  // Only this page knows how deep an iPhone's notch is, and the one inside has to start below it.
   const clear = () => frame.contentDocument?.documentElement?.style.setProperty("--notch", `${$("unabout").offsetTop - 12}px`);
   onresize = clear;
   frame.onload = () => {
@@ -7232,7 +6780,6 @@ function show() {
     const file = clips.find((one) => one.id === id);
     if (file) return showPlayer(file, startIn(startAt(location.search), Number(file.videoMediaMetadata?.durationMillis) / 1000));
     hidePlayer();
-    // The id is not repeated: anyone can put anything in a link.
     home();
     $("view").insertAdjacentHTML("afterbegin", notice("This clip isn't on this page", "It may have been deleted. The other clips are below."));
     return;
@@ -7245,7 +6792,6 @@ function show() {
     dock();
     home();
     scrollTo(0, 0);
-    // The page goes the way the lens went.
     for (const one of [$("head"), $("view")]) move(one, [{ transform: `translateX(${side}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
   } else if ($("view").querySelector(".grid, .hero, .file") === null || $("view").querySelector(":scope > .notice")) {
     home();
@@ -7258,7 +6804,6 @@ function go(address) {
   history.pushState(null, "", url);
   show();
 }
-// Clips open without loading the page again. The browser still handles new tabs and the privacy page.
 $("view").addEventListener("click", (event) => {
   const card = event.target.closest("a[data-id]");
   if (card && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
@@ -7291,7 +6836,6 @@ function closeSheet() {
   sheetFrom = null;
   fitter.closed();
 }
-// Whether closing the sheet loses something: what was typed since it opened, or what the sheet itself says.
 const typed = new Map(); // a field: what it said before. null: something that wasn't typed has changed
 const wouldLose = () => {
   const sheet = $("sheet").firstChild;
@@ -7304,7 +6848,6 @@ $("sheet").addEventListener("input", ({ target }) => {
   target.edited = true;
   $("sheet").querySelector(".sure")?.remove();
 });
-// Every way out that can be taken by accident. The X, and what a button of the sheet does, just closes it.
 function leave(then = () => {}) {
   if ($("sheet").firstChild?.saving) return; // a moment, and it closes by itself or says what went wrong
   if (!wouldLose()) {
@@ -7326,7 +6869,6 @@ function leave(then = () => {}) {
   };
   keep.focus({ preventScroll: true });
 }
-// The sheet itself is gone at once. What is seen leaving is a copy that nothing can touch.
 function sendOff(sheet) {
   if (!sheet || still.matches) return;
   const copy = sheet.cloneNode(true);
@@ -7337,7 +6879,6 @@ function sendOff(sheet) {
   copy.firstChild.scrollTop = sheet.firstChild.scrollTop;
   setTimeout(() => copy.remove(), 240);
 }
-// A finger on the top of a sheet pulls it down, and away.
 function pullable(sheet) {
   const box = sheet.firstChild;
   const top = box.querySelector("header");
@@ -7376,7 +6917,6 @@ function pullable(sheet) {
   top.addEventListener("pointerup", end);
   top.addEventListener("pointercancel", end);
 }
-// aside: a panel beside the clip instead of a sheet over it. The player stays in use.
 function openSheet(title, body, aside = false) {
   showGears(false);
   sheetFrom = document.activeElement;
@@ -7384,7 +6924,6 @@ function openSheet(title, body, aside = false) {
   typed.clear();
   $("sheet").innerHTML = `<div class="sheet${aside ? " beside" : ""}"><div class="glass" role="dialog" ${aside ? 'tabindex="-1"' : 'aria-modal="true"'} aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
-  // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
   sheet.onclick = (event) => {
     if (event.target === sheet) leave();
   };
@@ -7570,7 +7109,6 @@ addEventListener("keydown", (event) => {
   act();
   wake();
 });
-// YouTube's full screen on an iPhone may hide the page, and has to go on.
 document.addEventListener("visibilitychange", () => document.hidden && !(video === deck && !canFill()) && video.pause());
 addEventListener("resize", () => {
   if (!finding) setTab(tab);
@@ -7579,7 +7117,6 @@ addEventListener("resize", () => {
 
 /* ---- begin ---- */
 async function listing() {
-  // A clip that is still loading can hold up everything else from the same address, so the second try uses Google's other one.
   const ways = [listUrl(cfg), listUrl(cfg).replace("//www.", "//content."), listUrl(cfg)];
   for (let attempt = 0; ; attempt++) {
     window.clipsStep = `asking Drive for the clips, try ${attempt + 1}`;
@@ -7597,7 +7134,6 @@ async function listing() {
   }
 }
 
-// Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
 function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
@@ -7605,14 +7141,11 @@ function take(list) {
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
   files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file)).map((file) => withCover(withLink(file, links), covers));
 }
-// Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
-// isn't asked for again: Google may refuse it the second time.
 function forgetWords(fresh) {
   const facts = ({ description, size, md5Checksum }) => JSON.stringify([description, size, md5Checksum]);
   const now = new Map(fresh.map((file) => [file.id, facts(file)]));
   for (const file of [...noted, ...texts]) if (!lately(file.id) && now.get(file.id) !== facts(file)) read.delete(file.id);
 }
-// After the owner changed something: the same page, with the folder as it is now.
 async function reload() {
   const fresh = await listing();
   keep("list", JSON.stringify(fresh));
@@ -7630,12 +7163,9 @@ async function reload() {
   showLines(same);
 }
 
-// A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (wantsAbout()) showAbout();
   if (new URLSearchParams(location.search).has("files")) tab = "files";
-  // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
-  // the old list doesn't have waits for the new one.
   try {
     const old = JSON.parse(kept("list") ?? "null");
     const id = selectedId(location.search);
@@ -7685,7 +7215,6 @@ function open(list) {
   tint(clips[0]);
   show();
 }
-// The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
   const old = files;
