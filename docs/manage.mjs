@@ -8,7 +8,7 @@ import { COMMENT, NOTE, changeNotes, joinNotes, notesName, readNotes, secondsOf,
 import { videoIn } from "./tube.mjs";
 import { glowName } from "./ambient.mjs";
 import { afterFitting, copying, whenQuiet } from "./turns.mjs";
-import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
+import { badRows, fromDraft, phrases, short, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // where the iPhone and the PC are let in
@@ -398,31 +398,44 @@ export function makeTools(page) {
   }
 
   /* ---- everything about one clip that only the owner changes ---- */
-  // at: the moment the clip is at, for a comment. Links go by the clip's id, so a new title breaks none.
-  const clipSheet = (file, at) => signedIn(async () => {
+  // Beside the clip, which can play meanwhile. Links go by the clip's id, so a new title breaks none.
+  // ready: called when it is there.
+  const clipSheet = (file, ready) => signedIn(async () => {
+    const moment = () => Math.round(page.time() * 10) / 10;
+    let at = moment(); // where a new comment goes: with the clip, until its first letter is typed
     const { name, title: shown } = clipText(file);
     const own = owner.can(file.id);
     const post = postId(file);
     const row = ({ at: when, text }) => `<div><input type="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
     const sheet = openSheet("Edit this clip", `<form>${byHand(file, "so its title and deleting it are for Drive. The rest works here.")}<label for="called">Title</label><input type="text" id="called"${own ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(shown)}" maxlength="90" autocomplete="off" enterkeyhint="done">
 <label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
-<label for="fresh">Comment at ${clockText(at)}</label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
+<label for="fresh">Comment at <span id="when-fresh">${clockText(at)}</span></label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
 <div class="talks"></div>
 <details class="extra" id="words"><summary>Subtitles</summary><textarea id="draft" aria-label="Subtitles" spellcheck="false" placeholder="0:03.2 what was said" disabled></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen" disabled>Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
-<p class="note" id="step" role="status">One line each: when it starts, then the words. You're at ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}.</p></details>
+<p class="note" id="step" role="status">One line each: when it starts, then the words.</p><p class="note">The clip is at <b id="spot">${short(at)}</b>.</p></details>
 <details class="extra"><summary>YouTube link</summary><input aria-label="YouTube link" type="text" id="tied" inputmode="url" value="${post ? `https://youtu.be/${post}` : ""}" placeholder="https://youtu.be/" autocomplete="off"></details>
 <p class="note bad" role="alert"></p>
-<div class="act"><button type="submit" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="send">${post ? "Copy for another app" : `${icon("up")}Compress and post`}</button></div><div class="ends"><button type="button" class="out" id="gone">Delete clip</button></div></form>`);
+<div class="act"><button type="submit" class="pill w press" id="keep">Save</button><button type="button" class="pill press" id="send">${post ? "Copy for another app" : `${icon("up")}Compress and post`}</button></div><div class="ends"><button type="button" class="out" id="gone">Delete clip</button></div></form>`, true);
+    ready();
     const $ = (id) => sheet.querySelector(`#${id}`);
     const alert = (text) => (sheet.querySelector("[role=alert]").textContent = text);
     const closed = new AbortController();
     new MutationObserver((_, watcher) => {
       if (sheet.isConnected) return;
       watcher.disconnect();
+      clearInterval(clock);
       closed.abort();
     }).observe(document.getElementById("sheet"), { childList: true });
+    const put = (place, text) => place.textContent !== text && (place.textContent = text);
+    const clock = setInterval(() => {
+      const now = moment();
+      put($("spot"), short(now));
+      if (!$("fresh").value) put($("when-fresh"), clockText((at = now)));
+    }, 200);
+    $("words").ontoggle = () => $("words").open && (sheet.firstChild.scrollTop += $("words").getBoundingClientRect().top - sheet.firstChild.getBoundingClientRect().top - 14);
+    $("draft").oninput = () => page.preview(file, fromDraft($("draft").value, heard));
     $("gone").onclick = () => leave(() => deleteSheet(file));
     sheet.querySelector(".talks").onclick = (event) => {
       const row = event.target.closest("button")?.parentNode;

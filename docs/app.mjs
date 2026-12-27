@@ -593,22 +593,26 @@ async function linesOf(file) {
   if (!text) return [];
   return reading(text, fromVtt);
 }
+let draft = null; // { id, lines }: what the owner is writing in the panel beside the clip, shown before it is saved
+const draftOf = (file) => (draft?.id === file.id ? draft.lines : null);
 async function showLines(file) {
-  const has = Boolean(subtitlesOf(texts, file.id));
+  const written = draftOf(file);
+  const has = written ? written.length > 0 : Boolean(subtitlesOf(texts, file.id));
   $("cc").hidden = !has && !owner.known(); // the owner can have them made
   $("cc").setAttribute("aria-pressed", has && wantLines);
   $("cc").setAttribute("aria-busy", sheets.making(file));
   $("cc").dataset.word = !has ? "Make subtitles" : `Subtitles ${wantLines ? "on" : "off"}`;
   $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
-  subtitles.set([]);
+  subtitles.set(written ?? []);
   subtitles.show(wantLines && has);
   player.classList.toggle("worded", wantLines && has);
   fit();
+  if (written) return;
   const lines = await linesOf(file).catch(() => []);
-  if (file === current) subtitles.set(lines);
+  if (file === current && !draftOf(file)) subtitles.set(lines);
 }
 $("cc").onclick = () => {
-  if (!subtitlesOf(texts, current.id)) return sheets.makeLines(current);
+  if (!subtitlesOf(texts, current.id) && !draftOf(current)?.length) return beside ? toast("Use Write from speech, under Subtitles") : sheets.makeLines(current);
   wantLines = !wantLines;
   try {
     localStorage["clip-drop subtitles"] = wantLines ? "on" : "off";
@@ -640,6 +644,12 @@ const sheets = makeTools({
   barsText,
   learnShape: async (file, { read, size }) => setShape(file, await readIndex(read, size).catch(() => null)),
   busy: (file) => file === current && showLines(file),
+  // Subtitles as they are being written.
+  preview(file, lines) {
+    if (file !== current || !beside) return;
+    draft = { id: file.id, lines };
+    showLines(file);
+  },
   changed,
   take: (files) => fitter.take(files),
   pass: (file) => fitter.pass(file),
@@ -686,8 +696,9 @@ const desk = makeDesk({
   },
 });
 $("edit").onclick = () => {
-  video.pause();
-  sheets.clipSheet(current, Math.round(video.currentTime * 10) / 10); // a comment belongs to this moment
+  const played = !video.paused;
+  if (!owner.signedIn()) video.pause(); // the sign-in lies over it
+  sheets.clipSheet(current, () => played && video.paused && video.play().catch(() => {}));
 };
 
 /* ---- the owner's note, and comments on the play bar ---- */
@@ -1259,7 +1270,6 @@ function showTube(file, at = 0) {
     clearTimeout(tidying);
   }, { signal: closed.signal });
   deck.addEventListener("playing", tidy, { signal: closed.signal });
-  const sideways = () => canFill() || setFull(SIDEWAYS.matches);
   SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
     closeClip = () => {};
@@ -1283,9 +1293,10 @@ function showTube(file, at = 0) {
 }
 
 const moving = () => [reel, $("tube")]; // what goes along with the finger
+const sideways = () => video !== deck || canFill() || setFull(SIDEWAYS.matches && !beside);
 let stepping = false;
 async function step(by, from = 0) {
-  if (stepping || clips.length < 2) return;
+  if (stepping || beside || clips.length < 2) return;
   stepping = true;
   const file = around(by);
   learnt();
@@ -1332,7 +1343,7 @@ for (const area of [stage, player]) {
       const dx = Math.abs(event.clientX - touch.x);
       if (Math.max(dx, Math.abs(dy)) <= touch.slack) return;
       clearTimeout(holdTimer);
-      if (dx > Math.abs(dy)) return void (touch = null);
+      if (dx > Math.abs(dy) || beside) return void (touch = null); // what is being edited belongs to this clip
       area.setPointerCapture(event.pointerId); // a button under the finger isn't pressed any more
     }
     touch.dy = dy || 1;
@@ -1427,13 +1438,64 @@ player.addEventListener("pointerdown", (event) => {
 /* ---- the picture is as large as what is under it leaves room for ---- */
 function fit() {
   if (player.hidden) return;
+  besideFit();
   const pad = getComputedStyle(player);
   const beside = [player.querySelector(".bar"), $("asks"), player.querySelector(".foot"), ...(video === deck ? [$("lines")] : [])];
   const rest = beside.reduce((all, one) => all + one.offsetHeight, parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom));
   player.style.setProperty("--rest", `${Math.ceil(rest)}px`);
   light.fit(); // before the next line: what holds the light is as long as the page
-  player.classList.toggle("tall", !full && player.scrollHeight > player.clientHeight + 1); // then a finger scrolls, and swipes only on the picture
+  const lean = player.classList.contains("lean");
+  player.classList.toggle("tall", !full && !lean && player.scrollHeight > player.clientHeight + 1); // then a finger scrolls, and swipes only on the picture
+  if (!lean) return;
+  const last = [foot, $("asks"), $("lines"), stage].find((one) => one.offsetHeight && one.offsetParent === player);
+  page.style.setProperty("--under", `${last.offsetTop + last.offsetHeight}px`);
 }
+/* ---- a panel beside the clip, which plays on: at the side on a wide screen, below it on a phone ----
+   lean: the picture with one row of buttons, for a small screen. A phone's keyboard covers the page without making it
+   smaller, and may push it up, so both keep to what can still be seen. */
+let beside = false;
+const foot = player.querySelector(".foot");
+const ASIDE = matchMedia("(min-width: 900px), (min-width: 640px) and (orientation: landscape)");
+let seen = 0; // how much of the page's height that was
+function besideFit() {
+  const { scale = 1, height = innerHeight, offsetTop = 0 } = window.visualViewport ?? {};
+  if (!beside || scale > 1.01) return; // two fingers made it larger: nothing moves under them
+  const aside = ASIDE.matches;
+  for (const [name, on] of Object.entries({
+    aside,
+    lean: !aside || innerWidth < 1000 || innerHeight <= 560,
+    low: !aside && height < 480, // the words being typed are in the panel, so their row goes first
+    lowest: !aside && height < 360,
+  })) player.classList.toggle(name, on);
+  page.style.setProperty("--seen", `${Math.round(height)}px`);
+  page.style.setProperty("--pushed", `${Math.round(offsetTop)}px`);
+  if (Math.abs(height - seen) > 40) requestAnimationFrame(showField); // a keyboard came or went
+  seen = height;
+}
+// The field that is typed in stays in sight. Not by scrollIntoView: that would move the page as well.
+function showField() {
+  const field = document.activeElement;
+  const box = $("sheet").querySelector(".beside [role=dialog]");
+  if (!box?.contains(field) || !field.matches("input, textarea")) return;
+  const [at, room] = [field.getBoundingClientRect(), box.getBoundingClientRect()];
+  if (at.top < room.top + 12 || at.bottom > room.bottom - 12) box.scrollTop += at.top - room.top - 12;
+}
+function setBeside(on) {
+  if (beside === on) return;
+  beside = on;
+  player.classList.toggle("beside", on);
+  if (!on) player.classList.remove("aside", "lean", "low", "lowest");
+  seen = 0;
+  player.scrollTop = 0;
+  if (draft) {
+    draft = null;
+    if (current) showLines(current);
+  }
+  if (current) sideways();
+  fit();
+}
+for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener(type, () => beside && fit());
+ASIDE.addEventListener("change", () => beside && fit());
 const watcher = new ResizeObserver(fit);
 for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
 
@@ -1448,6 +1510,7 @@ function wake() {
 }
 player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
 function fullscreen() {
+  if (beside) return; // the panel would lie over the picture
   if (document.fullscreenElement) document.exitFullscreen();
   else if (canFill()) player.requestFullscreen().catch(() => {});
   else if (video !== deck) video.webkitEnterFullscreen?.();
@@ -1653,6 +1716,7 @@ function closeSheet() {
   leaveSheet = () => {};
   sendOff($("sheet").firstChild);
   $("sheet").innerHTML = "";
+  setBeside(false);
   sheetFrom?.focus({ preventScroll: true });
   sheetFrom = null;
   fitter.closed();
@@ -1742,12 +1806,13 @@ function pullable(sheet) {
   top.addEventListener("pointerup", end);
   top.addEventListener("pointercancel", end);
 }
-function openSheet(title, body) {
+// aside: a panel beside the clip instead of a sheet over it. The player stays in use.
+function openSheet(title, body, aside = false) {
   showGears(false);
   sheetFrom = document.activeElement;
   $("leaving").replaceChildren();
   typed.clear();
-  $("sheet").innerHTML = `<div class="sheet"><div class="glass" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
+  $("sheet").innerHTML = `<div class="sheet${aside ? " beside" : ""}"><div class="glass" role="dialog" ${aside ? 'tabindex="-1"' : 'aria-modal="true"'} aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}</h2><button type="button" class="round x press" aria-label="Close">${icon("x")}</button></header>${body}</div></div>`;
   const sheet = $("sheet").firstChild;
   // In braces: an on... handler that returns false cancels the tap, and with it every link and file button in the sheet.
   sheet.onclick = (event) => {
@@ -1755,7 +1820,8 @@ function openSheet(title, body) {
   };
   sheet.querySelector(".x").onclick = closeSheet;
   pullable(sheet);
-  sheet.querySelector(".x").focus({ preventScroll: true });
+  setBeside(aside);
+  (aside ? sheet.firstChild : sheet.querySelector(".x")).focus({ preventScroll: true }); // on the X, the space bar would close it instead of playing
   return sheet;
 }
 
@@ -1871,8 +1937,9 @@ const setSpeed = choices($("speed"), [
   setRate(value);
   wake();
 }, true);
-$("back").onclick = () => (full ? fullscreen() : back());
-$("share").onclick = shareSheet;
+const away = (then) => (beside ? leave(then) : then()); // typed words are asked about first
+$("back").onclick = () => (full ? fullscreen() : away(back));
+$("share").onclick = () => away(shareSheet);
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("rew").onclick = () => skip(-5);
@@ -1888,8 +1955,8 @@ addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const sheet = $("sheet").firstChild;
   if (sheet) {
-    if (event.key === "Escape") leave();
-    if (event.key === "Tab") {
+    if (event.key === "Escape") return beside && geared() ? showGears(false) : leave();
+    if (event.key === "Tab" && !beside) {
       const stops = [...sheet.querySelectorAll("button, a, input, select, textarea, [tabindex='0']")].filter((one) => !one.disabled && one.offsetParent);
       const at = stops.indexOf(document.activeElement);
       if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
@@ -1897,7 +1964,7 @@ addEventListener("keydown", (event) => {
         stops.at(event.shiftKey ? -1 : 0).focus();
       }
     }
-    return;
+    if (!beside || event.target.matches?.("input, textarea, select")) return;
   }
   if (!$("about").hidden) {
     if (event.key === "Escape") leaveAbout();
@@ -1911,7 +1978,8 @@ addEventListener("keydown", (event) => {
     return;
   }
   const key = event.key.toLowerCase();
-  if ((key === " " || key === "enter") && event.target.closest?.("button, a")) return;
+  if ((key === " " || key === "enter") && event.target.closest?.("button, a, summary")) return;
+  if (beside && ["arrowup", "arrowdown"].includes(key)) return; // these scroll the panel
   const slower = () => {
     const next = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : 1;
     setRate(next);

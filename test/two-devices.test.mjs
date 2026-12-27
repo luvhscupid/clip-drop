@@ -455,7 +455,7 @@ const editing = async (page) => {
   await page.waitForSelector("#said-note:enabled");
 };
 const ways = {
-  "a tap beside it": (page) => page.mouse.click(5, 5),
+  "the page's own back button": (page) => page.click("#back"),
   Escape: (page) => page.keyboard.press("Escape"),
   "the Back button": (page) => page.evaluate(() => history.back()),
   "a pull": (page) => page.evaluate(() => {
@@ -474,7 +474,7 @@ for (const [way, take] of Object.entries(ways)) {
     await editing(page);
     await take(page);
     await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0, "nothing was changed, so it closes"));
-    if (way === "the Back button") await page.click("[data-id=clipA]");
+    if (/back button/i.test(way)) await page.click("[data-id=clipA]");
     await editing(page);
     await page.fill("#called", "My title");
     await take(page);
@@ -486,7 +486,7 @@ for (const [way, take] of Object.entries(ways)) {
     await take(page);
     await page.click("#sheet .sure .pill:not(.w)");
     await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
-    if (way === "the Back button") await soon(async () => assert.doesNotMatch(page.url(), /v=/));
+    if (/back button/i.test(way)) await soon(async () => assert.doesNotMatch(page.url(), /v=/));
   });
 }
 
@@ -622,4 +622,115 @@ test("a clip that can't be played, and one that Google holds back, are still cal
   assert.match(await why(await device(drive, { owner: false, address: "?v=film" })), /can't play this clip/);
   drive.says = 403;
   assert.match(await why(await device(drive, { owner: false, address: "?v=film" })), /Google Drive is holding this clip back/);
+});
+
+/* ---- the edit panel beside the clip ---- */
+const LINES = "WEBVTT\n\n00:00:00.500 --> 00:00:06.000\nsaved words\n\n00:00:07.000 --> 00:00:09.000\nlater words\n";
+const worded = { id: "w", name: "film.subtitles.vtt", mimeType: "text/vtt", text: LINES, size: String(LINES.length) };
+const at = (page) => page.evaluate(() => document.querySelector("#video").currentTime || document.querySelector("#spare").currentTime);
+const plays = async (page) => {
+  const was = await at(page);
+  await soon(async () => assert.ok((await at(page)) > was + 0.2, "it plays"));
+};
+const boxes = (page) => page.evaluate(() => Object.fromEntries(Object.entries({ picture: "#stage", play: "#play", bar: "#wave", panel: ".sheet.beside [role=dialog]" }).map(([name, where]) => [name, document.querySelector(where).getBoundingClientRect().toJSON()])));
+const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+
+test("the clip plays, stops and jumps beside the edit panel, and shows the subtitles as they are typed", { skip }, async () => {
+  const drive = makeDrive(film, worded);
+  const page = await device(drive, { address: "?v=film" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await soon(async () => assert.ok((await at(page)) > 0));
+  await editing(page);
+  const { panel, ...rest } = await boxes(page);
+  for (const [name, box] of Object.entries(rest)) assert.ok(apart(panel, box), `the panel is clear of the ${name}`);
+  await page.keyboard.press("k"); // stops, or starts what the sign-in stopped
+  await page.keyboard.press("k");
+  if (await page.locator("#play[aria-label=Play]").count()) await page.click("#play");
+  await plays(page);
+  await page.keyboard.press("Space");
+  assert.equal(await page.locator("#sheet .beside").count(), 1, "the space bar plays and stops, it doesn't close");
+  await soon(async () => assert.equal(await page.getAttribute("#play", "aria-label"), "Play"));
+  const bar = await page.locator("#wave").boundingBox();
+  await page.mouse.click(bar.x + bar.width * 0.2, bar.y + 30);
+  await soon(async () => assert.ok(Math.abs((await at(page)) - 3.2) < 0.4));
+  await soon(async () => assert.match(await page.textContent("#spot"), /^0:03/));
+  await soon(async () => assert.equal(await page.textContent("#lines"), "saved words"));
+  await page.click("#words summary");
+  await page.fill("#draft", "0:03.0 my words\n0:07.0 later words");
+  await soon(async () => assert.equal(await page.textContent("#lines"), "my words"));
+  await page.focus("#draft");
+  await page.keyboard.type(" k"); // a letter here, not a button of the player
+  assert.equal(await page.getAttribute("#play", "aria-label"), "Play");
+  await page.fill("#draft", "0:03.0 my words\n0:07.0 later words");
+  const bare = await page.locator("#stage").boundingBox();
+  await page.mouse.click(bare.x + bare.width / 2, bare.y - 20); // beside everything: no way out
+  assert.equal(await page.locator("#sheet .sure").count(), 0);
+  assert.equal(await page.locator("#sheet .beside").count(), 1);
+  assert.match(drive.files.get("w").text, /saved words/, "nothing is written before Save");
+  await page.click("#keep");
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
+  assert.match(drive.files.get("w").text, /my words/);
+  await soon(async () => assert.equal(await page.textContent("#lines"), "my words"));
+  assert.equal(await page.locator("#player.beside, #player.lean").count(), 0);
+});
+
+test("thrown away subtitles don't stay under the clip", { skip }, async () => {
+  const page = await device(makeDrive(film, worded), { address: "?v=film" });
+  await soon(async () => assert.ok((await at(page)) > 0.6));
+  await editing(page);
+  if (await page.locator("#play[aria-label=Pause]").count()) await page.click("#play");
+  await page.click("#words summary");
+  await page.fill("#draft", "0:00.0 not these");
+  await soon(async () => assert.equal(await page.textContent("#lines"), "not these"));
+  await page.click("#sheet .x");
+  await soon(async () => assert.equal(await page.textContent("#lines"), "saved words"));
+});
+
+test("a comment in the panel goes where the clip is when its first letter is typed", { skip }, async () => {
+  const drive = makeDrive(film);
+  const page = await device(drive, { address: "?v=film" });
+  await soon(async () => assert.ok((await at(page)) > 0));
+  await editing(page);
+  const go = async (part) => {
+    const bar = await page.locator("#wave").boundingBox();
+    await page.mouse.click(bar.x + bar.width * part, bar.y + 30);
+  };
+  if (await page.locator("#play[aria-label=Pause]").count()) await page.click("#play");
+  await go(0.5);
+  await soon(async () => assert.equal(await page.textContent("#when-fresh"), "0:08"));
+  await page.fill("#fresh", "here");
+  await go(0.2);
+  await soon(async () => assert.match(await page.textContent("#spot"), /^0:03/));
+  assert.equal(await page.textContent("#when-fresh"), "0:08");
+  await page.click("#keep");
+  await soon(() => assert.equal(Math.round(drive.notes()[0].comments[0].at), 8));
+});
+
+test("on a phone the panel is below the clip, and both stay in sight over the keyboard", { skip }, async () => {
+  const page = await device(makeDrive(film, worded), { address: "?v=film" });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate(() => {
+    const seen = Object.assign(new EventTarget(), { scale: 1, height: 664, offsetTop: 0 });
+    Object.defineProperty(window, "visualViewport", { get: () => seen });
+  });
+  await editing(page);
+  const check = async (top, bottom) => {
+    const { picture, play, bar, panel } = await boxes(page);
+    for (const box of [picture, play, bar]) assert.ok(box.top >= top && box.bottom <= panel.top + 1 && box.height > 40, JSON.stringify([box, panel]));
+    assert.ok(picture.height >= 200 && panel.bottom <= bottom + 1 && panel.height >= 100, JSON.stringify([picture, panel]));
+  };
+  await page.waitForTimeout(700);
+  await check(0, 664);
+  await page.click("#words summary");
+  await page.focus("#draft");
+  // The page listens to the real one, so a resize tells it to look again. A keyboard: 400 px are left, 150 further down.
+  await page.evaluate(() => {
+    Object.assign(window.visualViewport, { height: 400, offsetTop: 150 });
+    dispatchEvent(new Event("resize"));
+  });
+  await page.waitForTimeout(400);
+  await check(150, 550);
+  const field = await page.locator("#draft").boundingBox();
+  assert.ok(field.y >= 150 && field.y + field.height <= 550, JSON.stringify(field));
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
