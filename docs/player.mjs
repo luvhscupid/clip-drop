@@ -115,7 +115,7 @@ export async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?6"; // raise the number with every change to it
+const WORKER = "media-worker.js?7"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -160,7 +160,12 @@ async function shareKept(file) {
 export const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));
 const mediaUrl = (cfg, file, label = 0) => `media/${file.id}?${new URLSearchParams({ size: Number(file.size), label, type: file.mimeType ?? "", key: cfg.apiKey })}`;
 export const addressOf = (cfg, file) => (through && Number(file.size) ? mediaUrl(cfg, file) : videoUrl(cfg, file.id));
-const tellWorker = (fill) => navigator.serviceWorker?.controller?.postMessage({ fill });
+let filling = false;
+function tellWorker(fill) {
+  if (!fill && !filling) return; // it isn't started only to hear that there is nothing to stop
+  filling = Boolean(fill);
+  navigator.serviceWorker?.controller?.postMessage({ fill });
+}
 
 async function startWorker() {
   const sw = navigator.serviceWorker;

@@ -244,7 +244,8 @@ function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
   };
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
-    location: { origin: "https://me.github.io" },
+    location: new URL("https://me.github.io/clip-drop/media-worker.js?7"),
+    skipWaiting() {},
     clients: { matchAll: async () => [{ postMessage: (data) => (drive.told = data) }] },
     navigator: { storage: { estimate: async () => ({ quota, usage: 0 }) } },
     URL, URLSearchParams, Response, ReadableStream, ByteLengthQueuingStrategy, AbortController, Uint8Array, Number, String, caches,
@@ -278,9 +279,21 @@ function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
     handlers.message({ data: { fill: `media/id1?${new URLSearchParams({ size: file.length, key: "key1" })}` }, waitUntil: (promise) => (done = promise) });
     await done;
   };
-  return { ask, fill, drive, shelves };
+  const install = (event) => handlers.install(event);
+  return { ask, fill, install, drive, shelves };
 }
 const bigClip = Buffer.from(Array.from({ length: 5 * PIECE + 777 }, (_, i) => (i * 7 + (i >> 9)) & 255));
+
+test("the browser asks the media worker for clips only, and one that takes no such rule installs it all the same", () => {
+  const { install } = mediaWorker(bigClip);
+  let rule;
+  install({ addRoutes: async (one) => (rule = one) });
+  assert.equal(rule.source, "network");
+  assert.equal(rule.condition.not.urlPattern.pathname, "/clip-drop/media/*");
+  install({});
+  install({ addRoutes: () => Promise.reject(new TypeError("no such rule")) });
+  install({ addRoutes() { throw new TypeError("no such rule"); } });
+});
 
 test("the media worker serves any range and changes only the label", async () => {
   const label = 2 * PIECE - 2; // cut across two pieces

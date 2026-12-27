@@ -7,7 +7,15 @@ const PIECE = 512 * 1024;
 const CAP = 800 * 1024 * 1024; // for all clips together
 const SHELF = "clip-drop media "; // and then <id> <size>: one cache for each clip
 
-addEventListener("install", () => skipWaiting());
+// Only clips need this worker. A browser that takes such rules (Chrome 123, Safari 27) gets the page itself and everything
+// else straight from the network, without starting the worker for it first. Others go on as before.
+const ONLY = { condition: { not: { urlPattern: { pathname: `${new URL("media/", location).pathname}*` } } }, source: "network" };
+addEventListener("install", (event) => {
+  skipWaiting();
+  try {
+    event.addRoutes?.(ONLY).catch(() => {});
+  } catch { /* as before, then */ }
+});
 addEventListener("activate", (event) => event.waitUntil(clients.claim()));
 addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
