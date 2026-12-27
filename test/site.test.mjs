@@ -14,7 +14,7 @@ test("listUrl asks Drive for the folder's clips, newest first", () => {
 
   assert.equal(url.origin + url.pathname, "https://www.googleapis.com/drive/v3/files");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    q: "'folder1' in parents and trashed=false",
+    q: "'folder1' in parents and trashed=false and mimeType!='application/x-clip-drop-glow'",
     orderBy: "createdTime desc",
     fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description,md5Checksum)",
     pageSize: "1000",

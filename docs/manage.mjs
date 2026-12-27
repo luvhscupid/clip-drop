@@ -6,6 +6,7 @@ import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
 import { COMMENT, NOTE, changeNotes, joinNotes, notesName, readNotes, secondsOf, tidyNotes, withComment } from "./notes.mjs";
 import { videoIn } from "./tube.mjs";
+import { glowName } from "./ambient.mjs";
 import { afterFitting, copying, whenQuiet } from "./turns.mjs";
 import { badRows, fromDraft, phrases, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
@@ -134,7 +135,7 @@ export function makeTools(page) {
         one.state = "done";
         toast(`${one.file.name} is on your page`);
         await reload().catch(() => {});
-        if (one.file.type.startsWith("video/")) addWords(one);
+        if (one.file.type.startsWith("video/")) page.learnGlow(one.id, one.file).finally(() => addWords(one)); // one after the other: both need memory
       } catch (error) {
         console.error(error);
         one.state = "failed";
@@ -155,7 +156,7 @@ export function makeTools(page) {
     if (twin) {
       Object.assign(one, { id: twin.id, part: 1, state: "done", words: "It was there already." });
       setTimeout(drawRows);
-      if (!page.textOf(twin)) addWords(one);
+      page.learnGlow(twin.id, file).finally(() => page.textOf(twin) || addWords(one));
       return one;
     }
     drawRows();
@@ -274,7 +275,7 @@ export function makeTools(page) {
       try {
         // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
-        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), page.linkOf(file)];
+        const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), page.linkOf(file)];
         await owner.trash(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
         closeSheet();

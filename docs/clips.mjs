@@ -4,7 +4,7 @@ export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => E
 
 export function listUrl(cfg) {
   const query = new URLSearchParams({
-    q: `'${cfg.folderId}' in parents and trashed=false`,
+    q: `'${cfg.folderId}' in parents and trashed=false and mimeType!='application/x-clip-drop-glow'`, // those come one at a time, see ambient.mjs
     orderBy: "createdTime desc",
     fields: "files(id,name,mimeType,createdTime,size,thumbnailLink,videoMediaMetadata(durationMillis),properties,description,md5Checksum)",
     pageSize: "1000", // shortcut: only the newest 1000 show, add paging when the folder gets there

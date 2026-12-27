@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import { COLS, ROWS, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
+import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
+
+const SIZE = COLS * ROWS * 3;
+const flat = (...moments) => ({ step: 0.5, count: moments.length, all: Uint8Array.from(moments.flatMap((rgb) => Array(COLS * ROWS).fill(rgb).flat())) });
+
+test("a clip's colours come back out of their file, and any length of clip fits in one", () => {
+  const all = Uint8Array.from({ length: SIZE * 3 }, (_, i) => (i * 7) % 256);
+  const back = readGlow(writeGlow({ step: 0.5, all }));
+  assert.equal(back.count, 3);
+  assert.equal(back.step, 0.5);
+  assert.ok(back.all.every((one, i) => Math.abs(one - all[i]) <= 3));
+  for (const seconds of [0.2, 1, 29, 59.4, 60, 61, 600, 7200, 36000]) {
+    const { step, count } = momentsOf(seconds);
+    assert.ok(count >= 1 && (count - 1) * step <= seconds + 1e-9 && count * step >= seconds - 1e-9, `${seconds} s: ${count} of ${step}`);
+    const text = writeGlow({ step, all: new Uint8Array(count * SIZE) });
+    assert.ok(text.length <= WORDS && readGlow(text)?.count === count, `${seconds} s`);
+  }
+  for (const seconds of [0, NaN, Infinity, -1]) assert.equal(momentsOf(seconds).count, 0);
+});
+
+test("a glow file that is broken, too long or something else is no light", () => {
+  const good = writeGlow({ step: 0.5, all: new Uint8Array(SIZE) });
+  for (const bad of [undefined, null, 5, "", "glow1", "glow1 0.5 ", good.slice(0, -1), `${good}A`, good.replace("0.5", "0"), good.replace("0.5", "-1"), good.replace("0.5", "NaN"), good.replace("glow1", "glow2"), good.replace("A", "<"), good.replace("A", "é"), `glow1 0.5 ${"A".repeat(SIZE * 200)}`]) assert.equal(readGlow(bad), null, String(bad).slice(0, 30));
+  assert.ok(readGlow(`${good}\n`));
+});
+
+test("its file belongs to one clip", () => {
+  assert.ok(isGlow({ name: glowName("a_B-1") }));
+  for (const name of ["x.txt", "a.glow.txt.exe", "my notes.glow.txt", "a.glow.json"]) assert.ok(!isGlow({ name }), name);
+  const cfg = { folderId: "f", apiKey: "k" };
+  assert.equal(new URL(glowUrl(cfg, "a_B-1")).searchParams.get("q"), "'f' in parents and trashed=false and name='a_B-1.glow.txt'");
+  assert.ok(new URL(listUrl(cfg)).searchParams.get("q").includes(`mimeType!='${GLOW_TYPE}'`), "and the first list leaves it out");
+  assert.ok(isFile({ mimeType: "text/plain" }), "so the page has to leave it out of Files by its name");
+  assert.match(fs.readFileSync(new URL("../docs/app.mjs", import.meta.url), "utf8"), /!isGlow\(file\)/);
+});
+
+test("the colours at any time, also before the start, after the end and at no time at all", () => {
+  const track = flat([0, 0, 0], [100, 200, 50]);
+  assert.deepEqual([...coloursAt(track, 0.25).slice(0, 3)], [50, 100, 25]);
+  assert.equal(coloursAt(track, -5)[0], 0);
+  assert.equal(coloursAt(track, 999)[0], 100);
+  assert.equal(coloursAt(track, NaN)[0], 0);
+  assert.equal(averageOf(track)[1], 100);
+});
+
+const lin = (one) => (one <= 10.3 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4);
+const lightness = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+test("white words stay readable over any clip, at any size", () => {
+  const colours = [[255, 255, 255], [255, 255, 0], [0, 255, 0], [0, 255, 255], [255, 0, 0], [0, 0, 255], [255, 170, 190], [128, 128, 128], [0, 0, 0]];
+  const mixed = flat(colours[0]);
+  for (let i = 0; i < SIZE; i++) mixed.all[i] = colours[Math.floor(i / 3) % colours.length][i % 3];
+  for (const [W, H, box] of [[320, 454, { x: 20, y: 58, w: 280, h: 157 }], [390, 739, { x: 0, y: 106, w: 390, h: 219 }], [1440, 813, { x: 359, y: 58, w: 722, h: 406 }], [3840, 2000, { x: 700, y: 58, w: 2440, h: 1372 }]]) {
+    const plan = planLight(W, H, box);
+    const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
+    for (const track of [...colours.map((one) => flat(one)), mixed]) {
+      paintLight(plan, coloursAt(track, 0), rgba);
+      for (let p = 0; p < plan.w * plan.h; p++) {
+        const y = ((Math.floor(p / plan.w) + 0.5) / plan.h) * H;
+        const c = [...rgba.slice(p * 4, p * 4 + 3)];
+        assert.equal(rgba[p * 4 + 3], 255);
+        if (y > box.y + box.h) {
+          assert.ok(contrast(1.0, lightness(c)) >= 5.5, `white on ${c} at ${W}`);
+          assert.ok(contrast(lightness(c.map((one) => one + (255 - one) * 0.85)), lightness(c)) >= 4.5, `the date on ${c} at ${W}`);
+        } else if (y < box.y) assert.ok(contrast(1.0, lightness(c.map((one) => Math.min(255, one * 1.08) * 0.88 + 255 * 0.12))) >= 2.9, `a button on ${c} at ${W}`);
+      }
+    }
+  }
+});
+
+// Just enough of a page to run the light in: a clock that the test moves, and a canvas that counts.
+function lightIn({ wide = 390, high = 739, quiet = false } = {}) {
+  const classes = (...on) => {
+    const set = new Set(on);
+    return { contains: (one) => set.has(one), toggle: (one, yes) => (yes ? set.add(one) : set.delete(one)), add: (one) => set.add(one) };
+  };
+  const made = { draws: 0, data: null };
+  const canvas = { classList: classes(), getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image) => { made.draws++; made.data = [...image.data.slice(0, 3)]; } }) };
+  let tick;
+  let now = 0;
+  const old = { document: globalThis.document, setInterval, clearInterval, performance: globalThis.performance };
+  globalThis.document = { hidden: false, createElement: () => canvas };
+  globalThis.setInterval = (act) => ((tick = act), 1);
+  globalThis.clearInterval = () => (tick = undefined);
+  globalThis.performance = { now: () => now };
+  const page = { place: { style: {}, appendChild: (one) => one }, player: { clientWidth: wide, clientHeight: high, classList: classes() }, stage: { offsetLeft: 0, offsetTop: 106, offsetWidth: wide, offsetHeight: 219 }, foot: { offsetTop: 387, offsetHeight: 340 }, still: { matches: quiet }, time: () => made.at };
+  made.at = 0;
+  const run = (seconds, move = 0) => {
+    for (let i = 0; i < seconds * 10 - 1e-9; i++) {
+      now += 100;
+      made.at += move * 0.1;
+      tick?.();
+    }
+  };
+  return { light: makeLight(page), made, page, canvas, run, on: () => Boolean(tick), hide: (yes) => (globalThis.document.hidden = yes), back: () => Object.assign(globalThis, old) };
+}
+const two = writeGlow(flat(...Array(10).fill([255, 0, 0]), ...Array(10).fill([0, 0, 255])));
+
+test("the light follows the clock through play, pause, seek and speed, and rests when nothing changes", () => {
+  const { light, made, canvas, run, on, hide, back, page } = lightIn();
+  try {
+    light.show(two);
+    assert.ok(canvas.classList.contains("on") && made.data[0] > 60 && made.data[2] < 40, `${made.data}`);
+    run(2);
+    assert.equal(made.draws, 1, "paused on one colour: no more drawing");
+    made.at = 8; // a seek
+    run(0.1);
+    assert.ok(made.data[0] > made.data[2], "it swells over, it doesn't flash");
+    run(3);
+    assert.ok(made.data[2] > 60 && made.data[0] < 40, `${made.data}`);
+    const drawn = made.draws;
+    run(5);
+    assert.ok(made.draws <= drawn + 1, "at rest again");
+    made.at = 3;
+    run(3);
+    run(4, 2); // twice the speed: over the change at 5 s
+    assert.ok(made.data[2] > made.data[0]);
+    hide(true);
+    made.at = 0;
+    const hidden = made.draws;
+    run(2);
+    assert.equal(made.draws, hidden, "a tab nobody sees draws nothing");
+    hide(false);
+    page.player.classList.add("full");
+    run(1);
+    assert.equal(made.draws, hidden, "nor does full screen");
+    light.fit();
+    assert.equal(page.place.style.height, "");
+    page.player.classList.toggle("full", false);
+    light.fit();
+    run(3);
+    assert.ok(made.data[0] > made.data[2]);
+    light.stop();
+    assert.ok(!on());
+  } finally {
+    back();
+  }
+});
+
+test("a clip without colours, and the next one with them", () => {
+  const { light, made, canvas, run, on, back, page } = lightIn();
+  try {
+    for (const text of [undefined, null, "glow1 0.5 AAA", "<b>"]) {
+      light.show(text);
+      assert.ok(!canvas.classList.contains("on") && !on() && !made.draws && !page.place.style.height);
+    }
+    light.show(two);
+    light.stop();
+    made.at = 9;
+    const before = made.draws;
+    light.show(two); // the player opens again at the same size, with other colours
+    assert.equal(made.draws, before + 1);
+    assert.ok(made.data[2] > made.data[0], "at once in its own colours, not in those from before");
+    page.player.clientHeight = 300;
+    light.fit();
+    assert.equal(page.place.style.height, "727px", "as long as what is on it, not as it was");
+    light.show(null);
+    assert.equal(page.place.style.height, "", "or an empty page would scroll");
+    run(1);
+  } finally {
+    back();
+  }
+});
+
+test("who wants less movement gets the clip's colours, and none of the changes", () => {
+  const { light, made, run, back } = lightIn({ quiet: true });
+  try {
+    light.show(two);
+    const [first, draws] = [String(made.data), made.draws];
+    run(9, 1);
+    made.at = 0;
+    run(2);
+    assert.equal(String(made.data), first);
+    assert.equal(made.draws, draws);
+  } finally {
+    back();
+  }
+});

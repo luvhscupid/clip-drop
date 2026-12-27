@@ -4,6 +4,7 @@ import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl,
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { tubeDeck } from "./tube.mjs";
+import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -27,6 +28,7 @@ const onVideo = (type, act) => {
 const player = $("player");
 const stage = $("stage");
 const reel = $("reel");
+const light = makeLight({ place: player.querySelector(".glows"), player, stage, foot: player.querySelector(".foot"), time: () => wanted ?? video.currentTime, still });
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
 
@@ -118,7 +120,7 @@ function forgetDeleted() {
   tidyKept(clips.map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
-      const id = /^clip-drop (?:still|shape) (.+)$/.exec(key)?.[1];
+      const id = /^clip-drop (?:still|shape|glow) (.+)$/.exec(key)?.[1];
       if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
@@ -513,6 +515,79 @@ async function learn(file) {
     };
   setShape(file, await readIndex(read, Number(file.size)));
 }
+/* ---- the light in a clip's own colours. Whatever goes wrong with it, the clip just keeps its still ---- */
+// The colours come when a clip is opened, a few KB, and are kept for the visit. id: the text, or null when it has none.
+const lights = new Map();
+async function askLight(id) {
+  const answer = await fetch(glowUrl(cfg, id));
+  if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
+  return (await answer.json()).files.filter((one) => one.name === glowName(id)).map(wordsOf).find(readGlow) ?? null;
+}
+async function showLight(file) {
+  light.show(lights.get(file.id));
+  if (lights.has(file.id)) return;
+  const text = await askLight(file.id).catch((error) => console.error(error));
+  if (text === undefined) return; // it didn't answer: the next time, then
+  if (!lights.get(file.id)) lights.set(file.id, text);
+  if (file === current) light.show(lights.get(file.id));
+}
+// The owner's part: reads them from the clip's file on this device and keeps them beside it for everybody.
+const learning = new Set(); // ids that are at it now
+const PATIENCE = 7 * 864e5; // a clip that couldn't be read is tried again after a week: the browser may have learnt it by then
+async function learnGlow(id, file, wait = 20000, signal = undefined) {
+  if (learning.has(id) || lights.get(id) || Date.now() - Number(kept(`glow ${id}`) ?? 0) < PATIENCE) return;
+  learning.add(id);
+  const known = () => clips.some((one) => one.id === id);
+  const was = known(); // Drive's list can be a moment behind with a new one
+  // Meanwhile the clip can be deleted, or the owner gone.
+  const wanted = () => !signal?.aborted && owner.known() && (!was || known());
+  try {
+    const text = await readColours(file, wait, signal).catch((error) => {
+      if (!signal?.aborted) keep(`glow ${id}`, Date.now());
+      throw error;
+    });
+    if (!wanted()) return;
+    const there = await askLight(id); // from another tab, or from before
+    if (!wanted()) return;
+    if (!there) await owner.saveSubtitles(glowName(id), text, undefined, GLOW_TYPE);
+    lights.set(id, there ?? text);
+    if (current?.id === id) light.show(lights.get(id));
+  } catch (error) {
+    if (!signal?.aborted) console.error(error);
+  } finally {
+    learning.delete(id);
+  }
+}
+// Clips from before there was such a light: on the owner's PC, from the clip folder, while nothing else is going on. It stops
+// when a clip is opened and goes on when it is closed. Nothing comes from Drive for it, and nobody is asked for anything.
+let reader = null; // what stops it, while it runs
+let looked = new Set(); // clips that were looked for on this visit
+async function learnOld() {
+  const mine = () => desk.here && owner.by === "pc" && owner.known();
+  if (reader || !mine()) return;
+  const stop = (reader = new AbortController());
+  const calm = () => mine() && !stop.signal.aborted && !current && !document.hidden && $("chip").hidden && !$("sheet").firstChild;
+  try {
+    let have;
+    for (const file of clips) {
+      if (!calm()) break;
+      const { id } = file;
+      if (looked.has(id) || learning.has(id) || lights.get(id)) continue;
+      const here = (await desk.original(file)).file;
+      if (!calm()) break;
+      if (here) have ??= new Set((await (await fetch(glowsUrl(cfg))).json()).files.map((one) => one.name));
+      if (!calm()) break;
+      looked.add(id);
+      if (!here || have.has(glowName(id))) continue;
+      await learnGlow(id, here, 60000, stop.signal);
+      if (stop.signal.aborted) looked.delete(id);
+    }
+  } catch (error) {
+    console.error(error);
+  }
+  reader = null;
+  if (stop.signal.aborted && !current) learnOld(); // it was closed again while this one was still stopping
+}
 async function linesOf(file) {
   const text = subtitlesOf(texts, file.id);
   if (!text) return [];
@@ -559,6 +634,7 @@ const sheets = makeTools({
     wroteAt.set(id, Date.now());
   },
   linkOf: (file) => linkOf(links, file.id),
+  learnGlow,
   // The same video, as far as its size tells: no two clips have the same number of bytes.
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
   barsText,
@@ -578,6 +654,8 @@ function changed() {
   dock();
   ownButtonsShow();
   if (owner.signedIn()) mend();
+  looked = new Set(); // the clip folder may be open now
+  learnOld();
   if (tab === "new" && !owner.known()) go("./");
   if (current) {
     showPost(current);
@@ -1009,6 +1087,8 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   glow.classList.toggle("on", Boolean(small));
   old?.classList.remove("on");
   tint(file);
+  reader?.abort(); // the open clip gets all that this computer has
+  showLight(file);
 
   const { title, name, time, day } = clipText(file);
   $("title").textContent = $("name").textContent = title;
@@ -1337,6 +1417,7 @@ function fit() {
   const beside = [player.querySelector(".bar"), $("asks"), player.querySelector(".foot"), ...(video === deck ? [$("lines")] : [])];
   const rest = beside.reduce((all, one) => all + one.offsetHeight, parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom));
   player.style.setProperty("--rest", `${Math.ceil(rest)}px`);
+  light.fit(); // before the next line: what holds the light is as long as the page
   player.classList.toggle("tall", !full && player.scrollHeight > player.clientHeight + 1); // then a finger scrolls, and swipes only on the picture
 }
 const watcher = new ResizeObserver(fit);
@@ -1387,7 +1468,7 @@ async function fly(card, opening, top) {
   const fade = opening ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }];
   const how = { duration: opening ? 300 : 180, fill: opening ? "none" : "forwards" };
   player.animate(clear, how);
-  for (const part of player.querySelectorAll(opening ? ".glow" : ".glow, .bar, .foot")) part.animate(fade, how);
+  for (const part of player.querySelectorAll(opening ? ".glow, .lit" : ".glow, .lit, .bar, .foot")) part.animate(fade, how);
   const flight = { duration: opening ? 480 : 340, easing: opening ? "cubic-bezier(.25,1.12,.4,1)" : "cubic-bezier(.3,.9,.3,1)", fill: opening ? "none" : "forwards" };
   stage.animate(shaped, { ...flight, easing: "cubic-bezier(.3,.9,.3,1)" });
   await stage.animate(placed, flight).finished.catch(() => {});
@@ -1430,7 +1511,9 @@ async function hidePlayer() {
   await fly(card, false, top);
   if (current) return;
   player.hidden = true;
-  for (const part of [player, ...player.querySelectorAll(".glow, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  light.stop();
+  learnOld();
+  for (const part of [player, ...player.querySelectorAll(".glow, .lit, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
   cameFromList = false;
@@ -1811,7 +1894,7 @@ function take(list) {
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
-  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isLink(file)).map((file) => withLink(file, links));
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file)).map((file) => withLink(file, links));
 }
 // Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
 // isn't asked for again: Google may refuse it the second time.
@@ -1825,6 +1908,7 @@ async function reload() {
   const fresh = await listing();
   keep("list", JSON.stringify(fresh));
   forgetWords(fresh);
+  for (const [id, text] of lights) if (!text) lights.delete(id); // another device may have made them since
   renew(fresh);
   const same = current;
   if (!same || !clips.includes(same)) return;
@@ -1871,6 +1955,7 @@ async function begin() {
   } else open(fresh);
   forgetDeleted();
   begun();
+  setTimeout(learnOld, 4000);
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further
