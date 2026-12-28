@@ -182,6 +182,63 @@ test("the page asks the door for a token at each request, and a refused one gets
   }
 });
 
+test("a full Drive is called that, and not a file that was added by hand", async () => {
+  const { makeOwner } = await import("../docs/owner.mjs");
+  const owner = makeOwner({ clientId: "c", server: "https://s", folderId: "f", apiKey: "k" }, { signedIn: () => true, pass: async () => "t", signOut() {} });
+  const real = globalThis.fetch;
+  const says = async (status, reason) => {
+    globalThis.fetch = async () => new Response(reason ? JSON.stringify({ error: { errors: [{ reason }] } }) : "no", { status });
+    return owner.rename("a", "b").then(() => "", (error) => error.message);
+  };
+  try {
+    assert.match(await says(403, "storageQuotaExceeded"), /Drive is full/);
+    assert.match(await says(403, "userRateLimitExceeded"), /short break/);
+    assert.match(await says(429, "rateLimitExceeded"), /short break/);
+    assert.match(await says(403, "appNotAuthorizedToFile"), /by hand/);
+    assert.match(await says(403), /by hand/);
+    assert.match(await says(404), /by hand/);
+    assert.match(await says(500), /answered 500/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("when the check after an upload fails, another try doesn't send the file again", async () => {
+  const { makeOwner } = await import("../docs/owner.mjs");
+  const owner = makeOwner({ clientId: "c", folderId: "f", apiKey: "k" }, { signedIn: () => true, pass: async () => "t", signOut() {} });
+  const names = ["fetch", "XMLHttpRequest", "localStorage"];
+  const was = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+  const kept = new Map();
+  const sent = [];
+  let begun = 0;
+  let down = true;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) } });
+  Object.defineProperty(globalThis, "fetch", { configurable: true, writable: true, value: async (url) => {
+    if (url.includes("uploadType=resumable")) return begun++, new Response("{}", { headers: { Location: "https://up/1" } });
+    return down ? Promise.reject(new TypeError("Failed to fetch")) : new Response("{}");
+  } });
+  Object.defineProperty(globalThis, "XMLHttpRequest", { configurable: true, writable: true, value: class {
+    upload = {};
+    open() {}
+    setRequestHeader(_, range) { sent.push(range); }
+    getResponseHeader() { return null; }
+    send() {
+      Object.assign(this, { status: 200, responseText: '{"id":"v1"}' });
+      this.onload();
+    }
+  } });
+  try {
+    const file = Object.assign(new Blob(["12345"]), { name: "a.mp4", lastModified: 1 });
+    await assert.rejects(owner.upload(file, () => {}));
+    down = false;
+    assert.equal(await owner.upload(file, () => {}), "v1");
+    assert.deepEqual([begun, sent], [1, ["bytes 0-4/5", "bytes */5"]]);
+    assert.equal(kept.size, 0);
+  } finally {
+    names.forEach((name, i) => (was[i] ? Object.defineProperty(globalThis, name, was[i]) : delete globalThis[name]));
+  }
+});
+
 test("a video whose answer was lost is asked for, not sent a second time", async () => {
   const { makeOwner } = await import("../docs/owner.mjs");
   const door = { signedIn: () => true, canYouTube: () => true, signIn: async () => {}, pass: async () => "t", signOut() {} };

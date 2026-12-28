@@ -2755,6 +2755,9 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
       if (again) return call(url, init, false);
       throw said("Your sign-in ran out. Sign in again.");
     }
+    const why = answer.status === 403 || answer.status === 429 ? (await answer.json().catch(() => null))?.error?.errors?.[0]?.reason ?? "" : "";
+    if (why === "storageQuotaExceeded") throw said("Your Google Drive is full. Make room there and empty its trash, because what is in the trash counts too.");
+    if (/rateLimit|dailyLimit/i.test(why)) throw said("Google wants a short break. Try again in a minute.");
     if (answer.status === 403 || answer.status === 404) throw Object.assign(said("Drive doesn't let this page change that file. It was probably added in Drive by hand, so change it there."), { status: answer.status });
     throw said(`Google Drive answered ${answer.status}. Try again in a minute.`);
   };
@@ -2822,9 +2825,9 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
         store.set(key, session); // good for a week, for this one file only
         made = await sendAll(session, file, { onProgress, signal });
       }
-      store.drop(key);
       mine.add(made.id);
       await owner.open(made.id);
+      store.drop(key); // last: if that check fails, another try asks Google about this upload and doesn't send it all again
       return made.id;
     },
     async begin(file, post, tubed) {
