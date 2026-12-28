@@ -6,9 +6,18 @@ const TENTH = RATE / 10;
 const PEAK = 480; // samples in a peak: 10 ms
 const COL = 240; // samples in a column of the waveform: 5 ms
 
-// left and right: Float32Array. rest(): lets the page breathe.
+// left and right: Float32Array. rest(): lets the page breathe. What it gives holds the sound in half the room, as whole
+// numbers that each count for unit: that is far finer than anything drawn here.
+const PIECE = 24000; // samples between two looks at the clock
+const WORK = 8; // milliseconds before the page gets its turn, or a phone drops pictures
 export async function study(left, right, rest = async () => {}) {
   const long = left.length;
+  let since = performance.now();
+  const breathe = async () => {
+    if (performance.now() - since < WORK) return;
+    await rest();
+    since = performance.now();
+  };
   // Loudness as ITU-R BS.1770 has it: two filters (K-weighting), then the power of both sides together, a tenth of a second at a time.
   const tenths = new Float64Array(Math.floor(long / TENTH));
   const peaks = [left, right].map(() => new Float32Array(Math.ceil(long / PEAK)));
@@ -24,7 +33,7 @@ export async function study(left, right, rest = async () => {}) {
       const p = (i / PEAK) | 0;
       const tall = x < 0 ? -x : x;
       if (tall > peaks[side][p]) peaks[side][p] = tall;
-      if (i % 240000 === 239999) await rest();
+      if (i % PIECE === PIECE - 1) await breathe();
     }
   }
   for (let i = 0; i < tenths.length; i++) tenths[i] /= TENTH;
@@ -44,9 +53,22 @@ export async function study(left, right, rest = async () => {}) {
       low += l2 * l2; high += (x - h1) * (x - h1); all += x * x;
     }
     wave.up[c] = up; wave.down[c] = down; wave.low[c] = Math.min(1, low / all); wave.high[c] = Math.min(1, high / all);
-    if (c % 2000 === 1999) await rest();
+    if (c % 100 === 99) await breathe();
   }
-  return { left, right, long, tenths, peaks, wave, whole: wholeOf(tenths) };
+  let top = 0;
+  for (const side of peaks) for (const one of side) if (one > top) top = one;
+  const unit = top / 32767 || 1;
+  const times = 1 / unit;
+  const kept = [];
+  for (const sound of [left, right]) {
+    const half = new Int16Array(long);
+    for (let from = 0; from < long; from += PIECE) {
+      for (let i = from, to = Math.min(long, from + PIECE); i < to; i++) half[i] = sound[i] * times;
+      await breathe();
+    }
+    kept.push(half);
+  }
+  return { left: kept[0], right: kept[1], unit, long, tenths, peaks, wave, whole: wholeOf(tenths) };
 }
 const lufs = (power) => (power > 0 ? -0.691 + 10 * Math.log10(power) : -Infinity);
 const between = (tenths, from, to) => { let sum = 0; for (let i = from; i < to; i++) sum += tenths[i]; return sum / (to - from); };
@@ -111,9 +133,9 @@ export const POINTS = 120;
 export const pitchOf = (i) => FROM * (TO / FROM) ** (i / (POINTS - 1));
 const tall = new Float32Array(SIZE / 2);
 // dB for each of the points, from low to high. A full-scale tone reads 0.
-export function spectrumAt({ left, right, long }, time, out = new Float32Array(POINTS)) {
+export function spectrumAt({ left, right, unit, long }, time, out = new Float32Array(POINTS)) {
   const from = Math.round(time * RATE) - SIZE;
-  for (let i = 0; i < SIZE; i++) { const k = from + i; re[i] = k >= 0 && k < long ? ((left[k] + right[k]) / 2) * BELL[i] : 0; im[i] = 0; }
+  for (let i = 0; i < SIZE; i++) { const k = from + i; re[i] = k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; im[i] = 0; }
   fft();
   for (let k = 0; k < SIZE / 2; k++) tall[k] = db((Math.hypot(re[k], im[k]) * 4) / SIZE);
   for (let i = 0; i < POINTS; i++) {
@@ -273,12 +295,13 @@ function drawStereo(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
   const to = Math.min(one.long, Math.round(time * RATE));
   pen.globalCompositeOperation = "lighter";
   pen.lineWidth = (large ? 1.1 : 0.8) * dot;
+  const half = (reach * one.unit) / 2;
   for (const [from, until, colour, much] of [[2880, 1920, colours.low, 0.2], [1920, 960, colours.low, 0.36], [960, 0, colours.mid, 0.5]]) {
     pen.strokeStyle = ink(colour, much);
     pen.beginPath();
     for (let i = Math.max(0, to - from), first = true; i < to - until; i += 2, first = false) {
       const [l, r] = [one.left[i], one.right[i]];
-      const spot = [cx + ((r - l) / 2) * reach, cy - ((l + r) / 2) * reach];
+      const spot = [cx + (r - l) * half, cy - (l + r) * half];
       if (first) pen.moveTo(...spot); else pen.lineTo(...spot);
     }
     pen.stroke();

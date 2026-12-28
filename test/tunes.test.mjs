@@ -5,7 +5,7 @@ import test from "node:test";
 import { tunes } from "../build.mjs";
 import { factsOf, findTunes, heldBy, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
-import { loudAt, study } from "../docs/meters.mjs";
+import { loudAt, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey } from "../docs/sleeve.mjs";
 
 const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
@@ -112,6 +112,12 @@ test("the sound wave follows the sound, and the loudness is right", async () => 
   const one = await study(sound.subarray(rate * 4), new Float32Array(rate * 4));
   assert.ok(Math.abs(one.whole + 3.01) < 0.05, one.whole);
   assert.ok(Math.abs(loudAt(one, 3.5) + 3.01) < 0.05);
+  // The sound is kept in half the room, and says the same.
+  assert.ok(one.left instanceof Int16Array && one.left.length === rate * 4);
+  for (let i = 100; i < 200; i++) assert.ok(Math.abs(one.left[i] * one.unit - sound[rate * 4 + i]) < 1e-4);
+  assert.ok(Math.abs(Math.max(...spectrumAt(one, 2)) + 6) < 1.5, "a tone on one side only, in the middle of both");
+  const silent = await study(new Float32Array(rate), new Float32Array(rate));
+  assert.ok(silent.left.every((some) => some === 0) && Number.isFinite(silent.unit));
 });
 
 test("from one beat to the next: no gap on a computer, one element on an iPhone or with the screen locked", async (t) => {

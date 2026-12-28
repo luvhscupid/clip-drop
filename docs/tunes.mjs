@@ -310,6 +310,7 @@ export function makeTunes(page) {
   }
   function hush() {
     if (!sound.paused) stop();
+    if (!current) studied = null; // a clip needs the room
     if (told) tellPhone(null);
   }
   function hear(beat) {
@@ -383,7 +384,7 @@ export function makeTunes(page) {
   }
 
   /* ---- the meters: read from the sound itself, for the open beat only ----
-     A studied sound is large (23 MB a minute), so just the last one stays. */
+     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays. */
   const plate = $("meters").querySelector("canvas");
   const pen = plate.getContext("2d");
   const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
