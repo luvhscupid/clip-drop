@@ -844,22 +844,23 @@ function makeTunes(page) {
 
   /* ---- covers and colours ---- */
   const fresh = new Map(); // id of a beat: a picture that was chosen here just now. Google needs a while to have it ready
-  const pictureOf = (beat) => (beat.plain ? "" : beat.picture ?? fresh.get(beat.id) ?? (beat.cover ? stillUrl(beat.cover, 800) || videoUrl(cfg, beat.cover.id) : ""));
+  const pictureOf = (beat, size = 800) => (beat.plain ? "" : beat.picture ?? fresh.get(beat.id) ?? (beat.cover ? stillUrl(beat.cover, size) || videoUrl(cfg, beat.cover.id) : ""));
   const inkOf = (beat) => (beat.ink >= 0 ? beat.ink : inkOfKey(beat.key, beat.title));
   const drawn = new Map(); // plain covers, each drawn once
-  function plainOf(beat) {
+  function plainOf(beat, size) {
     const line = [beat.bpm || "", keyName(beat.key).replace("♯", " sharp").replace("♭", " flat")].filter(Boolean).join("  ");
-    const name = [beat.title, line, inkOf(beat)].join("|");
+    const name = [size, beat.title, line, inkOf(beat)].join("|");
     if (!drawn.has(name)) {
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 640;
-      drawCover(canvas.getContext("2d"), 640, { title: beat.title, ink: inkOf(beat), line });
+      canvas.width = canvas.height = size;
+      drawCover(canvas.getContext("2d"), size, { title: beat.title, ink: inkOf(beat), line });
       if (drawn.size > 200) drawn.clear(); // every letter of a title that is being typed makes one
       drawn.set(name, canvas.toDataURL("image/png"));
     }
     return drawn.get(name);
   }
-  const coverOf = (beat) => pictureOf(beat) || plainOf(beat);
+  const coverOf = (beat) => pictureOf(beat) || plainOf(beat, 640);
+  const smallOf = (beat) => pictureOf(beat, 216) || plainOf(beat, 216);
   const averages = new Map();
   const nameOf = (beat) => (beat.picture || fresh.has(beat.id) || !beat.cover ? pictureOf(beat) : beat.cover.id);
   const plainColour = (beat) => inksOf(inkOf(beat))[0].match(/\w\w/g).map((one) => parseInt(one, 16));
@@ -915,7 +916,7 @@ function makeTunes(page) {
   /* ---- the list ---- */
   const heights = (take) => (take.wave ? [...take.wave].map((sign) => parseInt(sign, 36) / 35) : undefined);
   const safe = escapeHtml;
-  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(coverOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span></span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span></span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
   const rowsHtml = (some) => `<div class="files playlist">${some.map(rowHtml).join("")}</div>`;
   function list(view) {
     const some = all();
@@ -1267,7 +1268,7 @@ function makeTunes(page) {
     const unseen = $("mini").hidden;
     $("mini").hidden = !playing || Boolean(current);
     if (playing) {
-      mug(coverOf(playing), unseen);
+      mug(smallOf(playing), unseen);
       showText($("mini").querySelector("strong"), playing.title, unseen);
       showText($("mini").querySelector(".under"), factsOf(playing), unseen);
       put($("mplay"), goes ? "pause" : "play", goes ? "Pause" : "Play");
@@ -1358,6 +1359,7 @@ function makeTunes(page) {
     $("tedit").hidden = $("ttalk").hidden = $("look").hidden = !owner.known();
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
+    sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
     front(coverOf(current), atOnce);
     ink(atOnce);
     const { takes } = current;
@@ -1672,7 +1674,7 @@ function makeTunes(page) {
   function drawGoing() {
     const place = $("going");
     if (!place) return;
-    if (place.children.length !== going.length) place.innerHTML = going.map((job, i) => `<div class="sending up1"><img src="${safe(coverOf(job.shown))}" alt=""><div><strong>${safe(job.facts.title)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" data-again="${i}">Try again</button><button type="button" data-drop="${i}">Leave it</button></div></div></div>`).join("");
+    if (place.children.length !== going.length) place.innerHTML = going.map((job, i) => `<div class="sending up1"><img src="${safe(smallOf(job.shown))}" alt=""><div><strong>${safe(job.facts.title)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" data-again="${i}">Try again</button><button type="button" data-drop="${i}">Leave it</button></div></div></div>`).join("");
     [...place.children].forEach((one, i) => {
       const job = going[i];
       const stuck = job.state === "failed" || rowsOf(job).some((row) => row.state === "failed");
