@@ -1816,6 +1816,8 @@ function tunesOf(list, sure = () => false) {
   }
   return beats.sort((a, b) => Date.parse(b.made) - Date.parse(a.made));
 }
+const plain = (beats) => JSON.stringify(beats, (name, value) => (name === "thumbnailLink" ? Boolean(value) : value));
+const sameTunes = (some, others) => plain(some) === plain(others);
 const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp]));
 
 function tuneAsked(search) {
@@ -1845,7 +1847,7 @@ function readName(name) {
   return { title: title || "New beat", bpm: bpm ? Number(bpm[1]) : 0, key: key ? root + (/^maj/i.test(key[3]) ? 0 : 12) : -1, v: v ? Number(v[1]) : 0 };
 }
 
-return { tuneName, isTune, isSound, keyName, factsOf, tidyTune, readTune, tuneText, joinTunes, tunesOf, heldBy, tuneAsked, tuneUrl, findTunes, readName };
+return { tuneName, isTune, isSound, keyName, factsOf, tidyTune, readTune, tuneText, joinTunes, tunesOf, sameTunes, heldBy, tuneAsked, tuneUrl, findTunes, readName };
 })();
 
 // ---- tube.mjs
@@ -5234,7 +5236,7 @@ const in_app = (() => {
 const { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
-const { findTunes, heldBy, isSound, isTune, tuneAsked, tuneName, tunesOf } = in_beats;
+const { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } = in_beats;
 const { tubeDeck } = in_tube;
 const { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } = in_ambient;
 const { makeOwner } = in_owner;
@@ -7427,16 +7429,21 @@ function open(list) {
 }
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
-  const [old, had] = [files, JSON.stringify(beats)];
+  const [old, had] = [files, beats];
   take(fresh);
+  const alike = sameTunes(had, beats);
+  if (alike) { // the same objects stay, since one of them may be playing. Only the links to their covers are new
+    beats.forEach(({ cover }, i) => cover && Object.assign(had[i].cover, cover));
+    beats = had;
+  }
   const shown = files;
   files = old;
-  const same = facts(files) === facts(shown) && had === JSON.stringify(beats);
+  const same = facts(files) === facts(shown) && alike;
   const before = new Map(files.map((file) => [file.id, file]));
   files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
-  if (had !== JSON.stringify(beats)) tunes?.renewed();
+  if (!alike) tunes?.renewed();
   if (same && !broken) return;
   broken = false;
   looks.clear();

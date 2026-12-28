@@ -88,6 +88,9 @@ export function tunesOf(list, sure = () => false) {
   }
   return beats.sort((a, b) => Date.parse(b.made) - Date.parse(a.made));
 }
+// Whether two lists say the same. Google gives new links to the same pictures all the time, and those don't count.
+const plain = (beats) => JSON.stringify(beats, (name, value) => (name === "thumbnailLink" ? Boolean(value) : value));
+export const sameTunes = (some, others) => plain(some) === plain(others);
 // The files that show as a beat, so not under Files.
 export const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp]));
 

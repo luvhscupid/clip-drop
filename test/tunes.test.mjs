@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { tunes } from "../build.mjs";
-import { factsOf, findTunes, heldBy, isSound, isTune, joinTunes, keyName, readName, readTune, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
+import { factsOf, findTunes, heldBy, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { loudAt, study } from "../docs/meters.mjs";
 import { inkOfKey } from "../docs/sleeve.mjs";
@@ -61,6 +61,14 @@ test("the folder's beats, newest first, and their files show nowhere else", () =
   assert.ok(!heldBy(beats).has("x") && ["s1", "s2", "s3", "p1"].every((id) => heldBy(beats).has(id)));
   assert.equal(tunesOf(list, (id) => id === "t5").length, 3); // written a moment ago: its sound is there, the list is behind
   assert.ok(isTune({ name: "a-_1.tune.json" }) && !isTune({ name: "a b.tune.json" }));
+});
+
+test("a list that only has new links to the same covers is the same list", () => {
+  const list = (link, more) => tunesOf([file("c1", "s1.cover.jpg", { mimeType: "image/jpeg", thumbnailLink: link }), tune("t1", "s1", beat(more)), file("s1", "a.wav")]);
+  assert.ok(sameTunes(list("https://lh3.googleusercontent.com/a=s220"), list("https://lh3.googleusercontent.com/b=s220")));
+  assert.ok(!sameTunes(list("https://lh3.googleusercontent.com/a=s220"), list(undefined))); // Google has the picture ready by now
+  assert.ok(!sameTunes(list("x"), list("x", { title: "Other" })));
+  assert.ok(sameTunes([], []));
 });
 
 test("no version is lost when two devices made one", () => {

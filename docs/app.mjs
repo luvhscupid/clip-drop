@@ -3,7 +3,7 @@ import cfg from "./config.js";
 import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
-import { findTunes, heldBy, isSound, isTune, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
+import { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { makeOwner } from "./owner.mjs";
@@ -2289,16 +2289,21 @@ function open(list) {
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
-  const [old, had] = [files, JSON.stringify(beats)];
+  const [old, had] = [files, beats];
   take(fresh);
+  const alike = sameTunes(had, beats);
+  if (alike) { // the same objects stay, since one of them may be playing. Only the links to their covers are new
+    beats.forEach(({ cover }, i) => cover && Object.assign(had[i].cover, cover));
+    beats = had;
+  }
   const shown = files;
   files = old;
-  const same = facts(files) === facts(shown) && had === JSON.stringify(beats);
+  const same = facts(files) === facts(shown) && alike;
   const before = new Map(files.map((file) => [file.id, file]));
   files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
-  if (had !== JSON.stringify(beats)) tunes?.renewed();
+  if (!alike) tunes?.renewed();
   if (same && !broken) return;
   broken = false;
   looks.clear();
