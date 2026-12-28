@@ -1110,13 +1110,12 @@ function makeTunes(page) {
     seek(0);
   }
   const previous = () => (nowAt() > 3 ? again() : step(-1));
-  const readied = new Set();
+  const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
-    if (!take || readied.has(take.id) || here.has(take.id) || !take.size || take.size > 16 * 1024 * 1024 || page.thrifty()) return;
-    readied.add(take.id);
-    wholeOf(take).catch(() => {}); // it's asked for again when it's its turn
+    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > 16 * 1024 * 1024 || page.thrifty()) return;
+    wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {
     at = Math.max(0, Math.min(long() - 0.05, at));
@@ -1275,7 +1274,6 @@ function makeTunes(page) {
     }
     put($("tplay"), goes && current === playing ? "pause" : "play", goes && current === playing ? "Pause" : "Play");
     $("twave").classList.toggle("run", goes && current === playing);
-    if (goes && current === playing) learn(takeOf(playing));
     marks();
     tick();
     settle();
@@ -1295,6 +1293,7 @@ function makeTunes(page) {
       rowLine.bar.setAttribute("aria-valuenow", Math.round(at));
       return void rowLine.bar.setAttribute("aria-valuetext", `${clockText(at)} of ${clockText(long())}`);
     }
+    if (!sound.paused && sound.readyState > 2) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
     line.draw(part);
     const time = clockText(at);
     if ($("tnow").textContent !== time) $("tnow").textContent = time;
