@@ -989,7 +989,7 @@ function makeTunes(page) {
   /* ---- the sound: it belongs to the whole page, so it never stops for a new screen ----
      It comes from Drive as it plays. The meters need all of it, so for an open beat it is also fetched whole, once: what
      has come stays in this browser as clips do (player.mjs lets go of it), and from then on nothing comes from Drive. */
-  const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => step(1, false) });
+  const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over() });
   let sound = hands.now; // the element that plays, or will
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
@@ -1098,6 +1098,12 @@ function makeTunes(page) {
     start();
     if (open) page.swap(`?tune=${next.id}`); // the way back still leads to the list
     else state();
+  }
+  function over() {
+    const busy = current && current === playing && (writing !== null || $("sheet").firstChild);
+    if (!busy && beside(1) !== playing) return step(1, false);
+    wants = false;
+    state();
   }
   function again() {
     if (current && current === playing) line.leap();
@@ -1476,17 +1482,23 @@ function makeTunes(page) {
   /* ---- comments ---- */
   let writing = null; // the moment that one is being written for
   let sending = 0; // on their way to Drive
-  function compose(on) {
+  const drafts = new Map(); // id of a version: a comment that was written there and not sent
+  function compose(on, done = false) {
     if (!on && writing === null) return;
+    const { id } = takeOf(current);
     $("twrite").hidden = !on;
     player.classList.toggle("writes", on);
     $("twave").querySelector(".ghost")?.remove();
     if (!on) {
+      const text = $("tsaying").value;
+      if (done || !text.trim()) drafts.delete(id);
+      else drafts.set(id, text);
       writing = null;
       $("tsaying").value = "";
       return void $("tsaying").blur();
     }
     writing = Math.round(nowAt() * 10) / 10;
+    $("tsaying").value = drafts.get(id) ?? "";
     $("tsaying").placeholder = `Comment at ${clockText(writing)}`;
     $("twave").insertAdjacentHTML("beforeend", `<i class="ghost" style="left:${(writing / (long() || 1)) * 100}%">C</i>`);
     $("tsaying").focus({ preventScroll: true }); // inside the tap, or an iPhone keeps its keyboard down
@@ -1498,7 +1510,7 @@ function makeTunes(page) {
       if (writing === null) return;
       const take = takeOf(current);
       const one = { at: writing, text };
-      compose(false);
+      compose(false, true);
       landed = one;
       comments = [...comments, one].sort((a, b) => a.at - b.at); // on the bar at once, in Drive a moment later
       showMarks();
@@ -1506,13 +1518,13 @@ function makeTunes(page) {
       sheets.addComment(take, one).finally(() => sending--).then(() => current && takeOf(current).id === take.id && !sending && showNotes(false), (error) => {
         console.error(error);
         toast(sheets.inWords(error));
-        if (!current || takeOf(current).id !== take.id) return;
+        if (!current || takeOf(current).id !== take.id) return void drafts.set(take.id, text); // the words aren't lost
         comments = comments.filter((other) => other !== one);
         showMarks();
-        if (writing !== null) return;
+        if (writing !== null) return void ($("tsaying").value = [text, $("tsaying").value].filter((some) => some.trim()).join(" "));
         seek(one.at);
         compose(true);
-        $("tsaying").value = text; // the words aren't lost
+        $("tsaying").value = text;
       });
     });
   }
@@ -2012,7 +2024,7 @@ function makeTunes(page) {
   };
   $("tloop").onclick = repeat;
   $("ttalk").onclick = () => compose(true);
-  $("tunsaid").onclick = () => compose(false);
+  $("tunsaid").onclick = () => compose(false, true);
   $("twrite").onsubmit = (event) => {
     event.preventDefault();
     sendComment();
