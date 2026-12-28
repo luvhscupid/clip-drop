@@ -1143,6 +1143,7 @@ onVideo("waiting", () => {
 });
 onVideo("play", () => video.classList.contains("hide") && ring());
 onVideo("play", () => current && tunes?.hush()); // one sound at a time
+$("sheet").addEventListener("play", ({ target }) => target.muted || tunes?.hush(), true); // also with a clip on the owner's PC
 onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
 onVideo("playing", () => {
   clearTimeout(stall);
@@ -2059,7 +2060,11 @@ function fileSheet(file) {
       put(button, sound.paused ? "play" : "pause", sound.paused ? "Play" : "Pause");
       $("beat").classList.toggle("run", !sound.paused);
     };
-    sound.onplay = sound.onpause = state;
+    sound.onpause = state;
+    sound.onplay = () => {
+      state();
+      tunes?.hush(); // one sound at a time
+    };
     sound.ontimeupdate = () => line.draw(at());
     sound.onerror = () => sound.getAttribute("src") && toast("This sound did not load");
     $("listen").onclick = () => (sound.paused ? sound.play().catch(() => {}) : sound.pause());
