@@ -118,6 +118,8 @@ test("cardHtml links to the clip and escapes its name", () => {
   const html = cardHtml({ id: "id1", name: `<img onerror=x> & "q".mp4`, createdTime: "2026-12-01T10:00:00.000Z" });
 
   assert.ok(html.includes('href="?v=id1"'));
+  const search = cardHtml({ id: "id1", name: "Replay 2026-12-01 20-53-37.mp4" }, new Date(2026, 11, 28), true);
+  assert.ok(search.includes("Tuesday 1 December"), search); // nothing above it says the day
   assert.ok(html.includes("&lt;img onerror=x&gt; &amp; &quot;q&quot;"));
   assert.ok(!html.includes("<img"));
 });

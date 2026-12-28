@@ -375,7 +375,7 @@ function home() {
     const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;
     if (now === drawn) return; // another letter, the same clips: they stay as they are
     drawn = now;
-    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
+    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file, undefined, true)).join("")}</div></section>` : "";
     const tunesHtml = found.beats.length ? `<section><h2>Tunes</h2><div id="foundtunes"></div></section>` : "";
     view.innerHTML = found.clips.length || found.beats.length || found.others.length
       ? (tab === "tunes" ? tunesHtml + cards : cards + tunesHtml) + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
@@ -436,6 +436,8 @@ function withTunes(then) {
     $("view").querySelector("button").onclick = show;
   });
 }
+// A press that begins on that tab sends for it, so it's there sooner when the finger lifts.
+$("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
 function catchUp(list) {
   if (!scribbled.size) return list;
@@ -1044,8 +1046,8 @@ function seekTo(seconds) {
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
 const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
-  if (tubeFirst(file)) return; // Drive isn't needed for it
-  if (!file || file === current || spare.dataset.clip === file.id) return;
+  if (!file || tubeFirst(file)) return; // for one on YouTube Drive isn't needed
+  if (file === current || spare.dataset.clip === file.id) return;
   if (!asked && thrifty()) return;
   if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
   if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs

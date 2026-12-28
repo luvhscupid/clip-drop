@@ -167,7 +167,7 @@ video.hide{opacity:0}
 .sheet .pill{text-align:center}
 .pill.w{background:#fff;color:#1b0a10}
 .info{padding:16px 20px 4px;user-select:none;-webkit-user-select:none}
-.info h2{margin:0;font-size:clamp(26px,7vw,34px)}
+.info h2{margin:0;font-size:clamp(26px,7vw,34px);overflow-wrap:anywhere}
 .info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:4px}
 .named{display:flex;align-items:center;gap:6px}
 #edit{width:44px;height:44px;margin:-5px 0;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#edit svg{width:20px;height:20px}

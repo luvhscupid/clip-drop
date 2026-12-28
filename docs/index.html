@@ -191,7 +191,7 @@ video.hide{opacity:0}
 .sheet .pill{text-align:center}
 .pill.w{background:#fff;color:#1b0a10}
 .info{padding:16px 20px 4px;user-select:none;-webkit-user-select:none}
-.info h2{margin:0;font-size:clamp(26px,7vw,34px)}
+.info h2{margin:0;font-size:clamp(26px,7vw,34px);overflow-wrap:anywhere}
 .info p{color:rgba(255,255,255,.85);font-size:14px;margin-top:4px}
 .named{display:flex;align-items:center;gap:6px}
 #edit{width:44px;height:44px;margin:-5px 0;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#edit svg{width:20px;height:20px}
@@ -740,9 +740,9 @@ function heroHtml(file, now) {
   return `<a class="clip hero" ${link(file)}>${still(file, "(max-width: 77rem) 100vw, 77rem")}<span class="cap"><span><strong>${escapeHtml(text.title)}</strong><span class="under">${escapeHtml(under(text, true))}</span></span><span class="go" aria-hidden="true"></span></span></a>`;
 }
 
-function cardHtml(file, now) {
+function cardHtml(file, now, withDay = false) {
   const text = clipText(file, now);
-  const line = under(text, false);
+  const line = under(text, withDay);
   return `<a class="clip" ${link(file)}>${still(file, "(max-width: 50rem) 50vw, 25rem")}<strong>${escapeHtml(text.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
 }
 
@@ -1855,6 +1855,7 @@ const in_tube = (() => {
 let library;
 const load = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.YT?.Player) return resolve();
+  document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://www.youtube-nocookie.com" }));
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
   globalThis.onYouTubeIframeAPIReady = () => resolve();
@@ -5589,7 +5590,7 @@ function home() {
     const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;
     if (now === drawn) return; // another letter, the same clips: they stay as they are
     drawn = now;
-    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
+    const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file, undefined, true)).join("")}</div></section>` : "";
     const tunesHtml = found.beats.length ? `<section><h2>Tunes</h2><div id="foundtunes"></div></section>` : "";
     view.innerHTML = found.clips.length || found.beats.length || found.others.length
       ? (tab === "tunes" ? tunesHtml + cards : cards + tunesHtml) + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
@@ -5619,7 +5620,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?aaef437d", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?00ab2a51", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -5648,6 +5649,7 @@ function withTunes(then) {
     $("view").querySelector("button").onclick = show;
   });
 }
+$("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
 function catchUp(list) {
   if (!scribbled.size) return list;
@@ -6232,8 +6234,8 @@ function seekTo(seconds) {
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
 const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
-  if (tubeFirst(file)) return; // Drive isn't needed for it
-  if (!file || file === current || spare.dataset.clip === file.id) return;
+  if (!file || tubeFirst(file)) return; // for one on YouTube Drive isn't needed
+  if (file === current || spare.dataset.clip === file.id) return;
   if (!asked && thrifty()) return;
   if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
   if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs

@@ -164,9 +164,10 @@ export function heroHtml(file, now) {
   return `<a class="clip hero" ${link(file)}>${still(file, "(max-width: 77rem) 100vw, 77rem")}<span class="cap"><span><strong>${escapeHtml(text.title)}</strong><span class="under">${escapeHtml(under(text, true))}</span></span><span class="go" aria-hidden="true"></span></span></a>`;
 }
 
-export function cardHtml(file, now) {
+// withDay: where no day stands above it.
+export function cardHtml(file, now, withDay = false) {
   const text = clipText(file, now);
-  const line = under(text, false);
+  const line = under(text, withDay);
   return `<a class="clip" ${link(file)}>${still(file, "(max-width: 50rem) 50vw, 25rem")}<strong>${escapeHtml(text.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
 }
 

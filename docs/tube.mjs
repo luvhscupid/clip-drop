@@ -3,6 +3,8 @@
 let library;
 const load = () => (library ??= new Promise((resolve, reject) => {
   if (globalThis.YT?.Player) return resolve();
+  // The player itself comes from another address of theirs: the way there is made ready meanwhile.
+  document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://www.youtube-nocookie.com" }));
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
   globalThis.onYouTubeIframeAPIReady = () => resolve();
