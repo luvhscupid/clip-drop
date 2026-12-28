@@ -25,6 +25,7 @@ const DRAW = {
   up: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M5 20h14"/>',
   down: '<path d="M12 4v11M7.5 11L12 15.5l4.5-4.5M5 20h14"/>',
   clips: '<rect class="f" x="3" y="5" width="18" height="14" rx="4"/>',
+  tunes: '<path d="M9 18V5.5l11-2.5v12.5" stroke-width="2.4"/><path class="f" d="M9 4.8l11-2.5v4.2L9 9z"/><circle class="f" cx="6" cy="18" r="3.4"/><circle class="f" cx="17" cy="15.8" r="3.4"/>',
   files: '<path class="f" d="M7 2h6.5L20 8.5V19a3 3 0 01-3 3H7a3 3 0 01-3-3V5a3 3 0 013-3z"/>',
   note: '<path d="M9 18V5l11-2v13"/><circle class="f" cx="6.5" cy="18" r="3"/><circle class="f" cx="17.5" cy="16" r="3"/>',
   picture: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',

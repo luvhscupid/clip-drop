@@ -605,5 +605,5 @@ export function makeTools(page) {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
+  return { signedIn, addComment, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }

@@ -1,11 +1,16 @@
 // Makes docs/index.html, the one file a visitor gets: docs/page.html with the styles and scripts inside it.
 // One file can't be half old and half new in someone's cache. Run `node build.mjs` after a change in docs/, then commit both.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { crc32 } from "node:zlib";
 
 const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url), "utf8");
-const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
+const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "beats.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
+// The Tunes tab is a file of its own, docs/tunes.js, which only comes when somebody opens that tab. What it shares with the
+// page it gets from there. index.html asks for it by what is in it, so nobody gets an old one with a new page.
+const TUNES = ["sleeve.mjs", "fade.mjs", "hand.mjs", "card.mjs", "meters.mjs", "hear.mjs", "tunes.mjs"];
+const SHARED = "in_clips, in_glass, in_notes, in_beats";
 const NOTES = /^[ \t]*\/\/.*\n/gm; // lines that are only a comment: they stay in the files here, visitors don't need them
 const LOCAL = /^import (\{[^}]+\}) from "\.\/([\w-]+)\.mjs";$/gm;
 
@@ -16,10 +21,22 @@ function wrap(file) {
     .replace(NOTES, "")
     .replace(/^import (\w+) from "\.\/config\.js";\n/m, "") // stays outside: see below
     .replace(LOCAL, (_, what, from) => `const ${what} = in_${from};`)
+    .replace('import("./tunes.mjs")', () => `import(new URL("./tunes.js?${createHash("sha256").update(tunes()).digest("hex").slice(0, 8)}", import.meta.url)).then((one) => one.default(${SHARED}))`)
     .replace(/\bimport\("\.\/([\w-]+)\.mjs"\)/g, "Promise.resolve(in_$1)")
     .replace(/^export ((?:async )?function|const) (\w+)/gm, (_, kind, name) => (names.push(name), `${kind} ${name}`));
   if (/^(import|export)\b/m.test(code)) throw new Error(`${file}: build.mjs can't read one of its import or export lines`);
   return `// ---- ${file}\nconst in_${file.replace(".mjs", "")} = (() => {\n${code}\nreturn { ${names.join(", ")} };\n})();\n`;
+}
+
+export function tunes() {
+  const style = read("tunes.css").replace(/^\/\*[^*]*\*\/\n/gm, "");
+  return `// Made by build.mjs from tunes.css and ${TUNES.join(", ")}. Change those, not this.
+export default (${SHARED}) => {
+document.head.append(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(style)} }));
+${TUNES.map(wrap).join("\n")}
+return in_tunes;
+};
+`;
 }
 
 export function build() {
@@ -66,6 +83,7 @@ export function zip() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  fs.writeFileSync(new URL("docs/tunes.js", import.meta.url), tunes());
   fs.writeFileSync(new URL("docs/index.html", import.meta.url), build());
   fs.writeFileSync(new URL("docs/helper/clip-drop-tiktok.zip", import.meta.url), zip());
 }

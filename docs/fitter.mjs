@@ -296,6 +296,7 @@ export function makeFitter(page) {
   // was: what a cut off clip had, to go on with.
   // to: the app that is picked at first.
   async function take(files, was, to) {
+    if (!was && !to && page.beats([...files])) return; // the Tunes tab took them
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
     if (others.length && !owner.known()) toast("Only videos work here");

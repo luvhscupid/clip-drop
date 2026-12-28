@@ -183,6 +183,23 @@ To correct them, open a clip, tap the pencil, open **Subtitles** and write lines
 
 Subtitles are saved as a small text file next to the clip, and the clip itself isn't changed. Viewers turn them on and off under the gear.
 
+## Tunes
+
+**Tunes** is for beats. Open that tab, tap **+** and choose a WAV, MP3 or FLAC, or drop it there. Type a tempo and a key if you like: the page doesn't guess, and shows nothing where you left them empty. It only takes them over when the file's name says them, as in `moth lamp 142bpm Fmin.wav`. The sound goes to Drive as it is, and anyone with your page can play and download it.
+
+- **The list** is a playlist, newest first: each row shows the beat's whole wave, under the title on a phone and beside it on a computer. A press on a row plays it and the next one follows; drag the wave of the one that plays to jump. The arrow at its end, or the small player, opens the beat. The buttons beside play go to the beat before and the next one; the one before only in the first 3 seconds, after that it starts this one again. The arrow keys left and right skip 4 bars, or 5 seconds without a tempo.
+- **Cover:** a picture of your own, or a plain one with the title on a colour. Tap it in the open beat to hold it as a card: drag to turn it, tap to see its back.
+- **From one beat to the next** colours, cover, words and wave fade into each other. On a computer the sound does too: the old beat plays until the next one sounds. An iPhone lets no page set the loudness, so there it goes straight on. The next beat is fetched while one plays, up to 16 MB, so that it's there at once.
+- **Versions:** a sound with the same name as a beat that is there already is offered as its next version. **v1** and **v2** in the player switch at the same moment, so you can tell them apart.
+- **Comments** stand on the play bar as they do on clips, for each version by itself.
+- **The strip of meters** shows the waveform, the spectrum, the stereo picture and the loudness (LUFS, as ITU-R BS.1770 has it) of the open beat. It needs the whole sound, so a beat of more than 16 MB on a phone, or 90 MB on a computer, waits for a tap on the strip.
+- **An FL Studio project** (`.flp`) that you drop in with the sound stays on your PC, unless you tick **Let friends download the project**.
+- **A sound under Files** has **Move to Tunes**, also one you put in the folder by hand. Sounds you drop on another tab still go to Files.
+
+In Drive a beat is its sound files, one small `.tune.json` beside the first of them with the title, tempo, key and versions, and what you add yourself: a `.cover.jpg`, a `.notes.json` for comments, the project. Google stops handing out a file for a while when it was loaded too often, and a big WAV gets there sooner than an MP3.
+
+`docs/tunes.js` holds this tab and only loads when somebody opens it. `build.mjs` makes it, along with `docs/index.html`.
+
 ## The player
 
 Swipe up or down for the next or the previous clip. With a mouse, scroll below the picture, and on a keyboard use ↑ and ↓. Over YouTube's own picture a swipe or a scroll goes to YouTube, so start below it. The gear holds speed, subtitles, sound, YouTube's quality and the download.

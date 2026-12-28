@@ -80,11 +80,17 @@ section h2{font-size:20px;margin:30px 0 14px}
 #dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
 #dock>*{pointer-events:auto}
 #dock .round{width:60px;height:60px;transition:width .42s var(--mo),height .42s var(--mo),transform .55s var(--sp),background-color .2s}
-/* As wide as fits: both choices, the search button and, for the owner, the add button. */
-#dock .seg{--tab:min(112px,(100vw - 110px)/2);height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
-#dock:has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
+#dock .seg{--tab:112px;height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
 #dock .seg b{font-weight:inherit;transition:opacity .16s .16s}
-@media(max-width:350px){#dock .seg .run>span{font-size:14px;gap:5px}#dock:has(#add) .seg .run>span{font-size:13px;gap:3px}#dock:has(#add) .seg svg{width:20px;height:20px}}
+/* As wide as fits: all the choices, the search button and, for the owner, the add button. On a phone each has its word under
+   its picture, as in an iPhone's own bars. */
+@media(max-width:799px){
+#dock .seg{--tab:min(92px,(100vw - 118px)/var(--n))}
+#dock:has(#add) .seg{--tab:min(92px,(100vw - 188px)/var(--n))}
+#dock .seg .run>span{flex-direction:column;gap:1px;font-size:11px;line-height:13px}
+#dock .seg svg{transition:transform .42s var(--mo)}
+#dock.tiny .lens svg{transform:translateY(7px)}
+}
 /* Scrolled down on a phone: only the tab you're on is left, as a circle. A tap brings the rest back.
    The words keep their places and fade before the glass closes over them; the picture of the tab goes to the middle. */
 #dock.tiny .round{width:48px;height:48px}
@@ -477,7 +483,6 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .jobs strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobs span{font-size:13px;opacity:.8}
 
 /* the clips on the owner's PC */
-#dock:has([data-value=new]) .seg{--tab:min(112px,(100vw - 190px)/3)}
 .from{color:var(--mut);font-size:15px;margin-top:-6px}.from button{text-decoration:underline;text-underline-offset:3px;min-height:32px;margin-left:4px}
 .desk section:first-of-type h2{margin-top:20px}
 .desk .clip{position:relative}.watch{display:block;width:100%}

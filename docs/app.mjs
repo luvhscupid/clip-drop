@@ -3,6 +3,7 @@ import cfg from "./config.js";
 import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
+import { findTunes, heldBy, isSound, isTune, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { makeOwner } from "./owner.mjs";
@@ -38,7 +39,9 @@ let noted = []; // the notes and comments in it
 let covers = []; // the bright covers of clips that start dark
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
-let tab = "clips"; // or "files", or "new": the clips on the owner's PC
+let beats = []; // the owner's beats, newest first. Their sounds and small files show nowhere else
+const TABS = ["clips", "tunes", "files", "new"]; // from left to right. "new" is for the clips on the owner's PC
+let tab = "clips";
 let finding = false;
 let words = "";
 let current = null; // the open clip
@@ -118,11 +121,11 @@ const kept = (name) => {
   } catch { /* see above */ }
 };
 function forgetDeleted() {
-  tidyKept(clips.map((file) => file.id)).catch(() => {});
+  tidyKept([...clips, ...beats.flatMap((beat) => beat.takes)].map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
       const id = /^clip-drop (?:still|shape|glow|look) (.+)$/.exec(key)?.[1];
-      if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
+      if (id && ![...clips, ...beats].some((one) => one.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
 }
@@ -199,12 +202,15 @@ function lookOf(file) {
   }
   return looks.get(file.id);
 }
-const showing = () => current ?? clips[0];
-async function tint(file) {
-  const { colour } = file ? await lookOf(file) : { colour: NEUTRAL };
-  if (file !== showing()) return;
+const showing = () => current ?? (tab === "tunes" ? null : clips[0]); // on that tab the colour comes from a beat
+function ground(colour = NEUTRAL) {
   page.style.setProperty("--ground", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
+}
+async function tint(file) {
+  if (!file && tab === "tunes") return void tunes?.tint();
+  const { colour } = file ? await lookOf(file) : {};
+  if (file === showing()) ground(colour);
 }
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
@@ -361,20 +367,28 @@ const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, fi
 let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
-  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", files: "Cupid's files", new: "On your PC" }[tab];
+  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
   if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
   if (words.trim()) {
-    const found = find(files, words);
-    const now = [...found.clips, ...found.others].map((file) => file.id).join() || `none ${words}`;
+    const found = { ...find(files, words), beats: findTunes(beats, words) };
+    const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;
     if (now === drawn) return; // another letter, the same clips: they stay as they are
     drawn = now;
     const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
-    view.innerHTML = found.clips.length || found.others.length
-      ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
-      : notice(`Nothing called "${escapeHtml(words.trim())}"`, "Try a clip title, a day, or a kind of file such as audio or zip.");
+    const tunesHtml = found.beats.length ? `<section><h2>Tunes</h2><div id="foundtunes"></div></section>` : "";
+    view.innerHTML = found.clips.length || found.beats.length || found.others.length
+      ? (tab === "tunes" ? tunesHtml + cards : cards + tunesHtml) + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
+      : notice(`Nothing called "${escapeHtml(words.trim())}"`, tab === "tunes" ? "Try a title, a tempo like 142, or a key like F minor." : "Try a clip title, a day, or a kind of file such as audio or zip.");
+    if (found.beats.length) withTunes(() => $("foundtunes") && now === drawn && tunes.found($("foundtunes"), found.beats));
   } else if (tab === "clips") {
     view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "They show up here once they're shared.");
+  } else if (tab === "tunes") {
+    if (tunes) tunes.list(view);
+    else {
+      view.innerHTML = '<div class="waiting" role="status"><span class="unseen">Loading tunes</span></div>';
+      withTunes(() => tab === "tunes" && !words.trim() && home());
+    }
   } else if (tab === "new") {
     desk.show(view);
   } else {
@@ -388,6 +402,49 @@ function home() {
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
+/* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
+let tunes; // what tunes.mjs gave, once it is here
+let getting;
+const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTunes }) => {
+  // The plain covers are drawn with the page's own letters, so those come first.
+  await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
+  tunes = makeTunes({
+    cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    beats: () => beats,
+    shown: () => tab === "tunes",
+    notesOf: (file) => notesOf(noted, file.id),
+    hush: () => video.pause(),
+    onLeave: (then) => (leaveSheet = then),
+    swap(address) {
+      history.replaceState(null, "", new URL(address, location.origin + location.pathname));
+      show();
+    },
+    // Drive's list can be a moment behind, so what was just written or deleted is known from here.
+    wrote: (name, id, text) => scribbled.set(id, { at: Date.now(), file: { id, name, mimeType: "application/json", createdTime: new Date().toISOString(), description: text } }),
+    dropped: (ids) => ids.forEach((id) => scribbled.set(id, { at: Date.now(), file: null })),
+  });
+}).catch((error) => {
+  getting = undefined; // the next try asks again
+  throw error;
+}));
+function withTunes(then) {
+  if (tunes) return then();
+  loadTunes().then(then, (error) => {
+    console.error(error);
+    if (tab !== "tunes") return toast("The tunes didn't load. Check your connection");
+    $("view").innerHTML = `${notice("The tunes didn't load", "Check your connection and try again.")}<button type="button" class="pill w">Try again</button>`;
+    $("view").querySelector("button").onclick = show;
+  });
+}
+const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
+function catchUp(list) {
+  if (!scribbled.size) return list;
+  for (const [id, { at }] of scribbled) if (Date.now() - at > 60000) scribbled.delete(id);
+  const known = new Set(list.map(({ id }) => id));
+  const more = [...scribbled].filter(([id, { file }]) => file && !known.has(id)).map(([, { file }]) => file);
+  return [...more, ...list.filter(({ id }) => scribbled.get(id)?.file !== null).map((file) => ({ ...file, ...(scribbled.has(file.id) && { description: scribbled.get(file.id).file.description }) }))];
+}
+
 let setTab = () => {};
 let docked = ""; // what the bar was built for
 function dock() {
@@ -396,21 +453,24 @@ function dock() {
   if (now && now === docked) return setTab(tab); // the same glass stays, so the lens can glide
   docked = now;
   if (!finding) {
-    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
+      { value: "tunes", label: "Tunes", html: `${icon("tunes")}<b>Tunes</b>` },
       { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
       ...(owner.known() && desk.here ? [{ value: "new", label: "Clips on your PC", html: `${icon("pc")}<b>My PC</b>` }] : []),
     ], tab, (wanted) => {
       if (wanted === tab) return;
-      if (wanted !== "new") return go(wanted === "files" ? "?files" : "./");
+      if (wanted !== "new") return go(wanted === "clips" ? "./" : `?${wanted}`);
       if (!owner.signedIn()) setTab(tab); // it goes there once the owner is in
       sheets.signedIn(() => go("?new"));
     });
-    // How far a tab's picture is from the middle of it, for when the bar is small.
+    // How far a tab's picture is from the middle of it, for when the bar is small. On a phone it stands over its word, in the middle.
     const middle = () => {
       const one = place.querySelector(".lens .on");
-      place.style.setProperty("--mid", `${(one.lastChild.offsetWidth + parseFloat(getComputedStyle(one).columnGap)) / 2}px`);
+      const style = getComputedStyle(one);
+      place.style.setProperty("--mid", style.flexDirection === "column" ? "0px" : `${(one.lastChild.offsetWidth + parseFloat(style.columnGap)) / 2}px`);
+      if ($("add")) $("add").ariaLabel = tab === "tunes" ? "Add a beat" : "Add clips or files";
     };
     const move = setTab;
     setTab = (to) => {
@@ -423,10 +483,10 @@ function dock() {
       dock();
       home();
     };
-    if ($("add")) $("add").onclick = () => { fitter.show(); };
+    if ($("add")) $("add").onclick = () => { tab === "tunes" ? withTunes(() => tunes.add()) : fitter.show(); };
     return;
   }
-  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
+  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="${tab === "tunes" ? "Title, 142 or F minor" : "Clips, tunes and files"}" aria-label="Search" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
   shrink(false);
   $("words").value = words;
   $("words").oninput = (event) => {
@@ -725,6 +785,8 @@ function changed() {
   looked = new Set(); // the clip folder may be open now
   learnOld();
   if (tab === "new" && !owner.known()) go("./");
+  if (tab === "tunes" && !finding) home();
+  tunes?.changed();
   if (current) {
     showPost(current);
     showLines(current);
@@ -740,6 +802,13 @@ const fitter = makeFitter({
   openSheet(...about) {
     video.pause();
     return openSheet(...about);
+  },
+  // Sounds that are dropped on the Tunes tab, or on its open sheet, are for there. Anywhere else they go to Files, as ever.
+  beats(files) {
+    if (tunes) return tunes.takes(files);
+    if (tab !== "tunes" || !owner.known() || !files.some(isSound)) return false;
+    withTunes(() => tunes.takes(files));
+    return true;
   },
 });
 const desk = makeDesk({
@@ -1073,6 +1142,7 @@ onVideo("waiting", () => {
   stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
 });
 onVideo("play", () => video.classList.contains("hide") && ring());
+onVideo("play", () => current && tunes?.hush()); // one sound at a time
 onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
 onVideo("playing", () => {
   clearTimeout(stall);
@@ -1657,7 +1727,7 @@ async function hidePlayer() {
   $("over").innerHTML = "";
   video.classList.add("hide");
   document.title = "Cupid's clips";
-  tint(clips[0]);
+  tint(showing());
   const card = cardOf(file);
   const box = card?.getBoundingClientRect();
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
@@ -1667,9 +1737,10 @@ async function hidePlayer() {
   light.stop();
   learnOld();
   for (const part of [player, ...player.querySelectorAll(".glow, .lit, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  cameFromList = false;
+  if ($("tune")?.hidden === false) return; // a beat was opened meanwhile
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
-  cameFromList = false;
   card?.focus({ preventScroll: true });
 }
 
@@ -1724,17 +1795,22 @@ $("made").addEventListener("click", (event) => {
   go("?about");
 });
 
-/* ---- addresses: ?v=<clip>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
+/* ---- addresses: ?v=<clip>&t=<second>, ?tunes, ?tune=<beat>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
 function show() {
   shownAt = location.href;
-  if (wantsAbout()) return showAbout(); // needs no list, so it doesn't wait for Drive
+  if (wantsAbout()) {
+    tunes?.close(true);
+    return showAbout(); // needs no list, so it doesn't wait for Drive
+  }
   hideAbout();
   if (!files) return;
   closeSheet();
   const id = selectedId(location.search);
   const asked = new URLSearchParams(location.search);
-  const wantedTab = asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
+  const tune = tuneAsked(location.search);
+  const wantedTab = tune || asked.has("tunes") ? "tunes" : asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
   if (id) {
+    tunes?.close();
     const file = clips.find((one) => one.id === id);
     if (file) return showPlayer(file, startIn(startAt(location.search), Number(file.videoMediaMetadata?.durationMillis) / 1000));
     hidePlayer();
@@ -1744,7 +1820,7 @@ function show() {
     return;
   }
   if (wantedTab !== tab) {
-    const side = ["clips", "files", "new"].indexOf(wantedTab) > ["clips", "files", "new"].indexOf(tab) ? 44 : -44;
+    const side = TABS.indexOf(wantedTab) > TABS.indexOf(tab) ? 44 : -44;
     tab = wantedTab;
     finding = false;
     words = "";
@@ -1757,6 +1833,17 @@ function show() {
     home();
   }
   hidePlayer();
+  if (!tune) {
+    tunes?.close();
+    return void tint(showing());
+  }
+  withTunes(() => {
+    const now = tuneAsked(location.search); // they may have gone elsewhere meanwhile
+    if (now?.id !== tune.id || tunes.open(now, startAt(location.search))) return;
+    tunes.close();
+    $("view").querySelector(":scope > .notice")?.remove();
+    $("view").insertAdjacentHTML("afterbegin", notice("This beat isn't on this page", beats.length ? "It may have been deleted. The other beats are below." : "It may have been deleted."));
+  });
 }
 function go(address) {
   const url = new URL(address, location.origin + location.pathname);
@@ -1944,7 +2031,8 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>${owner.known() && isSound(file) ? '<div class="ends"><button type="button" class="out" id="totunes">Move to Tunes</button></div>' : ""}`);
+  if ($("totunes")) $("totunes").onclick = () => withTunes(() => tunes.move(file));
   if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");
@@ -2046,6 +2134,7 @@ addEventListener("keydown", (event) => {
     if (event.key === "Escape") leaveAbout();
     return;
   }
+  if (!current && tunes?.key(event)) return;
   if (!current) {
     if (event.key === "/" && !finding && files) {
       event.preventDefault();
@@ -2104,12 +2193,15 @@ async function listing() {
 }
 
 // Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
-function take(list) {
+function take(all) {
+  const list = catchUp(all);
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
   covers = list.filter(isCover);
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
-  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file)).map((file) => withCover(withLink(file, links), covers));
+  beats = tunesOf(list, (id) => scribbled.has(id));
+  const held = heldBy(beats);
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file) && !isTune(file) && !held.has(file.id) && !tunes?.holds(file.id)).map((file) => withCover(withLink(file, links), covers));
 }
 // Words that a new list has otherwise. What this page has just written is newer than any list, and what is the same
 // isn't asked for again: Google may refuse it the second time.
@@ -2139,13 +2231,16 @@ async function reload() {
 // A shared link needs the listing too: nothing plays unless the clip is in the folder.
 async function begin() {
   if (wantsAbout()) showAbout();
-  if (new URLSearchParams(location.search).has("files")) tab = "files";
+  const asked = new URLSearchParams(location.search);
+  const tune = tuneAsked(location.search);
+  if (asked.has("files")) tab = "files";
+  if (asked.has("tunes") || tune) tab = "tunes";
   // The list from the last visit shows at once, and Drive is asked for the new one meanwhile. A link to a clip that
   // the old list doesn't have waits for the new one.
   try {
     const old = JSON.parse(kept("list") ?? "null");
     const id = selectedId(location.search);
-    if (old?.length && (!id || old.some((file) => file.id === id))) open(old);
+    if (old?.length && (!id || old.some((file) => file.id === id)) && (!tune || old.some((file) => file.name === tuneName(tune.id)))) open(old);
   } catch { /* the new one will do */ }
   let fresh;
   try {
@@ -2188,27 +2283,28 @@ function open(list) {
   home();
   window.clipsReady = true;
   mark("list drawn");
-  tint(clips[0]);
+  tint(showing());
   show();
 }
 // The page already shows an older list. It is only drawn again when something in it differs.
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
-  const old = files;
+  const [old, had] = [files, JSON.stringify(beats)];
   take(fresh);
   const shown = files;
   files = old;
-  const same = facts(files) === facts(shown);
+  const same = facts(files) === facts(shown) && had === JSON.stringify(beats);
   const before = new Map(files.map((file) => [file.id, file]));
   files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
+  if (had !== JSON.stringify(beats)) tunes?.renewed();
   if (same && !broken) return;
   broken = false;
   looks.clear();
   if (!finding) home();
   if (current && !clips.includes(current)) go("./");
-  else if (!current) tint(clips[0]);
+  else if (!current) tint(showing());
 }
 async function probe(file) {
   const ask = async (start, end) => {

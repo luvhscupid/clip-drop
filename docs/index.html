@@ -115,10 +115,15 @@ section h2{font-size:20px;margin:30px 0 14px}
 #dock{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + var(--sb));display:flex;justify-content:center;gap:10px;padding:0 16px;pointer-events:none}
 #dock>*{pointer-events:auto}
 #dock .round{width:60px;height:60px;transition:width .42s var(--mo),height .42s var(--mo),transform .55s var(--sp),background-color .2s}
-#dock .seg{--tab:min(112px,(100vw - 110px)/2);height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
-#dock:has(#add) .seg{--tab:min(112px,(100vw - 180px)/2)}
+#dock .seg{--tab:112px;height:60px;transition:width .42s var(--mo),height .42s var(--mo)}
 #dock .seg b{font-weight:inherit;transition:opacity .16s .16s}
-@media(max-width:350px){#dock .seg .run>span{font-size:14px;gap:5px}#dock:has(#add) .seg .run>span{font-size:13px;gap:3px}#dock:has(#add) .seg svg{width:20px;height:20px}}
+@media(max-width:799px){
+#dock .seg{--tab:min(92px,(100vw - 118px)/var(--n))}
+#dock:has(#add) .seg{--tab:min(92px,(100vw - 188px)/var(--n))}
+#dock .seg .run>span{flex-direction:column;gap:1px;font-size:11px;line-height:13px}
+#dock .seg svg{transition:transform .42s var(--mo)}
+#dock.tiny .lens svg{transform:translateY(7px)}
+}
 #dock.tiny .round{width:48px;height:48px}
 #dock.tiny .seg{--lx:0px;--lw:40px;width:48px;height:48px}
 #dock.tiny .stops{transform:translateX(calc(-1*var(--at)*var(--tab)));pointer-events:none}
@@ -473,7 +478,6 @@ footer a{display:inline-block;padding:14px 10px;margin:-14px -10px;color:inherit
 .jobs [aria-pressed=true]{background:#fff;color:#1b0a10}
 .jobs strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobs span{font-size:13px;opacity:.8}
 
-#dock:has([data-value=new]) .seg{--tab:min(112px,(100vw - 190px)/3)}
 .from{color:var(--mut);font-size:15px;margin-top:-6px}.from button{text-decoration:underline;text-underline-offset:3px;min-height:32px;margin-left:4px}
 .desk section:first-of-type h2{margin-top:20px}
 .desk .clip{position:relative}.watch{display:block;width:100%}
@@ -830,6 +834,7 @@ const DRAW = {
   up: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M5 20h14"/>',
   down: '<path d="M12 4v11M7.5 11L12 15.5l4.5-4.5M5 20h14"/>',
   clips: '<rect class="f" x="3" y="5" width="18" height="14" rx="4"/>',
+  tunes: '<path d="M9 18V5.5l11-2.5v12.5" stroke-width="2.4"/><path class="f" d="M9 4.8l11-2.5v4.2L9 9z"/><circle class="f" cx="6" cy="18" r="3.4"/><circle class="f" cx="17" cy="15.8" r="3.4"/>',
   files: '<path class="f" d="M7 2h6.5L20 8.5V19a3 3 0 01-3 3H7a3 3 0 01-3-3V5a3 3 0 013-3z"/>',
   note: '<path d="M9 18V5l11-2v13"/><circle class="f" cx="6.5" cy="18" r="3"/><circle class="f" cx="17.5" cy="16" r="3"/>',
   picture: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',
@@ -1729,6 +1734,118 @@ function secondsOf(text) {
 }
 
 return { NOTE, COMMENT, STAYS, notesName, isNotes, notesOf, byAge, tidyNotes, readNotes, commentAt, commentNear, withComment, joinNotes, changeNotes, secondsOf };
+})();
+
+// ---- beats.mjs
+const in_beats = (() => {
+const { WORDS, coverName } = in_clips;
+const { byAge } = in_notes;
+
+const TUNE = /^([\w-]+)\.tune\.json$/;
+const ID = /^[\w-]+$/;
+const tuneName = (id) => `${id}.tune.json`;
+const isTune = (file) => TUNE.test(file.name);
+const isSound = (file) => String(file.mimeType ?? file.type ?? "").startsWith("audio/") || /\.(wav|mp3|flac|m4a|aac|ogg|opus|aiff?)$/i.test(file.name);
+
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const keyName = (key) => (key >= 0 ? `${NAMES[key % 12]} ${key < 12 ? "major" : "minor"}` : "");
+const factsOf = (beat) => [beat.bpm && `${beat.bpm} BPM`, keyName(beat.key)].filter(Boolean).join(", ");
+
+const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
+function tidyTune(tune) {
+  const takes = [];
+  for (const one of Array.isArray(tune?.takes) ? tune.takes : []) {
+    if (!ID.test(one?.id ?? "") || takes.some(({ id }) => id === one.id)) continue;
+    const v = whole(one.v, 1, 999, 1);
+    const last = Math.max(0, ...takes.map((other) => other.v));
+    takes.push({ id: one.id, v: v > last ? v : last + 1, long: Number(one.long) > 0 ? Math.round(one.long * 100) / 100 : 0, wave: /^[0-9a-z]{110}$/.test(one.wave ?? "") ? one.wave : "" });
+  }
+  const bpm = Number(tune?.bpm);
+  return {
+    title: String(tune?.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "New beat",
+    bpm: bpm >= 20 && bpm <= 400 ? Math.round(bpm * 100) / 100 : 0,
+    key: whole(tune?.key, 0, 23, -1),
+    ink: whole(tune?.ink, 0, 11, -1),
+    plain: tune?.plain === true,
+    takes,
+    ...(ID.test(tune?.flp ?? "") && { flp: tune.flp }),
+  };
+}
+const readTune = (text) => tidyTune(JSON.parse(text));
+function tuneText(tune) {
+  const one = tidyTune(tune);
+  let text = JSON.stringify(one);
+  for (const take of one.takes) {
+    if (text.length <= WORDS) break;
+    take.wave = "";
+    text = JSON.stringify(one);
+  }
+  return text;
+}
+function joinTunes(all) {
+  if (!all.length) return null;
+  const takes = [];
+  for (const { takes: some } of all) for (const one of some) if (!takes.some(({ id }) => id === one.id)) takes.push(one);
+  return tidyTune({ ...all.at(-1), takes: takes.sort((a, b) => a.v - b.v) });
+}
+
+function tunesOf(list, sure = () => false) {
+  const files = new Map(list.map((file) => [file.id, file]));
+  const parts = new Map();
+  const written = new Set();
+  for (const file of list.filter(isTune).sort(byAge)) {
+    const id = TUNE.exec(file.name)[1];
+    if (sure(file.id)) written.add(id);
+    try {
+      parts.set(id, [...(parts.get(id) ?? []), readTune(file.description)]);
+    } catch { /* not one of this page's */ }
+  }
+  const beats = [];
+  for (const [id, some] of parts) {
+    const beat = { id, ...joinTunes(some) };
+    beat.takes = beat.takes.filter((take) => files.has(take.id) || written.has(id)).map((take) => {
+      const { name = "", size = 0, mimeType = "", createdTime } = files.get(take.id) ?? {};
+      return { ...take, name, size: Number(size), mimeType, made: createdTime ?? new Date().toISOString() };
+    });
+    if (!beat.takes.length) continue; // its sounds are gone, in Drive itself
+    beat.files = list.filter((file) => file.name === tuneName(id)).map((file) => file.id);
+    beat.made = beat.takes.at(-1).made;
+    beat.cover = list.find((file) => file.name === coverName(id)); // the list is newest first
+    beat.project = files.get(beat.flp);
+    beats.push(beat);
+  }
+  return beats.sort((a, b) => Date.parse(b.made) - Date.parse(a.made));
+}
+const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp]));
+
+function tuneAsked(search) {
+  const asked = new URLSearchParams(search);
+  const id = asked.get("tune");
+  return id && ID.test(id) ? { id, take: Number(asked.get("take")) || 0 } : null;
+}
+const tuneUrl = (cfg, id, v = 0, at = 0) => `${cfg.siteUrl}/?tune=${id}${v ? `&take=${v}` : ""}${at >= 1 ? `&t=${Math.floor(at)}` : ""}`;
+
+const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("♭", "b");
+const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)}`).includes(plainly(words.trim())));
+
+const bare = (name) => name.replace(/\.\w{2,4}$/, "").replace(/[_-]+/g, " ");
+function readName(name) {
+  let left = ` ${bare(name)} `;
+  const grab = (pattern) => {
+    const found = pattern.exec(left);
+    if (found) left = left.replace(found[0], " ");
+    return found;
+  };
+  const bpm = grab(/\s(\d{2,3}(?:\.\d+)?)\s*bpm(?=\s)/i);
+  const key = grab(/\s([A-G])\s?([#♯b♭]|sharp|flat)?\s?(major|maj|minor|min|m)(?=\s)/i);
+  const v = grab(/\sv(?:er(?:sion)?)?\.?\s?(\d{1,2})(?=\s)/i);
+  grab(/\s(final|master(ed)?|mix(down)?|export)(?=\s)/i);
+  const root = key ? ({ c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[key[1].toLowerCase()] + (/#|♯|sharp/i.test(key[2] ?? "") ? 1 : key[2] ? 11 : 0)) % 12 : -1;
+  const title = left.replace(/\s+/g, " ").trim();
+  return { title: title || "New beat", bpm: bpm ? Number(bpm[1]) : 0, key: key ? root + (/^maj/i.test(key[3]) ? 0 : 12) : -1, v: v ? Number(v[1]) : 0 };
+}
+
+return { tuneName, isTune, isSound, keyName, factsOf, tidyTune, readTune, tuneText, joinTunes, tunesOf, heldBy, tuneAsked, tuneUrl, findTunes, readName };
 })();
 
 // ---- tube.mjs
@@ -3381,7 +3498,7 @@ function makeTools(page) {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
+  return { signedIn, addComment, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }
 
 return { deleteText, waitingHtml, putText, makeTools };
@@ -3769,6 +3886,7 @@ function makeFitter(page) {
 
   /* ---- taking clips in ---- */
   async function take(files, was, to) {
+    if (!was && !to && page.beats([...files])) return; // the Tunes tab took them
     const videos = [...files].filter(isVideo);
     const others = [...files].filter((file) => !isVideo(file));
     if (others.length && !owner.known()) toast("Only videos work here");
@@ -5116,6 +5234,7 @@ const in_app = (() => {
 const { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
+const { findTunes, heldBy, isSound, isTune, tuneAsked, tuneName, tunesOf } = in_beats;
 const { tubeDeck } = in_tube;
 const { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } = in_ambient;
 const { makeOwner } = in_owner;
@@ -5150,7 +5269,9 @@ let noted = []; // the notes and comments in it
 let covers = []; // the bright covers of clips that start dark
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
-let tab = "clips"; // or "files", or "new": the clips on the owner's PC
+let beats = []; // the owner's beats, newest first. Their sounds and small files show nowhere else
+const TABS = ["clips", "tunes", "files", "new"]; // from left to right. "new" is for the clips on the owner's PC
+let tab = "clips";
 let finding = false;
 let words = "";
 let current = null; // the open clip
@@ -5223,11 +5344,11 @@ const kept = (name) => {
   } catch { /* see above */ }
 };
 function forgetDeleted() {
-  tidyKept(clips.map((file) => file.id)).catch(() => {});
+  tidyKept([...clips, ...beats.flatMap((beat) => beat.takes)].map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
       const id = /^clip-drop (?:still|shape|glow|look) (.+)$/.exec(key)?.[1];
-      if (id && !clips.some((file) => file.id === id)) localStorage.removeItem(key);
+      if (id && ![...clips, ...beats].some((one) => one.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
 }
@@ -5300,12 +5421,15 @@ function lookOf(file) {
   }
   return looks.get(file.id);
 }
-const showing = () => current ?? clips[0];
-async function tint(file) {
-  const { colour } = file ? await lookOf(file) : { colour: NEUTRAL };
-  if (file !== showing()) return;
+const showing = () => current ?? (tab === "tunes" ? null : clips[0]); // on that tab the colour comes from a beat
+function ground(colour = NEUTRAL) {
   page.style.setProperty("--ground", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
+}
+async function tint(file) {
+  if (!file && tab === "tunes") return void tunes?.tint();
+  const { colour } = file ? await lookOf(file) : {};
+  if (file === showing()) ground(colour);
 }
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
@@ -5452,20 +5576,28 @@ const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, fi
 let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
-  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", files: "Cupid's files", new: "On your PC" }[tab];
+  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
   if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
   if (words.trim()) {
-    const found = find(files, words);
-    const now = [...found.clips, ...found.others].map((file) => file.id).join() || `none ${words}`;
+    const found = { ...find(files, words), beats: findTunes(beats, words) };
+    const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;
     if (now === drawn) return; // another letter, the same clips: they stay as they are
     drawn = now;
     const cards = found.clips.length ? `<section><h2>Clips</h2><div class="grid">${found.clips.map((file) => cardHtml(file)).join("")}</div></section>` : "";
-    view.innerHTML = found.clips.length || found.others.length
-      ? cards + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
-      : notice(`Nothing called "${escapeHtml(words.trim())}"`, "Try a clip title, a day, or a kind of file such as audio or zip.");
+    const tunesHtml = found.beats.length ? `<section><h2>Tunes</h2><div id="foundtunes"></div></section>` : "";
+    view.innerHTML = found.clips.length || found.beats.length || found.others.length
+      ? (tab === "tunes" ? tunesHtml + cards : cards + tunesHtml) + (found.others.length ? `<section><h2>Files</h2>${rows(found.others)}</section>` : "")
+      : notice(`Nothing called "${escapeHtml(words.trim())}"`, tab === "tunes" ? "Try a title, a tempo like 142, or a key like F minor." : "Try a clip title, a day, or a kind of file such as audio or zip.");
+    if (found.beats.length) withTunes(() => $("foundtunes") && now === drawn && tunes.found($("foundtunes"), found.beats));
   } else if (tab === "clips") {
     view.innerHTML = clips.length ? listHtml(clips) : notice("No clips yet", "They show up here once they're shared.");
+  } else if (tab === "tunes") {
+    if (tunes) tunes.list(view);
+    else {
+      view.innerHTML = '<div class="waiting" role="status"><span class="unseen">Loading tunes</span></div>';
+      withTunes(() => tab === "tunes" && !words.trim() && home());
+    }
   } else if (tab === "new") {
     desk.show(view);
   } else {
@@ -5479,6 +5611,47 @@ function home() {
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 
+/* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
+let tunes; // what tunes.mjs gave, once it is here
+let getting;
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?92ea8ecc", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+  await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
+  tunes = makeTunes({
+    cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    beats: () => beats,
+    shown: () => tab === "tunes",
+    notesOf: (file) => notesOf(noted, file.id),
+    hush: () => video.pause(),
+    onLeave: (then) => (leaveSheet = then),
+    swap(address) {
+      history.replaceState(null, "", new URL(address, location.origin + location.pathname));
+      show();
+    },
+    wrote: (name, id, text) => scribbled.set(id, { at: Date.now(), file: { id, name, mimeType: "application/json", createdTime: new Date().toISOString(), description: text } }),
+    dropped: (ids) => ids.forEach((id) => scribbled.set(id, { at: Date.now(), file: null })),
+  });
+}).catch((error) => {
+  getting = undefined; // the next try asks again
+  throw error;
+}));
+function withTunes(then) {
+  if (tunes) return then();
+  loadTunes().then(then, (error) => {
+    console.error(error);
+    if (tab !== "tunes") return toast("The tunes didn't load. Check your connection");
+    $("view").innerHTML = `${notice("The tunes didn't load", "Check your connection and try again.")}<button type="button" class="pill w">Try again</button>`;
+    $("view").querySelector("button").onclick = show;
+  });
+}
+const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
+function catchUp(list) {
+  if (!scribbled.size) return list;
+  for (const [id, { at }] of scribbled) if (Date.now() - at > 60000) scribbled.delete(id);
+  const known = new Set(list.map(({ id }) => id));
+  const more = [...scribbled].filter(([id, { file }]) => file && !known.has(id)).map(([, { file }]) => file);
+  return [...more, ...list.filter(({ id }) => scribbled.get(id)?.file !== null).map((file) => ({ ...file, ...(scribbled.has(file.id) && { description: scribbled.get(file.id).file.description }) }))];
+}
+
 let setTab = () => {};
 let docked = ""; // what the bar was built for
 function dock() {
@@ -5487,20 +5660,23 @@ function dock() {
   if (now && now === docked) return setTab(tab); // the same glass stays, so the lens can glide
   docked = now;
   if (!finding) {
-    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add" aria-label="Add clips or files">${icon("plus")}</button>` : ""}`;
+    place.innerHTML = `<div></div><button type="button" class="round glass press" id="search" aria-label="Search">${icon("find")}</button>${owner.known() ? `<button type="button" class="round glass press" id="add">${icon("plus")}</button>` : ""}`;
     setTab = choices(place.firstChild, [
       { value: "clips", label: "Clips", html: `${icon("clips")}<b>Clips</b>` },
+      { value: "tunes", label: "Tunes", html: `${icon("tunes")}<b>Tunes</b>` },
       { value: "files", label: "Files", html: `${icon("files")}<b>Files</b>` },
       ...(owner.known() && desk.here ? [{ value: "new", label: "Clips on your PC", html: `${icon("pc")}<b>My PC</b>` }] : []),
     ], tab, (wanted) => {
       if (wanted === tab) return;
-      if (wanted !== "new") return go(wanted === "files" ? "?files" : "./");
+      if (wanted !== "new") return go(wanted === "clips" ? "./" : `?${wanted}`);
       if (!owner.signedIn()) setTab(tab); // it goes there once the owner is in
       sheets.signedIn(() => go("?new"));
     });
     const middle = () => {
       const one = place.querySelector(".lens .on");
-      place.style.setProperty("--mid", `${(one.lastChild.offsetWidth + parseFloat(getComputedStyle(one).columnGap)) / 2}px`);
+      const style = getComputedStyle(one);
+      place.style.setProperty("--mid", style.flexDirection === "column" ? "0px" : `${(one.lastChild.offsetWidth + parseFloat(style.columnGap)) / 2}px`);
+      if ($("add")) $("add").ariaLabel = tab === "tunes" ? "Add a beat" : "Add clips or files";
     };
     const move = setTab;
     setTab = (to) => {
@@ -5513,10 +5689,10 @@ function dock() {
       dock();
       home();
     };
-    if ($("add")) $("add").onclick = () => { fitter.show(); };
+    if ($("add")) $("add").onclick = () => { tab === "tunes" ? withTunes(() => tunes.add()) : fitter.show(); };
     return;
   }
-  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="Clips and files" aria-label="Search clips and files" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
+  place.innerHTML = `<div class="find glass">${icon("find")}<input id="words" type="search" placeholder="${tab === "tunes" ? "Title, 142 or F minor" : "Clips, tunes and files"}" aria-label="Search" autocomplete="off" enterkeyhint="search"><button type="button" class="round press" id="done" aria-label="Close search">${icon("x")}</button></div>`;
   shrink(false);
   $("words").value = words;
   $("words").oninput = (event) => {
@@ -5797,6 +5973,8 @@ function changed() {
   looked = new Set(); // the clip folder may be open now
   learnOld();
   if (tab === "new" && !owner.known()) go("./");
+  if (tab === "tunes" && !finding) home();
+  tunes?.changed();
   if (current) {
     showPost(current);
     showLines(current);
@@ -5812,6 +5990,12 @@ const fitter = makeFitter({
   openSheet(...about) {
     video.pause();
     return openSheet(...about);
+  },
+  beats(files) {
+    if (tunes) return tunes.takes(files);
+    if (tab !== "tunes" || !owner.known() || !files.some(isSound)) return false;
+    withTunes(() => tunes.takes(files));
+    return true;
   },
 });
 const desk = makeDesk({
@@ -6139,6 +6323,7 @@ onVideo("waiting", () => {
   stall = setTimeout(() => $("load").hidden && !video.paused && ring(), 500);
 });
 onVideo("play", () => video.classList.contains("hide") && ring());
+onVideo("play", () => current && tunes?.hush()); // one sound at a time
 onVideo("pause", () => $("load").classList.contains("spin") && ring(null));
 onVideo("playing", () => {
   clearTimeout(stall);
@@ -6702,7 +6887,7 @@ async function hidePlayer() {
   $("over").innerHTML = "";
   video.classList.add("hide");
   document.title = "Cupid's clips";
-  tint(clips[0]);
+  tint(showing());
   const card = cardOf(file);
   const box = card?.getBoundingClientRect();
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
@@ -6712,9 +6897,10 @@ async function hidePlayer() {
   light.stop();
   learnOld();
   for (const part of [player, ...player.querySelectorAll(".glow, .lit, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  cameFromList = false;
+  if ($("tune")?.hidden === false) return; // a beat was opened meanwhile
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
-  cameFromList = false;
   card?.focus({ preventScroll: true });
 }
 
@@ -6766,17 +6952,22 @@ $("made").addEventListener("click", (event) => {
   go("?about");
 });
 
-/* ---- addresses: ?v=<clip>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
+/* ---- addresses: ?v=<clip>&t=<second>, ?tunes, ?tune=<beat>&t=<second>, ?files, ?about, ?new for the owner, or none ---- */
 function show() {
   shownAt = location.href;
-  if (wantsAbout()) return showAbout(); // needs no list, so it doesn't wait for Drive
+  if (wantsAbout()) {
+    tunes?.close(true);
+    return showAbout(); // needs no list, so it doesn't wait for Drive
+  }
   hideAbout();
   if (!files) return;
   closeSheet();
   const id = selectedId(location.search);
   const asked = new URLSearchParams(location.search);
-  const wantedTab = asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
+  const tune = tuneAsked(location.search);
+  const wantedTab = tune || asked.has("tunes") ? "tunes" : asked.has("files") ? "files" : asked.has("new") && desk.here && owner.signedIn() ? "new" : "clips";
   if (id) {
+    tunes?.close();
     const file = clips.find((one) => one.id === id);
     if (file) return showPlayer(file, startIn(startAt(location.search), Number(file.videoMediaMetadata?.durationMillis) / 1000));
     hidePlayer();
@@ -6785,7 +6976,7 @@ function show() {
     return;
   }
   if (wantedTab !== tab) {
-    const side = ["clips", "files", "new"].indexOf(wantedTab) > ["clips", "files", "new"].indexOf(tab) ? 44 : -44;
+    const side = TABS.indexOf(wantedTab) > TABS.indexOf(tab) ? 44 : -44;
     tab = wantedTab;
     finding = false;
     words = "";
@@ -6797,6 +6988,17 @@ function show() {
     home();
   }
   hidePlayer();
+  if (!tune) {
+    tunes?.close();
+    return void tint(showing());
+  }
+  withTunes(() => {
+    const now = tuneAsked(location.search); // they may have gone elsewhere meanwhile
+    if (now?.id !== tune.id || tunes.open(now, startAt(location.search))) return;
+    tunes.close();
+    $("view").querySelector(":scope > .notice")?.remove();
+    $("view").insertAdjacentHTML("afterbegin", notice("This beat isn't on this page", beats.length ? "It may have been deleted. The other beats are below." : "It may have been deleted."));
+  });
 }
 function go(address) {
   const url = new URL(address, location.origin + location.pathname);
@@ -6977,7 +7179,8 @@ function fileSheet(file) {
     : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
-  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>`);
+  const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>${owner.known() && isSound(file) ? '<div class="ends"><button type="button" class="out" id="totunes">Move to Tunes</button></div>' : ""}`);
+  if ($("totunes")) $("totunes").onclick = () => withTunes(() => tunes.move(file));
   if ($("drop")) $("drop").onclick = () => sheets.deleteSheet(file);
   if (preview === "text") {
     const box = sheet.querySelector("pre");
@@ -7079,6 +7282,7 @@ addEventListener("keydown", (event) => {
     if (event.key === "Escape") leaveAbout();
     return;
   }
+  if (!current && tunes?.key(event)) return;
   if (!current) {
     if (event.key === "/" && !finding && files) {
       event.preventDefault();
@@ -7134,12 +7338,15 @@ async function listing() {
   }
 }
 
-function take(list) {
+function take(all) {
+  const list = catchUp(all);
   texts = list.filter(isSubtitles);
   links = list.filter(isLink);
   covers = list.filter(isCover);
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
-  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file)).map((file) => withCover(withLink(file, links), covers));
+  beats = tunesOf(list, (id) => scribbled.has(id));
+  const held = heldBy(beats);
+  files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file) && !isTune(file) && !held.has(file.id) && !tunes?.holds(file.id)).map((file) => withCover(withLink(file, links), covers));
 }
 function forgetWords(fresh) {
   const facts = ({ description, size, md5Checksum }) => JSON.stringify([description, size, md5Checksum]);
@@ -7165,11 +7372,14 @@ async function reload() {
 
 async function begin() {
   if (wantsAbout()) showAbout();
-  if (new URLSearchParams(location.search).has("files")) tab = "files";
+  const asked = new URLSearchParams(location.search);
+  const tune = tuneAsked(location.search);
+  if (asked.has("files")) tab = "files";
+  if (asked.has("tunes") || tune) tab = "tunes";
   try {
     const old = JSON.parse(kept("list") ?? "null");
     const id = selectedId(location.search);
-    if (old?.length && (!id || old.some((file) => file.id === id))) open(old);
+    if (old?.length && (!id || old.some((file) => file.id === id)) && (!tune || old.some((file) => file.name === tuneName(tune.id)))) open(old);
   } catch { /* the new one will do */ }
   let fresh;
   try {
@@ -7212,26 +7422,27 @@ function open(list) {
   home();
   window.clipsReady = true;
   mark("list drawn");
-  tint(clips[0]);
+  tint(showing());
   show();
 }
 function renew(fresh) {
   const facts = (list) => JSON.stringify(list.map((file) => [file.id, file.name, file.size, file.videoMediaMetadata?.durationMillis, Boolean(file.thumbnailLink), file.cover, postId(file)]));
-  const old = files;
+  const [old, had] = [files, JSON.stringify(beats)];
   take(fresh);
   const shown = files;
   files = old;
-  const same = facts(files) === facts(shown);
+  const same = facts(files) === facts(shown) && had === JSON.stringify(beats);
   const before = new Map(files.map((file) => [file.id, file]));
   files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
+  if (had !== JSON.stringify(beats)) tunes?.renewed();
   if (same && !broken) return;
   broken = false;
   looks.clear();
   if (!finding) home();
   if (current && !clips.includes(current)) go("./");
-  else if (!current) tint(clips[0]);
+  else if (!current) tint(showing());
 }
 async function probe(file) {
   const ask = async (start, end) => {

@@ -1,0 +1,121 @@
+// What the page knows of the owner's beats from the folder's list alone. Playing and changing them is in tunes.mjs, which is
+// only loaded when somebody opens that tab.
+// A beat is one small file beside its first sound, <id of that sound>.tune.json, and the sounds stay as they were uploaded:
+//   { title, bpm, key, ink, plain, takes: [{ id, v, long, wave }], flp }
+// key: 0 to 11 for C to B major, 12 to 23 for minor, -1 when nobody knows. ink: the plain cover's colour, -1 goes by the key.
+// plain: the plain cover shows although there is a picture (<id>.cover.jpg). long is in seconds, wave is a sign for each bar
+// of the sound wave. flp is the id of the FL Studio project, when the owner shares it.
+import { WORDS, coverName } from "./clips.mjs";
+import { byAge } from "./notes.mjs";
+
+const TUNE = /^([\w-]+)\.tune\.json$/;
+const ID = /^[\w-]+$/;
+export const tuneName = (id) => `${id}.tune.json`;
+export const isTune = (file) => TUNE.test(file.name);
+export const isSound = (file) => String(file.mimeType ?? file.type ?? "").startsWith("audio/") || /\.(wav|mp3|flac|m4a|aac|ogg|opus|aiff?)$/i.test(file.name);
+
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+export const keyName = (key) => (key >= 0 ? `${NAMES[key % 12]} ${key < 12 ? "major" : "minor"}` : "");
+export const factsOf = (beat) => [beat.bpm && `${beat.bpm} BPM`, keyName(beat.key)].filter(Boolean).join(", ");
+
+const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
+// Whatever is in the file, what comes out is safe to use.
+export function tidyTune(tune) {
+  const takes = [];
+  for (const one of Array.isArray(tune?.takes) ? tune.takes : []) {
+    if (!ID.test(one?.id ?? "") || takes.some(({ id }) => id === one.id)) continue;
+    const v = whole(one.v, 1, 999, 1);
+    const last = Math.max(0, ...takes.map((other) => other.v));
+    takes.push({ id: one.id, v: v > last ? v : last + 1, long: Number(one.long) > 0 ? Math.round(one.long * 100) / 100 : 0, wave: /^[0-9a-z]{110}$/.test(one.wave ?? "") ? one.wave : "" });
+  }
+  const bpm = Number(tune?.bpm);
+  return {
+    title: String(tune?.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "New beat",
+    bpm: bpm >= 20 && bpm <= 400 ? Math.round(bpm * 100) / 100 : 0,
+    key: whole(tune?.key, 0, 23, -1),
+    ink: whole(tune?.ink, 0, 11, -1),
+    plain: tune?.plain === true,
+    takes,
+    ...(ID.test(tune?.flp ?? "") && { flp: tune.flp }),
+  };
+}
+export const readTune = (text) => tidyTune(JSON.parse(text));
+// As short as the file's description takes, because the list brings that along. The oldest versions lose their wave first.
+export function tuneText(tune) {
+  const one = tidyTune(tune);
+  let text = JSON.stringify(one);
+  for (const take of one.takes) {
+    if (text.length <= WORDS) break;
+    take.wave = "";
+    text = JSON.stringify(one);
+  }
+  return text;
+}
+// Two devices can each make the file. The newer one says what the beat is, and no version is lost.
+export function joinTunes(all) {
+  if (!all.length) return null;
+  const takes = [];
+  for (const { takes: some } of all) for (const one of some) if (!takes.some(({ id }) => id === one.id)) takes.push(one);
+  return tidyTune({ ...all.at(-1), takes: takes.sort((a, b) => a.v - b.v) });
+}
+
+// The folder's beats, newest first. sure(id): whether a beat's file was written here a moment ago. Then its sounds are there,
+// also when the list doesn't know them yet.
+export function tunesOf(list, sure = () => false) {
+  const files = new Map(list.map((file) => [file.id, file]));
+  const parts = new Map();
+  const written = new Set();
+  for (const file of list.filter(isTune).sort(byAge)) {
+    const id = TUNE.exec(file.name)[1];
+    if (sure(file.id)) written.add(id);
+    try {
+      parts.set(id, [...(parts.get(id) ?? []), readTune(file.description)]);
+    } catch { /* not one of this page's */ }
+  }
+  const beats = [];
+  for (const [id, some] of parts) {
+    const beat = { id, ...joinTunes(some) };
+    beat.takes = beat.takes.filter((take) => files.has(take.id) || written.has(id)).map((take) => {
+      const { name = "", size = 0, mimeType = "", createdTime } = files.get(take.id) ?? {};
+      return { ...take, name, size: Number(size), mimeType, made: createdTime ?? new Date().toISOString() };
+    });
+    if (!beat.takes.length) continue; // its sounds are gone, in Drive itself
+    beat.files = list.filter((file) => file.name === tuneName(id)).map((file) => file.id);
+    beat.made = beat.takes.at(-1).made;
+    beat.cover = list.find((file) => file.name === coverName(id)); // the list is newest first
+    beat.project = files.get(beat.flp);
+    beats.push(beat);
+  }
+  return beats.sort((a, b) => Date.parse(b.made) - Date.parse(a.made));
+}
+// The files that show as a beat, so not under Files.
+export const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp]));
+
+export function tuneAsked(search) {
+  const asked = new URLSearchParams(search);
+  const id = asked.get("tune");
+  return id && ID.test(id) ? { id, take: Number(asked.get("take")) || 0 } : null;
+}
+// v: a version that isn't the newest. at: the second to start at.
+export const tuneUrl = (cfg, id, v = 0, at = 0) => `${cfg.siteUrl}/?tune=${id}${v ? `&take=${v}` : ""}${at >= 1 ? `&t=${Math.floor(at)}` : ""}`;
+
+const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("♭", "b");
+export const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)}`).includes(plainly(words.trim())));
+
+const bare = (name) => name.replace(/\.\w{2,4}$/, "").replace(/[_-]+/g, " ");
+// What a file's own name says: "moth lamp v4 142bpm Fmin.wav".
+export function readName(name) {
+  let left = ` ${bare(name)} `;
+  const grab = (pattern) => {
+    const found = pattern.exec(left);
+    if (found) left = left.replace(found[0], " ");
+    return found;
+  };
+  const bpm = grab(/\s(\d{2,3}(?:\.\d+)?)\s*bpm(?=\s)/i);
+  const key = grab(/\s([A-G])\s?([#♯b♭]|sharp|flat)?\s?(major|maj|minor|min|m)(?=\s)/i);
+  const v = grab(/\sv(?:er(?:sion)?)?\.?\s?(\d{1,2})(?=\s)/i);
+  grab(/\s(final|master(ed)?|mix(down)?|export)(?=\s)/i);
+  const root = key ? ({ c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[key[1].toLowerCase()] + (/#|♯|sharp/i.test(key[2] ?? "") ? 1 : key[2] ? 11 : 0)) % 12 : -1;
+  const title = left.replace(/\s+/g, " ").trim();
+  return { title: title || "New beat", bpm: bpm ? Number(bpm[1]) : 0, key: key ? root + (/^maj/i.test(key[3]) ? 0 : 12) : -1, v: v ? Number(v[1]) : 0 };
+}
