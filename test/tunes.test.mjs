@@ -136,6 +136,12 @@ test("beats are found by title, tempo and key, and have an address of their own"
   assert.deepEqual(tuneAsked("?tune=a_-1&take=2&t=5"), { id: "a_-1", take: 2 });
   for (const search of ["", "?tune=", "?tune=a.b", "?tune=%22x"]) assert.equal(tuneAsked(search), null, search);
   assert.equal(tuneUrl({ siteUrl: "https://me.github.io/clip-drop" }, "s1", 2, 7.9), "https://me.github.io/clip-drop/?tune=s1&take=2&t=7");
+  const cards = { siteUrl: "https://me.github.io/clip-drop", cards: "https://cards.example" }; // where chat apps find a title and a picture
+  assert.equal(tuneUrl(cards, "s1"), "https://cards.example/tune/s1");
+  assert.equal(tuneUrl(cards, "s1", 2), "https://cards.example/tune/s1?take=2");
+  assert.equal(tuneUrl(cards, "s1", 0, 7.9), "https://cards.example/tune/s1?t=7");
+  assert.equal(tuneUrl(cards, "s1", 2, 7.9), "https://cards.example/tune/s1?take=2&t=7");
+  assert.equal(tuneUrl({ siteUrl: "https://me.github.io/clip-drop" }, "s1"), "https://me.github.io/clip-drop/?tune=s1");
   assert.ok(isSound({ name: "a.FLAC", type: "" }) && isSound({ name: "a", mimeType: "audio/wav" }) && !isSound({ name: "a.flp", type: "" }));
 });
 

@@ -451,6 +451,22 @@ test("Share is one link to the whole clip on this page, and one button", { skip 
   assert.ok((await now(end)) < 10, "a link to the end plays from the start");
 });
 
+test("Share on a beat is a link that has a card in chats, to the version that is open", { skip }, async () => {
+  const take = (id, v) => ({ id, v, long: 60, wave: "a".repeat(110) });
+  const drive = makeDrive(...beat(), { id: "s2", name: "Lamp v2.mp3", mimeType: "audio/mpeg", size: "9" });
+  Object.assign(drive.files.get("t1"), words({ title: "Lamp", bpm: 142, key: 17, ink: -1, plain: false, takes: [take("s1", 1), take("s2", 2)] }));
+  const shared = async (address) => {
+    const page = await device(drive, { owner: false, address });
+    await page.click("#tshare");
+    await page.evaluate(() => (navigator.clipboard.writeText = async (text) => (window.copied = text)));
+    await moment();
+    await page.click("#tcopy");
+    return page.evaluate(() => window.copied);
+  };
+  assert.equal(await shared("?tune=s1"), "https://cards.example/tune/s1");
+  assert.equal(await shared("?tune=s1&take=1"), "https://cards.example/tune/s1?take=1");
+});
+
 /* ---- what was typed ---- */
 const editing = async (page) => {
   await page.click("#edit");

@@ -133,8 +133,12 @@ export function tuneAsked(search) {
   const id = asked.get("tune");
   return id && ID.test(id) ? { id, take: Number(asked.get("take")) || 0 } : null;
 }
-// v: a version that isn't the newest. at: the second to start at.
-export const tuneUrl = (cfg, id, v = 0, at = 0) => `${cfg.siteUrl}/?tune=${id}${v ? `&take=${v}` : ""}${at >= 1 ? `&t=${Math.floor(at)}` : ""}`;
+// v: a version that isn't the newest. at: the second to start at. cfg.cards: as in shareUrl of clips.mjs, whose links have no
+// tune/ in them. So that server knows where to send people even when Drive doesn't answer.
+export function tuneUrl(cfg, id, v = 0, at = 0) {
+  const more = [v && `take=${v}`, at >= 1 && `t=${Math.floor(at)}`].filter(Boolean);
+  return cfg.cards ? `${cfg.cards}/tune/${id}${more.length ? `?${more.join("&")}` : ""}` : `${cfg.siteUrl}/?${[`tune=${id}`, ...more].join("&")}`;
+}
 
 const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("♭", "b");
 export const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)} ${groupName(beat)}`).includes(plainly(words.trim())));
