@@ -1,6 +1,6 @@
 // build.mjs puts this and the files it imports into index.html.
 import cfg from "./config.js";
-import { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
+import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
@@ -2028,33 +2028,12 @@ function openSheet(title, body, aside = false) {
   return sheet;
 }
 
+// One link and one button: the clip on this page, from its start.
 function shareSheet() {
   video.pause();
-  const file = current;
-  const at = Math.floor(startIn(video.currentTime, Math.min(length(), Number(file.videoMediaMetadata?.durationMillis) / 1000 || Infinity)));
-  const post = postId(file);
-  let here = false; // the whole clip, unless the moment is asked for
-  let chat = Boolean(post); // the YouTube link, when there is one: a chat can play it
-  const pick = (name, first, second) => `<div class="pick"><button type="button" data-${name[0]}>${first}</button><button type="button" data-${name[1]}>${second}</button></div>`;
-  const sheet = openSheet("Share this clip", `${post ? pick(['kind="chat"', 'kind="page"'], "Plays in chat", "clip-drop link") : ""}${at ? pick(['from="0"', 'from="1"'], "From the start", `From ${clockText(at)}`) : ""}<div class="url"></div><p class="says"></p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
-  const link = () => (chat ? chatUrl(post, here ? at : 0) : shareUrl(cfg, file.id, here ? at : 0));
-  const mark = () => {
-    for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);
-    for (const button of sheet.querySelectorAll("[data-kind]")) button.setAttribute("aria-pressed", (button.dataset.kind === "chat") === chat);
-    sheet.querySelector(".url").textContent = link();
-    sheet.querySelector(".says").textContent = chat ? "Sends the YouTube copy, which chat apps can play. Some phones open YouTube for it."
-      : cfg.cards ? "Shows the clip's picture and title, and opens it here. Anyone with the link can watch and download it." : "Anyone with the link can watch and download it.";
-  };
-  for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
-    here = button.dataset.from === "1";
-    mark();
-  };
-  for (const button of sheet.querySelectorAll("[data-kind]")) button.onclick = () => {
-    chat = button.dataset.kind === "chat";
-    mark();
-  };
-  mark();
-  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link())).then(
+  const link = shareUrl(cfg, current.id);
+  openSheet("Share this clip", `<div class="url">${escapeHtml(link)}</div><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
+  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link)).then(
     () => {
       closeSheet();
       toast("Link copied");

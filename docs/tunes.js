@@ -1737,22 +1737,10 @@ function makeTunes(page) {
 
   /* ---- sheets ---- */
   function shareSheet() {
-    const beat = current;
-    const take = takeOf(beat);
-    const at = Math.floor(nowAt());
-    let now = false;
-    const sheet = openSheet("Share this beat", `${at > 1 && at < long() - 2 ? `<div class="pick"><button type="button" data-from="0">From the start</button><button type="button" data-from="1">From ${clockText(at)}</button></div>` : ""}<div class="url"></div><p>${take === newest(beat) ? "" : `This opens v${take.v}. `}Anyone with the link can play and download it.</p><div class="act"><button type="button" class="pill w press" id="tcopy">Copy link</button></div>`);
-    const url = () => tuneUrl(cfg, beat.id, take === newest(beat) ? 0 : take.v, now ? at : 0);
-    const mark = () => {
-      for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === now);
-      sheet.querySelector(".url").textContent = url();
-    };
-    for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
-      now = button.dataset.from === "1";
-      mark();
-    };
-    mark();
-    $("tcopy").onclick = () => Promise.resolve(navigator.clipboard.writeText(url())).then(() => {
+    const take = takeOf(current);
+    const url = tuneUrl(cfg, current.id, take === newest(current) ? 0 : take.v);
+    openSheet("Share this beat", `<div class="url">${safe(url)}</div>${take === newest(current) ? "" : `<p>This opens v${take.v}.</p>`}<div class="act"><button type="button" class="pill w press" id="tcopy">Copy link</button></div>`);
+    $("tcopy").onclick = () => Promise.resolve(navigator.clipboard.writeText(url)).then(() => {
       closeSheet();
       toast("Link copied");
     }, () => toast("Press and hold the link to copy it"));

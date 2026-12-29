@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?fe349332" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?c10a21c3" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -636,7 +636,6 @@ function wordsOf(file) {
 const WORDS = 6000; // the longest text that is repeated
 const downloadUrl = videoUrl;
 const shareUrl = (cfg, id, at = 0) => (cfg.cards ? `${cfg.cards}/${id}${at > 0 ? `?t=${Math.floor(at)}` : ""}` : `${cfg.siteUrl}/?v=${id}${at > 0 ? `&t=${Math.floor(at)}` : ""}`);
-const chatUrl = (post, at = 0) => `https://youtu.be/${post}${at > 0 ? `?t=${Math.floor(at)}` : ""}`;
 
 const startIn = (at, long) => (at > 0 && !(long && at > long - 2) ? at : 0);
 
@@ -818,7 +817,7 @@ if (globalThis.document && !globalThis.reloadFresh) {
   if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
 }
 
-return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, chatUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, coverName, isCover, withCover, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
+return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, coverName, isCover, withCover, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -5353,7 +5352,7 @@ return { games, visit, gameName, makeDesk };
 
 // ---- app.mjs
 const in_app = (() => {
-const { WORDS, bitrate, cantPlayHtml, cardHtml, chatUrl, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } = in_clips;
+const { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } = in_clips;
 const { BARS, barsSvg, choices, clockText, icon, scrubber, still } = in_glass;
 const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } = in_notes;
 const { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } = in_beats;
@@ -5738,7 +5737,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?fe349332", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?c10a21c3", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -5769,7 +5768,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?fe349332" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?c10a21c3" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
@@ -7296,31 +7295,9 @@ function openSheet(title, body, aside = false) {
 
 function shareSheet() {
   video.pause();
-  const file = current;
-  const at = Math.floor(startIn(video.currentTime, Math.min(length(), Number(file.videoMediaMetadata?.durationMillis) / 1000 || Infinity)));
-  const post = postId(file);
-  let here = false; // the whole clip, unless the moment is asked for
-  let chat = Boolean(post); // the YouTube link, when there is one: a chat can play it
-  const pick = (name, first, second) => `<div class="pick"><button type="button" data-${name[0]}>${first}</button><button type="button" data-${name[1]}>${second}</button></div>`;
-  const sheet = openSheet("Share this clip", `${post ? pick(['kind="chat"', 'kind="page"'], "Plays in chat", "clip-drop link") : ""}${at ? pick(['from="0"', 'from="1"'], "From the start", `From ${clockText(at)}`) : ""}<div class="url"></div><p class="says"></p><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
-  const link = () => (chat ? chatUrl(post, here ? at : 0) : shareUrl(cfg, file.id, here ? at : 0));
-  const mark = () => {
-    for (const button of sheet.querySelectorAll("[data-from]")) button.setAttribute("aria-pressed", (button.dataset.from === "1") === here);
-    for (const button of sheet.querySelectorAll("[data-kind]")) button.setAttribute("aria-pressed", (button.dataset.kind === "chat") === chat);
-    sheet.querySelector(".url").textContent = link();
-    sheet.querySelector(".says").textContent = chat ? "Sends the YouTube copy, which chat apps can play. Some phones open YouTube for it."
-      : cfg.cards ? "Shows the clip's picture and title, and opens it here. Anyone with the link can watch and download it." : "Anyone with the link can watch and download it.";
-  };
-  for (const button of sheet.querySelectorAll("[data-from]")) button.onclick = () => {
-    here = button.dataset.from === "1";
-    mark();
-  };
-  for (const button of sheet.querySelectorAll("[data-kind]")) button.onclick = () => {
-    chat = button.dataset.kind === "chat";
-    mark();
-  };
-  mark();
-  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link())).then(
+  const link = shareUrl(cfg, current.id);
+  openSheet("Share this clip", `<div class="url">${escapeHtml(link)}</div><div class="act"><button type="button" class="pill w press" id="copy">Copy link</button></div>`);
+  $("copy").onclick = () => Promise.resolve(navigator.clipboard.writeText(link)).then(
     () => {
       closeSheet();
       toast("Link copied");

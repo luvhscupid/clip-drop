@@ -432,46 +432,22 @@ const jump = async (page, to) => {
   await page.evaluate((to) => ([...document.querySelectorAll("video")].find((one) => one.readyState).currentTime = to), to);
 };
 
-test("Share gives the whole clip, and the moment only when it is asked for", { skip }, async () => {
-  const drive = makeDrive(film);
+test("Share is one link to the whole clip on this page, and one button", { skip }, async () => {
+  const drive = makeDrive({ ...film, properties: { youtube: "abcdefghijk" } });
   const page = await device(drive, { owner: false, address: "?v=film" });
-  await jump(page, 7);
-  await soon(async () => assert.ok((await now(page)) > 7));
   await page.click("#share");
   assert.equal(await page.locator("#sheet .url").textContent(), "https://cards.example/film");
-  assert.match(await page.locator('#sheet [aria-pressed="true"]').textContent(), /start/);
-  await page.click('#sheet [data-from="1"]');
-  assert.match(await page.locator("#sheet .url").textContent(), /\?t=7$/);
-  await page.keyboard.press("Escape");
-  await jump(page, 15);
-  await page.click("#share");
-  assert.equal(await page.locator("#sheet [data-from]").count(), 0, "the last seconds are no place to start");
+  assert.equal(await page.locator("#sheet button").count(), 2, "the X and Copy link");
+  await page.evaluate(() => (navigator.clipboard.writeText = async (text) => (window.copied = text)));
+  await moment();
+  await page.click("#copy");
+  assert.equal(await page.evaluate(() => window.copied), "https://cards.example/film");
+  await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
   const old = await device(drive, { address: "?v=film&t=7", context: page.context() });
   await soon(async () => assert.ok((await now(old)) >= 7));
   const end = await device(drive, { address: "?v=film&t=16", context: page.context() });
   await soon(async () => assert.ok((await now(end)) > 0.2));
   assert.ok((await now(end)) < 10, "a link to the end plays from the start");
-});
-
-test("Share offers the YouTube link that plays in a chat, and the clip-drop link", { skip }, async () => {
-  const drive = makeDrive({ ...film, properties: { youtube: "abcdefghijk" } }, { ...film, id: "bare", name: "bare.mp4" });
-  const page = await device(drive, { owner: false, address: "?v=film" });
-  await page.click("#share");
-  const url = page.locator("#sheet .url");
-  const says = page.locator("#sheet .says");
-  assert.equal(await url.textContent(), "https://youtu.be/abcdefghijk");
-  assert.match(await says.textContent(), /YouTube/);
-  assert.equal(await page.locator('#sheet [data-kind][aria-pressed="true"]').textContent(), "Plays in chat");
-  await page.evaluate(() => (navigator.clipboard.writeText = async (text) => (window.copied = text)));
-  await page.click('#sheet [data-kind="page"]');
-  assert.equal(await url.textContent(), "https://cards.example/film");
-  assert.match(await says.textContent(), /picture/);
-  await page.click("#copy");
-  assert.equal(await page.evaluate(() => window.copied), "https://cards.example/film");
-  const bare = await device(drive, { owner: false, address: "?v=bare", context: page.context() });
-  await bare.click("#share");
-  assert.equal(await bare.locator("#sheet [data-kind]").count(), 0, "no choice without a YouTube copy");
-  assert.equal(await bare.locator("#sheet .url").textContent(), "https://cards.example/bare");
 });
 
 /* ---- what was typed ---- */
