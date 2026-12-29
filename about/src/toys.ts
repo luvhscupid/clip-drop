@@ -263,7 +263,7 @@ export function filmToy() {
     ...[-0.12, 0.16].flatMap((x) => [part(pill(0.04, 0.2), "#ff7a2e", [x, -0.5, 0]), part(block(0.24, 0.05, 0.2, 0.02), "#ff7a2e", [x + 0.05, -0.66, 0.04])]),
   );
   const dish = new LatheGeometry([[0, 0.22], [0.5, 0.2], [1.06, 0.06], [1.16, 0], [1.0, -0.12], [0.6, -0.3], [0, -0.34]].map(([x, y]) => new Vector2(x, y)).reverse(), 40);
-  const ray = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false, side: DoubleSide, clippingPlanes: clip });
+  const ray = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false, side: DoubleSide, clippingPlanes: clip ?? null });
   const beam = part(new CylinderGeometry(0.75, 1.5, 2.4, 32, 1, true), ray, [1.6, -2.95, 0], [0, 0, 0], [1, 1, 0.5]);
   beam.renderOrder = 2;
   const ufo = group(part(dish, "#e4eef5", [0, 0, 0], [0, 0, 0], [1, 1, 0.55]), part(ball(0.56), C.pink, [0, 0.2, 0], [0, 0, 0], [1, 0.95, 0.6]), ...[-0.62, 0, 0.62].map((x) => part(ball(0.08), x ? C.tape : C.hot, [x, -0.16, 0.5 - Math.abs(x) * 0.18])));
@@ -273,8 +273,8 @@ export function filmToy() {
   };
 }
 
-const plate = (text: string, w = 1.7) => {
-  const made = new Mesh(shape(`plate ${w}`, () => new PlaneGeometry(w, w / 4)), words(text, 74, C.ink));
+export const plate = (text: string, w = 1.7, size = 74) => {
+  const made = new Mesh(shape(`plate ${w}`, () => new PlaneGeometry(w, w / 4)), words(text, size, C.ink));
   made.renderOrder = 4;
   return made;
 };
@@ -284,30 +284,52 @@ export const crateToy = (name: string, color: string, mood: "flat" | "happy" | "
   return group(part(block(2, 1.8, 2, 0.16), color), part(ball(0.12), C.ink, [-0.3, 0.26, 1], [0, 0, 0], [1, 1, 0.5]), part(ball(0.12), C.ink, [0.3, 0.26, 1], [0, 0, 0], [1, 1, 0.5]), mood === "flat" ? part(pill(0.045, 0.24), C.ink, [0, -0.1, 1.02], [0, 0, Math.PI / 2]) : smile(0, mood === "sad" ? -0.24 : 0.04, 1.02, 0.17, 0.045, Math.PI * 0.7, mood === "sad"), label);
 };
 
-// The team. Each stands on y = 0.
-export const brainToy = () => group(
-  ...([[0, 1.02, 0, 0.6], [-0.5, 0.74, 0, 0.46], [0.5, 0.74, 0, 0.46], [-0.34, 1.22, 0.02, 0.42], [0.36, 1.22, 0.02, 0.42], [-0.3, 0.48, 0.05, 0.4], [0.3, 0.48, 0.05, 0.4], [0, 1.42, 0, 0.36], [0, 0.6, 0.12, 0.5]] as const).map(([x, y, z, r]) => part(ball(r), C.white, [x, y, z], [0, 0, 0], [1, 1, 0.82])),
-  part(tube([[0, 1.74, 0.16], [-0.1, 1.5, 0.36], [0.1, 1.32, 0.5], [0, 1.14, 0.54]], 0.045), C.pink), part(tube([[-0.72, 1.2, 0.24], [-0.5, 1.26, 0.38], [-0.4, 1.06, 0.44]], 0.045), C.pink), part(tube([[0.72, 1.2, 0.24], [0.5, 1.26, 0.38], [0.4, 1.06, 0.44]], 0.045), C.pink),
-  ...[-0.27, 0.27].flatMap((x) => [part(ball(0.2), C.white, [x, 0.76, 0.52], [0, 0, 0], [1, 1, 0.5]), part(arc(0.21, 0.045, Math.PI * 2), C.ink, [x, 0.76, 0.58]), part(ball(0.08), C.ink, [x + 0.03, 0.76, 0.62], [0, 0, 0], [1, 1, 0.5])]), part(pill(0.03, 0.08), C.ink, [0, 0.76, 0.6], [0, 0, Math.PI / 2]), part(pill(0.035, 0.16), C.ink, [0, 0.42, 0.6], [0, 0, Math.PI / 2]),
+// The basement. A cassette whose reels are its eyes, and what it plays on.
+export const cassetteToy = () => group(
+  part(block(1.96, 1.22, 0.36, 0.14), C.ink), part(block(1.64, 0.78, 0.06, 0.03), C.white, [0, 0.09, 0.17]), part(block(1.64, 0.13, 0.08, 0.02), C.tape, [0, 0.35, 0.17]), part(block(1.1, 0.24, 0.44, 0.05), C.grey, [0, -0.48, 0]),
+  ...[-0.38, 0.38].flatMap((x) => [part(shape("reel", () => new TorusGeometry(0.2, 0.05, 12, 32)), C.ink, [x, 0.02, 0.22]), eye(x, 0.02, 0.2, 0.16)]), smile(0, 0, 0.23, 0.12, 0.026), legs(0.34, -0.52),
 );
-export const workToy = () => group(
-  part(block(1.28, 1.05, 0.95, 0.24), C.sky, [0, 0.56, 0]), part(shape("hat", () => new SphereGeometry(0.68, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), C.tape, [0, 1.02, 0], [0, 0, 0], [1, 0.82, 0.86]), part(shape("brim", () => new CylinderGeometry(0.84, 0.84, 0.11, 36)), C.tape, [0, 1.02, 0.06], [0, 0, 0], [1, 1, 0.9]), part(pill(0.07, 0.9), "#f2b800", [0, 1.54, 0], [Math.PI / 2, 0, 0], [1, 1, 0.8]),
-  part(ball(0.09), C.ink, [-0.22, 0.68, 0.47], [0, 0, 0], [1, 1, 0.5]), part(ball(0.09), C.ink, [0.22, 0.68, 0.47], [0, 0, 0], [1, 1, 0.5]), smile(0, 0.5, 0.48, 0.18, 0.036, Math.PI * 0.64), part(pill(0.07, 0.3), C.ink, [-0.74, 0.36, 0.1], [0, 0, -0.7]), part(pill(0.07, 0.36), C.ink, [0.76, 0.5, 0.1], [0, 0, -0.62]),
-  part(pill(0.045, 0.5), "#b85a10", [0.98, 0.86, 0.14], [0, 0, -0.3]), part(block(0.42, 0.2, 0.2, 0.05), paint("#dfe8ee", { roughness: 0.2 }), [1.07, 1.14, 0.14], [0, 0, -0.3]),
-);
-export const testToy = (happy = false) => group(
-  part(shape("rim", () => new TorusGeometry(0.62, 0.12, 16, 48)), C.ink, [-0.04, 0.96, 0]), part(shape("disc", () => new CylinderGeometry(0.6, 0.6, 0.1, 48)), C.white, [-0.04, 0.96, 0], [Math.PI / 2, 0, 0]), part(pill(0.13, 0.5), C.ink, [0.66, 0.24, 0], [0, 0, 0.8]),
-  part(ball(0.09), C.ink, [-0.24, 0.96, 0.06], [0, 0, 0], [1, 1, 0.5]), part(ball(0.09), C.ink, [0.18, 0.96, 0.06], [0, 0, 0], [1, 1, 0.5]), part(pill(0.04, 0.22), C.ink, [-0.27, 1.2, 0.07], [0, 0, happy ? 1.75 : 1.2]), part(pill(0.04, 0.18), C.ink, [0.2, 1.2, 0.07], [0, 0, happy ? 1.4 : 1.75]),
-  happy ? smile(-0.03, 0.78, 0.07, 0.19, 0.036) : smile(-0.03, 0.56, 0.07, 0.17, 0.036, Math.PI * 0.6, true),
-);
-const paper = () => group(part(block(1.06, 1.32, 0.09, 0.05), C.white, [0, 0.66, 0]), part(pill(0.03, 0.44), C.ink, [-0.06, 0.98, 0.06], [0, 0, Math.PI / 2]), part(pill(0.03, 0.56), C.ink, [0, 0.72, 0.06], [0, 0, Math.PI / 2]), part(pill(0.03, 0.34), C.ink, [-0.1, 0.46, 0.06], [0, 0, Math.PI / 2]));
-const parcel = (color: string) => group(part(block(1.24, 0.92, 1, 0.1), color, [0, 0.46, 0]), part(block(1.32, 0.3, 1.08, 0.08), color, [0, 1.0, 0]));
-export const parcelToys = () => {
-  const flag = shape("flag", () => flat(new Shape().moveTo(0, 0).lineTo(0.62, 0).lineTo(0.46, -0.2).lineTo(0.62, -0.4).lineTo(0, -0.4).closePath(), 0.05, 0.01));
-  const cross = [0.75, -0.75].map((turn) => part(pill(0.08, 0.6), C.hot, [0, 0.44, 0.52], [0, 0, turn]));
-  return [
-    paper(), group(paper(), part(pill(0.04, 0.95), C.ink, [0.32, 0.86, 0.1]), part(flag, C.hot, [0.34, 1.32, 0.08])), parcel("#f3b56b"), group(parcel("#f3b56b"), ...cross),
-    group(parcel(C.tape), part(tube([[-0.22, 0.42, 0.52], [-0.05, 0.26, 0.54], [0.28, 0.64, 0.52]], 0.055, 0.1), C.ink), part(ball(0.24), C.hot, [-0.26, 1.3, 0], [0, 0, 0.4], [1.2, 0.75, 0.6]), part(ball(0.24), C.hot, [0.26, 1.3, 0], [0, 0, -0.4], [1.2, 0.75, 0.6]), part(ball(0.11), C.hot, [0, 1.24, 0.06])),
-  ];
-};
-export const treadToy = () => part(block(1.3, 0.05, 0.42, 0.02), C.tape);
+export function cabinetToy(names: readonly string[]) {
+  const all = group(part(block(2.72, 3.3, 1.5, 0.14), C.ink, [1.36, -1.65, 0]));
+  const fronts = names.map((name, i) => {
+    const front = part(block(2.44, 0.68, 0.7, 0.08), paint(C.white).clone());
+    const label = plate(name, 2.2, 58);
+    label.position.set(0, -0.08, 0.37);
+    const drawer = place(group(front, label, part(pill(0.045, 0.34), C.ink, [0, 0.2, 0.37], [0, 0, Math.PI / 2])), 1.36, -0.48 - i * 0.77, 0.5);
+    all.add(drawer);
+    return { drawer, color: (front.material as MeshStandardMaterial).color };
+  });
+  return { all, fronts };
+}
+export function meterToy(levels: readonly number[]) {
+  const all = group(part(block(2.72, 1.42, 0.3, 0.12), C.ink, [1.36, -0.71, 0]));
+  const bars = levels.map((high, i) => {
+    const color = high > 0.95 ? C.hot : high > 0.7 ? C.tape : C.set;
+    const bar = place(group(part(block(0.21, high, 0.16, 0.04), paint(color, { glow: 0.35 }), [0, high / 2, 0])), 0.305 + i * 0.3, -1.22, 0.2);
+    all.add(bar);
+    return bar;
+  });
+  return { all, bars };
+}
+export function speakerToy() {
+  const cone = (r: number, y: number) => place(group(
+    part(shape(`rim ${r}`, () => new TorusGeometry(r, r * 0.13, 14, 40)), C.grey, [0, 0, 0.02]), part(shape(`bowl ${r}`, () => new LatheGeometry([[0, 0], [r * 0.5, 0.01], [r, 0.05]].map(([x, d]) => new Vector2(x, d)), 40)), paint(C.white).clone(), [0, 0, 0], [Math.PI / 2, 0, 0]), part(ball(r * 0.34), C.ink, [0, 0, 0.02], [0, 0, 0], [1, 1, 0.7]),
+  ), 0, y, 0.78);
+  const cones = [cone(0.36, 2.4), cone(0.8, 1.08)];
+  cones.forEach((one) => { ((one.children[1] as Mesh).material as MeshStandardMaterial).side = DoubleSide; });
+  return { all: group(part(block(2.48, 3.06, 1.5, 0.18), C.ink, [0, 1.53, 0]), ...cones), cones };
+}
+
+// What friends see: a phone, a bare address, and the card that covers its shame.
+export function phoneToy() {
+  const naked = group(part(block(2.84, 0.44, 0.1, 0.05), "#d9f5ea"), ...[[-0.95, 0.46], [-0.33, 0.24], [0.08, 0.16], [0.62, 0.6]].map(([x, long]) => part(pill(0.045, long), C.hill, [x, 0, 0.07], [0, 0, Math.PI / 2])));
+  const { all: picture, cow } = filmToy();
+  const title = plate("The good one", 2.5, 60);
+  title.position.set(-0.13, -0.98, 0.1);
+  const card = group(part(block(3, 2.38, 0.14, 0.06), C.tape, [0, -0.21, 0]), place(picture, -1.22, 0.78, 0.28, 0.254), title);
+  const run = part(pill(0.055, 1), C.hot, [0, 0, 0.04], [0, 0, Math.PI / 2]);
+  return {
+    all: group(part(block(3.76, 5.6, 0.4, 0.2), C.ink, [0, 0, -0.24]), part(block(3.36, 5.2, 0.06, 0.03), C.white, [0, 0, -0.04])),
+    naked, card, cow, run, rail: group(part(pill(0.05, 2.6), "#c9d6cf", [0, 0, 0], [0, 0, Math.PI / 2]), ...[-0.94, -0.1, 0.62].map((x) => part(ball(0.11), C.ink, [x, 0, 0.05], [0, 0, 0], [1, 1, 0.6]))),
+  };
+}

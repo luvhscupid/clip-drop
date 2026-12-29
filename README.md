@@ -230,7 +230,7 @@ Drive holds a clip back for a while when it was loaded too often, so nothing of 
 
 `docs/index.html` is made from other files, so don't edit it by hand. Change `docs/page.html`, `docs/style.css` or the `.mjs` files, then run `node build.mjs` and commit `docs/index.html` along with them. A new `.mjs` file also goes on the `MODULES` list in `build.mjs`.
 
-The page behind "made with cupid.js", `docs/about/index.html`, is made too: from `about/` (React, Tailwind, GSAP and Lenis, and three.js for the 3D film in `docs/about/film.js`). Change the files there, then run `pnpm install` and `pnpm run build` in that folder.
+The page behind "how clip-drop works", `docs/about/index.html`, is made too: from `about/` (React, Tailwind, GSAP and Lenis, and three.js for the 3D film in `docs/about/film.js`). Change the files there, then run `pnpm install` and `pnpm run build` in that folder.
 
 A clip that starts dark gets a brighter frame as its cover. The first browser of yours that finds one saves it as a small `.cover.jpg` beside the clip, so nobody else has to load the clip for it.
 

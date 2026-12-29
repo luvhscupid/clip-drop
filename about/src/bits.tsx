@@ -7,7 +7,7 @@ export const Jump = ({ to, className, children }: { to: string; className?: stri
 );
 export const Out = ({ to, children }: { to: string; children: ReactNode }) => <a href={to} target="_blank" rel="noopener">{children}</a>;
 
-export function Paste({ title, text, more }: { title?: string; text: string; more?: ReactNode }) {
+export function Paste({ text }: { text: string }) {
   const code = useRef<HTMLElement>(null);
   const [label, setLabel] = useState("Copy");
   useEffect(() => {
@@ -26,9 +26,8 @@ export function Paste({ title, text, more }: { title?: string; text: string; mor
   };
   return (
     <div className="rounded-xl bg-paper p-5 text-ink">
-      {title && <p className="mb-2 font-bold">{title}</p>}
-      <code ref={code} translate="no" className="block min-h-[4.5em] text-[15px] leading-normal break-words" aria-live="polite">{text}</code>
-      <p className="row mt-3"><button type="button" className="cta bg-ink text-paper" onClick={copy}><span aria-live="polite">{label}</span></button>{more}</p>
+      <code ref={code} translate="no" className="block min-h-[4.5em] text-[15px] leading-normal break-words">{text}</code>
+      <p className="row mt-3"><button type="button" className="cta bg-ink text-paper" onClick={copy}><span aria-live="polite">{label}</span></button></p>
     </div>
   );
 }

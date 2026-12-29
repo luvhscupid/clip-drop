@@ -1,9 +1,9 @@
 // The film: one shot, straight down through a building. The scroll lowers the camera, and on every floor somebody gets off.
 import { useRef, useState, type ReactNode } from "react";
-import { Art, At, Bed, Blanket, Bubble, Clip, Eyes, Film, Jar, Lamp, Mitt, Nap, Scared, Shades, Tall, Tv } from "./cast";
+import { Art, At, Bed, Blanket, Bubble, Cabinet, Clip, Eyes, Film, Jar, Lamp, Meter, Mitt, Nap, Scared, Shades, Speaker, Tall, Tape, Tv } from "./cast";
 import { goTo, gsap, running, SplitText, takes, useGSAP, useScene } from "./show";
 import { Jump } from "./bits";
-import { END, FLOORS } from "./times";
+import { END, FLOORS, MOVES } from "./times";
 
 const INK = "#0c1f16";
 
@@ -14,6 +14,7 @@ const Shine = () => <path d="M560-2000V4000" stroke="#fff" strokeWidth="6" />;
 const Spout = () => <g><path d="M546 66H488" stroke={INK} strokeWidth="58" /><path d="M552 66H480" stroke="#d9f5ea" strokeWidth="46" /><path d="M486 30v72" stroke={INK} strokeWidth="14" strokeLinecap="round" /></g>;
 
 const pokes = ["Five more minutes.", "Do not compress me.", "Talk to my double.", "Is it 4K outside?", "I sleep in full bitrate."];
+const news = ["Incomplete, since March.", "Fine. It’s a snippet.", "Finished! For today."];
 const kept = ["You kept the cow. It is leaving us.", "You kept the cat. Correct.", "You kept the duck. Nobody asked."];
 
 function Roof() {
@@ -62,7 +63,7 @@ function Studio() {
     <section className="floor bg-tape">
       <div className="cap">
         <h2>Its stunt double goes on YouTube.</h2>
-        <p>Your browser makes a 4K copy on your own device and sends it to your channel. Unlisted, unless you say otherwise. Your page plays that one.</p>
+        <p>Drop it on your page and press Upload once. Your browser makes a 4K copy on your own device and sends it to your channel. Unlisted, unless you say otherwise. Your page plays that one.</p>
         <p>YouTube squeezes it again, like it does to everybody, so we send a big one.</p>
       </div>
       <Art>
@@ -81,8 +82,8 @@ function CropRoom() {
   return (
     <section className="floor bg-paper">
       <div className="cap">
-        <h2>The tall cousin does TikTok and Instagram.</h2>
-        <p>Phones are tall, so you drag the bright part to what matters, or keep it all on a blurred background.</p>
+        <h2>The tall cousin does Instagram.</h2>
+        <p>Phones are tall, so you drag the bright part to what matters, or keep it all on a blurred background. TikTok gets the whole wide picture, because a tall frame would eat most of its pixels.</p>
         <p>The page saves the copy and opens the app’s site. You press Post yourself, because we don’t pretend to be you.</p>
       </div>
       <Art>
@@ -98,11 +99,30 @@ function CropRoom() {
   );
 }
 
+function Basement() {
+  return (
+    <section className="floor bg-loud">
+      <div className="cap">
+        <h2>The beats live in the basement.</h2>
+        <p>Tunes is the tab for music you made. WAV, FLAC or MP3 goes in exactly as it is. It gets a cover, and meters that bounce along, so it looks like you know what you’re doing.</p>
+        <p>Every beat has a drawer, even the scrapped ones. And when you finally fix the mix, you swap the sound and the link stays.</p>
+      </div>
+      <Art>
+        <At x={14} y={98} name="meter"><Meter /></At>
+        <At x={14} y={270}><Cabinet /></At>
+        <At x={450} y={294} name="speaker"><Speaker /></At>
+        <At x={450} y={214} name="star"><Tape /></At>
+        {news.map((line) => <At key={line} x={426} y={42} name="news" over><Bubble w={316}>{line}</Bubble></At>)}
+      </Art>
+    </section>
+  );
+}
+
 export function Tower() {
   const box = useRef<HTMLDivElement>(null);
   useScene(box, () => {
     const floors = gsap.utils.toArray<HTMLElement>(".floor", box.current);
-    const [roof, bed, studio, crop] = floors.map((floor) => gsap.utils.selector(floor));
+    const [roof, bed, studio, crop, base] = floors.map((floor) => gsap.utils.selector(floor));
     const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4 } });
     takes.tower = tl;
     const drop = (who: gsap.TweenTarget, at: number, from: number, to: number, time: number) => tl.fromTo(who, { x: 572, y: from }, { x: 572, y: to, duration: time, ease: "power1.in" }, at);
@@ -161,8 +181,25 @@ export function Tower() {
     pan(344, at + 0.76, 0.32); say(1, at + 0.96);
     tl.to(crop(".dimL, .dimR"), { fillOpacity: 1, duration: 0.16 }, at + 1.14)
       .to(crop(".legs"), { scaleY: 1, duration: 0.14, ease: "back.out(2)" }, at + 1.28)
-      .to(crop(".kept"), { y: 26, duration: 0.1 }, at + 1.26)
-      .to({}, { duration: 0.01 }, END - 0.01);
+      .to(crop(".kept"), { y: 26, duration: 0.1 }, at + 1.26);
+
+    // Basement: a cassette falls on the speaker, and with every bounce it gets a better drawer
+    at = FLOORS[4][0];
+    gsap.set(base(".star, .speaker, .level"), { transformOrigin: "50% 100%" });
+    gsap.set(base(".cone"), { transformOrigin: "50% 50%" });
+    gsap.set(base(".news"), { autoAlpha: 0, transformOrigin: "50% 100%" });
+    tl.fromTo(base(".star"), { y: -760, rotation: -50 }, { y: 0, rotation: 0, duration: 0.42, ease: "power2.in" }, at - 0.22)
+      .to(base(".speaker"), { keyframes: { scaleY: [1, 0.93, 1.02, 1] }, duration: 0.16 }, at + 0.2);
+    base(".level").forEach((one, i) => tl.fromTo(one, { scaleY: 0.08 }, { keyframes: { scaleY: [0.08, 0.95, 0.4, 0.8, 0.3, 1, 0.5, 0.9, 0.55, 1].map((high, n) => (n ? Math.max(0.12, high - ((i * 3 + n) % 4) * 0.09) : high)) }, duration: 1.36 }, at + 0.2));
+    const picked = base(".drawer rect");
+    MOVES.forEach((when, i) => {
+      tl.to(base(".star"), { keyframes: { y: [0, -42, 0], rotation: [0, i % 2 ? 7 : -7, 0] }, duration: 0.2 }, at + when - 0.1)
+        .to(base(".cone"), { keyframes: { scale: [1, 1.1, 1] }, duration: 0.14 }, at + when + 0.06)
+        .set(picked, { fill: (n: number) => (n === 2 - i ? "#ffd23f" : "#ffffff") }, at + when);
+      if (i) tl.set(base(".news")[i - 1], { autoAlpha: 0 }, at + when);
+      tl.fromTo(base(".news")[i], { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.08, ease: "back.out(2)", immediateRender: false }, at + when);
+    });
+    tl.to({}, { duration: 0.01 }, END - 0.01);
   });
   useGSAP((_, safe) => {
     // The title comes in word by word, once.
@@ -183,7 +220,7 @@ export function Tower() {
   };
   return (
     <div ref={box} className="reel" style={{ "--len": END * 88 + 100 } as React.CSSProperties} onFocus={follow}>
-      <div className="shot"><div className="tower"><Roof /><Bedroom /><Studio /><CropRoom /></div></div>
+      <div className="shot"><div className="tower"><Roof /><Bedroom /><Studio /><CropRoom /><Basement /></div></div>
     </div>
   );
 }

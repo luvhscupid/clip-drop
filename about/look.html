@@ -21,7 +21,7 @@ for (const at of (q.get("at") || "0").split(",")) {
       setTimeout(tell, 8000);
       setTimeout(() => f.contentWindow.scrollTo(0, d.querySelector("#why").offsetTop), 8100);
       setTimeout(tell, 10000);
-      setTimeout(() => f.contentWindow.scrollTo(0, d.querySelector(".belt").getBoundingClientRect().top + f.contentWindow.scrollY + 900), 10100);
+      setTimeout(() => f.contentWindow.scrollTo(0, d.querySelector("#friends").getBoundingClientRect().top + f.contentWindow.scrollY), 10100);
       setTimeout(tell, 12000);
     }
     if (location.hash) document.body.append(document.createElement("canvas").getContext("webgl2") ? "webgl2 " : "no webgl2 ");
@@ -39,7 +39,7 @@ for (const at of (q.get("at") || "0").split(",")) {
   };
   if (q.get("rects")) setTimeout(() => {
     const d = f.contentDocument, box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
-    document.body.append(JSON.stringify({ w, h, shot: box(d.querySelector(".shot")), floors: [...d.querySelectorAll(".floor")].map((el) => ({ box: box(el), svg: box(el.querySelector(".art svg")), cap: box(el.querySelector(".cap")) })), hall: box(d.querySelector(".hall")), li: box(d.querySelector(".track li")), lisvg: box(d.querySelector(".track li svg")), lip: box(d.querySelector(".track li p")), why: box(d.querySelector("#why .art")), end: box(d.querySelector("footer .art")) }) + " ");
+    document.body.append(JSON.stringify({ w, h, shot: box(d.querySelector(".shot")), floors: [...d.querySelectorAll(".floor")].map((el) => ({ box: box(el), svg: box(el.querySelector(".art svg")), cap: box(el.querySelector(".cap")) })), why: box(d.querySelector("#why .art")), friends: box(d.querySelector("#friends .art")), end: box(d.querySelector("footer .art")) }) + " ");
   }, 6000);
   f.ariaHidden = "true";
   setTimeout(() => document.body.append(f), 3000);

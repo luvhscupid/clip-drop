@@ -6,9 +6,10 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { gsap as Gsap } from "gsap";
-import { END, FLOORS } from "./times";
+import { drawers, levels } from "./things";
+import { END, FLOORS, MOVES } from "./times";
 import {
-  bedToy, brainToy, C, clipToy, crateToy, cutWith, elbowToy, face, filmToy, forget, frame, group, jarToy, lampToy, legs, mittToy, paint, parcelToys, part, pipeToy, place, poleToy, quiltToy, ringToy, spoutToy, tallToy, tapeToy, testToy, treadToy, tvToy, workToy, zToy,
+  bedToy, C, cabinetToy, cassetteToy, clipToy, crateToy, cutWith, elbowToy, face, filmToy, forget, frame, group, jarToy, lampToy, legs, meterToy, mittToy, paint, part, phoneToy, pipeToy, place, poleToy, quiltToy, ringToy, speakerToy, spoutToy, tallToy, tapeToy, tvToy, zToy,
 } from "./toys";
 
 type Takes = Record<string, gsap.core.Timeline | undefined>;
@@ -66,14 +67,14 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
   };
   const from = (o: Object3D) => ({ x: o.position.x, y: o.position.y });
 
-  /* ---- The film: four floors ---- */
+  /* ---- The film: five floors ---- */
   function film(): Stage {
     const host = document.querySelector<HTMLElement>(".shot")!;
     const floors = [...host.querySelectorAll<HTMLElement>(".floor")];
     const scene = open();
     const tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
-    const walls = ["#19c566", "#ff9fbd", "#ffd23f", paper].map(plain);
-    const grounds = ["#14a856", "#e97f9f", "#ecb91c", "#e4e2d6"].map(plain);
+    const walls = ["#19c566", "#ff9fbd", "#ffd23f", paper, "#ff7a5c"].map(plain);
+    const grounds = ["#14a856", "#e97f9f", "#ecb91c", "#e4e2d6", "#e2603f"].map(plain);
     const rooms = walls.map((wall, i) => {
       const back = surface(wall);
       const ground = surface(grounds[i], true);
@@ -85,7 +86,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
       scene.add(back, ground, over, slab, things);
       return { back, ground, over, slab, things, travellers: [] as Object3D[], top: 0 };
     });
-    const [roof, bed, studio, crop] = rooms.map(({ things }) => things);
+    const [roof, bed, studio, crop, base] = rooms.map(({ things }) => things);
     const mini = (kind: number) => place(kind === 2 ? tallToy() : clipToy(kind ? "shades" : "nap"), 5.72, 20, 0, 0.27);
     const travel = (floor: number, kind: number, at: number, time = 0.8) => {
       const one = mini(kind);
@@ -194,6 +195,27 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     tl.fromTo(show.cow.position, { y: -3.05 }, { y: -2.4, duration: 0.7 }, at - 0.2).fromTo(show.cow.rotation, { z: 0.24 }, { z: -0.2, duration: 0.7 }, at - 0.2).fromTo(show.ufo.rotation, { z: -0.08 }, { z: 0.08, duration: 0.7 }, at - 0.2)
       .to(edge, { near: 1, duration: 0.18 }, at + 1.12).to(veil, { opacity: 0, duration: 0.1 }, at + 1.14).to(feet.scale, { y: 1.7, duration: 0.14, ease: "back.out(2)" }, at + 1.28).to(show.cat.rotation, { y: 0.35, duration: 0.3 }, at + 1.2);
 
+    // Basement
+    at = FLOORS[4][0];
+    const beat = place(cassetteToy(), 4.5, -2.14, 0.1);
+    const speaker = speakerToy();
+    const cabinet = cabinetToy(drawers);
+    const meter = meterToy(levels);
+    base.add(place(meter.all, 0.14, -0.98, -0.9), place(cabinet.all, 0.14, -2.7, -0.2), place(speaker.all, 4.5, -6, 0), beat);
+    rooms[4].travellers.push(beat); // not seen in the room above on its way
+    tl.fromTo(beat.position, { y: 6 }, { y: -2.14, duration: 0.42, ease: "power2.in" }, at - 0.22).fromTo(beat.rotation, { z: 0.9, y: -1 }, { z: 0, y: 0, duration: 0.42, ease: "power2.in" }, at - 0.22)
+      .to(speaker.all.scale, { keyframes: { y: [1, 0.93, 1.02, 1] }, duration: 0.16 }, at + 0.2);
+    meter.bars.forEach((bar, i) => tl.fromTo(bar.scale, { y: 0.08 }, { keyframes: { y: [0.08, 0.95, 0.4, 0.8, 0.3, 1, 0.5, 0.9, 0.55, 1].map((high, n) => (n ? Math.max(0.12, high - ((i * 3 + n) % 4) * 0.09) : high)) }, duration: 1.36 }, at + 0.2));
+    MOVES.forEach((when, i) => {
+      tl.to(beat.position, { keyframes: { y: [-2.14, -1.72, -2.14] }, duration: 0.2 }, at + when - 0.1).to(beat.rotation, { keyframes: { z: [0, i % 2 ? -0.12 : 0.12, 0] }, duration: 0.2 }, at + when - 0.1);
+      speaker.cones.forEach(({ scale, position }) => tl.to(scale, { keyframes: { x: [1, 1.08, 1], y: [1, 1.08, 1] }, duration: 0.14 }, at + when + 0.06).to(position, { keyframes: { z: [0.78, 0.9, 0.78] }, duration: 0.14 }, at + when + 0.06));
+      cabinet.fronts.forEach(({ drawer, color }, n) => {
+        const mine = n === 2 - i;
+        if (mine) tl.to(drawer.position, { z: 0.95, duration: 0.1, ease: "back.out(2)" }, at + when).set(color, flash(C.tape), at + when);
+        else if (n === 3 - i && i) tl.to(drawer.position, { z: 0.5, duration: 0.1 }, at + when).set(color, flash(C.white), at + when);
+      });
+    });
+
     // The camera goes down, and on every floor it steps from one side to the other, so the rooms turn a little.
     const cam = { floor: 0, x: -1, y: 0.35 };
     FLOORS.forEach(([begin, end], i) => {
@@ -287,73 +309,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     return pole;
   }
 
-  /* ---- The belt with the team ---- */
-  function belt(): Stage {
-    const host = document.querySelector<HTMLElement>(".hall")!;
-    const track = host.querySelector<HTMLElement>(".track")!;
-    const scene = open();
-    const tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
-    const back = surface(plain("#19c566"));
-    const top = surface(plain("#17392a"), true);
-    const front = new Mesh(new BoxGeometry(), plain(C.ink));
-    const treads = Array.from({ length: 26 }, () => treadToy());
-    const mates = [brainToy(), testToy(), workToy(), testToy(), testToy(true)].map((one) => group(one));
-    const load = parcelToys().map((one) => group(one));
-    const train = new Group();
-    train.add(...mates);
-    const cargo = new Group();
-    cargo.add(...load);
-    scene.add(back, top, front, train, cargo, ...treads);
-    const trip = { x: 0, turn: -0.5 };
-    let width = 1;
-    let height = 1;
-    let step = 1;
-    let size = 1;
-    let y0 = 0;
-    tl.to(trip, { x: 4, duration: 4 }, 0).to(trip, { turn: 0.5, duration: 4 }, 0);
-    mates.forEach((mate, i) => {
-      const [who] = mate.children;
-      tl.fromTo(who.rotation, { z: 0 }, { keyframes: { z: [0, 0.12, -0.16, 0] }, duration: 0.6 }, Math.max(0, i - 0.3)).fromTo(who.position, { y: 0 }, { keyframes: { y: [0, 0.14, 0, 0] }, duration: 0.6 }, Math.max(0, i - 0.3));
-      load[i].visible = !i;
-      if (i) tl.set(load[i - 1], { visible: false }, i - 0.02).set(load[i], { visible: true }, i - 0.02).fromTo(load[i].scale, { x: 1.25, y: 0.7, z: 1.25 }, { x: 1, y: 1, z: 1, duration: 0.2, ease: "back.out(3)", immediateRender: false }, i - 0.02);
-    });
-    return {
-      name: "belt", host, scene, last: -1,
-      lay() {
-        width = host.clientWidth / U;
-        height = host.clientHeight / U;
-        const first = track.children[0] as HTMLElement;
-        step = first.offsetWidth / U;
-        size = (track.querySelector<SVGSVGElement>("li svg")!.clientWidth / 200) * 0.92;
-        const y = -height * 0.86;
-        y0 = y;
-        const near = height * 0.24;
-        const far = -height * 0.2;
-        back.position.set(width / 2, -height / 2, far);
-        back.scale.set(width * 2, height * 2, 1);
-        top.position.set(width / 2, y, (near + far) / 2);
-        top.scale.set(width * 2, near - far, 1);
-        front.position.set(width / 2, y - height * 0.5 - 0.002, (near + far) / 2);
-        front.scale.set(width * 2, height, near - far);
-        mates.forEach((mate, i) => { place(mate, width / 2 + i * step, y, -height * 0.08, size); });
-        load.forEach((one) => { one.children[0].scale.setScalar(size * 0.6); });
-        cargo.position.set(width / 2, y + 0.05, height * 0.17);
-        treads.forEach((tread) => tread.scale.setScalar(size));
-      },
-      look(time) {
-        tl.time(time);
-        train.position.x = -trip.x * step;
-        mates.forEach((mate, i) => { mate.rotation.y = (trip.x - i) * 0.55; });
-        cargo.rotation.y = trip.turn;
-        const gap = 1.7 * size;
-        const run = (((-trip.x * step) % gap) + gap) % gap;
-        treads.forEach((tread, i) => { tread.position.set(width / 2 + (i - 13) * gap + run, y0 + 0.01, cargo.position.z); tread.rotation.y = 0; });
-        return { width, height, x: width / 2, y: -height / 2, eyeX: 0, eyeY: height * 0.24 };
-      },
-    };
-  }
-
-  /* ---- Two small scenes that scroll along with the text ---- */
+  /* ---- Three small scenes that scroll along with the text ---- */
   function flow(name: string, box: string, build: (all: Group, tl: gsap.core.Timeline) => number): Stage {
     const host = document.querySelector<HTMLElement>(box)!;
     const scene = open();
@@ -389,12 +345,12 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     };
   }
   const why = () => flow("why", "#why .art", (all, tl) => {
-    const crates = [place(crateToy("Drive", "#19c566", "flat"), 1.92, -4.2, 0, 1.06), place(crateToy("YouTube", "#ff7a5c", "happy"), 4.1, -4.2, 0, 1.06), place(crateToy("GitHub", "#7fd6ff", "sad"), 3, -2.28, 0, 1.06)];
+    const crates = [place(crateToy("Drive", "#19c566", "flat"), 1.92, -4.2, 0, 1.06), place(crateToy("YouTube", "#ff7a5c", "happy"), 4.1, -4.2, 0, 1.06), place(crateToy("GitHub", "#7fd6ff", "sad"), 3, -2.28, 0, 1.06), place(crateToy("Vercel", "#ff9fbd", "happy"), 3, -0.8, 0, 0.58)];
     crates.forEach((one, i) => {
       const { x, y } = from(one);
-      const when = i === 2 ? 0.3 : 0;
-      const time = i === 2 ? 0.75 : 1;
-      tl.fromTo(one.position, { x: x + [-0.9, 0.9, 0][i], y: y + [1.4, 2.2, 1.2][i], z: -16 - i * 5 }, { x, y, z: 0, duration: time, ease: "power1.out" }, when).fromTo(one.rotation, { x: 2.2, y: [-2.4, 2.8, 1.8][i], z: 1 }, { x: 0, y: [0.12, -0.1, 0.16][i], z: 0, duration: time, ease: "power1.out" }, when);
+      const when = [0, 0, 0.3, 0.5][i];
+      const time = [1, 1, 0.75, 0.55][i];
+      tl.fromTo(one.position, { x: x + [-0.9, 0.9, 0, -0.6][i], y: y + [1.4, 2.2, 1.2, 1][i], z: -16 - i * 5 }, { x, y, z: 0, duration: time, ease: "power1.out" }, when).fromTo(one.rotation, { x: 2.2, y: [-2.4, 2.8, 1.8, -2][i], z: 1 }, { x: 0, y: [0.12, -0.1, 0.16, -0.18][i], z: 0, duration: time, ease: "power1.out" }, when);
     });
     const across = group(place(tapeToy(4.6, 0.42), 2.3, 0, 0));
     place(across, 0.72, -3.28, 1.14);
@@ -406,6 +362,19 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     across.visible = down.visible = false;
     tl.set(across, { visible: true }, 1.05).set(down, { visible: true }, 1.25).fromTo(across.scale, { x: 0.001 }, { x: 1, duration: 0.3 }, 1.05).fromTo(down.scale, { y: 0.001 }, { y: 1, duration: 0.3 }, 1.25);
     return -5.16;
+  });
+  const friends = () => flow("friends", "#friends .art", (all, tl) => {
+    const phone = phoneToy();
+    place(phone.naked, 3, -0.92, 0.06);
+    place(phone.card, 3, -2.36, 0.1);
+    place(phone.rail, 3, -5.16, 0.04);
+    const run = place(group(phone.run), 1.7, -5.16, 0.05);
+    all.add(place(phone.all, 3, -3.04), phone.naked, phone.card, phone.rail, run);
+    tl.fromTo(phone.naked.position, { x: 3 }, { keyframes: { x: [3, 2.93, 3.07, 2.93, 3.07, 3] }, duration: 0.45 }, 0).fromTo(phone.naked.rotation, { z: 0 }, { keyframes: { z: [0, 0.035, -0.035, 0.035, -0.035, 0] }, duration: 0.45 }, 0)
+      .fromTo(phone.card.position, { x: 8.2, y: -1.4, z: 1.6 }, { x: 3, y: -2.36, z: 0.1, duration: 0.5, ease: "power1.out" }, 0.3).fromTo(phone.card.rotation, { z: -0.42, y: -0.9 }, { z: 0, y: 0, duration: 0.5, ease: "power1.out" }, 0.3)
+      .fromTo(phone.cow.rotation, { z: 0.2 }, { z: -0.2, duration: 1.05 }, 0.8)
+      .fromTo(phone.run.scale, { y: 0.001 }, { y: 1.88, duration: 1 }, 0.85).fromTo(phone.run.position, { x: 0 }, { x: 1.04, duration: 1 }, 0.85);
+    return -5.86;
   });
   const end = () => flow("end", "footer .art", (all, tl) => {
     const star = clipToy("plain", true);
@@ -427,7 +396,7 @@ export function start({ gsap, takes, onStop, force }: { gsap: typeof Gsap; takes
     return -5.62;
   });
 
-  const stages = [film(), why(), belt(), end()];
+  const stages = [film(), why(), friends(), end()];
   let sharp = 2;
   const ratio = () => Math.min(devicePixelRatio || 1, innerWidth > 899 ? 1.75 : 2, sharp);
   const seen = new Set<Element>();

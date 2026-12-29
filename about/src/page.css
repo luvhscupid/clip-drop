@@ -1,8 +1,7 @@
 @import "tailwindcss" source("./");
 /* Direction. A clip on a film set: chroma green is the wall behind it, ink the projection room, tape yellow the thing that
    holds clip-drop together. One display face, Archivo Expanded, because clip-drop's own titles use it. The film is one shot
-   down through a building; that is the only big move on the page, with the belt further down as its small brother. Every floor
-   has one wall colour, pink by day and dusk by night in the bedroom, so a change of colour always means another room. */
+   down through a building; that is the only big move on the page. Every floor has one wall colour, pink by day and dusk by night in the bedroom, so a change of colour always means another room. */
 @font-face { font-family: Archivo; src: url("../fonts/archivo.woff2") format("woff2"); font-weight: 700; font-stretch: 125%; font-display: swap; }
 @theme {
   --color-*: initial;
@@ -10,6 +9,7 @@
   --color-ink: #0c1f16;
   --color-tape: #ffd23f;
   --color-dusk: #1b5c43;
+  --color-loud: #ff7a5c;
   --color-paper: #ffffff;
   --font-show: Archivo, "Arial Black", sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -39,7 +39,7 @@ section { scroll-margin-top: 0; }
 .art svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .art { pointer-events: none; }
 .art.flow { aspect-ratio: 1; width: 100%; max-width: 560px; margin-inline: auto; }
-.off, .floor .scared { visibility: hidden; }
+.scared.off, .floor .scared, .on .shout { visibility: hidden; }
 
 /* A floor. By itself it is a plain section with a still picture. */
 /* Not running, the picture has a height of its own. */
@@ -57,34 +57,21 @@ section { scroll-margin-top: 0; }
   .floor > .art { height: min(100%, 82dvh); margin-bottom: 0; }
 }
 /* With the show running, the floors are stacked in one shot that stays put while the page scrolls. */
-.on .reel, .on .belt { height: calc(var(--len) * 1vh); }
-.on .belt { --len: 340; }
-.on .shot, .on .hall { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: clip; }
+.on .reel { height: calc(var(--len) * 1vh); }
+.on .shot { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: clip; }
 .on .tower { height: 100%; }
-.on .hall { background: linear-gradient(var(--color-ink) 0 0) 0 100% / 100% 14dvh no-repeat; }
 .on .floor { height: 100%; min-height: 0; }
 @media (max-width: 899px) and (max-aspect-ratio: 11/10) { .on .floor { grid-template-rows: auto minmax(0, 1fr); } }
 .mini { visibility: hidden; }
 .on .mini { visibility: visible; }
 html:not(.on) .glow { display: none; }
-html:not(.on) .kept text:not(:nth-child(2)) { display: none; }
+html:not(.on) :is(.kept text:not(:nth-child(2)), .floor .over:has(> .news):not(:last-child)) { display: none; }
 html:not(.on) :is(.win, .dimL, .dimR) { transform: translateX(344px); }
 
 .bin { aspect-ratio: 1.25; border: 6px solid var(--color-paper); border-top: 0; border-radius: 0 0 22px 22px; padding: 12px; }
 .pile { display: grid; gap: 4px; height: 100%; }
 .pile i { border-radius: 5px; background: linear-gradient(#4fc3e8 58%, #19c566 58%); min-height: 0; }
 input[type="range"] { cursor: grab; }
-
-.track { display: grid; gap: 32px; padding-inline: max(20px, 4.5vw); padding-bottom: 24px; }
-.track li { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 16px; }
-.load { display: none; }
-.on .track { --w: min(80vw, 520px); display: flex; gap: 0; width: max-content; height: 100%; padding: 0 calc((100vw - var(--w)) / 2); will-change: transform; }
-.on .track li { width: var(--w); display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 18px 14dvh; position: relative; }
-.on .track li p { font-size: 20px; text-align: center; margin: 0 auto 5dvh; max-width: 21em; }
-.on .track li p b { display: block; margin-bottom: 6px; }
-.on .track li svg { width: min(82%, 44dvh); margin: 0 auto 1dvh; }
-.on .track li::after { content: ""; position: absolute; left: 50%; bottom: 5dvh; width: 26%; height: 2dvh; translate: -50%; background: var(--color-tape); border-radius: 3px; }
-.on .load { display: block; position: absolute; left: 50%; bottom: 6dvh; width: min(36vw, 19dvh); translate: -50%; overflow: visible; }
 
 .tape { display: none; }
 .on .tape { display: block; position: fixed; z-index: 10; inset: auto 0 0; height: 8px; background: var(--color-tape); border-top: 2px solid var(--color-ink); transform-origin: 0 50%; }
@@ -95,8 +82,9 @@ input[type="range"] { cursor: grab; }
 .small { inset: -10%; width: 120%; height: 120%; max-width: none; opacity: 0; }
 .art.flow { position: relative; }
 .film .small { opacity: 1; }
-.film .tower, .film .track { position: relative; }
-.film .floor, .film .hall { background: none !important; }
-.film .floor::after, .film .track li::after { display: none; }
+.film .tower { position: relative; }
+.film .floor { background: none !important; }
+.film .floor::after { display: none; }
 .film .floor > .art svg { transform: translateY(var(--drop, 0)); }
-.film .floor > .art svg > :not(.over), .film .art.flow > svg, .film .track svg, .film .load { opacity: 0 !important; }
+.film .floor > .art svg > :not(.over), .film .art.flow > svg > :not(.over) { opacity: 0 !important; }
+.film .art.flow > svg { position: relative; z-index: 1; }

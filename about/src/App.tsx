@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Art, At, Brain, Clip, Crate, Eyes, parcels, Scared, Test, Work } from "./cast";
+import { Art, At, Bubble, Clip, Crate, Eyes, Film, Scared } from "./cast";
 import { gsap, takes, useScene } from "./show";
 import { Dropped, Out, Paste } from "./bits";
 import { Tower } from "./Tower";
@@ -13,6 +13,7 @@ function Why() {
       .fromTo(".c1", { x: -260, y: -60, rotation: -38 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
       .fromTo(".c2", { x: 300, y: -40, rotation: 44 }, { x: 0, y: 0, rotation: 0, duration: 1 }, 0)
       .fromTo(".c3", { x: 480, y: -50, rotation: 70 }, { x: 0, y: 0, rotation: 0, duration: 0.8 }, 0.25)
+      .fromTo(".c4", { x: -420, y: -40, rotation: -80 }, { x: 0, y: 0, rotation: 0, duration: 0.55 }, 0.5)
       .fromTo(".t1", { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 0.3 }, 1.05)
       .fromTo(".t2", { scaleY: 0 }, { scaleY: 1, transformOrigin: "50% 0%", duration: 0.3 }, 1.25);
   });
@@ -22,13 +23,14 @@ function Why() {
         <div>
           <h2>Why does this exist?</h2>
           <p className="mt-6">Because somebody wanted one nice place for their own clips and files, and a cool way to show them to friends.</p>
-          <p className="mt-4">Everything it needed was already lying around for free. Drive could store. YouTube could play. GitHub could hold a page. They just never talked to each other.</p>
+          <p className="mt-4">Everything it needed was already lying around for free. Drive could store. YouTube could play. GitHub could hold a page. Vercel could watch the door. They just never talked to each other.</p>
           <p className="mt-4">So clip-drop is mostly tape. Very good tape, with a nice glass finish.</p>
         </div>
         <Art className="flow">
           <At x={188} y={420} s={1.12} name="c1"><Crate name="Drive" fill="#19c566" mouth="M-14 6h28" /></At>
           <At x={412} y={420} s={1.12} name="c2"><Crate name="YouTube" fill="#ff7a5c" mouth="M-18 0q18 24 36 0" /></At>
           <At x={300} y={232} s={1.12} name="c3"><Crate name="GitHub" fill="#7fd6ff" mouth="M-10 6q10-12 20 0" /></At>
+          <At x={300} y={90} s={0.62} name="c4"><Crate name="Vercel" fill="#ff9fbd" mouth="M-14 2q14 12 28 0" /></At>
           <g transform="rotate(-2 300 336)"><path className="t1" d="M62 316h476v40H62z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
           <g transform="rotate(3 300 440)"><path className="t2" d="M279 372h42v148h-42z" fill="#ffd23f" stroke="#0c1f16" strokeWidth="5" /></g>
         </Art>
@@ -37,12 +39,60 @@ function Why() {
   );
 }
 
+const small = [
+  ["The light", "The glow around a clip takes its colours from the clip and keeps up with it, once your browser has worked them out."],
+  ["The pencil", "Title, note and subtitles change right beside the clip, and the clip plays on while you do it."],
+  ["The subtitles", "Written from speech inside your own browser. It mishears things. So do your friends."],
+  ["The pile", "After a game, My PC shows what OBS saved. Pick the good ones. The rest stays between you and your disk."],
+];
+const shouts = [
+  { x: 160, y: 440, w: 196, text: "free the cow" },
+  { x: 520, y: 268, w: 130, text: "bro??" },
+  { x: 440, y: 440, w: 276, text: "the duck is innocent" },
+];
+function Friends() {
+  const box = useRef<HTMLElement>(null);
+  useScene(box, () => {
+    gsap.set(".shout", { transformOrigin: "50% 100%" });
+    gsap.set(".naked", { transformOrigin: "50% 50%" });
+    const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".art", start: "top 80%", end: "center 42%", scrub: 0.4 } })
+      .fromTo(".naked", { x: 0, rotation: 0 }, { keyframes: { x: [0, -7, 7, -7, 7, 0], rotation: [0, -2, 2, -2, 2, 0] }, duration: 0.45 }, 0)
+      .fromTo(".card", { x: 520, y: -60, rotation: 24 }, { x: 0, y: 0, rotation: 0, duration: 0.5, ease: "power1.out" }, 0.3)
+      .fromTo(".run", { scaleX: 0 }, { scaleX: 1, transformOrigin: "0 50%", duration: 1 }, 0.85);
+    takes.friends = tl;
+    gsap.utils.toArray<SVGGElement>(".shout").forEach((one, i) => tl.fromTo(one, { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.12, ease: "back.out(2)" }, 1.02 + i * 0.32));
+  });
+  return (
+    <section id="friends" ref={box} className="gutter overflow-clip bg-set band">
+      <div className="split">
+        <div>
+          <h2>Your friends get one link.</h2>
+          <p className="mt-6">Press Share, copy it, done. In a chat it doesn’t show up naked: it wears a picture and a title. They press it and watch. No account, no app, no excuse.</p>
+          <p className="mt-4">Comments sit on the play bar, at the second they’re about. They’re all yours until you open a clip or a beat to everyone. Then anybody can write there, no name needed, and you can take out whatever you like.</p>
+        </div>
+        <Art className="flow">
+          <rect x="112" y="24" width="376" height="560" rx="46" fill="#0c1f16" /><rect x="132" y="44" width="336" height="520" rx="30" fill="#fff" />
+          <At x={300} y={92} name="naked"><rect x="-142" y="-22" width="284" height="44" rx="14" fill="#d9f5ea" /><path d="M-118 0h210" stroke="#1c7f5c" strokeWidth="9" strokeLinecap="round" strokeDasharray="46 16 24 16" /></At>
+          <At x={300} y={236} name="card"><rect x="-150" y="-98" width="300" height="238" rx="20" fill="#ffd23f" stroke="#0c1f16" strokeWidth="6" /><svg x="-134" y="-82" width="268" height="151" viewBox="0 0 960 540"><Film /></svg><text x="-132" y="106" fontSize="27" fontFamily="Archivo" fontWeight="700" fill="#0c1f16">The good one</text></At>
+          <path d="M170 516h260" stroke="#c9d6cf" strokeWidth="12" strokeLinecap="round" /><path className="run" d="M170 516h208" stroke="#ff5c3d" strokeWidth="12" strokeLinecap="round" />
+          {[206, 290, 362].map((x) => <circle key={x} cx={x} cy="516" r="11" fill="#0c1f16" />)}
+          {shouts.map(({ x, y, w, text }) => <At key={text} x={x} y={y} name="shout" over><Bubble w={w}>{text}</Bubble></At>)}
+        </Art>
+      </div>
+      <h3 className="mt-20">Small things that moved in</h3>
+      <dl className="mt-8 grid gap-x-[7vw] gap-y-8 md:grid-cols-2">
+        {small.map(([name, text]) => <div key={name}><dt className="font-show text-xl leading-tight font-bold">{name}</dt><dd className="mt-2 max-w-[34em]">{text}</dd></div>)}
+      </dl>
+    </section>
+  );
+}
+
 const truths = [
-  ["Everyone with the link can watch", "Your page and every clip on it are open. That includes your voice chat, and what you said about your own team."],
+  ["Everyone with the link can watch", "Your page is open, with every clip, beat and file on it. That includes your voice chat, and what you said about your own team."],
   ["The copy can be bigger", "If your clip was small, its 4K copy for YouTube can end up bigger than the original. Yes, we know."],
   ["YouTube has limits", "15 minutes a video until you verify your account, then 12 hours or 256 GB. Your own clip-drop starts at 100 uploads a day. If you need more, please drink some water."],
-  ["Drive gets tired", "When a file is downloaded a lot, Google holds it back for a while. That’s another reason YouTube does the playing."],
-  ["The setup is brand new", "So far it has only been tested with pretend accounts. If yours is the first real one, congratulations, and please tell us what broke."],
+  ["Drive gets tired", "When a file is downloaded a lot, Google holds it back for a while. Clips hide behind YouTube. Beats can’t, and a big WAV gets there sooner than an MP3."],
+  ["Nobody checks the guest list", "Open a clip for comments and strangers can write there too. Links, repeats and floods are turned away. Bad taste gets in."],
   ["None of those apps know us", "clip-drop isn’t made by or connected to Google, YouTube, TikTok or Instagram. They’ve never even waved."],
 ];
 function Honest() {
@@ -86,6 +136,9 @@ const Get = () => (
         <p className="my-6">Paste this to an AI agent that can run commands on your computer. It does the boring part.</p>
         <Paste text={`Read ${KIT}/blob/main/SETUP-FOR-AGENTS.md and set up my own clip-drop.`} />
         <p className="mt-5 text-base">Rather read first? Good instinct. Here’s the <Out to={`${KIT}/blob/main/SETUP-FOR-AGENTS.md`}>setup file</Out> and <Out to={KIT}>all the code</Out>, MIT licensed.</p>
+        <h3 className="mt-10">Two honest things about the box</h3>
+        <p className="mt-4">It was packed on December 25. It has the clips, the 4K copies, the subtitles and your own comments. Tunes, your friends’ comments, the picture in the chat and the glow aren’t in it yet.</p>
+        <p className="mt-4">And so far it has only been tested with pretend accounts. If yours is the first real one, congratulations, and please tell us what broke.</p>
       </div>
       <div>
         <h3>What’s left for you</h3>
@@ -96,66 +149,6 @@ const Get = () => (
     </div>
   </section>
 );
-
-const steps = [
-  [<Brain key="b" />, "Brain", "writes a short plan. Nothing is built until you say yes."],
-  [<Test key="t1" />, "Test", "sets the checks. They have to fail first, so nobody can cheat with an empty one."],
-  [<Work key="w" />, "Work", "builds it in a separate copy of your project."],
-  [<Test key="t2" />, "Test", "runs the checks. If one fails, Work gets it back with the exact error."],
-  [<Test key="t3" happy />, "All passed?", "Test has a last look, and it’s yours."],
-] as const;
-const ideas = ["make a page where my friends drop their photos from our trip", "make a page that shows whose turn it is to do the dishes, with proof", "make a soundboard of my friends’ best voice messages", "make a scoreboard for our game nights that remembers who cheats", "make a page for my cat, with a counter for things knocked off tables", "make a page that keeps every recipe my mom sends me in one place", "make a countdown page for our next holiday, with way too much confetti"];
-
-function Belt() {
-  const box = useRef<HTMLDivElement>(null);
-  useScene(box, () => {
-    const track = box.current!.querySelector<HTMLElement>(".track")!;
-    const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: box.current, start: "top top", end: "bottom bottom", scrub: 0.4, invalidateOnRefresh: true } });
-    takes.belt = tl;
-    tl.fromTo(track, { x: 0 }, { x: () => document.documentElement.clientWidth - track.scrollWidth, duration: 4 }, 0);
-    const parcel = gsap.utils.toArray<SVGGElement>(".parcel");
-    gsap.set(box.current!.querySelectorAll(".mate, .parcel"), { transformOrigin: "50% 100%" });
-    gsap.set(parcel, { autoAlpha: (i: number) => (i ? 0 : 1) });
-    gsap.utils.toArray<SVGGElement>(".mate").forEach((mate, i) => {
-      tl.fromTo(mate, { rotation: 0 }, { keyframes: { rotation: [0, -7, 9, 0], y: [0, -14, 8, 0] }, duration: 0.6 }, Math.max(0, i - 0.3));
-      if (i) tl.set(parcel[i - 1], { autoAlpha: 0 }, i - 0.02).set(parcel[i], { autoAlpha: 1 }, i - 0.02).fromTo(parcel[i], { scaleX: 1.25, scaleY: 0.75 }, { scaleX: 1, scaleY: 1, duration: 0.2, ease: "back.out(3)", immediateRender: false }, i - 0.02);
-    });
-  });
-  return (
-    <div ref={box} className="belt">
-      <div className="hall">
-        <ol className="track">
-          {steps.map(([who, name, text], i) => (
-            <li key={i}><p><b className="font-show text-2xl">{name}</b> {text}</p><svg viewBox="0 0 200 180" aria-hidden="true"><g className="mate">{who}</g></svg></li>
-          ))}
-        </ol>
-        <svg className="load" viewBox="-100 -90 200 160" aria-hidden="true">{parcels.map((one, i) => <g key={i} className="parcel">{one}</g>)}</svg>
-      </div>
-    </div>
-  );
-}
-function Team() {
-  const [idea, setIdea] = useState(0);
-  return (
-    <section id="team" className="bg-set">
-      <div className="gutter pt-[clamp(64px,11vw,150px)] pb-10">
-        <h2>Want to make a thing like this?</h2>
-        <div className="split mt-6 items-start!">
-          <p>clip-drop’s first version came out of three <Out to="https://cupidjs.pages.dev/">Cupid.js</Out> jobs, all on one day: December 22, 2026. The uploader, the first page and the script for OBS. After that, Claude kept building on it directly, so Cupid.js doesn’t get to take credit for the glass.</p>
-          <p>Cupid.js is a free plugin for Claude Code. You keep talking to the agent you already trust, and when there’s something to build, it calls in a team. It’s young, like everything here, so read what it asks you before you say yes.</p>
-        </div>
-      </div>
-      <Belt />
-      <div className="gutter pt-12 pb-[clamp(64px,11vw,150px)]">
-        <div className="split items-start!">
-          <Paste title="First, give your agent this" text="Read https://cupidjs.pages.dev/setup.md and set up Cupid.js for me." />
-          <Paste title="Then ask for something" text={`/js:exec ${ideas[idea]}`} more={<button type="button" className="link" onClick={() => setIdea((n) => (n + 1) % ideas.length)}>Another idea</button>} />
-        </div>
-        <p className="mt-6 text-base">Idea still blurry? Start it with <b translate="no">/js:think</b> and you talk it through first. Cupid.js is tested on Windows and Linux, and asks before it installs anything.</p>
-      </div>
-    </section>
-  );
-}
 
 function End() {
   const box = useRef<HTMLElement>(null);
@@ -176,8 +169,7 @@ function End() {
         <div className="relative z-1">
           <p className="font-show text-[clamp(42px,8vw,116px)] leading-none font-bold tracking-tight">Go drop something.</p>
           <p className="mt-6">Drive is awake now. It would be rude not to.</p>
-          <p className="mt-2"><b>-cupid.js</b> (“js” means “just”)</p>
-          <p className="row mt-6 text-base [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><Out to={KIT}>clip-drop on GitHub</Out><Out to="https://github.com/luvhscupid/cupid.js">Cupid.js on GitHub</Out></p>
+          <p className="row mt-6 text-base [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><Out to={KIT}>clip-drop on GitHub</Out></p>
         </div>
         <Art className="flow">
           <path d="M330 218L1600 10" stroke="#fff" strokeWidth="13" strokeLinecap="round" />
@@ -198,5 +190,5 @@ function Tape() {
 }
 
 export const App = () => (
-  <><main><Tower /><Why /><Honest /><Get /><Team /></main><End /><Tape /><Dropped /></>
+  <><main><Tower /><Why /><Friends /><Honest /><Get /></main><End /><Tape /><Dropped /></>
 );

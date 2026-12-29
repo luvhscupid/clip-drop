@@ -5,6 +5,7 @@ import test from "node:test";
 import { build } from "../build.mjs";
 import vm from "node:vm";
 import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { GROUPS } from "../docs/beats.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
@@ -56,7 +57,7 @@ test("index.html is one file, made from the files as they are now", () => {
 test("the page about clip-drop opens inside clip-drop, and only when it is wanted", () => {
   const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
 
-  assert.ok(read("page.html").includes('made with <a id="made" href="?about">cupid.js</a>'));
+  assert.ok(read("page.html").includes('<a id="made" href="?about">how clip-drop works</a>'));
   assert.ok(!read("page.html").includes("<iframe"));
   const about = read("about/index.html");
   assert.ok(about.includes('if (self === top) location.replace("../?about")'));
@@ -64,8 +65,11 @@ test("the page about clip-drop opens inside clip-drop, and only when it is wante
   for (const [link] of about.matchAll(/<a [^>]*href="http[^>]*>/g)) assert.ok(link.includes('target="_blank" rel="noopener"'), link);
   // The words are there before any script runs, and nothing is fetched but the font clip-drop has already.
   const plain = about.replace(/<(script|style)>[^]*?<\/\1>/g, "");
-  for (const words of ["Give your lazy Google Drive a job.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
+  for (const words of ["Give your lazy Google Drive a job.", "The beats live in the basement.", "Your friends get one link.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
   assert.ok(!/<script[^>]* src=|<link /.test(plain));
+  assert.ok(!/cupid\.?js/i.test(plain + read("page.html")));
+  // The drawers in its basement are the categories Tunes has.
+  for (const name of Object.values(GROUPS)) assert.ok(plain.includes(`>${name}</text>`), name);
   // The 3D film is fetched later, from beside the page, and it is the one this page was made with.
   const film = createHash("sha256").update(read("about/film.js")).digest("hex").slice(0, 8);
   assert.deepEqual(about.match(/film\.js[^"'`]*/g), [`film.js?${film}`]);

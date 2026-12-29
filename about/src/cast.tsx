@@ -1,5 +1,6 @@
 // Everybody who appears. Drawn for this page.
 import type { ReactNode } from "react";
+import { drawers, levels } from "./things";
 
 const INK = "#0c1f16";
 const stroke = { fill: "none", stroke: INK, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -95,23 +96,21 @@ export function Crate({ name, fill, mouth }: { name: string; fill: string; mouth
   return <g><rect x="-90" y="-80" width="180" height="160" rx="14" fill={fill} stroke={INK} strokeWidth="8" /><circle cx="-26" cy="-22" r="10" fill={INK} /><circle cx="26" cy="-22" r="10" fill={INK} /><path d={mouth} {...stroke} strokeWidth="7" /><text y="56" textAnchor="middle" fontSize="25" fontFamily="Archivo" fontWeight="700" fill={INK}>{name}</text></g>;
 }
 
-export const Brain = () => (
-  <g><path d="M52 138q-34-4-32-36 2-22 22-26-2-40 34-42 14-20 40-12 30-2 34 28 32 8 28 40 4 40-34 46-20 18-46 6-28 14-46-4z" fill="#fff" stroke={INK} strokeWidth="6" /><path d="M100 26q-10 18 4 30t-4 26M52 62q14 2 16 16M148 58q-16 2-16 18" fill="none" stroke="#ff7fa6" strokeWidth="7" strokeLinecap="round" /><circle cx="74" cy="102" r="20" fill="#fff" stroke={INK} strokeWidth="6" /><circle cx="126" cy="102" r="20" fill="#fff" stroke={INK} strokeWidth="6" /><path d="M94 102h12M90 134h20" {...stroke} strokeWidth="6" /><circle cx="78" cy="102" r="7" fill={INK} /><circle cx="130" cy="102" r="7" fill={INK} /></g>
+// A beat is a cassette, and its reels are the eyes.
+export const Tape = () => (
+  <g>
+    <path d="M-34 52v20M34 52v20" {...stroke} strokeWidth="8" /><path d="M-50 73h20M30 73h20" {...stroke} strokeWidth="11" />
+    <rect x="-98" y="-62" width="196" height="122" rx="16" fill={INK} /><rect x="-82" y="-48" width="164" height="78" rx="9" fill="#fff" /><path d="M-82-26h164" stroke="#ffd23f" strokeWidth="13" />
+    <circle cx="-38" cy="-2" r="24" fill={INK} /><circle cx="38" cy="-2" r="24" fill={INK} /><circle cx="-38" cy="-2" r="16" fill="#fff" /><circle cx="38" cy="-2" r="16" fill="#fff" /><circle cx="-34" cy="1" r="7" fill={INK} /><circle cx="42" cy="1" r="7" fill={INK} />
+    <path d="M-13 12q13 12 26 0" {...stroke} strokeWidth="5" /><path d="M-52 60l10-20h84l10 20z" fill="#8fa5c0" />
+  </g>
 );
-export const Work = () => (
-  <g><path d="M36 128l-20 24M164 128l20-32" {...stroke} strokeWidth="11" /><path d="M172 70l28 18-10 14-28-18z" fill="#fff" stroke={INK} strokeWidth="5" /><rect x="36" y="66" width="128" height="104" rx="22" fill="#4fc3e8" stroke={INK} strokeWidth="6" /><path d="M36 78q0-56 64-56t64 56z" fill="#ffd23f" stroke={INK} strokeWidth="6" /><rect x="24" y="70" width="152" height="15" rx="7" fill="#ffd23f" stroke={INK} strokeWidth="5" /><circle cx="78" cy="112" r="9" fill={INK} /><circle cx="122" cy="112" r="9" fill={INK} /><path d="M82 138q18 14 36 0" {...stroke} strokeWidth="7" /></g>
+export const Cabinet = () => (
+  <g><rect width="272" height="330" rx="16" fill={INK} />{drawers.map((name, i) => <g key={name} className="drawer" transform={`translate(0 ${14 + i * 77})`}><rect x="14" width="244" height="68" rx="9" fill="#fff" /><path d="M116 14h40" stroke={INK} strokeWidth="8" strokeLinecap="round" /><text x="136" y="50" textAnchor="middle" fontSize="26" fontFamily="Archivo" fontWeight="700" fill={INK}>{name}</text></g>)}</g>
 );
-export const Test = ({ happy = false }: { happy?: boolean }) => (
-  <g><path d="M140 128l38 40" {...stroke} strokeWidth="20" /><circle cx="96" cy="84" r="70" fill={INK} /><circle cx="96" cy="84" r="56" fill="#fff" /><path d={happy ? "M58 60q14-12 28-4M108 56q14-8 28 4" : "M58 54l32 12M134 62l-28 4"} {...stroke} strokeWidth="9" /><circle cx="76" cy="84" r="9" fill={INK} /><circle cx="118" cy="84" r="9" fill={INK} /><path d={happy ? "M76 106q20 22 40 0" : "M80 114q16-12 32 0"} {...stroke} strokeWidth="7" /></g>
+export const Meter = () => (
+  <g><rect width="272" height="142" rx="16" fill={INK} />{levels.map((high, i) => <rect key={i} className="level" x={20 + i * 30} y={122 - high * 100} width="21" height={high * 100} rx="4" fill={high > 0.95 ? "#ff5c3d" : high > 0.7 ? "#ffd23f" : "#19c566"} />)}</g>
 );
-
-// The thing on the belt, one picture for each step.
-const Paper = () => <g><path d="M-52-66h84l24 24V66H-52z" fill="#fff" stroke={INK} strokeWidth="6" strokeLinejoin="round" /><path d="M-30-30h50M-30-6h62M-30 18h40" stroke={INK} strokeWidth="6" strokeLinecap="round" /></g>;
-const Box = ({ fill }: { fill: string }) => <g><rect x="-62" y="-50" width="124" height="116" rx="12" fill={fill} stroke={INK} strokeWidth="7" /><path d="M-62-14H62" stroke={INK} strokeWidth="6" /></g>;
-export const parcels = [
-  <Paper key="plan" />,
-  <g key="checks"><Paper /><path d="M30 30v-86" stroke={INK} strokeWidth="6" strokeLinecap="round" /><path d="M33-56h58l-16 20 16 20H33z" fill="#ff5c3d" stroke={INK} strokeWidth="5" strokeLinejoin="round" /></g>,
-  <Box key="built" fill="#4fc3e8" />,
-  <g key="back"><Box fill="#4fc3e8" /><path d="M-26 12l52 34M26 12l-52 34" stroke="#ff5c3d" strokeWidth="13" strokeLinecap="round" /><path d="M-40-62l26 26" stroke={INK} strokeWidth="7" strokeLinecap="round" /></g>,
-  <g key="done"><Box fill="#ffd23f" /><path d="M-24 28l18 18 34-38" {...stroke} strokeWidth="12" /><path d="M0-50q-44-40-48-8t48 8q44-40 48-8t-48 8z" fill="#ff5c3d" stroke={INK} strokeWidth="6" strokeLinejoin="round" /></g>,
-];
+export const Speaker = () => (
+  <g><rect x="-124" y="0" width="248" height="306" rx="20" fill={INK} /><g className="cone"><circle cy="66" r="38" fill="#8fa5c0" /><circle cy="66" r="15" fill={INK} /></g><g className="cone"><circle cy="198" r="84" fill="#8fa5c0" /><circle cy="198" r="60" fill="#fff" /><circle cy="198" r="26" fill={INK} /></g></g>
+);
