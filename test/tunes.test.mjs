@@ -158,3 +158,17 @@ test("from one beat to the next: no gap on a computer, one element on an iPhone 
   phone.now.play();
   assert.equal(phone.next(true, 0), phone.now);
 });
+
+test("every button of the beat's page and the small player has its icon", () => {
+  const code = read("tunes.mjs");
+  const glass = read("glass.mjs");
+  const body = /const BODY = `([^]*?)`;\n/.exec(code)[1];
+  const ids = [...body.matchAll(/\$\{round\("(\w+)"/g)].map((found) => found[1]);
+  for (const [, tag, inside] of body.matchAll(/<(?:button|a)\b([^>]*)>([^<]*)/g)) if (/class="[^"]*\b(round|press)\b/.test(tag) && !inside.trim() && !tag.includes("${")) ids.push(/id="(\w+)"/.exec(tag)[1]);
+  const given = Object.fromEntries([.../Object\.entries\(\{ (tback: [^}]*) \}\)\) put\(/.exec(code)[1].matchAll(/(\w+): "(\w+)"/g)].map(([, id, name]) => [id, name]));
+  assert.ok(ids.length >= 16 && ids.includes("tprev") && ids.includes("mnext"), ids.join());
+  for (const id of ids) if (id !== "mplay") { // which of its two it shows is set as soon as a beat plays
+    assert.ok(given[id], `#${id} has no icon`);
+    assert.ok(new RegExp(`^  ${given[id]}: '<`, "m").test(code) || new RegExp(`\\b${given[id]}: ['"\`]<`).test(glass), `there is no icon "${given[id]}"`);
+  }
+});

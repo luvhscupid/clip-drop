@@ -32,7 +32,7 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <i class="line" aria-hidden="true"><i></i></i></div>
 <section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
-<div class="tune"><div class="art"><button type="button" class="sleeve" id="sleeve" aria-label="Look at the cover" title="Look at the cover"><img alt="" draggable="false" referrerpolicy="no-referrer"></button><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div>
+<div class="tune"><div class="art"><button type="button" class="sleeve" id="sleeve" aria-label="Look at the cover" title="Look at the cover"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span></button><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
 <div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><p class="when" id="twhen"></p></div>
 <div class="controls"><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
@@ -605,6 +605,8 @@ export function makeTunes(page) {
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
     front(coverOf(current), atOnce);
+    $("ttitle").style.setProperty("--signs", current.title.length);
+    bare();
     ink(atOnce);
     const { takes } = current;
     if (takes.length > MANY) {
@@ -614,6 +616,17 @@ export function makeTunes(page) {
     } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
     else $("takes").innerHTML = "";
     showTake(atOnce);
+  }
+  // The plain cover without its title, for where that stands right beside it.
+  let bared = "";
+  function bare() {
+    const [ground, ink] = inksOf(inkOf(current));
+    const wave = heights(takeOf(current));
+    const name = [ground, wave].join();
+    sleeve.classList.toggle("plain", !pictureOf(current));
+    if (name === bared) return;
+    bared = name;
+    crossInside(sleeve.querySelector(".bare"), `<span style="background:${ground}">${barsPath(wave).replace("#fff", ink)}</span>`);
   }
   const MANY = innerWidth < 800 ? 3 : 6; // versions that fit side by side
   // Another version goes on from the same moment, so the two can be told apart by ear.
@@ -1267,7 +1280,7 @@ export function makeTunes(page) {
   }
 
   /* ---- buttons and keys ---- */
-  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", mnext: "next", look: "picture", tplay: "play", shut: "x" })) put($(id), name);
+  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", shut: "x" })) put($(id), name);
   $("tback").onclick = back;
   $("tshare").onclick = shareSheet;
   $("tedit").onclick = () => sheets.signedIn(editSheet);
