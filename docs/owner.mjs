@@ -172,6 +172,16 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
   };
   const json = (method, body) => ({ method, headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(body) });
 
+  // A small file that came into the folder another way: Drive doesn't show it to this page as the owner's, but to anyone it does.
+  const FACTS = "id,createdTime,trashed,size,description,version";
+  async function fromOutside(id) {
+    const answer = await fetch(`${FILES}/${id}?fields=${FACTS}&key=${cfg.apiKey}`, { cache: "no-store" });
+    if (answer.status === 404) return;
+    if (!answer.ok) throw said("Google wants a short break. Try again in a minute.");
+    const facts = await answer.json();
+    return facts.trashed || wordsOf(facts) !== undefined && wordsOf(facts) !== null ? facts : { ...facts, text: await (await fetch(videoUrl(cfg, id), { cache: "no-store" })).text() };
+  }
+
   const mark = () => (store.set(MARK, "1"), store.set(BEFORE, "1"));
   if (store.get(MARK)) store.set(BEFORE, "1");
   const repeat = (text) => ({ description: text.length <= WORDS ? text : "" });
@@ -312,17 +322,19 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     // The small files with this name as Drive holds them now, oldest first: [{ id, text }]. ids: those the page knows of,
     // because Drive's list can be a moment behind. An answer from before this page's own last change gives way to that.
     async beside(name, ids = []) {
-      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and name='${name}'`, fields: "files(id,name)", pageSize: "100" });
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and name='${name}'`, fields: "files(id,name,capabilities(canTrash))", pageSize: "100" });
       const { files } = await (await call(`${FILES}?${query}`)).json();
+      for (const file of files) if (file.capabilities?.canTrash) mine.add(file.id); // made on another device since this one looked
       const known = new Set([...files.filter((file) => file.name === name).map((file) => file.id), ...ids]);
       const there = await Promise.all([...known].map(async (id) => {
-        const facts = await call(`${FILES}/${id}?fields=id,createdTime,trashed,size,description,version`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
-          if (error.status !== 404) throw error;
+        const facts = await call(`${FILES}/${id}?fields=${FACTS}`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
+          if (!error.status) throw error;
+          return fromOutside(id); // deleted, or not this page's to change
         });
         if (!facts || facts.trashed) return;
         const last = written.get(id);
         if (last && Number(facts.version) < Number(last.version)) return { ...facts, text: last.text };
-        return { ...facts, text: wordsOf(facts) ?? await (await call(videoUrl(cfg, id), { cache: "no-store" })).text() };
+        return { ...facts, text: wordsOf(facts) ?? facts.text ?? await (await call(videoUrl(cfg, id), { cache: "no-store" })).text() };
       }));
       return there.filter(Boolean).sort(byAge);
     },

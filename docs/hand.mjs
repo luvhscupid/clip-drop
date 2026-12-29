@@ -17,13 +17,20 @@ export function makeHands(ears) {
   const idle = [];
   const leaving = new Set();
   const ramps = new Map();
+  let loud = 1; // as the owner of these ears wants it
+  const parts = new WeakMap(); // how much of that each one has: less than all of it only while they fade
+  const partOf = (one) => parts.get(one) ?? 1;
+  const give = (one, part) => {
+    parts.set(one, part);
+    one.volume = Math.max(0, Math.min(1, part * loud));
+  };
   // Loudness from here to there, evenly to the ear.
   function ramp(one, to, time, then) {
     clearInterval(ramps.get(one));
-    const [from, since] = [one.volume, performance.now()];
+    const [from, since] = [partOf(one), performance.now()];
     const go = () => {
       const part = Math.min(1, (performance.now() - since) / time);
-      one.volume = Math.max(0, Math.min(1, to > from ? from + (to - from) * Math.sin((part * Math.PI) / 2) : to + (from - to) * Math.cos((part * Math.PI) / 2)));
+      give(one, to > from ? from + (to - from) * Math.sin((part * Math.PI) / 2) : to + (from - to) * Math.cos((part * Math.PI) / 2));
       if (part < 1) return;
       clearInterval(ramps.get(one));
       ramps.delete(one);
@@ -64,7 +71,7 @@ export function makeHands(ears) {
       }
       const one = idle.pop() ?? make();
       hands.now = one;
-      one.volume = 0;
+      give(one, 0);
       const pass = () => {
         waits();
         ramp(one, 1, at > 0.05 ? OUT / 2 : IN);
@@ -84,7 +91,12 @@ export function makeHands(ears) {
       waits?.();
       for (const one of leaving) end(one);
       still(hands.now);
-      hands.now.volume = 1;
+      give(hands.now, 1);
+    },
+    // to: from 0 to 1, as a slider has it. The ear hears that evenly when it is squared.
+    volume(to) {
+      loud = to * to;
+      for (const one of [hands.now, ...leaving]) give(one, partOf(one));
     },
     uses: (url) => [hands.now, ...leaving].some((one) => one.src === url),
   };
@@ -92,6 +104,7 @@ export function makeHands(ears) {
   // An iPhone may say yes at first and take it back a moment later.
   const probe = new Audio();
   probe.volume = 0.4;
-  setTimeout(() => (hands.fades = Math.abs(probe.volume - 0.4) < 0.01 && !/iP(hone|ad|od)/.test(navigator.userAgent)), 60);
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
+  hands.settled = new Promise((resolve) => setTimeout(() => resolve((hands.fades = Math.abs(probe.volume - 0.4) < 0.01 && !apple)), 60));
   return hands;
 }

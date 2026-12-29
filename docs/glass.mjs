@@ -33,6 +33,33 @@ const DRAW = {
   zip: '<path d="M12 3v3M12 9v3M12 15v2"/><rect x="4" y="3" width="16" height="18" rx="3"/>',
   page: '<path d="M7 2h7l5 5v14H7a2 2 0 01-2-2V4a2 2 0 012-2zM14 2v5h5"/>',
 };
+// Asks for files. The input stands in the page until they come: an iPhone forgets one that stands nowhere while its owner is
+// still picking, and then nothing arrives (WebKit bug 201289). what: { accept, multiple }.
+let asking = null;
+export function askFiles(what, then) {
+  asking?.remove();
+  const input = (asking = Object.assign(document.createElement("input"), { type: "file", className: "unseen", tabIndex: -1, ...what }));
+  input.setAttribute("aria-hidden", "true");
+  const done = () => {
+    clearInterval(looks);
+    if (asking === input) asking = null;
+    input.remove();
+  };
+  const came = () => {
+    if (asking !== input) return void clearInterval(looks); // others are asked for by now
+    if (!input.files.length) return;
+    const files = [...input.files];
+    done();
+    then(files);
+  };
+  input.oninput = input.onchange = came; // the first of the two brings them
+  const looks = setInterval(came, 500); // and should neither come, the files are there all the same
+  input.oncancel = done;
+  input.onclick = (event) => event.stopPropagation(); // the page takes a press beside a menu for the way out of it
+  document.body.append(input);
+  input.click();
+}
+
 export const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${DRAW[name]}</svg>`;
 
 export const clockText = (seconds) => {

@@ -1,6 +1,6 @@
 // Made by build.mjs from tunes.css and sleeve.mjs, fade.mjs, hand.mjs, card.mjs, meters.mjs, hear.mjs, tunes.mjs. Change those, not this.
 export default (in_clips, in_glass, in_notes, in_beats) => {
-document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;align-items:baseline;gap:9px;align-self:start;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{flex:0 1 auto;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;font-size:14px}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0);transition:transform .26s linear}\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden;cursor:pointer;touch-action:manipulation}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(120px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}\n.tunes .controls>:is(.wave,.time){grid-column:1/-1}.tunes :is(.more,.two){display:contents}\n.tunes .keys{grid-area:3/2;gap:clamp(6px,4vw,22px);margin:2px 0}#tloop{grid-area:3/1}#tsave{grid-area:3/3}\n.tunes #takes{grid-area:2/1/3/4;place-self:end center;z-index:1}#takes .seg.small{height:44px}#takes select{min-height:44px}\n.tunes .controls:has(#takes:not(:empty)) .time{align-items:center;min-height:44px}.tunes.writes #takes{visibility:hidden}\n.tunes #tflp{grid-area:4/3;margin-top:6px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys{gap:10px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:530px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.tunes #takes{grid-area:3/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n:is(.tunes.player,.inspect)[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.inspect{position:fixed;inset:0;z-index:16;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:calc(10px + var(--st)) 14px calc(22px + var(--sb));overflow:hidden;background:radial-gradient(90vmax 70vmax at 50% 42%,color-mix(in srgb,var(--ink) 46%,#0b090c),#0b090c 72%);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}\n.inspect .round{justify-self:end}\n.inspect .act{margin:0}.inspect .act .pill{flex:none;min-width:180px;color:#fff}\n.inspect p{font-size:14px;color:rgba(255,255,255,.75);margin-bottom:14px;text-align:center}\n.inspect .foot2{text-align:center}\n.card3{position:relative;width:min(76vw,52dvh,480px);aspect-ratio:1;perspective:1100px;touch-action:none;cursor:grab;outline-offset:14px;border-radius:26px}.card3.held{cursor:grabbing}\n.solid{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform;--r:22px}\n.solid>*{position:absolute;inset:0;border-radius:var(--r);-webkit-backface-visibility:hidden;backface-visibility:hidden}\n.slab{background:color-mix(in srgb,var(--edge) 78%,#fff);transform:translateZ(var(--z));-webkit-backface-visibility:visible!important;backface-visibility:visible!important}\n.solid>.wall{-webkit-backface-visibility:visible;backface-visibility:visible;border-radius:0;background:linear-gradient(90deg,color-mix(in srgb,var(--edge) 60%,#fff),var(--edge),color-mix(in srgb,var(--edge) 60%,#000))}\n.wall.l,.wall.r{inset:var(--r) auto var(--r) 0;width:var(--thick);margin-left:calc(var(--thick)/-2);transform:rotateY(-90deg)}.wall.r{left:100%}\n.wall.t,.wall.b{inset:0 var(--r) auto var(--r);height:var(--thick);margin-top:calc(var(--thick)/-2);transform:rotateX(90deg)}.wall.b{top:100%}\n.face{--lx:38%;--ly:18%;--lean:0;--dark:0;overflow:hidden;background:var(--edge);isolation:isolate}\n.face::after{content:\"\";position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,var(--dark));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1.5px 1px rgba(255,255,255,.35)}\n.front{transform:translateZ(calc(var(--thick)/2 + .2px))}.back{transform:rotateY(180deg) translateZ(calc(var(--thick)/2 + .2px))}\n.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}\n.shine,.foil{position:absolute;inset:0;pointer-events:none}\n.shine{background:radial-gradient(75% 75% at var(--lx) var(--ly),rgba(255,255,255,.5),rgba(255,255,255,.1) 45%,transparent 70%);opacity:calc(.35 + .65*var(--lean))}\n.foil{mix-blend-mode:color-dodge;opacity:calc(.42*var(--lean));background:linear-gradient(115deg,transparent 18%,#ff4d6d 30%,#ffd166 38%,#7cf5a5 46%,#4cc9f0 54%,#b28dff 62%,transparent 76%);background-size:260% 260%;background-position:var(--lx) var(--ly)}\n.floor{position:absolute;left:4%;right:4%;bottom:-13%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);pointer-events:none}\n.says{position:absolute;inset:0;display:flex;flex-direction:column;padding:8%;background:linear-gradient(150deg,color-mix(in srgb,var(--edge) 88%,#fff),color-mix(in srgb,var(--edge) 70%,#000))}\n.says h2{font-size:clamp(20px,6.2vmin,38px);line-height:1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}\n.says svg{flex:1;min-height:0;width:100%;margin:6% 0;opacity:.9}\n.says dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:clamp(12px,3.3vmin,16px);line-height:1.35}\n.says dt{opacity:.72}.says dd{margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}\n.says small{margin-top:5%;padding-top:4%;border-top:1px solid rgba(255,255,255,.3);font-size:clamp(11px,2.8vmin,13px);opacity:.8}\n.art{perspective:900px}.sleeve{transition:rotate .25s cubic-bezier(.2,.8,.2,1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.sheet details.cover{margin-top:14px}.sheet details.cover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n#ttalk:not([hidden])~#tnow{margin-left:auto}#ttalk:not([hidden])~#tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
+document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;align-items:baseline;gap:9px;align-self:start;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{flex:0 1 auto;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;font-size:14px}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0);transition:transform .26s linear}\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}\n.tunes .time{min-height:18px;margin-top:4px;z-index:1}\n.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}\n.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}\n#takes .seg.small{height:44px}#takes select{min-height:44px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:560px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}\n.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}\n.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}\n.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}\n.sleeve::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}\n.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}\n.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}\n.tunerow .best{align-self:center}\n.vol{position:relative;display:block}.vol[hidden]{display:none}\n.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}\n.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}\n.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
 // ---- sleeve.mjs
 const in_sleeve = (() => {
 const INKS = [["#c5301d", "#ffe3c4"], ["#db5a14", "#fff0cf"], ["#e8a317", "#3a1608"], ["#a3a11c", "#fffbd6"], ["#2b7a3d", "#f3f7c4"], ["#0b7566", "#ffe9c7"], ["#0c6c94", "#e2f7ff"], ["#1c50b8", "#ffe9d2"], ["#3a3cad", "#fff0d9"], ["#642b94", "#ffe3ee"], ["#97226d", "#ffe7d1"], ["#b01d47", "#ffe2dc"]];
@@ -34,8 +34,17 @@ function drawCover(pen, size, { title, ink, line }) {
   pen.font = `700 ${size * 0.05}px ${FONT}`;
   pen.fillText(line, edge, size - edge);
 }
+async function movesAs(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const says = (at, word) => [...word].every((sign, i) => bytes[at + i] === sign.charCodeAt(0));
+  if (says(0, "RIFF") && says(8, "WEBP")) return says(12, "VP8X") && bytes[20] & 2 ? "webp" : "";
+  if (!says(0, "GIF8")) return "";
+  let frames = 0;
+  for (let i = 13; i < bytes.length - 3 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) frames++; // what stands before every frame
+  return frames > 1 ? "gif" : "";
+}
 
-return { COLOURS, inksOf, inkOfKey, drawCover };
+return { COLOURS, inksOf, inkOfKey, drawCover, movesAs };
 })();
 
 // ---- fade.mjs
@@ -195,12 +204,19 @@ function makeHands(ears) {
   const idle = [];
   const leaving = new Set();
   const ramps = new Map();
+  let loud = 1; // as the owner of these ears wants it
+  const parts = new WeakMap(); // how much of that each one has: less than all of it only while they fade
+  const partOf = (one) => parts.get(one) ?? 1;
+  const give = (one, part) => {
+    parts.set(one, part);
+    one.volume = Math.max(0, Math.min(1, part * loud));
+  };
   function ramp(one, to, time, then) {
     clearInterval(ramps.get(one));
-    const [from, since] = [one.volume, performance.now()];
+    const [from, since] = [partOf(one), performance.now()];
     const go = () => {
       const part = Math.min(1, (performance.now() - since) / time);
-      one.volume = Math.max(0, Math.min(1, to > from ? from + (to - from) * Math.sin((part * Math.PI) / 2) : to + (from - to) * Math.cos((part * Math.PI) / 2)));
+      give(one, to > from ? from + (to - from) * Math.sin((part * Math.PI) / 2) : to + (from - to) * Math.cos((part * Math.PI) / 2));
       if (part < 1) return;
       clearInterval(ramps.get(one));
       ramps.delete(one);
@@ -240,7 +256,7 @@ function makeHands(ears) {
       }
       const one = idle.pop() ?? make();
       hands.now = one;
-      one.volume = 0;
+      give(one, 0);
       const pass = () => {
         waits();
         ramp(one, 1, at > 0.05 ? OUT / 2 : IN);
@@ -259,14 +275,19 @@ function makeHands(ears) {
       waits?.();
       for (const one of leaving) end(one);
       still(hands.now);
-      hands.now.volume = 1;
+      give(hands.now, 1);
+    },
+    volume(to) {
+      loud = to * to;
+      for (const one of [hands.now, ...leaving]) give(one, partOf(one));
     },
     uses: (url) => [hands.now, ...leaving].some((one) => one.src === url),
   };
   hands.now = make();
   const probe = new Audio();
   probe.volume = 0.4;
-  setTimeout(() => (hands.fades = Math.abs(probe.volume - 0.4) < 0.01 && !/iP(hone|ad|od)/.test(navigator.userAgent)), 60);
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
+  hands.settled = new Promise((resolve) => setTimeout(() => resolve((hands.fades = Math.abs(probe.volume - 0.4) < 0.01 && !apple)), 60));
   return hands;
 }
 
@@ -277,149 +298,67 @@ return { makeHands };
 const in_card = (() => {
 const { still } = in_glass;
 
-const THICK = 10; // pixels
-const LAYERS = 6; // between front and back, for the round corners. The straight sides are walls
+const MOST = 15; // degrees
 const between = (low, value, high) => Math.max(low, Math.min(high, value));
 
-function makeCard(host) {
-  host.innerHTML = `<div class="solid">${Array.from({ length: LAYERS }, (_, i) => `<i class="slab" style="--z:${((i + 0.5) / LAYERS - 0.5) * THICK}px"></i>`).join("")}${["l", "r", "t", "b"].map((side) => `<i class="wall ${side}"></i>`).join("")}
-<div class="face front"><img alt="" draggable="false" referrerpolicy="no-referrer"><i class="foil"></i><i class="shine"></i></div><div class="face back"><div class="says"></div><i class="foil"></i><i class="shine"></i></div></div><i class="floor"></i>`;
-  host.style.setProperty("--thick", `${THICK}px`);
-  const solid = host.firstChild;
-  const floor = host.lastChild;
-  const [front, back] = solid.querySelectorAll(".face");
-
-  const at = { x: 0, y: 0 };
+function makeLean(place, not) {
+  const [card, shine, shade] = [".leans", ".shine", ".shade"].map((one) => place.querySelector(one));
+  const at = { x: 0, y: 0 }; // from -1 to 1, how far it leans to each side
   const speed = { x: 0, y: 0 };
   const goal = { x: 0, y: 0 };
-  let held = null; // the finger that has it: { id, x, y, time }
+  let held = null; // the finger that is on it
   let running = 0;
   let last = 0;
 
   function draw() {
-    solid.style.transform = `rotateX(${at.x.toFixed(2)}deg) rotateY(${at.y.toFixed(2)}deg)`;
-    const round = Math.cos((at.y * Math.PI) / 180);
-    const tip = Math.cos((at.x * Math.PI) / 180);
-    floor.style.transform = `translateY(${(Math.abs(at.x) * -0.5).toFixed(1)}px) scale(${(0.3 + 0.7 * Math.abs(round)).toFixed(3)}, 1)`;
-    for (const [face, zero] of [[front, 0], [back, 180]]) {
-      const off = ((((at.y - zero + 180) % 360) + 360) % 360) - 180;
-      if (Math.abs(off) > 92) continue; // turned away
-      const lean = Math.min(1, Math.hypot(off, at.x) / 38);
-      face.style.setProperty("--lx", `${(38 + off * 1.7).toFixed(1)}%`);
-      face.style.setProperty("--ly", `${(18 - at.x * (zero ? -1.7 : 1.7) + Math.abs(off) * 0.3).toFixed(1)}%`);
-      face.style.setProperty("--lean", lean.toFixed(3));
-      face.style.setProperty("--dark", between(0, (1 - Math.abs(round) * tip) * 0.62 + (off < 0 ? 0 : off / 400), 0.6).toFixed(3));
-    }
+    const calm = !at.x && !at.y;
+    card.style.transform = calm ? "" : `rotateX(${(-at.y * MOST).toFixed(2)}deg) rotateY(${(at.x * MOST).toFixed(2)}deg)`;
+    shine.style.transform = `translate(${(-at.x * 24).toFixed(1)}%, ${(-at.y * 24).toFixed(1)}%)`;
+    shine.style.opacity = between(0, Math.hypot(at.x, at.y) * 1.1, 1).toFixed(3);
+    shade.style.transform = `translate(${(-at.x * 14).toFixed(1)}px, ${(10 - at.y * 12).toFixed(1)}px)`;
   }
   function run(now) {
     const past = Math.min(0.032, (now - last) / 1000 || 0.016);
     last = now;
     let busy = false;
     for (const axis of ["x", "y"]) {
-      const pull = (goal[axis] - at[axis]) * 95 - speed[axis] * 13;
-      speed[axis] += pull * past;
+      speed[axis] += ((goal[axis] - at[axis]) * (held === null ? 110 : 260) - speed[axis] * (held === null ? 13 : 26)) * past;
       at[axis] += speed[axis] * past;
-      if (Math.abs(goal[axis] - at[axis]) > 0.05 || Math.abs(speed[axis]) > 0.6) busy = true;
+      if (Math.abs(goal[axis] - at[axis]) > 0.002 || Math.abs(speed[axis]) > 0.02) busy = true;
     }
     if (!busy) Object.assign(at, goal);
     draw();
-    running = busy && !held ? requestAnimationFrame(run) : 0;
+    running = busy ? requestAnimationFrame(run) : 0;
   }
-  function go() {
-    if (still.matches) { // no moves of its own
-      Object.assign(at, goal);
-      speed.x = speed.y = 0;
-      return draw();
-    }
-    if (running || held) return;
+  function to(x, y) {
+    if (still.matches) return; // no moves for those who asked for none
+    Object.assign(goal, { x, y });
+    if (running) return;
     last = performance.now();
     running = requestAnimationFrame(run);
   }
-  const rest = () => {
-    goal.x = 0;
-    goal.y = Math.round((at.y + (still.matches ? 0 : speed.y * 0.22)) / 180) * 180; // a push takes it over to the other side
-    go();
+  const follow = (event) => {
+    const box = place.getBoundingClientRect(); // of the place, which doesn't lean itself
+    to(between(-1, ((event.clientX - box.left) / box.width) * 2 - 1, 1), between(-1, ((event.clientY - box.top) / box.height) * 2 - 1, 1));
   };
-
-  let went = 0; // how far the finger went: a tap turns it over
-  host.onpointerdown = (event) => {
-    if (event.button || held) return;
-    held = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
-    went = 0;
-    cancelAnimationFrame(running);
-    running = speed.x = speed.y = 0;
-    host.setPointerCapture(event.pointerId);
-    host.classList.add("held");
+  place.onpointerdown = (event) => {
+    if (event.button || held !== null || event.target.closest(not)) return;
+    held = event.pointerId;
+    place.setPointerCapture(held);
+    follow(event);
   };
-  host.onpointermove = (event) => {
-    if (!held) {
-      if (event.pointerType !== "mouse" || still.matches) return;
-      const box = host.getBoundingClientRect(); // a mouse over it tips it a little
-      goal.x = -((event.clientY - box.top) / box.height - 0.5) * 22;
-      goal.y = Math.round(at.y / 180) * 180 + ((event.clientX - box.left) / box.width - 0.5) * 26;
-      return go();
-    }
-    if (event.pointerId !== held.id) return;
-    const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
-    const past = Math.max(1, event.timeStamp - held.time) / 1000;
-    went += Math.abs(dx) + Math.abs(dy);
-    const turn = 190 / Math.max(200, host.clientWidth); // from one side to the other is half way around
-    speed.y = speed.y * 0.4 + ((dx * turn) / past) * 0.6;
-    at.y += dx * turn;
-    at.x = between(-62, at.x - dy * turn * 0.8, 62);
-    held = { id: held.id, x: event.clientX, y: event.clientY, time: event.timeStamp };
-    draw();
+  place.onpointermove = (event) => {
+    if (held === null ? event.pointerType === "mouse" : event.pointerId === held) follow(event);
   };
-  const drop = (event) => {
-    if (!held || event.pointerId !== held.id) return;
-    if (event.timeStamp - held.time > 90) speed.y = 0; // it was held still at the end
+  place.onpointerup = place.onpointercancel = (event) => {
+    if (event.pointerId !== held) return;
     held = null;
-    host.classList.remove("held");
-    if (event.type === "pointerup" && went < 6) flip();
-    else rest();
+    if (event.pointerType !== "mouse" || event.type === "pointercancel") to(0, 0);
   };
-  host.onpointerup = host.onpointercancel = drop;
-  host.onpointerleave = () => {
-    if (held) return;
-    goal.x = 0;
-    goal.y = Math.round(goal.y / 180) * 180;
-    go();
-  };
-  function flip() {
-    goal.x = 0;
-    goal.y = Math.round(goal.y / 180) * 180 + 180;
-    go();
-  }
-  return {
-    show(what) {
-      const image = front.querySelector("img");
-      if (image.getAttribute("src") !== what.front) image.src = what.front;
-      back.querySelector(".says").innerHTML = what.back;
-      host.style.setProperty("--edge", what.edge);
-      draw();
-    },
-    turn(by, tip = 0) {
-      goal.y += by;
-      goal.x = between(-50, goal.x + tip, 50);
-      go();
-    },
-    flip,
-    enter(from) {
-      Object.assign(at, still.matches ? { x: 0, y: 0 } : from);
-      goal.x = goal.y = speed.x = speed.y = 0;
-      draw();
-      go();
-    },
-    back: () => Math.round(goal.y / 180) % 2 !== 0,
-    stop() {
-      cancelAnimationFrame(running);
-      running = 0;
-      held = null;
-    },
-  };
+  place.onpointerleave = () => held === null && to(0, 0);
 }
 
-return { makeCard };
+return { makeLean };
 })();
 
 // ---- meters.mjs
@@ -804,13 +743,13 @@ return { measure };
 // ---- tunes.mjs
 const in_tunes = (() => {
 const { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } = in_clips;
-const { choices, scrubber, icon, clockText, still } = in_glass;
+const { askFiles, choices, scrubber, icon, clockText, still } = in_glass;
 const { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } = in_notes;
-const { factsOf, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } = in_beats;
-const { makeCard } = in_card;
+const { factsOf, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } = in_beats;
+const { makeLean } = in_card;
 const { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } = in_fade;
 const { makeHands } = in_hand;
-const { COLOURS, drawCover, inkOfKey, inksOf } = in_sleeve;
+const { COLOURS, drawCover, inkOfKey, inksOf, movesAs } = in_sleeve;
 const { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } = in_meters;
 const { measure } = in_hear;
 
@@ -835,17 +774,17 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <i class="line" aria-hidden="true"><i></i></i></div>
 <section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
-<div class="tune"><div class="art"><button type="button" class="sleeve" id="sleeve" aria-label="Look at the cover" title="Look at the cover"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span></button><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div>
+<div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
 <div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><p class="when" id="twhen"></p></div>
-<div class="controls"><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
-<div class="time">${round("ttalk", "Comment")}<span id="tnow">0:00</span><span id="tlength"></span><p id="tsaid" hidden></p>
+<div class="controls"><div class="clock"><span class="best" id="tbest" hidden>Lossless</span><span id="tnow">0:00</span><span id="tlength"></span></div><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
+<div class="time">${round("ttalk", "Comment")}<p id="tsaid" hidden></p>
 <form id="twrite" hidden><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
 <div class="keys">${round("tprev", "Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${round("tnext", "Next beat")}</div>
-<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
-</div></div></div></section>
-<div id="inspect" class="inspect" role="dialog" aria-modal="true" aria-label="The cover" hidden><button type="button" class="round glass press" id="shut" aria-label="Close"></button><div class="card3" id="card" role="img" tabindex="0"></div><div class="foot2"><p>Drag it to turn it</p><div class="act"><button type="button" class="pill press" id="over">Turn it over</button></div></div></div>`;
+<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${round("tvol", "Volume", ' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="Volume"></span></span>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
+</div></div></div></section>`;
 const barsPath = (heights = Array(110).fill(0.12)) => `<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${heights.map((one, i) => { const tall = 10 + one * 90; return `M${(i * 2 + 0.35).toFixed(2)} ${(50 - tall / 2).toFixed(1)}h1.3v${tall.toFixed(1)}h-1.3z`; }).join("")}"/></svg>`;
+const SOUNDS = "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff";
 const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
 const typed = (file) => (file.type ? file : new File([file], file.name, { type: TYPES[/\.(\w+)$/.exec(file.name)?.[1].toLowerCase()] ?? "", lastModified: file.lastModified }));
 
@@ -867,6 +806,8 @@ function makeTunes(page) {
   /* ---- covers and colours ---- */
   const fresh = new Map(); // id of a beat: a picture that was chosen here just now. Google needs a while to have it ready
   const pictureOf = (beat, size = 800) => (beat.plain ? "" : beat.picture ?? fresh.get(beat.id) ?? (beat.cover ? stillUrl(beat.cover, size) || videoUrl(cfg, beat.cover.id) : ""));
+  const freshMoves = new Map(); // id of a beat: the address of one that was chosen here just now, "" when the new cover doesn't move
+  const movingOf = (beat) => (beat.plain || still.matches || page.thrifty() ? "" : beat.moving ?? (beat.picture ? "" : freshMoves.get(beat.id) ?? (beat.moves ? videoUrl(cfg, beat.moves.id) : "")));
   const inkOf = (beat) => (beat.ink >= 0 ? beat.ink : inkOfKey(beat.key, beat.title));
   const drawn = new Map(); // plain covers, each drawn once
   function plainOf(beat, size) {
@@ -881,6 +822,7 @@ function makeTunes(page) {
     }
     return drawn.get(name);
   }
+  const largeOf = (beat) => movingOf(beat) || coverOf(beat);
   const coverOf = (beat) => pictureOf(beat) || plainOf(beat, 640);
   const smallOf = (beat) => pictureOf(beat, 216) || plainOf(beat, 216);
   const averages = new Map();
@@ -904,6 +846,7 @@ function makeTunes(page) {
     image.referrerPolicy = "no-referrer";
     await new Promise((resolve) => {
       image.onload = image.onerror = resolve;
+      setTimeout(resolve, 8000);
       image.src = name === beat.cover?.id ? stillUrl(beat.cover, 32) || picture : picture;
     });
     if (!image.naturalWidth) return;
@@ -938,7 +881,7 @@ function makeTunes(page) {
   /* ---- the list ---- */
   const heights = (take) => (take.wave ? [...take.wave].map((sign) => parseInt(sign, 36) / 35) : undefined);
   const safe = escapeHtml;
-  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span></span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
   const rowsHtml = (some) => `<div class="files playlist">${some.map(rowHtml).join("")}</div>`;
   function list(view) {
     const some = all();
@@ -1014,13 +957,16 @@ function makeTunes(page) {
      has come stays in this browser as clips do (player.mjs lets go of it), and from then on nothing comes from Drive. */
   const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over() });
   let sound = hands.now; // the element that plays, or will
+  const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
   function hold(id, blob) {
     here.set(id, { blob, url: URL.createObjectURL(blob) });
-    for (const [old, { url }] of here) {
-      if (here.size <= 6) break;
-      if (hands.uses(url)) continue;
+    let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
+    for (const [old, { url, blob: { size } }] of here) {
+      if (here.size <= 6 && heavy <= HELD) break;
+      if (old === id || hands.uses(url)) continue;
+      heavy -= size;
       URL.revokeObjectURL(url);
       here.delete(old);
     }
@@ -1030,7 +976,7 @@ function makeTunes(page) {
     const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
     const old = await shelf?.match("whole").catch(() => null);
     if (old) return old.blob();
-    let answer = await fetch(videoUrl(cfg, id)).catch(() => null);
+    let answer = await fetch(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
       if (headers.Authorization) answer = await fetch(videoUrl(cfg, id), { headers }).catch(() => null);
@@ -1057,6 +1003,7 @@ function makeTunes(page) {
     if (sound === along) along = null;
     const { id } = takeOf(beat);
     chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
+    sound.dataset.take = id;
     sound.src = here.get(id)?.url ?? videoUrl(cfg, id);
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
@@ -1083,6 +1030,12 @@ function makeTunes(page) {
     wants = false;
     state();
     toast(tried ? "This browser can't play this sound" : "The sound didn't come. Google may be holding it back for a while");
+  }
+  function ahead() {
+    const take = takeOf(playing);
+    if (take.size <= LARGE || here.has(take.id) || nowAt() > 12) return true;
+    for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
+    return false;
   }
   const nowAt = () => wantAt ?? sound.currentTime;
   function start() {
@@ -1135,10 +1088,13 @@ function makeTunes(page) {
   }
   const previous = () => (nowAt() > 3 ? again() : step(-1));
   const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
+  const LARGE = 16 * 1024 * 1024;
+  const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
-    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > 16 * 1024 * 1024 || page.thrifty()) return;
+    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty()) return;
+    if (take.size > LARGE && long() - nowAt() > 60) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {
@@ -1171,7 +1127,6 @@ function makeTunes(page) {
   const pen = plate.getContext("2d");
   const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
   const offer = $("meters").querySelector(".offer");
-  const MOST = (PHONE || page.thrifty() ? 16 : 90) * 1024 * 1024; // more than this comes only when it's asked for
   let studied = null; // { id, one }
   let learning = null;
   let failed = null; // the version whose sound didn't come
@@ -1219,6 +1174,7 @@ function makeTunes(page) {
   function settle() {
     if (!current) return;
     offers();
+    $("art").style.touchAction = player.scrollHeight > player.clientHeight + 1 ? "pan-y" : "none"; // a finger on the cover scrolls first, where there is something to scroll
     dot = Math.min(2, window.devicePixelRatio || 1);
     const [wide, tall] = [Math.round(plate.clientWidth * dot), Math.round(plate.clientHeight * dot)];
     if (wide && tall && (plate.width !== wide || plate.height !== tall)) {
@@ -1317,7 +1273,7 @@ function makeTunes(page) {
       rowLine.bar.setAttribute("aria-valuenow", Math.round(at));
       return void rowLine.bar.setAttribute("aria-valuetext", `${clockText(at)} of ${clockText(long())}`);
     }
-    if (!sound.paused && sound.readyState > 2) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
+    if (!sound.paused && sound.readyState > 2 && ahead()) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
     line.draw(part);
     const time = clockText(at);
     if ($("tnow").textContent !== time) $("tnow").textContent = time;
@@ -1368,6 +1324,7 @@ function makeTunes(page) {
     showText($("twhen"), dayName(new Date(take.made)), atOnce);
     $("twave").setAttribute("aria-valuemax", Math.round(take.long));
     $("tsave").href = downloadUrl(cfg, take.id);
+    $("tbest").hidden = !isLossless(take);
     const anew = !atOnce && drawnTake !== take.id;
     drawnTake = take.id;
     if (!anew) return line.bars(heights(take));
@@ -1383,7 +1340,8 @@ function makeTunes(page) {
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
-    front(coverOf(current), atOnce);
+    front(loadedMoves.has(movingOf(current)) ? movingOf(current) : coverOf(current), atOnce);
+    startMoving(current);
     $("ttitle").style.setProperty("--signs", current.title.length);
     bare();
     ink(atOnce);
@@ -1395,6 +1353,18 @@ function makeTunes(page) {
     } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
     else $("takes").innerHTML = "";
     showTake(atOnce);
+  }
+  const loadedMoves = new Set(); // addresses of moving covers that are here
+  function startMoving(beat) {
+    const address = movingOf(beat);
+    if (!address || loadedMoves.has(address)) return;
+    const image = new Image();
+    image.referrerPolicy = "no-referrer";
+    image.onload = () => {
+      loadedMoves.add(address);
+      if (current?.id === beat.id && movingOf(current) === address) front(address);
+    };
+    image.src = address; // should it not come, the still picture stays
   }
   let bared = "";
   function bare() {
@@ -1427,7 +1397,6 @@ function makeTunes(page) {
     const beat = beatOf(asked.id);
     if (!beat) return false;
     if (current === beat) return true;
-    shut();
     const first = !current;
     const box = document.querySelector(`[data-beat="${beat.id}"] .kind`)?.getBoundingClientRect();
     compose(false);
@@ -1460,7 +1429,7 @@ function makeTunes(page) {
   function close(stays = false) {
     if (!current) return;
     compose(false);
-    shut();
+    openVolume(false);
     current = null;
     fromList = false;
     cancelAnimationFrame(looks);
@@ -1479,41 +1448,38 @@ function makeTunes(page) {
   }
   const back = () => (fromList ? history.back() : page.go("?tunes"));
 
-  /* ---- the cover as a card, to turn and look at ---- */
-  let card = null;
-  function backHtml(beat) {
-    const take = takeOf(beat);
-    const loud = studied?.id === take.id && studied.one.whole > -70 ? `${studied.one.whole.toFixed(1).replace("-", "−")} LUFS` : "";
-    const rows = [["Length", take.long && clockText(take.long)], ["Tempo", beat.bpm && `${beat.bpm} BPM`], ["Key", keyName(beat.key)], ["Loudness", loud], ["Version", beat.takes.length > 1 && `v${take.v} of ${beat.takes.length}`], ["Added", dayName(new Date(take.made))]];
-    return `<h2>${safe(beat.title)}</h2>${barsPath(heights(take))}<dl>${rows.filter(([, what]) => what).map(([name, what]) => `<dt>${name}</dt><dd>${safe(what)}</dd>`).join("")}</dl><small>Made by Cupid</small>`;
+  makeLean($("art"), "#look");
+
+  /* ---- how loud: this browser remembers it. An iPhone has only its own buttons for that, so nothing shows there ---- */
+  function loudness(to, keeps = true) {
+    hands.volume(to / 100);
+    $("tloud").value = to;
+    $("tloud").style.setProperty("--to", `${to}%`);
+    $("tloud").setAttribute("aria-valuetext", `${to}%`);
+    put($("tvol"), to ? "on" : "off");
+    if (keeps) page.keep("volume", to);
   }
-  function inspect() {
-    const place = $("inspect");
-    card ??= makeCard($("card"));
-    const colour = strongOf(colourOf(current));
-    place.style.setProperty("--ink", colour);
-    $("card").ariaLabel = `The cover of ${current.title}. Arrow keys turn it`;
-    card.show({ front: coverOf(current), back: backHtml(current), edge: colour });
-    place.hidden = false;
-    player.inert = true;
-    move(place, [{ opacity: 0 }, { opacity: 1 }], 220, "linear");
-    card.enter({ x: 16, y: -140 });
-    $("shut").focus({ preventScroll: true });
+  hands.settled.then((can) => {
+    if (!can) return;
+    $("vol").hidden = false;
+    const was = Number(page.kept("volume") ?? 100);
+    loudness(was >= 0 && was <= 100 ? Math.round(was) : 100, false);
+  });
+  function openVolume(on) {
+    if ($("tslide").hidden === !on) return;
+    $("tslide").hidden = !on;
+    $("tvol").setAttribute("aria-expanded", on);
+    if (on) $("tloud").focus({ preventScroll: true });
   }
-  function shut() {
-    if ($("inspect").hidden) return;
-    card.stop();
-    $("inspect").hidden = true;
-    player.inert = false;
-    if (current) sleeve.focus({ preventScroll: true });
-  }
-  sleeve.onpointermove = (event) => {
-    if (event.pointerType !== "mouse" || still.matches) return;
-    const box = sleeve.parentNode.getBoundingClientRect();
-    const [x, y] = [(event.clientX - box.left) / box.width - 0.5, (event.clientY - box.top) / box.height - 0.5];
-    sleeve.style.rotate = `${(-y).toFixed(3)} ${x.toFixed(3)} 0 ${(Math.hypot(x, y) * 20).toFixed(1)}deg`;
+  $("tvol").onclick = () => openVolume($("tslide").hidden);
+  $("tloud").oninput = (event) => loudness(Number(event.target.value));
+  $("vol").onkeydown = (event) => {
+    if (event.key !== "Escape" || $("tslide").hidden) return;
+    event.stopPropagation();
+    openVolume(false);
+    $("tvol").focus({ preventScroll: true });
   };
-  sleeve.onpointerleave = () => (sleeve.style.rotate = "");
+  document.addEventListener("pointerdown", (event) => event.target.closest?.("#vol") || openVolume(false));
 
   /* ---- comments ---- */
   let writing = null; // the moment that one is being written for
@@ -1608,45 +1574,51 @@ function makeTunes(page) {
     };
     $("tcalled").oninput = $("key").onchange = tell;
   }
+  const inTime = (work, ms) => Promise.race([work, new Promise((_, reject) => setTimeout(() => reject(new Error("took too long")), ms))]);
+  const noPicture = (error, file) => (error.plain ? error.message : /hei[cf]/i.test(`${file.type} ${file.name}`) ? "This browser can't open an iPhone's HEIC photos. Pick it from Photos on the iPhone, or save it as a JPG first."
+    : "This browser can't read that picture. Try a JPG or PNG, or a screenshot of it.");
+  const MOVES = 12 * 1024 * 1024; // a phone unpacks every frame, and whoever opens the beat loads all of it
   async function readPicture(file) {
+    const kind = file.size < 200 * 1024 * 1024 ? await movesAs(file) : "";
+    if (kind && file.size > MOVES) throw Object.assign(new Error(`That moving picture is over ${sizeText({ size: MOVES })}. Make it shorter or smaller.`), { plain: true });
     const image = new Image();
     const address = URL.createObjectURL(file);
     try {
-      await new Promise((resolve, reject) => {
+      await inTime(new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = reject;
+        image.onerror = () => reject(new Error("no picture"));
         image.src = address;
-      });
+      }), 25000);
       const side = Math.min(image.naturalWidth, image.naturalHeight);
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = Math.min(1200, side);
       canvas.getContext("2d").drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.width);
-      return canvas.toDataURL("image/jpeg", 0.9);
+      const data = canvas.toDataURL("image/jpeg", 0.9);
+      if (!data.startsWith("data:image/")) throw new Error("nothing was drawn"); // what a phone gives when it is out of memory
+      return { picture: data, moving: kind ? URL.createObjectURL(new Blob([file], { type: `image/${kind}` })) : "" };
     } finally {
       URL.revokeObjectURL(address);
     }
   }
-  const ask = (accept, then, multiple = false) => {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept, multiple });
-    input.onchange = () => input.files.length && then([...input.files]);
-    input.click();
-  };
   function picker(place, draft, changed) {
-    const again = () => average(draft).then(() => {
+    const again = () => {
       if (!place.isConnected) return;
+      average(draft); // for the page's colour, later
       picker(place, draft, changed);
       changed();
-    });
+    };
     const own = Boolean(pictureOf(draft));
     const had = Boolean(pictureOf({ ...draft, plain: false }));
     const inks = Array.from({ length: COLOURS }, (_, i) => `<button type="button" data-ink="${i}" aria-label="Colour ${i + 1}" aria-pressed="${inkOf(draft) === i}" style="--a:${inksOf(i)[0]};--b:${inksOf(i)[1]}"></button>`).join("");
-    place.innerHTML = `<div class="pick"><button type="button" data-own aria-pressed="${own}">My picture</button><button type="button" data-plain aria-pressed="${!own}">Plain</button></div>${own ? '<button type="button" class="same" data-other>Choose another picture</button>' : `<div class="inks">${inks}</div>${draft.ink >= 0 ? '<button type="button" class="same" data-key>Let the page pick the colour</button>' : ""}`}`;
-    const choose = () => ask("image/*", async ([file]) => {
+    place.innerHTML = `<div class="pick"><button type="button" data-own aria-pressed="${own}">My picture</button><button type="button" data-plain aria-pressed="${!own}">Plain</button></div>${own ? '<button type="button" class="same" data-other>Choose another picture</button>' : `<div class="inks">${inks}</div>${draft.ink >= 0 ? '<button type="button" class="same" data-key>Let the page pick the colour</button>' : ""}`}<p class="hint2" role="status"></p>`;
+    const says = place.querySelector("[role=status]");
+    const choose = () => askFiles({ accept: "image/*" }, async ([file]) => {
+      says.textContent = "Reading the picture";
       try {
-        draft.picture = await readPicture(file);
-        draft.plain = false;
-      } catch {
-        return toast("This browser can't read that picture");
+        Object.assign(draft, await readPicture(file), { plain: false });
+      } catch (error) {
+        console.error(error);
+        return void (says.textContent = noPicture(error, file));
       }
       again();
     });
@@ -1671,28 +1643,39 @@ function makeTunes(page) {
       again();
     };
   }
-  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, cover: beat.cover });
+  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, cover: beat.cover, moves: beat.moves });
   const factsIn = ({ title, bpm, key, ink, plain }) => ({ title, bpm, key, ink, plain });
 
   /* ---- what is written to Drive ---- */
   let last = Promise.resolve();
   function changeTune(id, change) {
     const mine = last.then(async () => {
-      const [keeper, ...spare] = await owner.beside(tuneName(id), beatOf(id)?.files);
-      const now = joinTunes([keeper, ...spare].filter(Boolean).map((one) => readTune(one.text)));
+      const there = await owner.beside(tuneName(id), beatOf(id)?.files);
+      const now = joinTunes(there.map((one) => readTune(one.text)));
       const text = tuneText(change(now));
-      const file = await owner.saveSubtitles(tuneName(id), text, keeper?.id, "application/json");
+      const after = there.findLastIndex((one) => !owner.can(one.id)) + 1; // only one that is newer than those has the last word
+      const [keeper] = there.slice(after);
+      const put = (into) => owner.saveSubtitles(tuneName(id), text, into, "application/json");
+      const file = await put(keeper?.id).catch((error) => {
+        if (!keeper || !error.status) throw error;
+        return put(); // it can't be changed after all
+      });
       page.wrote(tuneName(id), file, text);
-      for (const one of spare) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the first one now
+      for (const one of there) if (one.id !== file && owner.can(one.id)) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the new one
     });
     last = mine.catch(() => {});
     return mine;
   }
-  async function putCover(id, picture) {
-    const before = beatOf(id)?.cover;
+  async function putCover(id, { picture, moving }) {
+    const { cover, moves } = beatOf(id) ?? {};
     await owner.picture(coverName(id), await (await fetch(picture)).blob());
+    if (moving) {
+      const blob = await (await fetch(moving)).blob();
+      await owner.upload(new File([blob], `${id}.cover.${blob.type.split("/")[1]}`, { type: blob.type }));
+    }
     fresh.set(id, picture);
-    if (before && owner.can(before.id)) await owner.trash(before.id).then(() => page.dropped([before.id]), console.error);
+    freshMoves.set(id, moving || "");
+    for (const old of [cover, moves]) if (old && owner.can(old.id)) await owner.trash(old.id).then(() => page.dropped([old.id]), console.error);
   }
 
   /* ---- beats on their way up ---- */
@@ -1747,10 +1730,10 @@ function makeTunes(page) {
     try {
       await changeTune(id, (now) => {
         const takes = now?.takes ?? [];
-        return { ...now, ...job.facts, takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }) };
+        return { ...now, ...job.facts, takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }), gone: now?.gone?.filter((one) => one !== sounds) };
       });
       if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
-      if (job.picture) await putCover(id, job.picture);
+      if (job.picture) await putCover(id, job);
     } catch (error) {
       console.error(error);
       Object.assign(job, { state: "failed", why: sheets.inWords(error) });
@@ -1770,6 +1753,11 @@ function makeTunes(page) {
   }
 
   /* ---- adding a beat ---- */
+  async function hearFile(blob) {
+    const [left, right] = await decode(blob);
+    await breathe();
+    return measure(left, right, RATE, breathe);
+  }
   let taking = null; // the open sheet: what to do with files that come in
   const flpHtml = (name, on = false) => `<div class="stays"><b>${name ? safe(name) : "FL Studio project"}</b><p>${name ? "Stays on your PC. Everything on this page is open to anyone, so it only goes up if you say so." : "Drop the .flp in with the sound if friends should be able to open the project."}</p>${name ? `<label class="tick"><input type="checkbox" id="shares"${on ? " checked" : ""}> Let friends download the project</label>` : ""}</div>`;
   function addSheet(files = [], there = null) {
@@ -1786,7 +1774,7 @@ function makeTunes(page) {
       taking = null;
     });
     sheet.unsaved = () => Boolean(one);
-    if (!there) $("tchoose").onclick = () => ask("audio/*,image/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff,.flp", (some) => taking?.(some), true);
+    if (!there) $("tchoose").onclick = () => askFiles({ accept: `${SOUNDS},image/*,.flp`, multiple: true }, (some) => taking?.(some));
     const waits = (name, text) => (box.innerHTML = `<div class="hearing"><div class="blank"><i></i><i></i><i></i></div><div><b>${safe(name)}</b><p role="status">${text}</p></div></div>`);
     async function hearIt(name, get) {
       one = null;
@@ -1804,9 +1792,7 @@ function makeTunes(page) {
       if (there) waits(name, "Reading the sound");
       let heard;
       try {
-        const [left, right] = await decode(blob);
-        await breathe();
-        heard = await measure(left, right, RATE, breathe);
+        heard = await hearFile(blob);
       } catch (error) {
         console.error(error);
         if (over) return;
@@ -1822,11 +1808,11 @@ function makeTunes(page) {
       let to = older ?? null;
       const inside = () => {
         const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false };
-        if (photo) Object.assign(draft, { picture: photo, plain: false });
+        if (photo) Object.assign(draft, photo, { plain: false });
         const bars = () => `${clockText(one.long)}${draft.bpm ? `, about ${Math.round((one.long * draft.bpm) / 240)} bars` : ""}`;
-        box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="cover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
+        box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
         const cover = () => {
-          box.querySelector(".hearing img").src = coverOf(draft);
+          box.querySelector(".hearing img").src = largeOf(draft);
           box.querySelector(".hearing b").textContent = pictureOf(draft) ? "Your picture" : "A plain cover, until you pick a picture";
           box.querySelector(".hearing p").textContent = bars();
         };
@@ -1838,8 +1824,8 @@ function makeTunes(page) {
         picker($("picker"), draft, cover);
         redraw = () => {
           projects();
-          if (photo && draft.picture !== photo) {
-            Object.assign(draft, { picture: photo, plain: false });
+          if (photo && draft.picture !== photo.picture) {
+            Object.assign(draft, photo, { plain: false });
             average(draft).then(() => $("picker") && picker($("picker"), draft, cover));
             cover();
           }
@@ -1860,7 +1846,7 @@ function makeTunes(page) {
         $("puts").onclick = () => {
           const twin = file && all().find((beat) => beat.takes.some((take) => take.name === file.name && take.size === file.size));
           if (twin) return toast(`That sound is in ${twin.title} already`);
-          const job = { beat: to?.id, facts: factsIn(draft), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, shown: { ...draft } };
+          const job = { beat: to?.id, facts: factsIn(draft), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, moving: draft.moving, shown: { ...draft } };
           one = null;
           sheets.signedIn(() => {
             closeSheet();
@@ -1877,7 +1863,7 @@ function makeTunes(page) {
       const sounds = some.filter(isSound);
       if (sounds.length > 1) toast("One at a time. This is the first one");
       if (flp) project = flp;
-      if (image) await readPicture(image).then((data) => (photo = data), () => toast("This browser can't read that picture"));
+      if (image) await readPicture(image).then((data) => (photo = data), (error) => (console.error(error), toast(noPicture(error, image))));
       if (over) return;
       if (sounds.length && !there) {
         file = sounds[0];
@@ -1908,22 +1894,24 @@ function makeTunes(page) {
     const sheet = openSheet("Cover", '<div class="shown"><img alt="The cover"></div><div id="picker"></div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tdone">Save</button></div>');
     const same = () => !draft.picture && draft.ink === beat.ink && draft.plain === beat.plain;
     sheet.unsaved = () => !same();
-    const show = () => (sheet.querySelector(".shown img").src = coverOf(draft));
+    const show = () => (sheet.querySelector(".shown img").src = largeOf(draft));
     picker($("picker"), draft, show);
     show();
     $("tdone").onclick = () => (same() ? closeSheet() : save(sheet, $("tdone"), beat.id, draft));
   }
-  async function save(sheet, button, id, draft, steps = []) {
+  async function save(sheet, button, id, draft, steps = [], then = () => {}) {
     button.disabled = sheet.saving = true;
+    button.textContent = "Saving";
     sheet.querySelector("[role=alert]").textContent = "";
     try {
       const facts = factsIn(draft);
       const old = beatOf(id);
       if (!old || JSON.stringify(facts) !== JSON.stringify(factsIn(old))) await changeTune(id, (now) => ({ ...now, ...facts }));
-      if (draft.picture) await putCover(id, draft.picture);
+      if (draft.picture) await putCover(id, draft);
       for (const step of steps) await step();
       sheet.saving = false;
       await page.reload();
+      then();
       if (sheet.isConnected) closeSheet();
       toast("Saved");
     } catch (error) {
@@ -1931,8 +1919,46 @@ function makeTunes(page) {
       sheet.saving = false;
       if (!sheet.isConnected) return toast(sheets.inWords(error));
       sheet.querySelector("[role=alert]").textContent = sheets.inWords(error);
+      button.textContent = "Save";
       button.disabled = false;
     }
+  }
+  /* ---- another sound in the place of one ----
+     The version keeps its number, its day and its comments, and the beat its link. The old sound goes last. */
+  async function putSwap(beat, take, swap, says) {
+    const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
+    try {
+      swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
+      says("Nearly there");
+      const old = await sheets.saveNotes(take, (now) => now);
+      if (old.note || old.comments.length) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, { note: old.note, comments: old.comments }));
+      await changeTune(beat.id, (now) => {
+        if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
+        return {
+          ...now,
+          takes: now.takes.map((one) => (one.id === take.id ? { id: swap.id, v: one.v, long: swap.long, wave: swap.wave, made: take.made } : one)),
+          ...(!owner.can(take.id) && { gone: [...(now.gone ?? []), take.id] }), // or it would turn up under Files
+        };
+      });
+    } finally {
+      awake?.release().catch(() => {});
+    }
+    swap.done = true;
+    hold(swap.id, swap.file);
+    const mine = [take.id, ...page.notesOf(take).map(({ id }) => id)].filter(owner.can);
+    for (const id of mine) await owner.trash(id).then(() => page.dropped([id]), console.error); // the new one is in, so this can't spoil it
+  }
+  function goOn(beat, take, swap) {
+    if (chosen.get(beat.id) === take.id) chosen.set(beat.id, swap.id);
+    if (playing?.id === beat.id && sound.dataset.take === take.id) {
+      const goes = !sound.paused;
+      load(playing, Math.min(nowAt(), Math.max(0, swap.long - 0.2)));
+      if (goes) start();
+    }
+    if (current?.id !== beat.id) return;
+    fill();
+    showNotes();
+    state();
   }
   function editSheet() {
     const beat = current;
@@ -1941,21 +1967,47 @@ function makeTunes(page) {
     const before = tidyNotes({ comments });
     let project = null; // one that was chosen here
     const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="cover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
+    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
     const cover = () => {
-      sheet.querySelector(".hearing img").src = coverOf(draft);
+      sheet.querySelector(".hearing img").src = largeOf(draft);
       sheet.querySelector(".hearing p").textContent = pictureOf(draft) ? "Your own picture." : "Plain, with the title on it.";
     };
     const says = () => {
       $("flpname").textContent = project?.name ?? beat.project?.name ?? "FL Studio project";
-      sheet.querySelector(".stays p").textContent = project ? "It goes up when you save, and anyone can download it." : beat.project ? "It's on your page, and anyone can download it." : "It isn't on your page. Everything here is open to anyone, so it only goes up if you say so.";
+      sheet.querySelector("#flps p").textContent = project ? "It goes up when you save, and anyone can download it." : beat.project ? "It's on your page, and anyone can download it." : "It isn't on your page. Everything here is open to anyone, so it only goes up if you say so.";
     };
     cover();
     says();
     picker($("picker"), draft, cover);
+    let swap = null;
+    let hearing = 0;
+    const soundSays = (text) => {
+      const [name, about] = $("swaps").children;
+      name.textContent = swap?.file.name ?? (take.name || "The sound");
+      about.textContent = text ?? (swap ? `${clockText(swap.long)}, ${sizeText(swap.file)}${isLossless(swap.file) ? ", lossless" : ""}. It takes the place of ${beat.takes.length > 1 ? `v${take.v}` : "the sound"} when you save, and the comments stay.` : [take.long && clockText(take.long), sizeText(take), isLossless(take) && "lossless"].filter(Boolean).join(", "));
+      $("swap").textContent = swap ? "Choose another sound" : "Swap the audio";
+    };
+    soundSays();
+    page.onLeave(() => {
+      hearing = -1;
+      if (swap?.id && !swap.done) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
+    });
+    $("swap").onclick = () => askFiles({ accept: SOUNDS }, async ([file]) => {
+      if (!isSound(file)) return soundSays("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");
+      if (file.name === take.name && file.size === take.size) return soundSays("That is the sound it has already.");
+      const mine = ++hearing;
+      $("keeps").disabled = true;
+      soundSays(`Reading ${file.name}`);
+      const heard = await hearFile(file).catch((error) => (console.error(error), null));
+      if (mine !== hearing) return;
+      $("keeps").disabled = false;
+      if (!heard) return soundSays("This browser can't read that sound.");
+      swap = { file, ...heard };
+      soundSays();
+    });
     let changed = false;
     sheet.addEventListener("input", () => (changed = true));
-    sheet.unsaved = () => changed || Boolean(project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm;
+    sheet.unsaved = () => changed || Boolean(swap || project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm;
     watchFields((now) => {
       const other = now.key !== draft.key;
       Object.assign(draft, now);
@@ -1968,7 +2020,7 @@ function makeTunes(page) {
       event.target.closest(".talks>div").remove();
       changed = true;
     };
-    if ($("flpadd")) $("flpadd").onclick = () => ask(".flp", ([file]) => {
+    if ($("flpadd")) $("flpadd").onclick = () => askFiles({ accept: ".flp" }, ([file]) => {
       if (!/\.flp$/i.test(file.name)) return toast("That isn't an FL Studio project");
       project = file;
       says();
@@ -1989,13 +2041,21 @@ function makeTunes(page) {
         if (owner.can(beat.project.id)) await owner.trash(beat.project.id);
         page.dropped([beat.project.id]);
       });
-      save(sheet, $("keeps"), beat.id, draft, steps);
+      if (swap) steps.push(() => {
+        $("swap").hidden = true;
+        return putSwap(beat, take, swap, soundSays).catch((error) => {
+          if ($("swap")) $("swap").hidden = false;
+          if (sheet.isConnected) soundSays();
+          throw error;
+        });
+      });
+      save(sheet, $("keeps"), beat.id, draft, steps, () => swap && goOn(beat, take, swap));
     };
   }
   function deleteSheet(beat, take) {
     const many = beat.takes.length > 1;
     const byHand = beat.takes.some(({ id }) => !owner.can(id));
-    const sheet = openSheet(`Delete "${beat.title}"?`, `<p>${many ? `That is ${beat.takes.length} versions. ` : ""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand ? '<p class="note bad">A sound that was added in Drive by hand can\'t be deleted here. It goes back to Files.</p>' : ""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${many ? `<button type="button" class="pill press" id="tone">Delete only v${take.v}</button>` : ""}<button type="button" class="pill press" id="tall">${many ? "Delete all" : "Delete"}</button></div>`);
+    const sheet = openSheet(`Delete "${beat.title}"?`, `<p>${many ? `That is ${beat.takes.length} versions. ` : ""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand ? '<p class="note bad">A sound that came into your Drive another way can\'t be deleted from here. It leaves this beat, and stays in your Drive until you delete it there.</p>' : ""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${many ? `<button type="button" class="pill press" id="tone">Delete only v${take.v}</button>` : ""}<button type="button" class="pill press" id="tall">${many ? "Delete all" : "Delete"}</button></div>`);
     $("tkeep").onclick = closeSheet;
     const go = (work) => async () => {
       for (const button of sheet.querySelectorAll(".act button")) button.disabled = true;
@@ -2004,7 +2064,7 @@ function makeTunes(page) {
         await work();
         sheet.saving = false;
         if (sheet.isConnected) closeSheet();
-        toast("Moved to your Drive trash");
+        toast(byHand ? "It's out of Tunes" : "Moved to your Drive trash");
       } catch (error) {
         console.error(error);
         sheet.saving = false;
@@ -2025,8 +2085,9 @@ function makeTunes(page) {
       sound.removeAttribute("src");
       playing = null;
     };
+    const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
     if (many) $("tone").onclick = go(async () => {
-      await changeTune(beat.id, (now) => ({ ...now, takes: now.takes.filter(({ id }) => id !== take.id) }));
+      await changeTune(beat.id, leave([take.id]));
       await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
       const played = playing?.id === beat.id && takeOf(playing).id === take.id;
       if (played) silence();
@@ -2034,8 +2095,9 @@ function makeTunes(page) {
       if (current) page.go("?tunes");
     });
     $("tall").onclick = go(async () => {
-      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.project?.id]);
-      await trash(beat.files);
+      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
+      if (beat.files.every(owner.can)) await trash(beat.files);
+      else await changeTune(beat.id, leave(beat.takes.map(({ id }) => id))); // its own file stays too, so a newer one says that it's over
       silence();
       chosen.delete(beat.id);
       if (current) page.go("?tunes");
@@ -2043,15 +2105,12 @@ function makeTunes(page) {
   }
 
   /* ---- buttons and keys ---- */
-  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", shut: "x" })) put($(id), name);
+  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", tvol: "on" })) put($(id), name);
   $("tback").onclick = back;
   $("tshare").onclick = shareSheet;
   $("tedit").onclick = () => sheets.signedIn(editSheet);
   $("look").onclick = () => sheets.signedIn(coverSheet);
   $("tplay").onclick = () => hear(current);
-  sleeve.onclick = inspect;
-  $("shut").onclick = shut;
-  $("over").onclick = () => card.flip();
   $("tprev").onclick = previous;
   $("tnext").onclick = () => step(1);
   const repeat = () => {
@@ -2079,19 +2138,6 @@ function makeTunes(page) {
     const name = event.key.toLowerCase();
     if (event.target.matches?.("input, textarea, select")) return false;
     if ((name === " " || name === "enter") && event.target.closest?.("button, a, summary")) return Boolean(current);
-    if (!$("inspect").hidden) {
-      const by = { arrowleft: [-30, 0], arrowright: [30, 0], arrowup: [0, 15], arrowdown: [0, -15] }[name];
-      if (by) card.turn(...by);
-      else if (name === "escape") shut();
-      else if (name === " " || name === "enter") card.flip();
-      else if (name === "tab") {
-        event.preventDefault();
-        const stops = [$("shut"), $("card"), $("over")];
-        return stops[(stops.indexOf(document.activeElement) + (event.shiftKey ? 2 : 1)) % 3].focus() ?? true;
-      }
-      if (by || name === " ") event.preventDefault();
-      return true;
-    }
     if (!current && event.target.closest?.(".rowwave .wave") && /^arrow(left|right)$/.test(name)) {
       event.preventDefault();
       skipBars(name === "arrowright" ? 4 : -4);

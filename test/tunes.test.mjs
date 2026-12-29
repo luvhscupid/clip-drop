@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { tunes } from "../build.mjs";
-import { factsOf, findTunes, heldBy, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
+import { factsOf, findTunes, heldBy, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { loudAt, spectrumAt, study } from "../docs/meters.mjs";
-import { inkOfKey } from "../docs/sleeve.mjs";
+import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
 
 const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
 const wave = "a".repeat(110);
@@ -171,4 +171,77 @@ test("every button of the beat's page and the small player has its icon", () => 
     assert.ok(given[id], `#${id} has no icon`);
     assert.ok(new RegExp(`^  ${given[id]}: '<`, "m").test(code) || new RegExp(`\\b${given[id]}: ['"\`]<`).test(glass), `there is no icon "${given[id]}"`);
   }
+});
+
+test("a sound that took another's place keeps its day, and the old one shows nowhere", () => {
+  const made = "2026-12-20T10:00:00.000Z";
+  // The beat's first file can't be changed here, so a newer one beside it has the last word.
+  const list = [
+    file("s2", "new.flac", { mimeType: "audio/flac", createdTime: "2026-12-29T10:00:00Z" }), file("s1", "old.mp3"),
+    tune("t1", "s1", beat()), tune("t2", "s1", beat({ title: "Now", takes: [{ ...take("s2", 1), made }], gone: ["s1", "../x"] }), { createdTime: "2026-12-29T10:00:01Z" }),
+  ];
+  const [one, ...more] = tunesOf(list);
+  assert.equal(more.length, 0);
+  assert.deepEqual([one.id, one.title, one.made, one.takes.map(({ id }) => id), one.gone], ["s1", "Now", made, ["s2"], ["s1"]]);
+  assert.ok(heldBy([one]).has("s1"), "it isn't a loose file");
+  assert.equal(tunesOf([list[1], list[2], tune("t2", "s1", beat({ takes: [], gone: ["s1"] }), { createdTime: "2026-12-29T10:00:01Z" })]).length, 0); // taken out for good
+  assert.ok(isLossless(one.takes[0]) && isLossless({ name: "a.WAV", type: "" }) && isLossless({ name: "a", mimeType: "audio/x-wav" }) && !isLossless({ name: "a.mp3", mimeType: "audio/mpeg" }));
+});
+
+// style.css has names for the clips that lift a thing out of its place. One of them once laid the cover's options over the
+// whole sheet of a beat, so that Save couldn't be pressed.
+test("nothing in a beat's sheets takes a clip's rule that lifts it out of its place", () => {
+  const css = read("style.css").replace(/\/\*[^]*?\*\//g, "");
+  const lifts = new Set();
+  for (const [, names, rules] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/position:(absolute|fixed)/.test(rules)) for (const one of names.split(",")) {
+    const alone = /^\s*\.([\w-]+)$/.exec(one);
+    if (alone) lifts.add(alone[1]);
+  }
+  assert.ok(lifts.has("cover"));
+  const code = read("tunes.mjs").replace(/const BODY = `[^]*?`;\n/, ""); // the player itself uses some of them on purpose
+  const used = [...code.matchAll(/class="([^"]*)"/g)].flatMap(([, names]) => names.split(/[\s${}?:]+/));
+  assert.deepEqual([...new Set(used)].filter((name) => lifts.has(name) && name !== "ghost"), []); // that one is the mark on the wave
+});
+
+test("a file is asked for with an input that stands in the page", () => {
+  for (const name of fs.readdirSync(new URL("../docs/", import.meta.url)).filter((one) => one.endsWith(".mjs") && one !== "glass.mjs")) assert.ok(!/createElement\("input"\)/.test(read(name)), name);
+  const ask = /export function askFiles[^]*?\n}\n/.exec(read("glass.mjs"))[0];
+  assert.ok(ask.indexOf("document.body.append(input)") > 0 && ask.indexOf("document.body.append(input)") < ask.indexOf("input.click()"));
+});
+
+test("how loud a beat is goes for both sounds while they fade", async (t) => {
+  const were = [globalThis.Audio, globalThis.document];
+  t.after(() => ([globalThis.Audio, globalThis.document] = were));
+  globalThis.document = { hidden: false };
+  globalThis.Audio = class extends EventTarget { volume = 1; paused = true; src = ""; play() { this.paused = false; } pause() { this.paused = true; } load() {} removeAttribute() { this.src = ""; } };
+  const { makeHands } = await import("../docs/hand.mjs");
+  const hands = makeHands({});
+  assert.equal(await hands.settled, true);
+  hands.volume(0.5);
+  assert.equal(hands.now.volume, 0.25);
+  hands.now.play();
+  const old = hands.now;
+  const next = hands.next(true, 0);
+  assert.equal(next.volume, 0);
+  next.play();
+  next.dispatchEvent(new Event("playing"));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.ok(old.paused && Math.abs(next.volume - 0.25) < 1e-9, next.volume);
+  hands.volume(0);
+  assert.equal(next.volume, 0);
+});
+
+test("a cover that moves is told from what is in the file, and goes with its own still picture", async () => {
+  const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0];
+  const gif = (many) => new Blob([new TextEncoder().encode("GIF89a"), new Uint8Array([1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]), ...Array(many).fill(new Uint8Array(frame)), new Uint8Array([0x3b])]);
+  assert.equal(await movesAs(gif(3)), "gif");
+  assert.equal(await movesAs(gif(1)), ""); // one picture is a picture
+  const webp = (flags) => new Blob(["RIFF", new Uint8Array(4), "WEBPVP8X", new Uint8Array(4), new Uint8Array([flags, 0, 0, 0])]);
+  assert.equal(await movesAs(webp(2)), "webp");
+  assert.equal(await movesAs(webp(16)), "");
+  assert.equal(await movesAs(new Blob(["GIF as a name only"])), "");
+  const on = (day) => ({ createdTime: `2026-12-${day}T10:00:00Z` });
+  const list = (still, moving) => tunesOf([file("m", "s1.cover.gif", { mimeType: "image/gif", ...on(moving) }), file("c", "s1.cover.jpg", { mimeType: "image/jpeg", ...on(still) }), tune("t", "s1", beat()), file("s1", "a.wav")])[0];
+  assert.equal(list(24, 24).moves.id, "m");
+  assert.equal(list(25, 24).moves, undefined); // a newer still picture took its place
 });

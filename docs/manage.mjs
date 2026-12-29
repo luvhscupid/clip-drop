@@ -1,6 +1,6 @@
 // The owner's sheets: sign in, add, edit, delete. Loaded only in the owner's browser.
 import { clipText, coverName, escapeHtml, postId, sizeText, videoUrl } from "./clips.mjs";
-import { clockText, icon } from "./glass.mjs";
+import { askFiles, clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { addressOf, readIndex, settled } from "./player.mjs";
 import { readSound, samples, soundTrack } from "./sound.mjs";
@@ -52,7 +52,8 @@ export function makeTools(page) {
       button.hidden = button.disabled = false;
     };
     const enter = async (asked) => {
-      button.disabled = true;
+      button.disabled = sheet.saving = true; // Google is asked after Face ID, and a tap beside the sheet doesn't cut that off
+      button.textContent = "One moment";
       sheet.querySelector(".bad").textContent = "";
       try {
         await owner.signIn();
@@ -62,6 +63,8 @@ export function makeTools(page) {
         if (then) then();
         else toast(owner.by === "google" ? "Signed in" : "You're in");
       } catch (error) {
+        sheet.saving = false;
+        button.textContent = press;
         // Phones may refuse Face ID without a tap, so the first try fails quietly and leaves the button.
         if (asked || error.code !== "cancelled") return problem(error);
         button.disabled = false;
@@ -387,14 +390,10 @@ export function makeTools(page) {
     });
   }
   function fileFor(file, wrong, then) {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*" });
-    input.onchange = () => {
-      const [one] = input.files;
-      if (!one) return;
+    askFiles({ accept: "video/*" }, ([one]) => {
       if (one.size !== Number(file.size)) return wrong(`That's another video. This clip has ${sizeText(file)}, that file ${sizeText(one)}.`);
       then(one);
-    };
-    input.click();
+    });
   }
 
   /* ---- everything about one clip that only the owner changes ---- */

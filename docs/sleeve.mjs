@@ -33,3 +33,13 @@ export function drawCover(pen, size, { title, ink, line }) {
   pen.font = `700 ${size * 0.05}px ${FONT}`;
   pen.fillText(line, edge, size - edge);
 }
+// Whether a picture moves, from what is in the file: "gif", "webp" or "". A name or a type can say anything.
+export async function movesAs(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const says = (at, word) => [...word].every((sign, i) => bytes[at + i] === sign.charCodeAt(0));
+  if (says(0, "RIFF") && says(8, "WEBP")) return says(12, "VP8X") && bytes[20] & 2 ? "webp" : "";
+  if (!says(0, "GIF8")) return "";
+  let frames = 0;
+  for (let i = 13; i < bytes.length - 3 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) frames++; // what stands before every frame
+  return frames > 1 ? "gif" : "";
+}

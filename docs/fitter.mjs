@@ -1,7 +1,7 @@
 // Drop a clip, say where it is going, and it is made ready for there. The clip itself goes on this page as it is,
 // when the owner is signed in; only the app gets the copy. The copy is made by fit-worker.js, on this device.
 import { clipText, escapeHtml, postId, recordedAt, sizeText } from "./clips.mjs";
-import { icon } from "./glass.mjs";
+import { askFiles, icon } from "./glass.mjs";
 import { putText, waitingHtml } from "./manage.mjs";
 import { nameFor } from "./owner.mjs";
 import { copyStarts, fitting } from "./turns.mjs";
@@ -141,9 +141,7 @@ export function makeFitter(page) {
     cut.querySelector("#leave").onclick = closeSheet;
     cut.querySelector("#afresh").onclick = () => {
       if (source) return void pass(source, was);
-      const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*" });
-      input.onchange = () => { input.files.length && take(input.files, was); };
-      input.click();
+      askFiles({ accept: "video/*" }, (files) => take(files, was));
     };
   }
 
@@ -155,11 +153,7 @@ export function makeFitter(page) {
       for (const key of Object.keys(left)) wentOn({ key });
       closeSheet();
     };
-    cut.querySelector("#afresh").onclick = () => {
-      const input = Object.assign(document.createElement("input"), { type: "file", accept: "video/*", multiple: true });
-      input.onchange = () => { input.files.length && take(input.files); };
-      input.click();
-    };
+    cut.querySelector("#afresh").onclick = () => askFiles({ accept: "video/*", multiple: true }, (files) => take(files));
   }
 
   // Copies stay in the browser's own storage until they are saved. What an earlier visit left there goes after some hours.

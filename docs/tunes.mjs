@@ -1,13 +1,13 @@
 // The Tunes tab: the owner's beats, the player that goes on while you look around, and adding and changing beats.
 // Nobody loads this, or what it imports, before they open that tab: build.mjs makes tunes.js of these files and tunes.css.
 import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } from "./clips.mjs";
-import { choices, scrubber, icon, clockText, still } from "./glass.mjs";
+import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
-import { factsOf, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
-import { makeCard } from "./card.mjs";
+import { factsOf, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
+import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
 import { makeHands } from "./hand.mjs";
-import { COLOURS, drawCover, inkOfKey, inksOf } from "./sleeve.mjs";
+import { COLOURS, drawCover, inkOfKey, inksOf, movesAs } from "./sleeve.mjs";
 import { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } from "./meters.mjs";
 import { measure } from "./hear.mjs";
 
@@ -32,18 +32,18 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <i class="line" aria-hidden="true"><i></i></i></div>
 <section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
-<div class="tune"><div class="art"><button type="button" class="sleeve" id="sleeve" aria-label="Look at the cover" title="Look at the cover"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span></button><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div>
+<div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
 <div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><p class="when" id="twhen"></p></div>
-<div class="controls"><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
-<div class="time">${round("ttalk", "Comment")}<span id="tnow">0:00</span><span id="tlength"></span><p id="tsaid" hidden></p>
+<div class="controls"><div class="clock"><span class="best" id="tbest" hidden>Lossless</span><span id="tnow">0:00</span><span id="tlength"></span></div><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
+<div class="time">${round("ttalk", "Comment")}<p id="tsaid" hidden></p>
 <form id="twrite" hidden><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
 <div class="keys">${round("tprev", "Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${round("tnext", "Next beat")}</div>
-<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
-</div></div></div></section>
-<div id="inspect" class="inspect" role="dialog" aria-modal="true" aria-label="The cover" hidden><button type="button" class="round glass press" id="shut" aria-label="Close"></button><div class="card3" id="card" role="img" tabindex="0"></div><div class="foot2"><p>Drag it to turn it</p><div class="act"><button type="button" class="pill press" id="over">Turn it over</button></div></div></div>`;
+<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${round("tvol", "Volume", ' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="Volume"></span></span>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
+</div></div></div></section>`;
 // A sound wave that only stands there, as one shape: a long list has many of them.
 const barsPath = (heights = Array(110).fill(0.12)) => `<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${heights.map((one, i) => { const tall = 10 + one * 90; return `M${(i * 2 + 0.35).toFixed(2)} ${(50 - tall / 2).toFixed(1)}h1.3v${tall.toFixed(1)}h-1.3z`; }).join("")}"/></svg>`;
+const SOUNDS = "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff";
 const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
 // Windows doesn't always say what a file is, and Drive tells every browser what it was told here.
 const typed = (file) => (file.type ? file : new File([file], file.name, { type: TYPES[/\.(\w+)$/.exec(file.name)?.[1].toLowerCase()] ?? "", lastModified: file.lastModified }));
@@ -68,6 +68,9 @@ export function makeTunes(page) {
   // A cover is a picture of the owner's own, or the plain one with the title on a colour.
   const fresh = new Map(); // id of a beat: a picture that was chosen here just now. Google needs a while to have it ready
   const pictureOf = (beat, size = 800) => (beat.plain ? "" : beat.picture ?? fresh.get(beat.id) ?? (beat.cover ? stillUrl(beat.cover, size) || videoUrl(cfg, beat.cover.id) : ""));
+  // A cover that moves does so only where it is large, on the beat's own page. Everywhere else its still picture stands.
+  const freshMoves = new Map(); // id of a beat: the address of one that was chosen here just now, "" when the new cover doesn't move
+  const movingOf = (beat) => (beat.plain || still.matches || page.thrifty() ? "" : beat.moving ?? (beat.picture ? "" : freshMoves.get(beat.id) ?? (beat.moves ? videoUrl(cfg, beat.moves.id) : "")));
   const inkOf = (beat) => (beat.ink >= 0 ? beat.ink : inkOfKey(beat.key, beat.title));
   const drawn = new Map(); // plain covers, each drawn once
   function plainOf(beat, size) {
@@ -82,6 +85,7 @@ export function makeTunes(page) {
     }
     return drawn.get(name);
   }
+  const largeOf = (beat) => movingOf(beat) || coverOf(beat);
   const coverOf = (beat) => pictureOf(beat) || plainOf(beat, 640);
   // For the list and the small player, where it is 72 pixels at most: drawing the large one for every row held up the tab.
   const smallOf = (beat) => pictureOf(beat, 216) || plainOf(beat, 216);
@@ -107,6 +111,7 @@ export function makeTunes(page) {
     image.referrerPolicy = "no-referrer";
     await new Promise((resolve) => {
       image.onload = image.onerror = resolve;
+      setTimeout(resolve, 8000);
       image.src = name === beat.cover?.id ? stillUrl(beat.cover, 32) || picture : picture;
     });
     if (!image.naturalWidth) return;
@@ -143,7 +148,7 @@ export function makeTunes(page) {
   const safe = escapeHtml;
   // A press on the row plays it. The arrow at its end opens it, and so does the small player. The wave is saved with the beat,
   // so a list fetches no sound to draw itself.
-  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span></span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
   const rowsHtml = (some) => `<div class="files playlist">${some.map(rowHtml).join("")}</div>`;
   function list(view) {
     const some = all();
@@ -222,13 +227,16 @@ export function makeTunes(page) {
      has come stays in this browser as clips do (player.mjs lets go of it), and from then on nothing comes from Drive. */
   const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over() });
   let sound = hands.now; // the element that plays, or will
+  const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
   function hold(id, blob) {
     here.set(id, { blob, url: URL.createObjectURL(blob) });
-    for (const [old, { url }] of here) {
-      if (here.size <= 6) break;
-      if (hands.uses(url)) continue;
+    let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
+    for (const [old, { url, blob: { size } }] of here) {
+      if (here.size <= 6 && heavy <= HELD) break;
+      if (old === id || hands.uses(url)) continue;
+      heavy -= size;
       URL.revokeObjectURL(url);
       here.delete(old);
     }
@@ -238,7 +246,7 @@ export function makeTunes(page) {
     const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
     const old = await shelf?.match("whole").catch(() => null);
     if (old) return old.blob();
-    let answer = await fetch(videoUrl(cfg, id)).catch(() => null);
+    let answer = await fetch(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
       if (headers.Authorization) answer = await fetch(videoUrl(cfg, id), { headers }).catch(() => null);
@@ -266,6 +274,7 @@ export function makeTunes(page) {
     if (sound === along) along = null;
     const { id } = takeOf(beat);
     chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
+    sound.dataset.take = id;
     sound.src = here.get(id)?.url ?? videoUrl(cfg, id);
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
@@ -293,6 +302,14 @@ export function makeTunes(page) {
     wants = false;
     state();
     toast(tried ? "This browser can't play this sound" : "The sound didn't come. Google may be holding it back for a while");
+  }
+  // Whether the player has enough of the open beat for a while. A small one always does. Two large ones side by side, one to hear and
+  // one for the meters, could make a slow line stop.
+  function ahead() {
+    const take = takeOf(playing);
+    if (take.size <= LARGE || here.has(take.id) || nowAt() > 12) return true;
+    for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
+    return false;
   }
   const nowAt = () => wantAt ?? sound.currentTime;
   function start() {
@@ -348,13 +365,16 @@ export function makeTunes(page) {
   }
   // As in any music player: a beat that has only just begun gives way to the one before it, any other starts again.
   const previous = () => (nowAt() > 3 ? again() : step(-1));
-  // The next one is fetched while this one plays, so that it's there at once. Only a small one, and from Drive only once:
-  // Google counts what is loaded. After that it comes from what this browser keeps, also the next time around a long list.
+  // The next one is fetched while this one plays, so that it's there at once, and from Drive only once: Google counts what is
+  // loaded. A lossless one is large, so it waits until this one is nearly over: many are never heard that far. After that it comes from what this browser keeps, also the next time around a long list.
   const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
+  const LARGE = 16 * 1024 * 1024;
+  const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
-    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > 16 * 1024 * 1024 || page.thrifty()) return;
+    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty()) return;
+    if (take.size > LARGE && long() - nowAt() > 60) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {
@@ -389,7 +409,6 @@ export function makeTunes(page) {
   const pen = plate.getContext("2d");
   const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
   const offer = $("meters").querySelector(".offer");
-  const MOST = (PHONE || page.thrifty() ? 16 : 90) * 1024 * 1024; // more than this comes only when it's asked for
   let studied = null; // { id, one }
   let learning = null;
   let failed = null; // the version whose sound didn't come
@@ -439,6 +458,7 @@ export function makeTunes(page) {
   function settle() {
     if (!current) return;
     offers();
+    $("art").style.touchAction = player.scrollHeight > player.clientHeight + 1 ? "pan-y" : "none"; // a finger on the cover scrolls first, where there is something to scroll
     dot = Math.min(2, window.devicePixelRatio || 1);
     const [wide, tall] = [Math.round(plate.clientWidth * dot), Math.round(plate.clientHeight * dot)];
     if (wide && tall && (plate.width !== wide || plate.height !== tall)) {
@@ -537,7 +557,7 @@ export function makeTunes(page) {
       rowLine.bar.setAttribute("aria-valuenow", Math.round(at));
       return void rowLine.bar.setAttribute("aria-valuetext", `${clockText(at)} of ${clockText(long())}`);
     }
-    if (!sound.paused && sound.readyState > 2) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
+    if (!sound.paused && sound.readyState > 2 && ahead()) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
     line.draw(part);
     const time = clockText(at);
     if ($("tnow").textContent !== time) $("tnow").textContent = time;
@@ -589,6 +609,7 @@ export function makeTunes(page) {
     showText($("twhen"), dayName(new Date(take.made)), atOnce);
     $("twave").setAttribute("aria-valuemax", Math.round(take.long));
     $("tsave").href = downloadUrl(cfg, take.id);
+    $("tbest").hidden = !isLossless(take);
     const anew = !atOnce && drawnTake !== take.id;
     drawnTake = take.id;
     if (!anew) return line.bars(heights(take));
@@ -604,7 +625,8 @@ export function makeTunes(page) {
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
-    front(coverOf(current), atOnce);
+    front(loadedMoves.has(movingOf(current)) ? movingOf(current) : coverOf(current), atOnce);
+    startMoving(current);
     $("ttitle").style.setProperty("--signs", current.title.length);
     bare();
     ink(atOnce);
@@ -616,6 +638,18 @@ export function makeTunes(page) {
     } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
     else $("takes").innerHTML = "";
     showTake(atOnce);
+  }
+  const loadedMoves = new Set(); // addresses of moving covers that are here
+  function startMoving(beat) {
+    const address = movingOf(beat);
+    if (!address || loadedMoves.has(address)) return;
+    const image = new Image();
+    image.referrerPolicy = "no-referrer";
+    image.onload = () => {
+      loadedMoves.add(address);
+      if (current?.id === beat.id && movingOf(current) === address) front(address);
+    };
+    image.src = address; // should it not come, the still picture stays
   }
   // The plain cover without its title, for where that stands right beside it.
   let bared = "";
@@ -651,7 +685,6 @@ export function makeTunes(page) {
     const beat = beatOf(asked.id);
     if (!beat) return false;
     if (current === beat) return true;
-    shut();
     const first = !current;
     const box = document.querySelector(`[data-beat="${beat.id}"] .kind`)?.getBoundingClientRect();
     compose(false);
@@ -685,7 +718,7 @@ export function makeTunes(page) {
   function close(stays = false) {
     if (!current) return;
     compose(false);
-    shut();
+    openVolume(false);
     current = null;
     fromList = false;
     cancelAnimationFrame(looks);
@@ -704,42 +737,38 @@ export function makeTunes(page) {
   }
   const back = () => (fromList ? history.back() : page.go("?tunes"));
 
-  /* ---- the cover as a card, to turn and look at ---- */
-  let card = null;
-  function backHtml(beat) {
-    const take = takeOf(beat);
-    const loud = studied?.id === take.id && studied.one.whole > -70 ? `${studied.one.whole.toFixed(1).replace("-", "−")} LUFS` : "";
-    const rows = [["Length", take.long && clockText(take.long)], ["Tempo", beat.bpm && `${beat.bpm} BPM`], ["Key", keyName(beat.key)], ["Loudness", loud], ["Version", beat.takes.length > 1 && `v${take.v} of ${beat.takes.length}`], ["Added", dayName(new Date(take.made))]];
-    return `<h2>${safe(beat.title)}</h2>${barsPath(heights(take))}<dl>${rows.filter(([, what]) => what).map(([name, what]) => `<dt>${name}</dt><dd>${safe(what)}</dd>`).join("")}</dl><small>Made by Cupid</small>`;
+  makeLean($("art"), "#look");
+
+  /* ---- how loud: this browser remembers it. An iPhone has only its own buttons for that, so nothing shows there ---- */
+  function loudness(to, keeps = true) {
+    hands.volume(to / 100);
+    $("tloud").value = to;
+    $("tloud").style.setProperty("--to", `${to}%`);
+    $("tloud").setAttribute("aria-valuetext", `${to}%`);
+    put($("tvol"), to ? "on" : "off");
+    if (keeps) page.keep("volume", to);
   }
-  function inspect() {
-    const place = $("inspect");
-    card ??= makeCard($("card"));
-    const colour = strongOf(colourOf(current));
-    place.style.setProperty("--ink", colour);
-    $("card").ariaLabel = `The cover of ${current.title}. Arrow keys turn it`;
-    card.show({ front: coverOf(current), back: backHtml(current), edge: colour });
-    place.hidden = false;
-    player.inert = true;
-    move(place, [{ opacity: 0 }, { opacity: 1 }], 220, "linear");
-    card.enter({ x: 16, y: -140 });
-    $("shut").focus({ preventScroll: true });
+  hands.settled.then((can) => {
+    if (!can) return;
+    $("vol").hidden = false;
+    const was = Number(page.kept("volume") ?? 100);
+    loudness(was >= 0 && was <= 100 ? Math.round(was) : 100, false);
+  });
+  function openVolume(on) {
+    if ($("tslide").hidden === !on) return;
+    $("tslide").hidden = !on;
+    $("tvol").setAttribute("aria-expanded", on);
+    if (on) $("tloud").focus({ preventScroll: true });
   }
-  function shut() {
-    if ($("inspect").hidden) return;
-    card.stop();
-    $("inspect").hidden = true;
-    player.inert = false;
-    if (current) sleeve.focus({ preventScroll: true });
-  }
-  // With a mouse the cover already gives way a little.
-  sleeve.onpointermove = (event) => {
-    if (event.pointerType !== "mouse" || still.matches) return;
-    const box = sleeve.parentNode.getBoundingClientRect();
-    const [x, y] = [(event.clientX - box.left) / box.width - 0.5, (event.clientY - box.top) / box.height - 0.5];
-    sleeve.style.rotate = `${(-y).toFixed(3)} ${x.toFixed(3)} 0 ${(Math.hypot(x, y) * 20).toFixed(1)}deg`;
+  $("tvol").onclick = () => openVolume($("tslide").hidden);
+  $("tloud").oninput = (event) => loudness(Number(event.target.value));
+  $("vol").onkeydown = (event) => {
+    if (event.key !== "Escape" || $("tslide").hidden) return;
+    event.stopPropagation();
+    openVolume(false);
+    $("tvol").focus({ preventScroll: true });
   };
-  sleeve.onpointerleave = () => (sleeve.style.rotate = "");
+  document.addEventListener("pointerdown", (event) => event.target.closest?.("#vol") || openVolume(false));
 
   /* ---- comments ---- */
   let writing = null; // the moment that one is being written for
@@ -836,47 +865,55 @@ export function makeTunes(page) {
     };
     $("tcalled").oninput = $("key").onchange = tell;
   }
-  // At most 1200 pixels, cut to a square: a phone's photo is far larger than a cover. Gives a data address.
+  // Some never say that they failed.
+  const inTime = (work, ms) => Promise.race([work, new Promise((_, reject) => setTimeout(() => reject(new Error("took too long")), ms))]);
+  const noPicture = (error, file) => (error.plain ? error.message : /hei[cf]/i.test(`${file.type} ${file.name}`) ? "This browser can't open an iPhone's HEIC photos. Pick it from Photos on the iPhone, or save it as a JPG first."
+    : "This browser can't read that picture. Try a JPG or PNG, or a screenshot of it.");
+  const MOVES = 12 * 1024 * 1024; // a phone unpacks every frame, and whoever opens the beat loads all of it
+  // At most 1200 pixels, cut to a square: a phone's photo is far larger than a cover. Gives { picture: a data address,
+  // moving: the file itself when it moves }.
   async function readPicture(file) {
+    const kind = file.size < 200 * 1024 * 1024 ? await movesAs(file) : "";
+    if (kind && file.size > MOVES) throw Object.assign(new Error(`That moving picture is over ${sizeText({ size: MOVES })}. Make it shorter or smaller.`), { plain: true });
     const image = new Image();
     const address = URL.createObjectURL(file);
     try {
-      await new Promise((resolve, reject) => {
+      await inTime(new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = reject;
+        image.onerror = () => reject(new Error("no picture"));
         image.src = address;
-      });
+      }), 25000);
       const side = Math.min(image.naturalWidth, image.naturalHeight);
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = Math.min(1200, side);
       canvas.getContext("2d").drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.width);
-      return canvas.toDataURL("image/jpeg", 0.9);
+      const data = canvas.toDataURL("image/jpeg", 0.9);
+      if (!data.startsWith("data:image/")) throw new Error("nothing was drawn"); // what a phone gives when it is out of memory
+      return { picture: data, moving: kind ? URL.createObjectURL(new Blob([file], { type: `image/${kind}` })) : "" };
     } finally {
       URL.revokeObjectURL(address);
     }
   }
-  const ask = (accept, then, multiple = false) => {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept, multiple });
-    input.onchange = () => input.files.length && then([...input.files]);
-    input.click();
-  };
   // A picture of one's own, or the plain cover in one of the colours. draft is changed right away, and changed() shows it.
   function picker(place, draft, changed) {
-    const again = () => average(draft).then(() => {
+    const again = () => {
       if (!place.isConnected) return;
+      average(draft); // for the page's colour, later
       picker(place, draft, changed);
       changed();
-    });
+    };
     const own = Boolean(pictureOf(draft));
     const had = Boolean(pictureOf({ ...draft, plain: false }));
     const inks = Array.from({ length: COLOURS }, (_, i) => `<button type="button" data-ink="${i}" aria-label="Colour ${i + 1}" aria-pressed="${inkOf(draft) === i}" style="--a:${inksOf(i)[0]};--b:${inksOf(i)[1]}"></button>`).join("");
-    place.innerHTML = `<div class="pick"><button type="button" data-own aria-pressed="${own}">My picture</button><button type="button" data-plain aria-pressed="${!own}">Plain</button></div>${own ? '<button type="button" class="same" data-other>Choose another picture</button>' : `<div class="inks">${inks}</div>${draft.ink >= 0 ? '<button type="button" class="same" data-key>Let the page pick the colour</button>' : ""}`}`;
-    const choose = () => ask("image/*", async ([file]) => {
+    place.innerHTML = `<div class="pick"><button type="button" data-own aria-pressed="${own}">My picture</button><button type="button" data-plain aria-pressed="${!own}">Plain</button></div>${own ? '<button type="button" class="same" data-other>Choose another picture</button>' : `<div class="inks">${inks}</div>${draft.ink >= 0 ? '<button type="button" class="same" data-key>Let the page pick the colour</button>' : ""}`}<p class="hint2" role="status"></p>`;
+    const says = place.querySelector("[role=status]");
+    const choose = () => askFiles({ accept: "image/*" }, async ([file]) => {
+      says.textContent = "Reading the picture";
       try {
-        draft.picture = await readPicture(file);
-        draft.plain = false;
-      } catch {
-        return toast("This browser can't read that picture");
+        Object.assign(draft, await readPicture(file), { plain: false });
+      } catch (error) {
+        console.error(error);
+        return void (says.textContent = noPicture(error, file));
       }
       again();
     });
@@ -901,30 +938,43 @@ export function makeTunes(page) {
       again();
     };
   }
-  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, cover: beat.cover });
+  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, cover: beat.cover, moves: beat.moves });
   const factsIn = ({ title, bpm, key, ink, plain }) => ({ title, bpm, key, ink, plain });
 
   /* ---- what is written to Drive ---- */
   // Every change to a beat, one after the other. change gets it as Drive holds it now, or null, because another device may
-  // have written since this page last looked.
+  // have written since this page last looked. A file that this page may not change stays as it is, and a newer one beside it
+  // says what the beat is from then on.
   let last = Promise.resolve();
   function changeTune(id, change) {
     const mine = last.then(async () => {
-      const [keeper, ...spare] = await owner.beside(tuneName(id), beatOf(id)?.files);
-      const now = joinTunes([keeper, ...spare].filter(Boolean).map((one) => readTune(one.text)));
+      const there = await owner.beside(tuneName(id), beatOf(id)?.files);
+      const now = joinTunes(there.map((one) => readTune(one.text)));
       const text = tuneText(change(now));
-      const file = await owner.saveSubtitles(tuneName(id), text, keeper?.id, "application/json");
+      const after = there.findLastIndex((one) => !owner.can(one.id)) + 1; // only one that is newer than those has the last word
+      const [keeper] = there.slice(after);
+      const put = (into) => owner.saveSubtitles(tuneName(id), text, into, "application/json");
+      const file = await put(keeper?.id).catch((error) => {
+        if (!keeper || !error.status) throw error;
+        return put(); // it can't be changed after all
+      });
       page.wrote(tuneName(id), file, text);
-      for (const one of spare) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the first one now
+      for (const one of there) if (one.id !== file && owner.can(one.id)) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the new one
     });
     last = mine.catch(() => {});
     return mine;
   }
-  async function putCover(id, picture) {
-    const before = beatOf(id)?.cover;
+  // The still picture first, then the one that moves: tunesOf() takes a moving one that is older for a left-over.
+  async function putCover(id, { picture, moving }) {
+    const { cover, moves } = beatOf(id) ?? {};
     await owner.picture(coverName(id), await (await fetch(picture)).blob());
+    if (moving) {
+      const blob = await (await fetch(moving)).blob();
+      await owner.upload(new File([blob], `${id}.cover.${blob.type.split("/")[1]}`, { type: blob.type }));
+    }
     fresh.set(id, picture);
-    if (before && owner.can(before.id)) await owner.trash(before.id).then(() => page.dropped([before.id]), console.error);
+    freshMoves.set(id, moving || "");
+    for (const old of [cover, moves]) if (old && owner.can(old.id)) await owner.trash(old.id).then(() => page.dropped([old.id]), console.error);
   }
 
   /* ---- beats on their way up ---- */
@@ -979,10 +1029,10 @@ export function makeTunes(page) {
     try {
       await changeTune(id, (now) => {
         const takes = now?.takes ?? [];
-        return { ...now, ...job.facts, takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }) };
+        return { ...now, ...job.facts, takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }), gone: now?.gone?.filter((one) => one !== sounds) };
       });
       if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
-      if (job.picture) await putCover(id, job.picture);
+      if (job.picture) await putCover(id, job);
     } catch (error) {
       console.error(error);
       Object.assign(job, { state: "failed", why: sheets.inWords(error) });
@@ -1002,6 +1052,12 @@ export function makeTunes(page) {
   }
 
   /* ---- adding a beat ---- */
+  // How long a sound is, and its wave.
+  async function hearFile(blob) {
+    const [left, right] = await decode(blob);
+    await breathe();
+    return measure(left, right, RATE, breathe);
+  }
   let taking = null; // the open sheet: what to do with files that come in
   const flpHtml = (name, on = false) => `<div class="stays"><b>${name ? safe(name) : "FL Studio project"}</b><p>${name ? "Stays on your PC. Everything on this page is open to anyone, so it only goes up if you say so." : "Drop the .flp in with the sound if friends should be able to open the project."}</p>${name ? `<label class="tick"><input type="checkbox" id="shares"${on ? " checked" : ""}> Let friends download the project</label>` : ""}</div>`;
   // files: what was dropped. there: a sound that is under Files already.
@@ -1019,7 +1075,7 @@ export function makeTunes(page) {
       taking = null;
     });
     sheet.unsaved = () => Boolean(one);
-    if (!there) $("tchoose").onclick = () => ask("audio/*,image/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff,.flp", (some) => taking?.(some), true);
+    if (!there) $("tchoose").onclick = () => askFiles({ accept: `${SOUNDS},image/*,.flp`, multiple: true }, (some) => taking?.(some));
     const waits = (name, text) => (box.innerHTML = `<div class="hearing"><div class="blank"><i></i><i></i><i></i></div><div><b>${safe(name)}</b><p role="status">${text}</p></div></div>`);
     async function hearIt(name, get) {
       one = null;
@@ -1037,9 +1093,7 @@ export function makeTunes(page) {
       if (there) waits(name, "Reading the sound");
       let heard;
       try {
-        const [left, right] = await decode(blob);
-        await breathe();
-        heard = await measure(left, right, RATE, breathe);
+        heard = await hearFile(blob);
       } catch (error) {
         console.error(error);
         if (over) return;
@@ -1055,11 +1109,11 @@ export function makeTunes(page) {
       let to = older ?? null;
       const inside = () => {
         const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false };
-        if (photo) Object.assign(draft, { picture: photo, plain: false });
+        if (photo) Object.assign(draft, photo, { plain: false });
         const bars = () => `${clockText(one.long)}${draft.bpm ? `, about ${Math.round((one.long * draft.bpm) / 240)} bars` : ""}`;
-        box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="cover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
+        box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
         const cover = () => {
-          box.querySelector(".hearing img").src = coverOf(draft);
+          box.querySelector(".hearing img").src = largeOf(draft);
           box.querySelector(".hearing b").textContent = pictureOf(draft) ? "Your picture" : "A plain cover, until you pick a picture";
           box.querySelector(".hearing p").textContent = bars();
         };
@@ -1071,8 +1125,8 @@ export function makeTunes(page) {
         picker($("picker"), draft, cover);
         redraw = () => {
           projects();
-          if (photo && draft.picture !== photo) {
-            Object.assign(draft, { picture: photo, plain: false });
+          if (photo && draft.picture !== photo.picture) {
+            Object.assign(draft, photo, { plain: false });
             average(draft).then(() => $("picker") && picker($("picker"), draft, cover));
             cover();
           }
@@ -1093,7 +1147,7 @@ export function makeTunes(page) {
         $("puts").onclick = () => {
           const twin = file && all().find((beat) => beat.takes.some((take) => take.name === file.name && take.size === file.size));
           if (twin) return toast(`That sound is in ${twin.title} already`);
-          const job = { beat: to?.id, facts: factsIn(draft), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, shown: { ...draft } };
+          const job = { beat: to?.id, facts: factsIn(draft), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, moving: draft.moving, shown: { ...draft } };
           one = null;
           sheets.signedIn(() => {
             closeSheet();
@@ -1110,7 +1164,7 @@ export function makeTunes(page) {
       const sounds = some.filter(isSound);
       if (sounds.length > 1) toast("One at a time. This is the first one");
       if (flp) project = flp;
-      if (image) await readPicture(image).then((data) => (photo = data), () => toast("This browser can't read that picture"));
+      if (image) await readPicture(image).then((data) => (photo = data), (error) => (console.error(error), toast(noPicture(error, image))));
       if (over) return;
       if (sounds.length && !there) {
         file = sounds[0];
@@ -1142,23 +1196,25 @@ export function makeTunes(page) {
     const sheet = openSheet("Cover", '<div class="shown"><img alt="The cover"></div><div id="picker"></div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tdone">Save</button></div>');
     const same = () => !draft.picture && draft.ink === beat.ink && draft.plain === beat.plain;
     sheet.unsaved = () => !same();
-    const show = () => (sheet.querySelector(".shown img").src = coverOf(draft));
+    const show = () => (sheet.querySelector(".shown img").src = largeOf(draft));
     picker($("picker"), draft, show);
     show();
     $("tdone").onclick = () => (same() ? closeSheet() : save(sheet, $("tdone"), beat.id, draft));
   }
-  // Saves what a sheet holds. steps: more to do for it, after the beat itself.
-  async function save(sheet, button, id, draft, steps = []) {
+  // Saves what a sheet holds. steps: more to do for it, after the beat itself. then: once the page shows it.
+  async function save(sheet, button, id, draft, steps = [], then = () => {}) {
     button.disabled = sheet.saving = true;
+    button.textContent = "Saving";
     sheet.querySelector("[role=alert]").textContent = "";
     try {
       const facts = factsIn(draft);
       const old = beatOf(id);
       if (!old || JSON.stringify(facts) !== JSON.stringify(factsIn(old))) await changeTune(id, (now) => ({ ...now, ...facts }));
-      if (draft.picture) await putCover(id, draft.picture);
+      if (draft.picture) await putCover(id, draft);
       for (const step of steps) await step();
       sheet.saving = false;
       await page.reload();
+      then();
       if (sheet.isConnected) closeSheet();
       toast("Saved");
     } catch (error) {
@@ -1166,8 +1222,48 @@ export function makeTunes(page) {
       sheet.saving = false;
       if (!sheet.isConnected) return toast(sheets.inWords(error));
       sheet.querySelector("[role=alert]").textContent = sheets.inWords(error);
+      button.textContent = "Save";
       button.disabled = false;
     }
+  }
+  /* ---- another sound in the place of one ----
+     The version keeps its number, its day and its comments, and the beat its link. The old sound goes last. */
+  // swap: { file, long, wave, id once it is in Drive, done }. says: told how far it is.
+  async function putSwap(beat, take, swap, says) {
+    const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
+    try {
+      swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
+      says("Nearly there");
+      const old = await sheets.saveNotes(take, (now) => now);
+      if (old.note || old.comments.length) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, { note: old.note, comments: old.comments }));
+      await changeTune(beat.id, (now) => {
+        if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
+        return {
+          ...now,
+          takes: now.takes.map((one) => (one.id === take.id ? { id: swap.id, v: one.v, long: swap.long, wave: swap.wave, made: take.made } : one)),
+          ...(!owner.can(take.id) && { gone: [...(now.gone ?? []), take.id] }), // or it would turn up under Files
+        };
+      });
+    } finally {
+      awake?.release().catch(() => {});
+    }
+    swap.done = true;
+    hold(swap.id, swap.file);
+    const mine = [take.id, ...page.notesOf(take).map(({ id }) => id)].filter(owner.can);
+    for (const id of mine) await owner.trash(id).then(() => page.dropped([id]), console.error); // the new one is in, so this can't spoil it
+  }
+  // The player goes on with the new sound from where the old one was.
+  function goOn(beat, take, swap) {
+    if (chosen.get(beat.id) === take.id) chosen.set(beat.id, swap.id);
+    if (playing?.id === beat.id && sound.dataset.take === take.id) {
+      const goes = !sound.paused;
+      load(playing, Math.min(nowAt(), Math.max(0, swap.long - 0.2)));
+      if (goes) start();
+    }
+    if (current?.id !== beat.id) return;
+    fill();
+    showNotes();
+    state();
   }
   function editSheet() {
     const beat = current;
@@ -1176,21 +1272,48 @@ export function makeTunes(page) {
     const before = tidyNotes({ comments });
     let project = null; // one that was chosen here
     const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="cover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
+    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
     const cover = () => {
-      sheet.querySelector(".hearing img").src = coverOf(draft);
+      sheet.querySelector(".hearing img").src = largeOf(draft);
       sheet.querySelector(".hearing p").textContent = pictureOf(draft) ? "Your own picture." : "Plain, with the title on it.";
     };
     const says = () => {
       $("flpname").textContent = project?.name ?? beat.project?.name ?? "FL Studio project";
-      sheet.querySelector(".stays p").textContent = project ? "It goes up when you save, and anyone can download it." : beat.project ? "It's on your page, and anyone can download it." : "It isn't on your page. Everything here is open to anyone, so it only goes up if you say so.";
+      sheet.querySelector("#flps p").textContent = project ? "It goes up when you save, and anyone can download it." : beat.project ? "It's on your page, and anyone can download it." : "It isn't on your page. Everything here is open to anyone, so it only goes up if you say so.";
     };
     cover();
     says();
     picker($("picker"), draft, cover);
+    // The sound itself. What is chosen is only heard here, and goes up when it is saved.
+    let swap = null;
+    let hearing = 0;
+    const soundSays = (text) => {
+      const [name, about] = $("swaps").children;
+      name.textContent = swap?.file.name ?? (take.name || "The sound");
+      about.textContent = text ?? (swap ? `${clockText(swap.long)}, ${sizeText(swap.file)}${isLossless(swap.file) ? ", lossless" : ""}. It takes the place of ${beat.takes.length > 1 ? `v${take.v}` : "the sound"} when you save, and the comments stay.` : [take.long && clockText(take.long), sizeText(take), isLossless(take) && "lossless"].filter(Boolean).join(", "));
+      $("swap").textContent = swap ? "Choose another sound" : "Swap the audio";
+    };
+    soundSays();
+    page.onLeave(() => {
+      hearing = -1;
+      if (swap?.id && !swap.done) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
+    });
+    $("swap").onclick = () => askFiles({ accept: SOUNDS }, async ([file]) => {
+      if (!isSound(file)) return soundSays("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");
+      if (file.name === take.name && file.size === take.size) return soundSays("That is the sound it has already.");
+      const mine = ++hearing;
+      $("keeps").disabled = true;
+      soundSays(`Reading ${file.name}`);
+      const heard = await hearFile(file).catch((error) => (console.error(error), null));
+      if (mine !== hearing) return;
+      $("keeps").disabled = false;
+      if (!heard) return soundSays("This browser can't read that sound.");
+      swap = { file, ...heard };
+      soundSays();
+    });
     let changed = false;
     sheet.addEventListener("input", () => (changed = true));
-    sheet.unsaved = () => changed || Boolean(project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm;
+    sheet.unsaved = () => changed || Boolean(swap || project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm;
     watchFields((now) => {
       const other = now.key !== draft.key;
       Object.assign(draft, now);
@@ -1203,7 +1326,7 @@ export function makeTunes(page) {
       event.target.closest(".talks>div").remove();
       changed = true;
     };
-    if ($("flpadd")) $("flpadd").onclick = () => ask(".flp", ([file]) => {
+    if ($("flpadd")) $("flpadd").onclick = () => askFiles({ accept: ".flp" }, ([file]) => {
       if (!/\.flp$/i.test(file.name)) return toast("That isn't an FL Studio project");
       project = file;
       says();
@@ -1224,13 +1347,21 @@ export function makeTunes(page) {
         if (owner.can(beat.project.id)) await owner.trash(beat.project.id);
         page.dropped([beat.project.id]);
       });
-      save(sheet, $("keeps"), beat.id, draft, steps);
+      if (swap) steps.push(() => {
+        $("swap").hidden = true;
+        return putSwap(beat, take, swap, soundSays).catch((error) => {
+          if ($("swap")) $("swap").hidden = false;
+          if (sheet.isConnected) soundSays();
+          throw error;
+        });
+      });
+      save(sheet, $("keeps"), beat.id, draft, steps, () => swap && goOn(beat, take, swap));
     };
   }
   function deleteSheet(beat, take) {
     const many = beat.takes.length > 1;
     const byHand = beat.takes.some(({ id }) => !owner.can(id));
-    const sheet = openSheet(`Delete "${beat.title}"?`, `<p>${many ? `That is ${beat.takes.length} versions. ` : ""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand ? '<p class="note bad">A sound that was added in Drive by hand can\'t be deleted here. It goes back to Files.</p>' : ""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${many ? `<button type="button" class="pill press" id="tone">Delete only v${take.v}</button>` : ""}<button type="button" class="pill press" id="tall">${many ? "Delete all" : "Delete"}</button></div>`);
+    const sheet = openSheet(`Delete "${beat.title}"?`, `<p>${many ? `That is ${beat.takes.length} versions. ` : ""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand ? '<p class="note bad">A sound that came into your Drive another way can\'t be deleted from here. It leaves this beat, and stays in your Drive until you delete it there.</p>' : ""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${many ? `<button type="button" class="pill press" id="tone">Delete only v${take.v}</button>` : ""}<button type="button" class="pill press" id="tall">${many ? "Delete all" : "Delete"}</button></div>`);
     $("tkeep").onclick = closeSheet;
     const go = (work) => async () => {
       for (const button of sheet.querySelectorAll(".act button")) button.disabled = true;
@@ -1239,7 +1370,7 @@ export function makeTunes(page) {
         await work();
         sheet.saving = false;
         if (sheet.isConnected) closeSheet();
-        toast("Moved to your Drive trash");
+        toast(byHand ? "It's out of Tunes" : "Moved to your Drive trash");
       } catch (error) {
         console.error(error);
         sheet.saving = false;
@@ -1261,8 +1392,10 @@ export function makeTunes(page) {
       sound.removeAttribute("src");
       playing = null;
     };
+    // Sounds that this page can't delete are out of the beat all the same.
+    const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
     if (many) $("tone").onclick = go(async () => {
-      await changeTune(beat.id, (now) => ({ ...now, takes: now.takes.filter(({ id }) => id !== take.id) }));
+      await changeTune(beat.id, leave([take.id]));
       await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
       const played = playing?.id === beat.id && takeOf(playing).id === take.id;
       if (played) silence();
@@ -1271,8 +1404,9 @@ export function makeTunes(page) {
     });
     $("tall").onclick = go(async () => {
       // The beat's own file goes last: if this is cut off, what is left still shows as a beat and can be deleted again.
-      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.project?.id]);
-      await trash(beat.files);
+      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
+      if (beat.files.every(owner.can)) await trash(beat.files);
+      else await changeTune(beat.id, leave(beat.takes.map(({ id }) => id))); // its own file stays too, so a newer one says that it's over
       silence();
       chosen.delete(beat.id);
       if (current) page.go("?tunes");
@@ -1280,15 +1414,12 @@ export function makeTunes(page) {
   }
 
   /* ---- buttons and keys ---- */
-  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", shut: "x" })) put($(id), name);
+  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", tvol: "on" })) put($(id), name);
   $("tback").onclick = back;
   $("tshare").onclick = shareSheet;
   $("tedit").onclick = () => sheets.signedIn(editSheet);
   $("look").onclick = () => sheets.signedIn(coverSheet);
   $("tplay").onclick = () => hear(current);
-  sleeve.onclick = inspect;
-  $("shut").onclick = shut;
-  $("over").onclick = () => card.flip();
   $("tprev").onclick = previous;
   $("tnext").onclick = () => step(1);
   const repeat = () => {
@@ -1317,19 +1448,6 @@ export function makeTunes(page) {
     const name = event.key.toLowerCase();
     if (event.target.matches?.("input, textarea, select")) return false;
     if ((name === " " || name === "enter") && event.target.closest?.("button, a, summary")) return Boolean(current);
-    if (!$("inspect").hidden) {
-      const by = { arrowleft: [-30, 0], arrowright: [30, 0], arrowup: [0, 15], arrowdown: [0, -15] }[name];
-      if (by) card.turn(...by);
-      else if (name === "escape") shut();
-      else if (name === " " || name === "enter") card.flip();
-      else if (name === "tab") {
-        event.preventDefault();
-        const stops = [$("shut"), $("card"), $("over")];
-        return stops[(stops.indexOf(document.activeElement) + (event.shiftKey ? 2 : 1)) % 3].focus() ?? true;
-      }
-      if (by || name === " ") event.preventDefault();
-      return true;
-    }
     if (!current && event.target.closest?.(".rowwave .wave") && /^arrow(left|right)$/.test(name)) {
       event.preventDefault();
       skipBars(name === "arrowright" ? 4 : -4);

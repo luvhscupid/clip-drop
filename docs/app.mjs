@@ -1984,6 +1984,13 @@ function openSheet(title, body, aside = false) {
   sheet.onclick = (event) => {
     if (event.target === sheet) leave();
   };
+  // A tap meant for what was here a moment ago doesn't press what comes up under the finger.
+  const opened = performance.now();
+  sheet.addEventListener("click", (event) => {
+    if (!event.isTrusted || !event.detail || performance.now() - opened > 450) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   sheet.querySelector(".x").onclick = closeSheet;
   pullable(sheet);
   setBeside(aside);

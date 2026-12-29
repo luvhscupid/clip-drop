@@ -118,7 +118,7 @@ export const withLink = (file, links) => {
 // A clip that starts dark has its cover beside it: a brighter frame, which the owner's browser put there. Google's pictures of
 // that one stand in for its picture of the clip.
 export const coverName = (id) => `${id}.cover.jpg`;
-export const isCover = (file) => /^[\w-]+\.cover\.jpg$/.test(file.name);
+export const isCover = (file) => /^[\w-]+\.cover\.(jpg|gif|webp)$/.test(file.name); // the last two are a beat's, and move
 export const withCover = (file, covers) => {
   const one = covers.find(({ name }) => name === coverName(file.id));
   return one && stillUrl(one, 32) ? { ...file, cover: one.id, thumbnailLink: one.thumbnailLink } : { ...file, cover: undefined };

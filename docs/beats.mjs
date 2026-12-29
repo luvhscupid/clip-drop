@@ -1,10 +1,11 @@
 // What the page knows of the owner's beats from the folder's list alone. Playing and changing them is in tunes.mjs, which is
 // only loaded when somebody opens that tab.
 // A beat is one small file beside its first sound, <id of that sound>.tune.json, and the sounds stay as they were uploaded:
-//   { title, bpm, key, ink, plain, takes: [{ id, v, long, wave }], flp }
+//   { title, bpm, key, ink, plain, takes: [{ id, v, long, wave, made }], flp, gone }
 // key: 0 to 11 for C to B major, 12 to 23 for minor, -1 when nobody knows. ink: the plain cover's colour, -1 goes by the key.
-// plain: the plain cover shows although there is a picture (<id>.cover.jpg). long is in seconds, wave is a sign for each bar
-// of the sound wave. flp is the id of the FL Studio project, when the owner shares it.
+// plain: the plain cover shows although there is a picture (<id>.cover.jpg, and <id>.cover.gif or .webp when it moves). long is in seconds, wave is a sign for each bar
+// of the sound wave. made is only there when a sound took the place of an older one: since when that one was there. flp is the
+// id of the FL Studio project, when the owner shares it. gone: sounds that are out of the beat but that this page can't delete.
 import { WORDS, coverName } from "./clips.mjs";
 import { byAge } from "./notes.mjs";
 
@@ -26,8 +27,9 @@ export function tidyTune(tune) {
     if (!ID.test(one?.id ?? "") || takes.some(({ id }) => id === one.id)) continue;
     const v = whole(one.v, 1, 999, 1);
     const last = Math.max(0, ...takes.map((other) => other.v));
-    takes.push({ id: one.id, v: v > last ? v : last + 1, long: Number(one.long) > 0 ? Math.round(one.long * 100) / 100 : 0, wave: /^[0-9a-z]{110}$/.test(one.wave ?? "") ? one.wave : "" });
+    takes.push({ id: one.id, v: v > last ? v : last + 1, long: Number(one.long) > 0 ? Math.round(one.long * 100) / 100 : 0, wave: /^[0-9a-z]{110}$/.test(one.wave ?? "") ? one.wave : "", ...(Date.parse(one.made) > 0 && { made: new Date(one.made).toISOString() }) });
   }
+  const gone = [...new Set(Array.isArray(tune?.gone) ? tune.gone : [])].filter((id) => ID.test(id) && !takes.some((take) => take.id === id)).slice(-50);
   const bpm = Number(tune?.bpm);
   return {
     title: String(tune?.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "New beat",
@@ -37,8 +39,11 @@ export function tidyTune(tune) {
     plain: tune?.plain === true,
     takes,
     ...(ID.test(tune?.flp ?? "") && { flp: tune.flp }),
+    ...(gone.length && { gone }),
   };
 }
+// Nothing was taken out of these when they were made, as far as their kind says.
+export const isLossless = (file) => /\b(x-)?(wav|wave|flac|aiff)$/.test(String(file.mimeType || file.type || "")) || /\.(wav|flac|aiff?)$/i.test(file.name ?? "");
 export const readTune = (text) => tidyTune(JSON.parse(text));
 // As short as the file's description takes, because the list brings that along. The oldest versions lose their wave first.
 export function tuneText(tune) {
@@ -55,7 +60,8 @@ export function tuneText(tune) {
 export function joinTunes(all) {
   if (!all.length) return null;
   const takes = [];
-  for (const { takes: some } of all) for (const one of some) if (!takes.some(({ id }) => id === one.id)) takes.push(one);
+  const gone = all.at(-1).gone ?? [];
+  for (const { takes: some } of all) for (const one of some) if (!gone.includes(one.id) && !takes.some(({ id }) => id === one.id)) takes.push(one);
   return tidyTune({ ...all.at(-1), takes: takes.sort((a, b) => a.v - b.v) });
 }
 
@@ -77,12 +83,15 @@ export function tunesOf(list, sure = () => false) {
     const beat = { id, ...joinTunes(some) };
     beat.takes = beat.takes.filter((take) => files.has(take.id) || written.has(id)).map((take) => {
       const { name = "", size = 0, mimeType = "", createdTime } = files.get(take.id) ?? {};
-      return { ...take, name, size: Number(size), mimeType, made: createdTime ?? new Date().toISOString() };
+      return { ...take, name, size: Number(size), mimeType, made: take.made ?? createdTime ?? new Date().toISOString() };
     });
     if (!beat.takes.length) continue; // its sounds are gone, in Drive itself
     beat.files = list.filter((file) => file.name === tuneName(id)).map((file) => file.id);
     beat.made = beat.takes.at(-1).made;
     beat.cover = list.find((file) => file.name === coverName(id)); // the list is newest first
+    // The one that moves came after its still picture. An older one belongs to a cover that isn't there any more.
+    const moves = beat.cover && list.find((file) => /\.cover\.(gif|webp)$/.test(file.name) && file.name.startsWith(`${id}.cover.`));
+    if (moves && Date.parse(moves.createdTime) >= Date.parse(beat.cover.createdTime)) beat.moves = moves;
     beat.project = files.get(beat.flp);
     beats.push(beat);
   }
@@ -92,7 +101,7 @@ export function tunesOf(list, sure = () => false) {
 const plain = (beats) => JSON.stringify(beats, (name, value) => (name === "thumbnailLink" ? Boolean(value) : value));
 export const sameTunes = (some, others) => plain(some) === plain(others);
 // The files that show as a beat, so not under Files.
-export const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp]));
+export const heldBy = (beats) => new Set(beats.flatMap((beat) => [...beat.takes.map(({ id }) => id), beat.flp, ...(beat.gone ?? [])]));
 
 export function tuneAsked(search) {
   const asked = new URLSearchParams(search);
