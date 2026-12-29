@@ -107,7 +107,7 @@ const TUBE = `window.seen = []; window.YT = { Player: class {
 async function device(drive, { owner = true, address = "", context, worker = false, tube = false } = {}) {
   const place = context ?? (await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: worker ? "allow" : "block" }));
   if (!context) {
-    if (owner) await place.addInitScript(() => localStorage.setItem("clip-drop owner", "1"));
+    if (owner) await place.addInitScript(() => localStorage.setItem("clip-drop owner in", "1"));
     await place.route((url) => url.hostname !== "localhost", async (route) => {
       const { hostname, pathname } = new URL(route.request().url());
       if (hostname === "accounts.google.com") return route.fulfill({ contentType: "text/javascript", body: GSI });
@@ -819,4 +819,45 @@ test("subtitles that the page only hears of after the clip was opened replace Yo
   drive.put(clipWords);
   const page = await device(drive, { address: "?v=clipA", context: first.context() }); // begins with the list of the last visit
   await soon(async () => assert.deepEqual((await tubes(page)).map((one) => [one.theirs, one.state, one.gone]).at(-1), [false, 1, false]));
+});
+
+test("?owner shows no button until the sign-in worked, and signing out takes them away again", { skip }, async () => {
+  const drive = makeDrive(notes("n", OLD), { id: "beat", name: "beat.wav", mimeType: "audio/wav", size: "9" });
+  const page = await device(drive, { owner: false, address: "?owner" });
+  await page.waitForSelector(".sheet #enter:not([disabled])");
+  const own = () => page.evaluate(() => ["add", "edit", "talk"].filter((id) => document.getElementById(id) && !document.getElementById(id).hidden));
+  assert.deepEqual(await own(), []);
+  await page.evaluate(() => (window.google.accounts.oauth2.initTokenClient = (o) => ({ requestAccessToken: () => o.error_callback({ type: "popup_closed" }) })));
+  await quiet();
+  await page.click("#enter");
+  await soon(async () => assert.match(await page.locator(".sheet .bad").innerText(), /closed before you signed in/));
+  assert.deepEqual([await own(), await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("clip-drop owner")))], [[], []]);
+  // Everybody reads the comments, on the bar and as text, and C does nothing for them.
+  await page.goto(`${home}?v=clipA`);
+  await page.waitForSelector("#wave .marks i", { state: "attached" });
+  await page.keyboard.press("c");
+  assert.deepEqual([await own(), await page.locator("#write").isVisible(), await page.locator("#wave .marks i").count()], [[], false, OLD.comments.length]);
+  // A browser with the old mark, from opening ?owner alone, loses it.
+  await page.evaluate(() => Object.assign(localStorage, { "clip-drop owner": "1", "clip-drop owner was here": "1" }));
+  await page.goto(`${home}?owner`);
+  await page.waitForSelector(".sheet #enter:not([disabled])");
+  assert.deepEqual(await own(), []);
+  await quiet();
+  await page.click("#enter");
+  await soon(async () => assert.deepEqual(await own(), ["add", "edit", "talk"]));
+  await page.goto(`${home}?files`); // another visit: they are still there
+  await page.waitForSelector("#add");
+  await page.goto(`${home}?owner`);
+  await page.waitForSelector(".sheet #enter:not([disabled])");
+  await quiet();
+  await page.click("#enter");
+  await soon(async () => assert.equal(await page.locator(".sheet").count(), 0));
+  await page.click("#add");
+  await quiet();
+  await page.click("#out");
+  await soon(async () => assert.deepEqual(await own(), []));
+  assert.ok(!page.url().includes("owner")); // or a PC would be in again after a reload
+  await page.goto(`${home}?v=clipA`);
+  await page.waitForSelector("#wave .marks i", { state: "attached" });
+  assert.deepEqual(await own(), []);
 });

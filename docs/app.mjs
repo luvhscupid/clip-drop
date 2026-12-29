@@ -776,13 +776,17 @@ const sheets = makeTools({
   take: (files) => fitter.take(files),
   pass: (file) => fitter.pass(file),
 });
-// Friends see comments and no button. Where the owner has been, the button stays and leads back in.
+// Everybody reads the comments. The buttons are only there where the owner has signed in.
 function ownButtonsShow() {
-  $("edit").hidden = !owner.known();
-  $("talk").hidden = !owner.known() && !owner.before();
-  $("talk").title = $("talk").ariaLabel = owner.known() ? "Comment" : "Sign in to comment";
+  $("edit").hidden = $("talk").hidden = !owner.known();
 }
 function changed() {
+  const address = new URL(location);
+  if (!owner.known() && address.searchParams.has("owner")) { // signed out: the next reload shouldn't bring the PC back in
+    address.searchParams.delete("owner");
+    history.replaceState(history.state, "", address);
+    shownAt = location.href;
+  }
   dock();
   ownButtonsShow();
   if (owner.signedIn()) {
@@ -958,7 +962,7 @@ function sendComment() {
     });
   });
 }
-$("talk").onclick = () => (owner.known() ? compose(true) : sheets.signedIn(() => compose(true)));
+$("talk").onclick = () => compose(true);
 const unsay = (done) => compose(false, done).was && video.play().catch(() => {});
 $("unsaid").onclick = () => void unsay(true);
 $("write").onsubmit = (event) => {
@@ -2294,7 +2298,7 @@ async function begin() {
 function open(list) {
   window.clipsStep = "drawing the list";
   take(list);
-  if (cfg.clientId && new URLSearchParams(location.search).has("owner")) owner.expect();
+  owner.settle().then((back) => back && changed());
   if (owner.by === "google" && owner.known()) owner.prepare().catch(() => {}); // Google's window has to be ready before the tap
   ownButtonsShow();
   clips = newestFirst(files.filter(isClip));

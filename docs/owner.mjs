@@ -9,8 +9,8 @@ const FILES = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const YOUTUBE = "https://www.googleapis.com/auth/youtube.upload"; // asked for only when something goes to YouTube: it can add videos, not see or change others
-const MARK = "clip-drop owner"; // only decides which buttons this browser shows
-const BEFORE = "clip-drop owner was here"; // the owner signed out: shows where to come back in
+const MARK = "clip-drop owner in"; // only decides which buttons this browser shows, and only a sign-in that worked puts it there
+const OLD = ["clip-drop owner", "clip-drop owner was here"]; // from when opening ?owner was enough, so these prove nothing
 const LEFT = "clip-drop upload "; // an unfinished upload, so picking the same file again goes on where it stopped
 
 const store = {
@@ -128,7 +128,8 @@ function googleDoor(cfg) {
   return door;
 }
 
-const TO_KEYS = ["unknown_pc", "pc_moved_on", "bad_pc", "unknown_passkey", "google_gone", "no_youtube"]; // settled on the devices page, not here
+const NOT_IN = ["unknown_pc", "pc_moved_on", "bad_pc", "unknown_passkey"]; // the server doesn't take this device, or no longer
+const TO_KEYS = [...NOT_IN, "google_gone", "no_youtube"]; // settled on the devices page, not here
 
 export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clientId: cfg.clientId }) : googleDoor(cfg)) {
   const by = !cfg.server ? "google" : door.phone ? "phone" : "pc";
@@ -140,8 +141,8 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
   // A token for one request, never kept here. Past the hour the PC comes back in by itself, and the iPhone asks for Face ID.
   const fresh = async (again = by !== "google") => {
     try {
-      if (by === "phone" && !door.signedIn()) await door.signIn();
-      return await door.pass();
+      if (by === "phone" && !door.signedIn()) await door.signIn().catch(refused);
+      return await door.pass().catch(refused);
     } catch (error) {
       if (error.code === "signed_out" && again) return fresh(false);
       if (TO_KEYS.includes(error.code)) inside = false;
@@ -182,15 +183,32 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     return facts.trashed || wordsOf(facts) !== undefined && wordsOf(facts) !== null ? facts : { ...facts, text: await (await fetch(videoUrl(cfg, id), { cache: "no-store" })).text() };
   }
 
-  const mark = () => (store.set(MARK, "1"), store.set(BEFORE, "1"));
-  if (store.get(MARK)) store.set(BEFORE, "1");
+  const unmark = () => [MARK, ...OLD].forEach(store.drop);
+  const refused = (error) => {
+    if (NOT_IN.includes(error.code)) store.drop(MARK); // this device was taken out on the devices page
+    throw error;
+  };
   const repeat = (text) => ({ description: text.length <= WORDS ? text : "" });
   const written = new Map(); // id of a small file: { version, text } as this page wrote it last
 
   const owner = {
-    before: () => Boolean(cfg.clientId && store.get(BEFORE)),
+    // Whether the owner got in on this device before. Their buttons show, and each still asks for the sign-in.
     known: () => Boolean(cfg.clientId && store.get(MARK)),
-    expect: mark, // the owner's address was opened here: show the buttons from now on, each asks for the sign-in
+    // Once, for a browser with an old mark: the owner's PC proves itself with its key, without a word, and keeps its buttons.
+    // Any other loses them. Nobody is asked for Face ID or shown Google's window for this: ?owner is the way in for those.
+    async settle() {
+      if (!cfg.clientId || owner.known() || !store.get(OLD[0])) return false;
+      try {
+        if (by === "pc") await owner.signIn();
+      } catch (error) {
+        if (!NOT_IN.includes(error.code)) {
+          console.error(error); // no answer, so nothing is known yet: the next visit, then
+          return false;
+        }
+      }
+      if (!owner.known()) unmark();
+      return owner.known();
+    },
     by, // the way in: "pc", "phone" or "google"
     signedIn: () => inside && (by === "pc" || door.signedIn()),
     wantsKeys: (error) => by !== "google" && TO_KEYS.includes(error?.code),
@@ -204,10 +222,11 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     async signIn(youtube = false) {
       if (!owner.signedIn() || (by === "google" && youtube && !door.canYouTube())) {
         await (entering ??= (async () => {
-          await door.signIn(youtube);
+          await door.signIn(youtube).catch(refused);
           await owner.look();
           inside = true;
-          mark();
+          unmark();
+          store.set(MARK, "1");
         })().finally(() => (entering = undefined)));
       }
       if (youtube) {
@@ -219,7 +238,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       door.signOut();
       inside = false;
       mine = new Set();
-      store.drop(MARK);
+      unmark();
     },
     // Asked with the owner's token, Drive lists only what this page may change.
     async look() {

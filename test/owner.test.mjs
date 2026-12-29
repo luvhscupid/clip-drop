@@ -270,3 +270,80 @@ test("a video whose answer was lost is asked for, not sent a second time", async
     [globalThis.fetch, globalThis.XMLHttpRequest] = [fetchWas, requestWas];
   }
 });
+
+// What this browser keeps, and a door that lets the owner in or says why not.
+async function atTheDoor({ phone = false, says, had = {}, server = "https://s" }) {
+  const kept = new Map(Object.entries(had));
+  const real = [globalThis.fetch, globalThis.localStorage, console.error];
+  globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+  globalThis.fetch = async () => Response.json({ files: [] });
+  console.error = () => {};
+  const it = { kept, tries: 0, says };
+  const door = {
+    phone, signedIn: () => false, canYouTube: () => false, prepare: async () => {}, signOut() {},
+    async signIn() {
+      it.tries++;
+      if (it.says) throw Object.assign(new Error(it.says), { code: it.says, plain: true });
+    },
+    pass: async () => "t",
+  };
+  it.owner = makeOwner({ clientId: "c", server, folderId: "f" }, door);
+  it.over = () => ([globalThis.fetch, globalThis.localStorage, console.error] = real);
+  return it;
+}
+const OLD = { "clip-drop owner": "1", "clip-drop owner was here": "1" }; // left by opening ?owner, signed in or not
+
+test("the owner's buttons come with a sign-in that worked, and go with the sign-out", async () => {
+  const it = await atTheDoor({ says: "cancelled" });
+  try {
+    await assert.rejects(it.owner.signIn());
+    assert.deepEqual([it.owner.known(), it.kept.size], [false, 0]); // nothing is left behind
+    it.says = "";
+    await it.owner.signIn();
+    assert.equal(it.owner.known(), true);
+    it.owner.signOut();
+    assert.deepEqual([it.owner.known(), it.kept.size], [false, 0]);
+  } finally {
+    it.over();
+  }
+});
+
+test("an old mark, from opening ?owner alone, shows no button until the device has proved itself", async () => {
+  const cases = [
+    { name: "the owner's PC", known: true, tries: 1, left: ["clip-drop owner in"] },
+    { name: "a browser without a key", says: "unknown_pc", known: false, tries: 1, left: [] },
+    { name: "a PC that was taken out", says: "bad_pc", known: false, tries: 1, left: [] },
+    { name: "no connection", says: "offline", known: false, tries: 2, left: Object.keys(OLD) }, // asked again the next time
+    { name: "a phone: no Face ID out of nowhere", phone: true, known: false, tries: 0, left: [] },
+    { name: "a visitor", had: {}, known: false, tries: 0, left: [] },
+  ];
+  for (const { name, known, tries, left, ...more } of cases) {
+    const it = await atTheDoor({ had: OLD, ...more });
+    try {
+      assert.equal(it.owner.known(), false, name);
+      const back = await it.owner.settle();
+      await it.owner.settle();
+      assert.deepEqual([back, it.owner.known(), [...it.kept.keys()], it.tries], [known, known, left, tries], name);
+    } finally {
+      it.over();
+    }
+  }
+});
+
+test("a device that was taken out loses the buttons at its next try, a cancelled Face ID doesn't cost them", async () => {
+  for (const [phone, says, stays] of [[false, "unknown_pc", false], [false, "pc_moved_on", false], [true, "unknown_passkey", false], [true, "cancelled", true], [false, "offline", true], [false, "google_gone", true]]) {
+    const it = await atTheDoor({ phone, says, had: { "clip-drop owner in": "1" } });
+    try {
+      await assert.rejects(it.owner.signIn());
+      assert.equal(it.owner.known(), stays, says);
+    } finally {
+      it.over();
+    }
+  }
+});
+
+test("no button of the owner's goes by anything else than that", () => {
+  const all = ["app", "tunes", "manage", "desk", "fitter"].map((name) => fs.readFileSync(new URL(`../docs/${name}.mjs`, import.meta.url), "utf8")).join("\n");
+  assert.doesNotMatch(all, /owner\.(before|expect)|clip-drop owner|Sign in to comment/);
+  assert.match(fs.readFileSync(new URL("../docs/page.html", import.meta.url), "utf8"), /id="talk"[^>]* hidden/);
+});
