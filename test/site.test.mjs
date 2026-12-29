@@ -68,6 +68,8 @@ test("the page about clip-drop opens inside clip-drop, and only when it is wante
   for (const words of ["Give your lazy Google Drive a job.", "The beats live in the basement.", "Your friends get one link.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
   assert.ok(!/<script[^>]* src=|<link /.test(plain));
   assert.ok(!/cupid\.?js/i.test(plain + read("page.html")));
+  // Only up and down: on body alone, clip goes to the window, where an iPhone can still be dragged sideways.
+  assert.match(about, /html,\s*body\s*\{[^}]*overflow-x:\s*clip/);
   // The drawers in its basement are the categories Tunes has.
   for (const name of Object.values(GROUPS)) assert.ok(plain.includes(`>${name}</text>`), name);
   // The 3D film is fetched later, from beside the page, and it is the one this page was made with.
