@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?c10a21c3" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?fcefac4b" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -1816,6 +1816,23 @@ const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B�
 const keyName = (key) => (key >= 0 ? `${NAMES[key % 12]} ${key < 12 ? "major" : "minor"}` : "");
 const factsOf = (beat) => [beat.bpm && `${beat.bpm} BPM`, keyName(beat.key)].filter(Boolean).join(", ");
 
+const GROUPS = { finished: "Finished", snippet: "Snippet", incomplete: "Incomplete", scrapped: "Scrapped" };
+const groupName = (beat) => GROUPS[beat.group] ?? "";
+const inGroup = (beats, group) => (group ? beats.filter((beat) => beat.group === group) : beats);
+function groupsFor(beats, owner) {
+  const some = Object.keys(GROUPS).filter((group) => owner || beats.some((beat) => beat.group === group));
+  return beats.length && (owner || some.some((group) => inGroup(beats, group).length < beats.length)) ? some : [];
+}
+function besideIn(beats, id, by, group = "") {
+  const at = beats.findIndex((beat) => beat.id === id);
+  const from = at < 0 && by < 0 ? 0 : at;
+  for (let i = 1; i <= beats.length; i++) {
+    const beat = beats[(from + by * i + beats.length) % beats.length];
+    if (!group || beat.group === group) return beat;
+  }
+  return beats[at];
+}
+
 const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
 function tidyTune(tune) {
   const takes = [];
@@ -1833,6 +1850,7 @@ function tidyTune(tune) {
     key: whole(tune?.key, 0, 23, -1),
     ink: whole(tune?.ink, 0, 11, -1),
     plain: tune?.plain === true,
+    ...(Object.hasOwn(GROUPS, tune?.group ?? "") && { group: tune.group }),
     takes,
     ...(ID.test(tune?.flp ?? "") && { flp: tune.flp }),
     ...(gone.length && { gone }),
@@ -1899,7 +1917,7 @@ function tuneAsked(search) {
 const tuneUrl = (cfg, id, v = 0, at = 0) => `${cfg.siteUrl}/?tune=${id}${v ? `&take=${v}` : ""}${at >= 1 ? `&t=${Math.floor(at)}` : ""}`;
 
 const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("♭", "b");
-const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)}`).includes(plainly(words.trim())));
+const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)} ${groupName(beat)}`).includes(plainly(words.trim())));
 
 const bare = (name) => name.replace(/\.\w{2,4}$/, "").replace(/[_-]+/g, " ");
 function readName(name) {
@@ -1918,7 +1936,7 @@ function readName(name) {
   return { title: title || "New beat", bpm: bpm ? Number(bpm[1]) : 0, key: key ? root + (/^maj/i.test(key[3]) ? 0 : 12) : -1, v: v ? Number(v[1]) : 0 };
 }
 
-return { tuneName, isTune, isSound, keyName, factsOf, tidyTune, isLossless, readTune, tuneText, joinTunes, tunesOf, sameTunes, heldBy, tuneAsked, tuneUrl, findTunes, readName };
+return { tuneName, isTune, isSound, keyName, factsOf, GROUPS, groupName, inGroup, groupsFor, besideIn, tidyTune, isLossless, readTune, tuneText, joinTunes, tunesOf, sameTunes, heldBy, tuneAsked, tuneUrl, findTunes, readName };
 })();
 
 // ---- tube.mjs
@@ -5737,7 +5755,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?c10a21c3", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?fcefac4b", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -5768,7 +5786,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?c10a21c3" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?fcefac4b" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know

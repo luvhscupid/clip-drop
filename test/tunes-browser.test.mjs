@@ -27,12 +27,14 @@ let browser;
 before(async () => skip || (browser = await createRequire(import.meta.url)(PLAYWRIGHT).chromium.launch({ executablePath: CHROMIUM, args: ["--no-sandbox", "--headless=shell", "--autoplay-policy=no-user-gesture-required"] })));
 after(() => browser?.close());
 
+// beats: how many, or the group of each.
 async function open(beats, address = "?tunes", more = {}) {
   const drive = { sent: 0, asked: 0, silent: 0, blocked: false }; // silent: how many requests for a sound get no answer
   const made = "2026-12-28T10:00:00Z";
-  const files = Array.from({ length: beats }, (_, i) => [
+  const groups = Array.isArray(beats) ? beats : Array(beats).fill();
+  const files = groups.map((group, i) => [
     { id: `s${i}`, name: `beat ${i}.wav`, mimeType: "audio/wav", size: String(wav.length), createdTime: made },
-    { id: `t${i}`, name: `s${i}.tune.json`, mimeType: "application/json", size: "1", createdTime: made, description: JSON.stringify({ title: `Beat ${i}`, takes: [{ id: `s${i}`, v: 1, long: LONG, wave: "a".repeat(110) }] }) },
+    { id: `t${i}`, name: `s${i}.tune.json`, mimeType: "application/json", size: "1", createdTime: made, description: JSON.stringify({ title: `Beat ${i}`, group, takes: [{ id: `s${i}`, v: 1, long: LONG, wave: "a".repeat(110) }] }) },
   ]).flat();
   const server = http.createServer(async (ask, answer) => {
     const { pathname } = new URL(ask.url, "http://x");
@@ -107,6 +109,92 @@ test("a closed beat lets go of its meters, and an open one that is looked at aga
   await hide(false);
   for (let i = 0; i < 100 && !/\d/.test(await whole()); i++) await page.clock.runFor(100), await page.waitForTimeout(50);
   assert.match(await whole(), /\d/);
+  await close();
+});
+
+const titles = (page) => page.$$eval(".tunerow strong", (all) => all.map((one) => one.textContent));
+const goesOn = (page) => page.textContent("#mini strong:not(.gone)");
+test("a visitor looks at one group, and what was started there stays in it", { skip }, async () => {
+  const { page, close } = await open(["finished", "snippet", undefined, "finished"]);
+  assert.deepEqual(await page.$$eval("#groups button", (all) => all.map((one) => one.ariaLabel)), ["All, 4 beats", "Finished, 2 beats", "Snippet, 1 beat"]);
+  assert.match(await page.textContent(".tunerow:has(strong:text-is('Beat 1')) .under"), /^Snippet$/);
+  await page.click("#groups [data-value=finished]");
+  assert.deepEqual((await titles(page)).sort(), ["Beat 0", "Beat 3"]);
+  assert.deepEqual(await page.$$eval(".tunerow .under", (all) => all.map((one) => one.textContent)), ["", ""]);
+  const [one, two] = await titles(page);
+  await page.click(".tunerow .open");
+  for (const next of [two, one]) {
+    await page.click("#mnext");
+    await page.waitForFunction((next) => document.querySelector("#mini strong:not(.gone)").textContent === next, next);
+  }
+  await page.click("#groups [data-value=snippet]"); // looking elsewhere changes nothing about what plays
+  assert.deepEqual(await titles(page), ["Beat 1"]);
+  await page.click("#mnext");
+  await page.waitForFunction((next) => document.querySelector("#mini strong:not(.gone)").textContent === next, two);
+  await page.click(".tunerow .into"); // from this list there is only this one
+  await page.waitForFunction(() => document.querySelector("#ttitle").textContent === "Beat 1");
+  await starts(page);
+  await page.click("#tnext");
+  await page.waitForTimeout(400);
+  assert.equal(await page.textContent("#ttitle"), "Beat 1");
+  await page.click("#tback");
+  assert.deepEqual(await titles(page), ["Beat 1"]); // back in the same group
+  await page.click("#groups [data-value='']");
+  await page.click(`.tunerow:has(strong:text-is('${one}')) .open`);
+  const every = await titles(page);
+  await page.click("#mnext");
+  await page.waitForFunction((next) => document.querySelector("#mini strong:not(.gone)").textContent === next, every[(every.indexOf(one) + 1) % 4]);
+  await close();
+});
+
+test("without groups a visitor sees the list as it was", { skip }, async () => {
+  const { page, close } = await open(3);
+  assert.equal(await page.locator("#groups").count(), 0);
+  assert.equal((await titles(page)).length, 3);
+  await close();
+});
+
+for (const [who, more, press] of [
+  ["a double click", {}, (page, x, y) => page.mouse.dblclick(x, y, { delay: 30 })],
+  ["two quick taps", { viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true }, async (page, x, y) => (await page.touchscreen.tap(x, y), await page.waitForTimeout(150), await page.touchscreen.tap(x, y))],
+]) test(`${who} on a row open its beat, and the sound goes on`, { skip }, async () => {
+  const { page, close } = await open(3, "?tunes", more);
+  await page.evaluate(() => {
+    window.told = [];
+    for (const type of ["pause", "seeking", "loadstart"]) document.addEventListener(type, ({ target }) => target.currentTime > 0.05 && told.push(type), true);
+    window.Audio.prototype.play = new Proxy(HTMLMediaElement.prototype.play, { apply: (play, sound, more) => (window.sound = sound, Reflect.apply(play, sound, more)) });
+  });
+  const open2 = async (row, part) => {
+    const box = await page.locator(".tunerow .rowwave").nth(row).boundingBox();
+    const title = await page.locator(".tunerow strong").nth(row).textContent();
+    await press(page, box.x + box.width * part, box.y + box.height / 2); // on the wave, which comes alive with the first press
+    await page.waitForFunction((title) => !document.querySelector("#tune").hidden && document.querySelector("#ttitle").textContent === title, title);
+    await page.waitForFunction(() => document.querySelector("#tplay").ariaLabel === "Pause");
+  };
+  await open2(1, 0.8);
+  await starts(page);
+  assert.ok((await page.textContent("#tnow")) < "0:05", await page.textContent("#tnow")); // it didn't jump to where the finger was
+  await page.click("#tback");
+  await page.waitForFunction(() => document.querySelector("#tune").hidden);
+  await page.waitForTimeout(500);
+  // One that plays already: on its title, where one press pauses it.
+  const box = await page.locator(".tunerow.on strong").boundingBox();
+  await press(page, box.x + 10, box.y + box.height / 2);
+  await page.waitForFunction(() => !document.querySelector("#tune").hidden && document.querySelector("#tplay").ariaLabel === "Pause");
+  assert.ok((await page.textContent("#tnow")) >= "0:01", "it goes on from where it was");
+  await page.click("#tback");
+  await page.waitForFunction(() => document.querySelector("#tune").hidden);
+  await page.waitForTimeout(500);
+  // Two slow presses are play and pause, and one on the wave of the beat that plays still jumps.
+  const wave = await page.locator(".tunerow.on .wave").boundingBox();
+  await page.mouse.click(wave.x + wave.width / 2, wave.y + 20);
+  await page.waitForFunction(() => Number(document.querySelector(".tunerow.on .wave").getAttribute("aria-valuenow")) >= 19);
+  await page.mouse.click(box.x + 10, box.y + box.height / 2);
+  await page.waitForSelector("#mplay[aria-label=Play]");
+  await page.waitForTimeout(600);
+  await page.mouse.click(box.x + 10, box.y + box.height / 2);
+  await page.waitForSelector("#mplay[aria-label=Pause]");
+  assert.ok(await page.evaluate(() => document.querySelector("#tune").hidden));
   await close();
 });
 

@@ -3,7 +3,7 @@
 import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } from "./clips.mjs";
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
-import { factsOf, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
+import { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
 import { makeHands } from "./hand.mjs";
@@ -146,12 +146,14 @@ export function makeTunes(page) {
   /* ---- the list ---- */
   const heights = (take) => (take.wave ? [...take.wave].map((sign) => parseInt(sign, 36) / 35) : undefined);
   const safe = escapeHtml;
-  // A press on the row plays it. The arrow at its end opens it, and so does the small player. The wave is saved with the beat,
-  // so a list fetches no sound to draw itself.
-  const rowHtml = (beat, soon) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img${soon ? ` src="${safe(smallOf(beat))}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  // A press on the row plays it. A second one right after it opens it, as the arrow at its end and the small player do. The wave
+  // is saved with the beat, so a list fetches no sound to draw itself.
+  // named: with its group, where rows of several stand together.
+  const saysAll = (beat) => [groupName(beat), factsOf(beat)].filter(Boolean).join(", ");
+  const rowHtml = (beat, soon, named) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img${soon ? ` src="${safe(smallOf(beat))}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${named && beat.group ? `<span>${groupName(beat)}</span>` : ""}${factsOf(beat) ? `<span class="last">${factsOf(beat)}</span>` : ""}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
   // The covers of the first rows are drawn at once. A long list gets the others a few at a time, while it can be used already.
   const SOON = 12;
-  const rowsHtml = (some) => `<div class="files playlist">${some.map((beat, i) => rowHtml(beat, i < SOON)).join("")}</div>`;
+  const rowsHtml = (some, named = true) => `<div class="files playlist">${some.map((beat, i) => rowHtml(beat, i < SOON, named)).join("")}</div>`;
   let painting = 0;
   async function paintRest() {
     const mine = ++painting;
@@ -165,14 +167,38 @@ export function makeTunes(page) {
       since = performance.now();
     }
   }
+  let group = ""; // the one that is looked at, or "" for all beats. It stays while beats are opened and closed
+  let queue = ""; // the one the playing beat was started from: previous and next stay in it, whatever is looked at meanwhile
   function list(view) {
     const some = all();
-    view.innerHTML = `<div id="going"></div>${some.length ? rowsHtml(some) : `<div class="notice"><h2>No beats yet</h2><p>${owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."}</p></div>`}`;
+    const groups = groupsFor(some, owner.known());
+    if (!groups.includes(group)) group = "";
+    view.innerHTML = `<div id="going"></div>${groups.length ? '<div id="groups"></div>' : ""}<div id="beats"></div>`;
+    if (groups.length) {
+      const items = [["", "All"], ...groups.map((one) => [one, GROUPS[one]])].map(([value, name]) => {
+        const many = inGroup(some, value).length;
+        return { value, label: `${name}, ${many} ${many === 1 ? "beat" : "beats"}`, html: many ? name : `<i>${name}</i>` };
+      });
+      choices($("groups"), items, group, (one) => {
+        if (one === group) return;
+        group = one;
+        listBeats();
+        // Only what is new here: Chrome lets presses fall through a list whose older frame was moved while it was drawn anew.
+        move($("beats").firstChild, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 240, "ease-out");
+      }, true);
+    }
     drawGoing();
-    marks(true);
+    listBeats();
     tint();
-    paintRest();
     lookAtShelves();
+  }
+  function listBeats() {
+    const some = inGroup(all(), group);
+    const [head, text] = group ? [`Nothing in ${GROUPS[group]} yet`, "Open a beat, press the pencil beside its title, and choose it there."]
+      : ["No beats yet", owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."];
+    $("beats").innerHTML = some.length ? rowsHtml(some, !group) : `<div class="notice"><h2>${head}</h2><p>${text}</p></div>`;
+    marks(true);
+    paintRest();
   }
   function found(place, some) {
     place.innerHTML = rowsHtml(some);
@@ -224,16 +250,38 @@ export function makeTunes(page) {
     tick();
   }
   let tapped = false; // a beat that is opened with a tap starts. One that came with a link waits for the first press
+  // A row that is pressed twice opens too. The first press plays at once, so the second may come down on the wave that has just
+  // come alive under it: it doesn't jump in the sound then. The beat plays on, also when the first press had paused it.
+  let first = null; // the last press on a row: { id, at, x, y }
+  let twice = ""; // the id of the beat whose row is being pressed for the second time
+  $("view").addEventListener("pointerdown", (event) => {
+    twice = first && !event.button && event.timeStamp - first.at < 400 && Math.hypot(event.clientX - first.x, event.clientY - first.y) < 32 ? first.id : "";
+    first = null;
+    if (twice && event.target.closest(".rowwave")) event.stopPropagation();
+  }, true);
   $("view").addEventListener("click", (event) => {
+    if (twice && event.detail) {
+      event.preventDefault();
+      if (playing?.id === twice && sound.paused && !lost) start();
+      return openTapped(twice);
+    }
     const button = event.target.closest("[data-hear]");
-    if (button) return hear(beatOf(button.dataset.hear));
+    if (button) return hearHere(beatOf(button.dataset.hear), event);
     const card = event.target.closest("a[data-tune]");
     const row = !card && !event.target.closest(".wave") && event.target.closest(".tunerow");
-    if (row) return hear(beatOf(row.dataset.beat));
+    if (row) return hearHere(beatOf(row.dataset.beat), event);
     if (!card || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    queue = lineOf(card);
     openTapped(card.dataset.tune);
   });
+  // The list that was pressed is the one that plays on: a group, or all beats, also from a search.
+  const lineOf = (place) => (place.closest("#beats") ? group : "");
+  function hearHere(beat, { target, detail, timeStamp: at, clientX: x, clientY: y }) {
+    if (detail) first = { id: beat.id, at, x, y }; // the keyboard's presses don't count
+    if (playing !== beat || sound.paused) queue = lineOf(target);
+    hear(beat);
+  }
   let fromList = false; // then the way back is the browser's own
   function openTapped(id) {
     tapped = fromList = true;
@@ -486,10 +534,7 @@ export function makeTunes(page) {
     else if (lost) load(beat, nowAt(), false, true);
     start();
   }
-  function beside(by) {
-    const some = all();
-    return some[(some.findIndex(({ id }) => id === playing?.id) + by + some.length) % some.length];
-  }
+  const beside = (by) => besideIn(all(), playing?.id, by, queue);
   // byHand: not because the one before came to its end.
   function step(by, byHand = true) {
     const next = beside(by);
@@ -786,7 +831,7 @@ export function makeTunes(page) {
   }
   function fill(atOnce = false) { // everything about the open beat
     showText($("ttitle"), current.title, atOnce);
-    showText($("tfacts"), factsOf(current), atOnce);
+    showText($("tfacts"), saysAll(current), atOnce);
     document.title = `${current.title} - Cupid's tunes`;
     $("tedit").hidden = $("ttalk").hidden = $("look").hidden = !owner.known();
     $("tflp").hidden = !current.project;
@@ -867,6 +912,7 @@ export function makeTunes(page) {
     current = beat;
     if (asked.take) chosen.set(beat.id, beat.takes.find(({ v }) => v === asked.take)?.id);
     if (playing !== beat) {
+      if (beat.group !== queue) queue = ""; // it came by a link
       load(beat, at, tapped);
       if (tapped) start();
       lookAtShelves();
@@ -1012,14 +1058,20 @@ export function makeTunes(page) {
   }
 
   const KEYS = Array.from({ length: 24 }, (_, i) => (i + 12) % 24); // minor ones first
-  const fields = ({ title, bpm, key }) => `<label for="tcalled">Title</label><input type="text" id="tcalled" maxlength="60" autocomplete="off" enterkeyhint="done" value="${safe(title)}"><div class="pair"><div><label for="bpm">Tempo</label><div class="count"><button type="button" data-by="0.5" aria-label="Half the tempo">½×</button><input type="number" id="bpm" min="20" max="400" step="any" inputmode="decimal" placeholder="Empty" value="${bpm || ""}"><button type="button" data-by="2" aria-label="Twice the tempo">2×</button></div></div><div><label for="key">Key</label><select id="key"><option value="-1">Empty</option>${KEYS.map((one) => `<option value="${one}"${one === key ? " selected" : ""}>${keyName(one)}</option>`).join("")}</select></div></div>`;
+  const groupField = (group) => `<label id="sorted">Category</label><div class="pick four" role="group" aria-labelledby="sorted">${Object.entries(GROUPS).map(([one, name]) => `<button type="button" data-group="${one}" aria-pressed="${one === group}">${name}</button>`).join("")}</div>`;
+  const fields = ({ title, bpm, key, group }) => `<label for="tcalled">Title</label><input type="text" id="tcalled" maxlength="60" autocomplete="off" enterkeyhint="done" value="${safe(title)}">${groupField(group)}<div class="pair"><div><label for="bpm">Tempo</label><div class="count"><button type="button" data-by="0.5" aria-label="Half the tempo">½×</button><input type="number" id="bpm" min="20" max="400" step="any" inputmode="decimal" placeholder="Empty" value="${bpm || ""}"><button type="button" data-by="2" aria-label="Twice the tempo">2×</button></div></div><div><label for="key">Key</label><select id="key"><option value="-1">Empty</option>${KEYS.map((one) => `<option value="${one}"${one === key ? " selected" : ""}>${keyName(one)}</option>`).join("")}</select></div></div>`;
   const tempo = () => {
     const bpm = Number($("bpm").value);
     return bpm ? Math.round(Math.max(20, Math.min(400, bpm)) * 100) / 100 : 0;
   };
   // told: called with every change, so that the plain cover keeps up with it.
   function watchFields(told) {
-    const tell = () => told({ title: $("tcalled").value.trim() || "New beat", bpm: tempo(), key: Number($("key").value) });
+    const tell = () => told({ title: $("tcalled").value.trim() || "New beat", bpm: tempo(), key: Number($("key").value), group: $("sheet").querySelector("[data-group][aria-pressed=true]")?.dataset.group });
+    for (const button of $("sheet").querySelectorAll("[data-group]")) button.onclick = () => { // the chosen one again: none
+      const on = button.getAttribute("aria-pressed") !== "true";
+      for (const one of button.parentNode.children) one.setAttribute("aria-pressed", on && one === button);
+      tell();
+    };
     for (const button of $("sheet").querySelectorAll("[data-by]")) button.onclick = () => {
       const next = tempo() * Number(button.dataset.by);
       if (next < 20 || next > 400) return;
@@ -1105,8 +1157,10 @@ export function makeTunes(page) {
       again();
     };
   }
-  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, cover: beat.cover, moves: beat.moves });
-  const factsIn = ({ title, bpm, key, ink, plain }) => ({ title, bpm, key, ink, plain });
+  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, group: beat.group, cover: beat.cover, moves: beat.moves });
+  const factsIn = ({ title, bpm, key, ink, plain, group }) => ({ title, bpm, key, ink, plain, group });
+  // What a sheet changed of a beat, and nothing else: another device may have changed the rest while the sheet was open.
+  const changesIn = (draft, beat) => Object.fromEntries(Object.entries(factsIn(draft)).filter(([name, value]) => value !== beat[name]));
 
   /* ---- what is written to Drive ---- */
   // Every change to a beat, one after the other. change gets it as Drive holds it now, or null, because another device may
@@ -1196,7 +1250,7 @@ export function makeTunes(page) {
     try {
       await changeTune(id, (now) => {
         const takes = now?.takes ?? [];
-        return { ...now, ...job.facts, takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }), gone: now?.gone?.filter((one) => one !== sounds) };
+        return { ...now, ...(now && job.changes ? job.changes : job.facts), takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }), gone: now?.gone?.filter((one) => one !== sounds) };
       });
       if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
       if (job.picture) await putCover(id, job);
@@ -1211,7 +1265,7 @@ export function makeTunes(page) {
     const beat = beatOf(id);
     if (beat && playing?.id === id && sound.paused && takeOf(playing).id !== takeOf(beat).id) load(beat);
     state();
-    toast(beat && beat.takes.length > 1 ? `v${newest(beat).v} of ${beat.title} is in Tunes` : "It's in Tunes");
+    toast(beat && beat.takes.length > 1 ? `v${newest(beat).v} of ${beat.title} is in Tunes` : beat && group && beat.group !== group ? `It's in Tunes, under ${groupName(beat) || "All"}` : "It's in Tunes");
     if (page.shown() && !current) {
       scrollTo(0, 0);
       move(document.querySelector(`[data-beat="${id}"] .kind`), [{ transform: "scale(.6) rotate(-4deg)", opacity: 0 }, { transform: "none", opacity: 1 }], 620);
@@ -1275,7 +1329,7 @@ export function makeTunes(page) {
       const older = all().find((beat) => beat.title.toLowerCase() === said.title.toLowerCase());
       let to = older ?? null;
       const inside = () => {
-        const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false };
+        const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false, group: (page.shown() && group) || undefined };
         if (photo) Object.assign(draft, photo, { plain: false });
         const bars = () => `${clockText(one.long)}${draft.bpm ? `, about ${Math.round((one.long * draft.bpm) / 240)} bars` : ""}`;
         box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
@@ -1314,7 +1368,7 @@ export function makeTunes(page) {
         $("puts").onclick = () => {
           const twin = file && all().find((beat) => beat.takes.some((take) => take.name === file.name && take.size === file.size));
           if (twin) return toast(`That sound is in ${twin.title} already`);
-          const job = { beat: to?.id, facts: factsIn(draft), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, moving: draft.moving, shown: { ...draft } };
+          const job = { beat: to?.id, facts: factsIn(draft), changes: to && changesIn(draft, to), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, moving: draft.moving, shown: { ...draft } };
           one = null;
           sheets.signedIn(() => {
             closeSheet();
@@ -1366,17 +1420,17 @@ export function makeTunes(page) {
     const show = () => (sheet.querySelector(".shown img").src = largeOf(draft));
     picker($("picker"), draft, show);
     show();
-    $("tdone").onclick = () => (same() ? closeSheet() : save(sheet, $("tdone"), beat.id, draft));
+    $("tdone").onclick = () => (same() ? closeSheet() : save(sheet, $("tdone"), beat, draft));
   }
   // Saves what a sheet holds. steps: more to do for it, after the beat itself. then: once the page shows it.
-  async function save(sheet, button, id, draft, steps = [], then = () => {}) {
+  async function save(sheet, button, beat, draft, steps = [], then = () => {}) {
+    const { id } = beat;
     button.disabled = sheet.saving = true;
     button.textContent = "Saving";
     sheet.querySelector("[role=alert]").textContent = "";
     try {
-      const facts = factsIn(draft);
-      const old = beatOf(id);
-      if (!old || JSON.stringify(facts) !== JSON.stringify(factsIn(old))) await changeTune(id, (now) => ({ ...now, ...facts }));
+      const changes = changesIn(draft, beat);
+      if (Object.keys(changes).length) await changeTune(id, (now) => ({ ...now, ...(now ? changes : factsIn(draft)) }));
       if (draft.picture) await putCover(id, draft);
       for (const step of steps) await step();
       sheet.saving = false;
@@ -1480,7 +1534,7 @@ export function makeTunes(page) {
     });
     let changed = false;
     sheet.addEventListener("input", () => (changed = true));
-    sheet.unsaved = () => changed || Boolean(swap || project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm;
+    sheet.unsaved = () => changed || Boolean(swap || project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm || draft.group !== beat.group;
     watchFields((now) => {
       const other = now.key !== draft.key;
       Object.assign(draft, now);
@@ -1522,7 +1576,7 @@ export function makeTunes(page) {
           throw error;
         });
       });
-      save(sheet, $("keeps"), beat.id, draft, steps, () => swap && goOn(beat, take, swap));
+      save(sheet, $("keeps"), beat, draft, steps, () => swap && goOn(beat, take, swap));
     };
   }
   function deleteSheet(beat, take) {

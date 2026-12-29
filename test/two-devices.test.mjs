@@ -50,7 +50,7 @@ function makeDrive(...files) {
   drive.notes = () => [...drive.files.values()].filter((file) => file.name.endsWith(".notes.json") && !file.trashed).map((file) => JSON.parse(file.text));
   put({ id: "clipA", name: "Win 2026-12-22 22-18-47.mp4", mimeType: "video/mp4", size: "1000", videoMediaMetadata: { durationMillis: "16000" }, properties: { youtube: "abcdefghijk" } });
   files.forEach(put);
-  const shape = ({ text, ...file }) => ({ ...file, capabilities: { canTrash: true, canAddChildren: true } });
+  const shape = ({ text, ...file }) => ({ ...file, capabilities: { canTrash: !file.byHand, canAddChildren: true } }); // byHand: it came into Drive another way, so the page can only read it
   const parts = (body) => body.split(/\r\n\r\n/).slice(1).map((one) => one.split("\r\n--")[0]);
   drive.answer = (ask) => {
     const url = new URL(ask.url());
@@ -73,6 +73,7 @@ function makeDrive(...files) {
     if (method === "GET") return !file ? { status: 404 } : url.searchParams.get("alt") === "media" ? { body: file.text ?? "" } : { json: shape(file) };
     if (url.pathname.endsWith("/permissions")) return { json: {} };
     drive.changes.push(`${method} ${file?.name ?? "new"}`);
+    if (file?.byHand) return { status: 404 };
     if (drive.refuse(file, ask)) return { status: 500 };
     if (url.searchParams.get("uploadType") === "resumable") {
       const session = `/session${++count}`;
@@ -925,4 +926,104 @@ test("?owner shows no button until the sign-in worked, and signing out takes the
   await page.goto(`${home}?v=clipA`);
   await page.waitForSelector("#wave .marks i", { state: "attached" });
   assert.deepEqual(await own(), []);
+});
+
+/* ---- the group of a beat ---- */
+const about = (drive) => [...drive.files.values()].filter((file) => file.name === "s1.tune.json" && !file.trashed).map((file) => JSON.parse(file.description));
+const beat = (more = {}) => [
+  { id: "s1", name: "Lamp.mp3", mimeType: "audio/mpeg", size: "9", ...more },
+  { id: "t1", name: "s1.tune.json", mimeType: "application/json", ...words({ title: "Lamp", bpm: 142, key: 17, ink: -1, plain: false, takes: [{ id: "s1", v: 1, long: 60, wave: "a".repeat(110) }] }), ...more },
+];
+const edit = async (page) => {
+  await page.click("#tedit");
+  await enter(page);
+  await page.waitForSelector("#keeps");
+  await moment();
+};
+const keep = async (page) => {
+  await page.click("#keeps");
+  await page.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+};
+for (const [who, more] of [["", {}], [", also of one that came into Drive another way", { byHand: true }]]) test(`the owner puts a beat into a group and takes it out again${who}`, { skip }, async () => {
+  const drive = makeDrive(...beat(more));
+  const page = await device(drive, { address: "?tunes" });
+  await page.waitForSelector(".tunerow");
+  assert.equal(await page.locator("#groups button").count(), 5);
+  await page.click("#groups [data-value=snippet]");
+  assert.match(await page.textContent("#beats"), /Nothing in Snippet yet/);
+  await page.click("#groups [data-value='']");
+  await page.click(".tunerow .into");
+  await edit(page);
+  assert.equal(await page.locator("[data-group][aria-pressed=true]").count(), 0); // nobody guessed one
+  await page.click("[data-group=finished]");
+  await page.click("[data-group=snippet]");
+  await keep(page);
+  assert.equal(about(drive).at(-1).group, "snippet");
+  assert.deepEqual([about(drive).at(-1).title, about(drive).at(-1).bpm, about(drive).at(-1).takes[0].id], ["Lamp", 142, "s1"]);
+  assert.equal(about(drive).length, more.byHand ? 2 : 1);
+  await soon(async () => assert.match(await page.textContent("#tfacts"), /Snippet, 142 BPM, F minor/));
+  await page.click("#tback");
+  assert.deepEqual(await page.locator(".tunerow .under span").allTextContents(), ["Snippet", "142 BPM, F minor"]);
+  await page.click("#groups [data-value=snippet]");
+  assert.equal(await page.locator(".tunerow").count(), 1);
+  // Somebody else sees it on their next visit.
+  const friend = await device(drive, { owner: false, address: "?tunes" });
+  await friend.waitForSelector(".tunerow");
+  assert.deepEqual(await friend.locator(".tunerow .under span").allTextContents(), ["Snippet", "142 BPM, F minor"]);
+  assert.equal(await friend.locator("#groups").count(), 0); // one beat, one list
+  // Pressed again it has none, into the same file.
+  await page.click(".tunerow .into");
+  await edit(page);
+  await page.click("[data-group=snippet]");
+  await keep(page);
+  assert.ok(!("group" in about(drive).at(-1)));
+  assert.equal(about(drive).length, more.byHand ? 2 : 1);
+});
+
+test("a title from the PC keeps the group that the iPhone chose meanwhile", { skip }, async () => {
+  const drive = makeDrive(...beat());
+  const [pc, phone] = [await device(drive, { address: "?tune=s1" }), await device(drive, { address: "?tune=s1" })];
+  for (const page of [pc, phone]) await edit(page);
+  await phone.click("[data-group=scrapped]");
+  await keep(phone);
+  await pc.fill("#tcalled", "Moth lamp");
+  await keep(pc);
+  assert.deepEqual(about(drive).map(({ title, group }) => [title, group]), [["Moth lamp", "scrapped"]]);
+});
+
+test("a chosen group isn't lost by a tap beside the sheet", { skip }, async () => {
+  const page = await device(makeDrive(...beat()), { address: "?tune=s1" });
+  await edit(page);
+  await page.click("[data-group=incomplete]");
+  await page.mouse.click(8, 8);
+  await page.waitForSelector(".sure");
+  assert.equal(await page.getAttribute("[data-group=incomplete]", "aria-pressed"), "true");
+});
+
+test("a beat that is added while one group is looked at goes there, and can go elsewhere", { skip }, async () => {
+  const drive = makeDrive(...beat());
+  const page = await device(drive, { address: "?tunes" });
+  await page.click("#groups [data-value=snippet]");
+  // A second of a tone.
+  const wav = Buffer.alloc(44 + 48000 * 2);
+  wav.write("RIFF");
+  wav.write("WAVEfmt ", 8);
+  [[4, wav.length - 8, 4], [16, 16, 4], [20, 1, 2], [22, 1, 2], [24, 48000, 4], [28, 96000, 4], [32, 2, 2], [34, 16, 2], [40, wav.length - 44, 4]].forEach(([at, value, bytes]) => wav.writeUIntLE(value, at, bytes));
+  wav.write("data", 36);
+  for (let i = 0; i < 48000; i++) wav.writeInt16LE(Math.round(9000 * Math.sin(i * 0.03)), 44 + i * 2);
+  for (const [name, group] of [["Night bus", "snippet"], ["Low tide", "finished"]]) {
+    await page.click("#add");
+    await enter(page);
+    await page.waitForSelector("#tchoose");
+    await moment();
+    const [picker] = await Promise.all([page.waitForEvent("filechooser"), page.click("#tchoose")]);
+    await picker.setFiles({ name: `${name}.wav`, mimeType: "audio/wav", buffer: wav });
+    await page.waitForSelector("#puts");
+    assert.equal(await page.getAttribute("[data-group=snippet]", "aria-pressed"), "true"); // the one that was looked at
+    if (group !== "snippet") await page.click(`[data-group=${group}]`);
+    await page.click("#puts");
+    await soon(() => assert.ok([...drive.files.values()].some((file) => file.name.endsWith(".tune.json") && file.description.includes(`"title":"${name}"`) && JSON.parse(file.description).group === group)));
+  }
+  await soon(async () => assert.match(await page.textContent("#toast"), /under Finished/));
+  assert.deepEqual(await page.locator(".tunerow strong").allTextContents(), ["Night bus"]);
 });

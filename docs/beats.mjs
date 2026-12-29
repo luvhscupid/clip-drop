@@ -1,7 +1,8 @@
 // What the page knows of the owner's beats from the folder's list alone. Playing and changing them is in tunes.mjs, which is
 // only loaded when somebody opens that tab.
 // A beat is one small file beside its first sound, <id of that sound>.tune.json, and the sounds stay as they were uploaded:
-//   { title, bpm, key, ink, plain, takes: [{ id, v, long, wave, made }], flp, gone }
+//   { title, bpm, key, ink, plain, group, takes: [{ id, v, long, wave, made }], flp, gone }
+// group: how far it is, one of GROUPS, and not there when the owner didn't say.
 // key: 0 to 11 for C to B major, 12 to 23 for minor, -1 when nobody knows. ink: the plain cover's colour, -1 goes by the key.
 // plain: the plain cover shows although there is a picture (<id>.cover.jpg, and <id>.cover.gif or .webp when it moves). long is in seconds, wave is a sign for each bar
 // of the sound wave. made is only there when a sound took the place of an older one: since when that one was there. flp is the
@@ -18,6 +19,29 @@ export const isSound = (file) => String(file.mimeType ?? file.type ?? "").starts
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 export const keyName = (key) => (key >= 0 ? `${NAMES[key % 12]} ${key < 12 ? "major" : "minor"}` : "");
 export const factsOf = (beat) => [beat.bpm && `${beat.bpm} BPM`, keyName(beat.key)].filter(Boolean).join(", ");
+
+// In the order the page shows them.
+export const GROUPS = { finished: "Finished", snippet: "Snippet", incomplete: "Incomplete", scrapped: "Scrapped" };
+export const groupName = (beat) => GROUPS[beat.group] ?? "";
+// The beats of one group. Without a group it is all of them.
+export const inGroup = (beats, group) => (group ? beats.filter((beat) => beat.group === group) : beats);
+// The groups to choose from. The owner sees every one, because that is where beats will go. A visitor sees those that hold
+// something, and none at all while they would all show the same list.
+export function groupsFor(beats, owner) {
+  const some = Object.keys(GROUPS).filter((group) => owner || beats.some((beat) => beat.group === group));
+  return beats.length && (owner || some.some((group) => inGroup(beats, group).length < beats.length)) ? some : [];
+}
+// The beat that comes by (1 or -1) after this one in its group, and around at the end. It needn't be in that group itself: it
+// may have been put into another one while it played. Alone it comes after itself.
+export function besideIn(beats, id, by, group = "") {
+  const at = beats.findIndex((beat) => beat.id === id);
+  const from = at < 0 && by < 0 ? 0 : at;
+  for (let i = 1; i <= beats.length; i++) {
+    const beat = beats[(from + by * i + beats.length) % beats.length];
+    if (!group || beat.group === group) return beat;
+  }
+  return beats[at];
+}
 
 const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
 // Whatever is in the file, what comes out is safe to use.
@@ -37,6 +61,7 @@ export function tidyTune(tune) {
     key: whole(tune?.key, 0, 23, -1),
     ink: whole(tune?.ink, 0, 11, -1),
     plain: tune?.plain === true,
+    ...(Object.hasOwn(GROUPS, tune?.group ?? "") && { group: tune.group }),
     takes,
     ...(ID.test(tune?.flp ?? "") && { flp: tune.flp }),
     ...(gone.length && { gone }),
@@ -112,7 +137,7 @@ export function tuneAsked(search) {
 export const tuneUrl = (cfg, id, v = 0, at = 0) => `${cfg.siteUrl}/?tune=${id}${v ? `&take=${v}` : ""}${at >= 1 ? `&t=${Math.floor(at)}` : ""}`;
 
 const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("♭", "b");
-export const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)}`).includes(plainly(words.trim())));
+export const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)} ${groupName(beat)}`).includes(plainly(words.trim())));
 
 const bare = (name) => name.replace(/\.\w{2,4}$/, "").replace(/[_-]+/g, " ");
 // What a file's own name says: "moth lamp v4 142bpm Fmin.wav".

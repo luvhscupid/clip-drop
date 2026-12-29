@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { tunes } from "../build.mjs";
-import { factsOf, findTunes, heldBy, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
+import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
@@ -70,6 +70,43 @@ test("a list that only has new links to the same covers is the same list", () =>
   assert.ok(!sameTunes(list("https://lh3.googleusercontent.com/a=s220"), list(undefined))); // Google has the picture ready by now
   assert.ok(!sameTunes(list("x"), list("x", { title: "Other" })));
   assert.ok(sameTunes([], []));
+});
+
+test("a beat's group is one of four, and a file from before it had one stays as it is", () => {
+  const old = JSON.stringify(beat());
+  assert.equal(tuneText(JSON.parse(old)), old);
+  assert.equal(readTune(tuneText(beat({ group: "scrapped" }))).group, "scrapped");
+  for (const group of ["Finished", "toString", "", null, 3, ["snippet", "x"], {}]) assert.ok(!("group" in tidyTune(beat({ group }))), JSON.stringify(group));
+  // Two devices: the newer file says it, also that there is none any more.
+  assert.equal(joinTunes([beat({ group: "snippet" }), beat({ group: "finished" })]).group, "finished");
+  assert.equal(joinTunes([beat({ group: "snippet" }), beat()]).group, undefined);
+  const list = (group) => tunesOf([tune("t1", "s1", beat({ group })), file("s1", "a.wav")]);
+  assert.equal(list("incomplete")[0].group, "incomplete");
+  assert.ok(!sameTunes(list("incomplete"), list("finished")) && !sameTunes(list("incomplete"), list())); // so the page draws it anew
+  assert.deepEqual(findTunes(list("incomplete"), "incompl").length, 1);
+});
+
+test("the owner chooses from every group, a visitor from those that change the list", () => {
+  const some = (...groups) => groups.map((group, i) => ({ id: `b${i}`, group }));
+  const every = ["finished", "snippet", "incomplete", "scrapped"];
+  assert.deepEqual(groupsFor(some(undefined, undefined), true), every);
+  assert.deepEqual(groupsFor([], true), []);
+  assert.deepEqual(groupsFor(some(undefined, undefined), false), []);
+  assert.deepEqual(groupsFor(some("scrapped", undefined, "finished"), false), ["finished", "scrapped"]);
+  assert.deepEqual(groupsFor(some("snippet", undefined), false), ["snippet"]);
+  assert.deepEqual(groupsFor(some("snippet", "snippet"), false), []); // it would be the same list
+  assert.equal(inGroup(some("snippet", undefined), "").length, 2);
+});
+
+test("next and previous stay in the group the beat was started from", () => {
+  const some = ["finished", "snippet", "finished", undefined, "finished"].map((group, i) => ({ id: `b${i}`, group }));
+  const walk = (id, by, group) => besideIn(some, id, by, group)?.id;
+  assert.deepEqual([walk("b0", 1), walk("b4", 1), walk("b0", -1)], ["b1", "b0", "b4"]);
+  assert.deepEqual([walk("b0", 1, "finished"), walk("b4", 1, "finished"), walk("b0", -1, "finished")], ["b2", "b0", "b4"]);
+  assert.equal(walk("b1", 1, "snippet"), "b1"); // the only one
+  assert.deepEqual([walk("b3", 1, "finished"), walk("b3", -1, "finished")], ["b4", "b2"]); // put into another one while it played
+  assert.equal(walk("b2", 1, "scrapped"), "b2"); // nothing left in there
+  assert.deepEqual([walk("gone", 1), walk("gone", -1), besideIn([], "x", 1)], ["b0", "b4", undefined]);
 });
 
 test("no version is lost when two devices made one", () => {
