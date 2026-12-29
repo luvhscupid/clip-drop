@@ -945,6 +945,7 @@ function makeTunes(page) {
     marks(true);
     tint();
     paintRest();
+    lookAtShelves();
   }
   function found(place, some) {
     place.innerHTML = rowsHtml(some);
@@ -1026,36 +1027,85 @@ function makeTunes(page) {
       heavy -= size;
       URL.revokeObjectURL(url);
       here.delete(old);
+      lookAtShelves();
     }
     return blob;
   }
+  const SILENCE = 15000;
+  async function pull(url, init = {}, take = (answer) => answer.blob()) {
+    const stop = new AbortController();
+    let late;
+    const again = () => {
+      clearTimeout(late);
+      late = setTimeout(() => stop.abort(new Error("Drive went silent")), SILENCE);
+    };
+    again();
+    try {
+      const answer = await fetch(url, { ...init, signal: stop.signal });
+      if (!answer.ok) return { status: answer.status };
+      const heard = new TransformStream({ transform: (chunk, on) => (again(), on.enqueue(chunk)) });
+      return { ok: true, status: answer.status, blob: await take(new Response(answer.body.pipeThrough(heard))) };
+    } finally {
+      clearTimeout(late);
+    }
+  }
   async function fetchWhole({ id, size, mimeType: type }) {
-    const pieces = await page.whole({ id, size, mimeType: type });
-    if (pieces) return pieces;
-    const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
-    const old = await shelf?.match("whole").catch(() => null);
-    if (old) return old.blob();
+    const old = await page.whole({ id, size, mimeType: type });
+    if (old) return old;
+    let why;
+    let answer = null;
     if (oneWay({ id, size })) {
-      const answer = await fetch(page.address({ id, size, mimeType: type }), { priority: "low" }).catch(() => null);
-      const came = answer?.ok && (await answer.body.pipeTo(new WritableStream()).then(() => true, () => false));
+      const { ok: came } = await pull(page.address({ id, size, mimeType: type }), { priority: "low" }, (answer) => answer.body.pipeTo(new WritableStream())).catch(() => ({}));
       for (let i = 0; came && i < 20; i++) { // the last piece is put away just after it was given
         const there = await page.whole({ id, size, mimeType: type });
         if (there) return there;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
+      why = came ? undefined : said.get(id);
     }
-    let answer = await fetch(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
-    if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
+    if (why === undefined) answer = await pull(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
+    else if (why !== "network" && why !== "silent") answer = { status: 403 }; // the worker was told so, and nobody asks twice
+    if (answer && !answer.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
-      if (headers.Authorization) answer = await fetch(videoUrl(cfg, id), { headers }).catch(() => null);
+      if (headers.Authorization) answer = await pull(videoUrl(cfg, id), { headers }).catch(() => null);
     }
-    if (!answer?.ok) throw new Error(`Drive answered ${answer?.status}`);
-    const blob = await answer.blob();
+    if (!answer?.ok) {
+      if (!answer && (await page.blocks(id))) heldAt = Date.now();
+      throw new Error(`Drive answered ${answer?.status}`);
+    }
+    const { blob } = answer;
+    const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
     return (await shelf?.put("whole", new Response(blob)).then(() => shelf.match("whole")).then((one) => one.blob()).catch(() => null)) ?? blob;
   }
   const straight = new Set(); // versions that didn't come that way
+  const said = new Map(); // id of a version: why the worker didn't get it. Nothing here means that the worker itself failed
+  navigator.serviceWorker?.addEventListener("message", ({ data }) => {
+    const id = data?.refused?.split(" ")[2];
+    if (id) said.set(id, data.why);
+  });
+  let heldAt = 0;
+  const held = (minutes) => Date.now() - heldAt < minutes * 60000;
+  const HELD_BACK = "Google is holding downloads back for your network. Try again later";
   const oneWay = (take) => !straight.has(take.id) && !page.apple && page.address(take).startsWith("media/");
+  const shelved = new Map(); // id of a version: all of it
+  let looked = false;
+  async function lookAtShelves() {
+    await page.settled();
+    const names = new Set((await globalThis.caches?.keys().catch(() => null)) ?? []);
+    for (const take of all().flatMap((beat) => beat.takes)) {
+      if (here.has(take.id) || shelved.has(take.id) || !names.has(`clip-drop media ${take.id} ${take.size}`)) continue;
+      const blob = await page.whole(take);
+      if (blob) shelved.set(take.id, blob);
+    }
+    looked = true;
+    if (playing && !lost && !sound.getAttribute("src")) load(playing, nowAt()); // the link's beat, which waited for this
+  }
+  const readyUrl = ({ id }) => {
+    if (!here.has(id) && shelved.has(id)) hold(id, shelved.get(id));
+    return here.get(id)?.url;
+  };
   function wholeOf(take) {
+    readyUrl(take);
     if (here.has(take.id)) return Promise.resolve(here.get(take.id).blob);
     if (!coming.has(take.id)) coming.set(take.id, fetchWhole(take).then((blob) => hold(take.id, blob)).finally(() => coming.delete(take.id)));
     return coming.get(take.id);
@@ -1064,8 +1114,9 @@ function makeTunes(page) {
   let wantAt = null; // where to go as soon as the sound can
   let wants = false; // it should be playing
   let looping = false;
+  let lost = null; // { id, why }: the version that didn't come. Play asks for it anew
   let along = null; // the version that plays until this one does: it goes on from where that one is by then
-  function load(beat, at = 0, softly = false) {
+  function load(beat, at = 0, softly = false, asked = false) {
     along = playing === beat ? sound : null;
     playing = beat;
     sound = hands.next(softly, at);
@@ -1073,7 +1124,13 @@ function makeTunes(page) {
     const { id } = takeOf(beat);
     chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
     sound.dataset.take = id;
-    sound.src = here.get(id)?.url ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
+    const kept = readyUrl(takeOf(beat));
+    said.delete(id);
+    lost = kept || asked || !held(1) ? null : { id, why: HELD_BACK };
+    if (lost || (!kept && !looked && !softly && !asked)) {
+      sound.removeAttribute("src");
+      sound.load();
+    } else sound.src = kept ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
     tellPhone(beat);
@@ -1087,24 +1144,65 @@ function makeTunes(page) {
     if (current && current === playing) $("tlength").textContent = clockText(long());
   }
   async function missing() {
-    if (!playing || !sound.getAttribute("src")) return;
-    const [beat, take, at, tried] = [playing, takeOf(playing), nowAt(), sound.src.startsWith("blob:")];
-    if (!tried && oneWay(take)) { // not through the worker, then
+    if (!playing || !sound.getAttribute("src") || lost) return;
+    const [beat, take, at] = [playing, takeOf(playing), nowAt()];
+    const again = () => {
+      load(beat, at, false, true);
+      if (wants) start();
+    };
+    if (sound.src.startsWith("blob:")) {
+      const dud = spoiled.has(take.id);
+      spoiled.add(take.id);
+      if (dud) return giveUp("This browser can't play this sound");
+      here.delete(take.id); // the copy may be gone from the disk
+      shelved.delete(take.id);
+      return again();
+    }
+    if (oneWay(take) && !said.has(take.id)) await new Promise((resolve) => setTimeout(resolve, 200)); // the worker's word can come after the error
+    if (playing !== beat || takeOf(beat) !== take || lost) return;
+    const why = said.get(take.id);
+    if (oneWay(take) && (why === undefined || why === "silent")) { // not through the worker, then
       straight.add(take.id);
-      load(beat, at);
-      if (wants) start();
-      return;
+      return again();
     }
-    const blob = tried ? null : await wholeOf(take).catch(() => null);
-    if (playing !== beat || takeOf(beat) !== take) return;
-    if (blob) {
-      load(beat, at);
-      if (wants) start();
-      return;
-    }
-    wants = false;
+    if (why !== "network" && (await owner.pass(take.id).catch(() => ({}))).Authorization && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
+    const there = await page.blocks(take.id);
+    if (playing !== beat || takeOf(beat) !== take || lost) return;
+    if (!there) return giveUp("No connection to Google Drive. Press play to try again");
+    if (!sound.canPlayType(take.mimeType ?? "audio/mpeg")) return giveUp("This browser can't play this sound");
+    const one = why !== undefined && why !== "network"; // this file only, because it was loaded too often
+    if (!one) heldAt = Date.now();
+    giveUp(one ? "Google is holding this sound back for a while. Try again later" : HELD_BACK);
+  }
+  const spoiled = new Set(); // versions whose copy here didn't play
+  function giveUp(why) {
+    lost = { id: takeOf(playing).id, why };
+    stop(); // the button says Play again
+    toast(why);
     state();
-    toast(tried ? "This browser can't play this sound" : "The sound didn't come. Google may be holding it back for a while");
+  }
+  const [TELL, OTHER, ENOUGH] = [3, 12, 30]; // seconds
+  let stood = { since: 0 };
+  let waiting = false; // the page says so
+  let minding = 0;
+  function mind() {
+    const id = playing && takeOf(playing).id;
+    const at = sound.currentTime;
+    if (!wants || sound.paused || sound.readyState > 2 || stood.id !== id || (at !== stood.at && at)) stood = { id, at, since: 0, begun: at > 0 };
+    else stood.since++;
+    const { since, begun } = stood;
+    if (since === OTHER && !begun && oneWay(takeOf(playing)) && !sound.src.startsWith("blob:")) { // the worker hangs
+      straight.add(id);
+      load(playing, nowAt(), false, true);
+      start();
+    }
+    if (since === ENOUGH && !begun) giveUp("Google Drive didn't answer. Press play to try again");
+    const says = wants && since >= TELL;
+    if (says !== waiting) {
+      waiting = says;
+      offers();
+    }
+    if (!wants) minding = void clearInterval(minding);
   }
   function ahead() {
     const take = takeOf(playing);
@@ -1114,8 +1212,11 @@ function makeTunes(page) {
   }
   const nowAt = () => wantAt ?? sound.currentTime;
   function start() {
+    if (lost) return giveUp(lost.why);
+    if (!sound.getAttribute("src")) load(playing, nowAt(), true);
     wants = true;
     page.hush(); // one sound at a time: the clip waits
+    minding ||= setInterval(mind, 1000);
     if (!told) tellPhone(playing);
     sound.play().catch((error) => {
       if (error.name === "NotAllowedError") toast("Press play once more");
@@ -1135,6 +1236,7 @@ function makeTunes(page) {
     if (!beat) return;
     if (playing === beat && !sound.paused) return stop();
     if (playing !== beat) load(beat, 0, true);
+    else if (lost) load(beat, nowAt(), false, true);
     start();
   }
   function beside(by) {
@@ -1168,7 +1270,7 @@ function makeTunes(page) {
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
-    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty()) return;
+    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
     if (take.size > LARGE && long() - nowAt() > 60) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
@@ -1189,7 +1291,7 @@ function makeTunes(page) {
     if (!navigator.mediaSession || !window.MediaMetadata) return;
     told = Boolean(beat);
     navigator.mediaSession.metadata = beat && new MediaMetadata({ title: beat.title, artist: "Cupid", album: factsOf(beat), artwork: [{ src: coverOf(beat), sizes: "640x640" }] });
-    for (const [name, act] of Object.entries({ play: start, pause: stop, nexttrack: () => step(1), previoustrack: previous })) {
+    for (const [name, act] of Object.entries({ play: () => sound.paused && hear(playing), pause: stop, nexttrack: () => step(1), previoustrack: previous })) {
       try {
         navigator.mediaSession.setActionHandler(name, beat ? act : null);
       } catch { /* not in this browser */ }
@@ -1255,7 +1357,8 @@ function makeTunes(page) {
   }
   function offers() {
     const take = current && takeOf(current);
-    const text = !take || reading() ? "" : learning === take.id ? "Reading the sound" : failed === take.id ? "The meters didn't load. Press to try again" : take.size > MOST ? `Press for the meters (${sizeText(take)})` : "";
+    const mine = current === playing && take;
+    const text = !take || reading() ? "" : mine && lost ? lost.why : mine && waiting ? "Waiting for Google Drive" : learning === take.id ? "Reading the sound" : failed === take.id ? "The meters didn't load. Press to try again" : take.size > MOST ? `Press for the meters (${sizeText(take)})` : "";
     offer.hidden = !text;
     if (offer.textContent !== text) offer.textContent = text;
     $("meters").classList.toggle("bare", Boolean(text));
@@ -1503,6 +1606,7 @@ function makeTunes(page) {
     if (playing !== beat) {
       load(beat, at, tapped);
       if (tapped) start();
+      lookAtShelves();
     }
     tapped = false;
     calmAt = performance.now() + FADE;

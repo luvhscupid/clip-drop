@@ -115,6 +115,11 @@ async function device(drive, { owner = true, address = "", context, worker = fal
       if (tube && pathname === "/iframe_api") return route.fulfill({ contentType: "text/javascript", body: TUBE });
       if (hostname !== "www.googleapis.com" || pathname.startsWith("/upload/youtube")) return route.abort();
       if (drive.dead && pathname.endsWith("/film")) return route.abort("connectionreset");
+      if (drive.blocked && pathname.endsWith("/film")) { // Google blocks this network: the file's facts still come
+        if (!/alt=media/.test(route.request().url())) return route.fulfill({ json: {}, headers: { "access-control-allow-origin": "*" } });
+        await new Promise((resolve) => setTimeout(resolve, drive.blocked));
+        return route.abort("failed").catch(() => {});
+      }
       if (pathname.endsWith("/film") && /alt=media/.test(route.request().url())) {
         if (drive.says) return route.fulfill({ status: drive.says, json: { error: { errors: [{ reason: "downloadQuotaExceeded" }] } }, headers: { "access-control-allow-origin": "*" } });
         const body = drive.film ?? FILM;
@@ -637,6 +642,14 @@ for (const worker of [false, true]) {
     await soon(async () => assert.ok((await now(page)) >= 12));
   });
 }
+
+test("a block by Google isn't called a lost connection", { skip }, async () => {
+  const drive = makeDrive(film);
+  drive.blocked = 5500;
+  const page = await device(drive, { address: "?v=film", worker: true });
+  await page.waitForSelector("#over [role=alert]", { timeout: 60000 });
+  assert.match(await page.innerText("#over"), /holding this clip back[^]*This browser doesn't get it right now/);
+});
 
 test("a clip that can't be played, and one that Google holds back, are still called that", { skip }, async () => {
   const drive = makeDrive(film);

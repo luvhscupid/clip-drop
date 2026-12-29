@@ -38,6 +38,7 @@ function clipFrom(id, params) {
   return {
     size,
     label: Number(params.get("label")),
+    sound: type.startsWith("audio/"),
     type: /^(video|audio)\/[\w.+-]+$/.test(type) ? type : "video/mp4",
     shelf: `${SHELF}${id} ${size}`,
     drive: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(params.get("key"))}`,
@@ -59,8 +60,12 @@ async function keep(clip, p, bytes) {
 async function kept(clip, p) {
   if (refused.has(clip.shelf)) return null;
   try {
-    const answer = await (await caches.open(clip.shelf)).match(nameOf(p));
-    return answer ? new Uint8Array(await answer.arrayBuffer()) : null;
+    const shelf = await caches.open(clip.shelf);
+    const answer = await shelf.match(nameOf(p));
+    if (answer) return new Uint8Array(await answer.arrayBuffer());
+    // A beat can also lie here in one: tunes.mjs keeps it so when it didn't come this way.
+    const whole = await (clip.sound && (await shelf.match("whole")))?.blob();
+    return whole?.size === clip.size ? new Uint8Array(await whole.slice(p * PIECE, (p + 1) * PIECE).arrayBuffer()) : null;
   } catch {
     return null;
   }
@@ -88,6 +93,26 @@ async function makeRoom(clip) {
 }
 
 /* ---- Drive ---- */
+// Drive sometimes takes a request and then says nothing. A beat doesn't wait for that: its player goes another way. Clips have
+// their own way out, in player.mjs.
+// Google also blocks a whole network for a while ("Sorry... automated queries"), but still answers what a file is. A request for
+// the file itself ends in an error then, after 5 to 8 seconds. Another one would end the same and count against that network, so
+// there is just one, and the page says why.
+const ANSWER = 9000; // milliseconds until Drive has begun to answer. Longer than such an error takes
+const SILENCE = 10000; // and between two chunks
+const inTime = (promise, time, request) => {
+  let late;
+  return Promise.race([promise, new Promise((_, reject) => (late = setTimeout(() => {
+    reject(Object.assign(new Error("Drive went silent"), { silent: true }));
+    request.abort();
+  }, time)))]).finally(() => clearTimeout(late));
+};
+const tell = async (clip, why) => {
+  for (const page of await clients.matchAll()) page.postMessage({ refused: clip.shelf, why });
+  await new Promise((resolve) => setTimeout(resolve, 150)); // the answer that ends the player's wait is quicker than these words
+};
+const blocked = (clip, since) => Date.now() - since > 3000 && fetch(clip.drive.replace("alt=media", "fields=id")).then(({ ok }) => ok, () => false);
+
 // One request that goes on from piece to piece: Drive can take a second to answer each new one.
 // A beat is read by its player and by the page for its meters. While the player has enough for now its request only waits,
 // so whoever needs the next bytes takes that one over. Two of them would load the beat from Drive twice.
@@ -109,7 +134,7 @@ function connect(clip, until) {
       return all;
     },
   };
-  if (clip.type.startsWith("audio/")) lines.add(mine);
+  if (clip.sound) lines.add(mine);
   const hangUp = () => {
     request?.abort();
     reader = rest = undefined;
@@ -137,11 +162,17 @@ function connect(clip, until) {
           if (over) throw new Error("closed");
           if (!reader) {
             request = new AbortController();
-            const answer = await fetch(clip.drive, { headers: { Range: `bytes=${at}-${until - 1}` }, signal: request.signal });
+            const asked = fetch(clip.drive, { headers: { Range: `bytes=${at}-${until - 1}` }, signal: request.signal });
+            const since = Date.now();
+            const answer = await (clip.sound ? inTime(asked, ANSWER, request) : asked).catch(async (error) => {
+              if (over || (!clip.sound && !(await blocked(clip, since)))) throw error;
+              await tell(clip, error.silent ? "silent" : "network");
+              throw Object.assign(new Error("Drive didn't answer"), { status: error.silent ? 504 : 502 });
+            });
             // Google limits how much of a file may be downloaded. The page says so, instead of a player that fails.
             if (answer.status === 403 || answer.status === 429) {
               const why = (await answer.clone().json().catch(() => null))?.error?.errors?.[0]?.reason ?? "";
-              for (const page of await clients.matchAll()) page.postMessage({ refused: clip.shelf, why });
+              await tell(clip, why);
             }
             if (answer.status !== 206) throw Object.assign(new Error(`Drive answered ${answer.status}`), { status: answer.ok ? 502 : answer.status });
             reader = answer.body.getReader();
@@ -149,7 +180,7 @@ function connect(clip, until) {
           let chunk = rest;
           rest = undefined;
           if (!chunk) {
-            const { done, value } = await reader.read();
+            const { done, value } = await (clip.sound ? inTime(reader.read(), SILENCE, request) : reader.read());
             if (done) throw new Error("Drive stopped early");
             chunk = value;
           }

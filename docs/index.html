@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?b39e0a57" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?fe349332" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -627,6 +627,7 @@ function listUrl(cfg) {
 }
 
 const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+const factsUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?fields=id&key=${cfg.apiKey}`;
 function wordsOf(file) {
   if (!file?.description) return null;
   const more = Number(file.size) - new TextEncoder().encode(file.description).length;
@@ -817,7 +818,7 @@ if (globalThis.document && !globalThis.reloadFresh) {
   if (times < 5) fetch(location.href, { cache: "reload" }).then(go, go);
 }
 
-return { escapeHtml, listUrl, videoUrl, wordsOf, WORDS, downloadUrl, shareUrl, chatUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, coverName, isCover, withCover, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
+return { escapeHtml, listUrl, videoUrl, factsUrl, wordsOf, WORDS, downloadUrl, shareUrl, chatUrl, startIn, selectedId, startAt, isClip, isFile, recordedAt, sameClip, newestFirst, dayName, clipText, clipLength, stillUrl, postId, maybeRough, linkName, isLink, linkOf, withLink, coverName, isCover, withCover, sizeText, bitrate, fileKind, heroHtml, cardHtml, listHtml, fileHtml, find, cantPlayHtml, lostHtml, noTubeHtml, neitherHtml, tubeWhy, refusedHtml, driveHtml, moreHtml, playerHtml, viewHtml };
 })();
 
 // ---- glass.mjs
@@ -1036,7 +1037,7 @@ return { still, askFiles, icon, clockText, choices, BARS, barsSvg, scrubber };
 
 // ---- player.mjs
 const in_player = (() => {
-const { videoUrl } = in_clips;
+const { factsUrl, videoUrl } = in_clips;
 
 const PIECE = 4 * 1024 * 1024;
 const LANES = 4; // pieces fetched at the same time
@@ -1136,7 +1137,7 @@ async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?8"; // raise the number with every change to it
+const WORKER = "media-worker.js?9"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -1180,6 +1181,8 @@ async function keptWhole(file, store = globalThis.caches) {
     const name = `${SHELF}${file.id} ${Number(file.size)}`;
     if (!through || !(await store.has(name))) return null;
     const shelf = await store.open(name);
+    const whole = await (await shelf.match("whole"))?.blob();
+    if (whole?.size === Number(file.size)) return whole;
     const parts = await Promise.all(Array.from({ length: Math.ceil(Number(file.size) / (512 * 1024)) }, async (_, p) => (await shelf.match(`/clip-piece/${p}`))?.blob()));
     return parts.length && parts.every(Boolean) ? new Blob(parts, { type: file.mimeType ?? "" }) : null;
   } catch {
@@ -1188,6 +1191,7 @@ async function keptWhole(file, store = globalThis.caches) {
 }
 const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));
 const mediaUrl = (cfg, file, label = 0) => `media/${file.id}?${new URLSearchParams({ size: Number(file.size), label, type: file.mimeType ?? "", key: cfg.apiKey })}`;
+const blocks = (cfg, id) => fetch(factsUrl(cfg, id), { cache: "no-store", signal: AbortSignal.timeout(6000) }).then((answer) => answer.ok, () => false);
 const addressOf = (cfg, file) => (through && Number(file.size) ? mediaUrl(cfg, file) : videoUrl(cfg, file.id));
 let filling = false;
 function tellWorker(fill) {
@@ -1316,6 +1320,10 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
         why ||= (await answer.json().catch(() => null))?.error?.errors?.[0]?.reason ?? "";
       } else lost = !answer?.ok;
     }
+    if (lost && !refused && (await blocks(cfg, file.id))) {
+      refused = true;
+      why = "network";
+    }
     if (!stopped.signal.aborted) giveUp(refused, why, !refused && lost);
   };
   const failed = async (name, blind) => {
@@ -1379,7 +1387,7 @@ function watch(cfg, file, video, onProgress, giveUp, known) {
   };
 }
 
-return { APPLE, thrifty, readIndex, hev1Offset, busyness, download, isStale, beginVisit, tidyKept, keptWhole, settled, addressOf, watch };
+return { APPLE, thrifty, readIndex, hev1Offset, busyness, download, isStale, beginVisit, tidyKept, keptWhole, settled, blocks, addressOf, watch };
 })();
 
 // ---- stats.mjs
@@ -5355,7 +5363,7 @@ const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
 const { makeFitter } = in_fitter;
 const { makeDesk } = in_desk;
-const { APPLE, addressOf, beginVisit, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } = in_player;
+const { APPLE, addressOf, beginVisit, blocks, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } = in_player;
 const { captions, fromVtt, isSubtitles, subtitlesOf } = in_subtitles;
 
 window.clipsStep = "starting";
@@ -5730,11 +5738,11 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?b39e0a57", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?fe349332", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
-    apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole,
+    apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
     shown: () => tab === "tunes",
     notesOf: (file) => notesOf(noted, file.id),
@@ -5761,7 +5769,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?b39e0a57" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?fe349332" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know

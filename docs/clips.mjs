@@ -14,6 +14,7 @@ export function listUrl(cfg) {
 }
 
 export const videoUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+export const factsUrl = (cfg, id) => `https://www.googleapis.com/drive/v3/files/${id}?fields=id&key=${cfg.apiKey}`;
 // What a small text file says, when its description repeats it. Google can stop handing over the contents of any file
 // to a browser for a while, and the comments were gone from the play bar then (seen Dec 24, 2026). It keeps answering for
 // the list of files, so the words travel with that. null: read the file itself, as an older page may have written it.

@@ -10,7 +10,7 @@ import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
 import { makeDesk } from "./desk.mjs";
-import { APPLE, addressOf, beginVisit, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
+import { APPLE, addressOf, beginVisit, blocks, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
@@ -412,7 +412,7 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
-    apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole,
+    apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
     shown: () => tab === "tunes",
     notesOf: (file) => notesOf(noted, file.id),

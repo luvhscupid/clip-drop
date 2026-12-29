@@ -230,9 +230,9 @@ test("busyness follows the size of the video's frames, not the sound's", async (
 
 // The worker with a pretend Drive and a pretend cache. asked lists what Drive was asked for, sent counts its bytes.
 const PIECE = 512 * 1024;
-function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
+function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0, silent = 0, blocked = false } = {}) {
   const handlers = {};
-  const drive = { asked: [], sent: 0, refuse, breakAt };
+  const drive = { asked: [], sent: 0, refuse, breakAt, silent, blocked };
   const shelves = new Map();
   const caches = {
     keys: async () => [...shelves.keys()],
@@ -246,15 +246,18 @@ function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
   };
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
-    location: new URL("https://me.github.io/clip-drop/media-worker.js?8"),
+    location: new URL("https://me.github.io/clip-drop/media-worker.js?9"),
     skipWaiting() {},
     clients: { matchAll: async () => [{ postMessage: (data) => (drive.told = data) }] },
     navigator: { storage: { estimate: async () => ({ quota, usage: 0 }) } },
-    URL, URLSearchParams, Response, ReadableStream, ByteLengthQueuingStrategy, AbortController, Uint8Array, Number, String, caches,
+    URL, URLSearchParams, Response, ReadableStream, ByteLengthQueuingStrategy, AbortController, Uint8Array, Number, String, caches, clearTimeout, Date,
+    setTimeout: (then, time) => setTimeout(then, time / 100), // its seconds pass faster here
     fetch: async (url, { headers, signal }) => {
       assert.equal(url, videoUrl(cfg, "id1"));
       const [start, end] = headers.Range.match(/\d+/g).map(Number);
       drive.asked.push([start, end]);
+      if (drive.silent-- > 0) return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+      if (drive.blocked) throw new TypeError("Failed to fetch");
       if (drive.refuse) return new Response(null, { status: drive.refuse });
       let i = start;
       return new Response(new ReadableStream({
@@ -329,6 +332,28 @@ test("a beat's player and its meters share one request to Drive", async () => {
   for (let more; (more = await player.read()).value; ) heard += more.value.length;
   assert.equal(heard, bigClip.length);
   assert.deepEqual([drive.asked.length, drive.sent], [1, bigClip.length]);
+});
+
+test("a beat doesn't wait for a Drive that says nothing, and neither does the next who asks", async () => {
+  const { ask, drive } = mediaWorker(bigClip, { silent: 1 });
+  const type = "audio/mpeg";
+  const [first, second] = await Promise.all([ask("bytes=0-", { type }), ask("", { type })]);
+  assert.equal(first.status, 504); // the page takes the other way then
+  assert.ok(Buffer.from(await second.arrayBuffer()).equals(bigClip));
+  assert.equal(drive.asked.length, 2);
+});
+
+test("when Google blocks the network a beat is asked for once, and one that is kept in one piece not at all", async () => {
+  const type = "audio/mpeg";
+  const { ask, drive, shelves } = mediaWorker(bigClip, { blocked: true });
+  assert.equal((await ask("bytes=0-", { type })).status, 502);
+  assert.equal(drive.asked.length, 1);
+  assert.equal(drive.told.why, "network");
+  shelves.set(`clip-drop media id1 ${bigClip.length}`, new Map([["whole", new Response(bigClip)]]));
+  const answer = await ask(`bytes=${PIECE - 9}-${3 * PIECE}`, { type });
+  assert.equal(answer.status, 206);
+  assert.ok(Buffer.from(await answer.arrayBuffer()).equals(bigClip.subarray(PIECE - 9, 3 * PIECE + 1)));
+  assert.equal(drive.asked.length, 1);
 });
 
 test("nothing that has loaded comes from Drive twice", async () => {

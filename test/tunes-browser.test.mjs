@@ -27,8 +27,8 @@ let browser;
 before(async () => skip || (browser = await createRequire(import.meta.url)(PLAYWRIGHT).chromium.launch({ executablePath: CHROMIUM, args: ["--no-sandbox", "--headless=shell", "--autoplay-policy=no-user-gesture-required"] })));
 after(() => browser?.close());
 
-async function open(beats, address = "?tunes") {
-  const drive = { sent: 0 };
+async function open(beats, address = "?tunes", more = {}) {
+  const drive = { sent: 0, asked: 0, silent: 0, blocked: false }; // silent: how many requests for a sound get no answer
   const made = "2026-12-28T10:00:00Z";
   const files = Array.from({ length: beats }, (_, i) => [
     { id: `s${i}`, name: `beat ${i}.wav`, mimeType: "audio/wav", size: String(wav.length), createdTime: made },
@@ -37,7 +37,11 @@ async function open(beats, address = "?tunes") {
   const server = http.createServer(async (ask, answer) => {
     const { pathname } = new URL(ask.url, "http://x");
     if (pathname === "/drive/v3/files") return answer.end(JSON.stringify({ files }));
+    if (ask.url.includes("fields=id&")) return answer.end("{}");
     if (pathname.startsWith("/drive/")) {
+      drive.asked++;
+      if (drive.blocked) return setTimeout(() => ask.socket.destroy(), 5500); // as Google does it: no answer, and an error after a while
+      if (drive.silent-- > 0) return;
       const [, from, to] = /bytes=(\d+)-(\d*)/.exec(ask.headers.range ?? "") ?? [];
       const last = to ? Number(to) : wav.length - 1;
       answer.writeHead(from ? 206 : 200, { "content-type": "audio/wav", "content-length": last - (from ?? 0) + 1, ...(from && { "content-range": `bytes ${from}-${last}/${wav.length}` }) });
@@ -56,8 +60,9 @@ async function open(beats, address = "?tunes") {
     answer.writeHead(200, { "content-type": TYPES[path.extname(name)] ?? "application/octet-stream" });
     answer.end(/\.(html|m?js)$/.test(name) ? String(body).replaceAll("https://www.googleapis.com", `http://localhost:${server.address().port}`) : body);
   });
+  server.maxRequestsPerSocket = 1; // on a connection it has used before, the browser itself would ask again
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, ...more });
   const page = await context.newPage();
   await page.goto(`http://localhost:${server.address().port}/${address}`);
   await page.waitForSelector(".tunerow");
@@ -104,3 +109,74 @@ test("a closed beat lets go of its meters, and an open one that is looked at aga
   assert.match(await whole(), /\d/);
   await close();
 });
+
+// Google sometimes takes a request and then says nothing.
+const starts = (page) => page.waitForFunction(() => document.querySelector("#tnow").textContent > "0:00");
+test("a beat plays although Drive leaves the first request without an answer", { skip }, async () => {
+  const { page, drive, close } = await open(1);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  drive.silent = 1;
+  await page.click(".tunerow .into");
+  await starts(page);
+  await page.waitForFunction(() => /\d/.test(document.querySelector("#meters small").textContent));
+  await close();
+});
+
+test("a Drive that stays silent is called that, and Play asks it again", { skip, timeout: 60000 }, async () => {
+  const { page, drive, close } = await open(1);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  drive.silent = Infinity;
+  await page.click(".tunerow .into");
+  await page.waitForFunction(() => /Waiting for Google Drive/.test(document.querySelector("#meters .offer").textContent));
+  await page.waitForSelector("#tplay[aria-label=Play]");
+  assert.match(await page.textContent("#meters .offer"), /Press play to try again/);
+  drive.silent = 0;
+  await page.click("#tplay");
+  await starts(page);
+  assert.equal(await page.getAttribute("#tplay", "aria-label"), "Pause");
+  await close();
+});
+
+// Google blocks a whole network when it asks for much. Then every request for a sound ends in an error after 5 to 8 seconds, while
+// Drive still answers what its files are.
+const strip = (page) => page.textContent("#meters .offer");
+const IPHONE = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" };
+for (const [who, more] of [["", {}], [", on an iPhone too", IPHONE]]) {
+  test(`a block by Google is called that after one request, and the next beat doesn't ask${who}`, { skip }, async () => {
+    const { page, drive, close } = await open(3, "?tunes", more);
+    await page.waitForTimeout(800);
+    drive.blocked = true;
+    await page.click(".tunerow .into");
+    await page.waitForFunction(() => /holding downloads back/.test(document.querySelector("#meters .offer").textContent));
+    assert.equal(await page.getAttribute("#tplay", "aria-label"), "Play");
+    assert.equal(drive.asked, 1);
+    await page.click("#tnext");
+    await page.waitForTimeout(300);
+    assert.match(await strip(page), /holding downloads back/);
+    assert.deepEqual([await page.getAttribute("#tplay", "aria-label"), drive.asked], ["Play", 1]);
+    drive.blocked = false;
+    await page.click("#tplay"); // Play always asks
+    await starts(page);
+    await close();
+  });
+
+  test(`a beat that is kept here plays while Google blocks, without a request${who}`, { skip }, async () => {
+    const { page, drive, close } = await open(2, "?tunes", more);
+    await page.waitForTimeout(800);
+    // As the page before this one kept it.
+    await page.evaluate(async (size) => {
+      const sound = await (await fetch("/drive/v3/files/s1")).blob();
+      for (const id of ["s0", "s1"]) await (await caches.open(`clip-drop media ${id} ${size}`)).put("whole", new Response(sound));
+    }, wav.length);
+    Object.assign(drive, { blocked: true, asked: 0 });
+    await page.goto(new URL("?tune=s1", page.url()).href);
+    await page.click("#tplay");
+    await starts(page);
+    await page.waitForFunction(() => /\d/.test(document.querySelector("#meters small").textContent));
+    await page.click("#tnext");
+    await page.waitForFunction(() => /0$/.test(document.querySelector("#ttitle").textContent));
+    await starts(page);
+    assert.equal(drive.asked, 0);
+    await close();
+  });
+}

@@ -3,7 +3,7 @@
 //    from Drive.
 // 2. H.265 on Apple devices, which they refuse as it is labelled: the whole clip is fetched, relabelled, then played.
 // 3. "Play now", or a clip too big for 2: the same worker relabels it while it streams.
-import { videoUrl } from "./clips.mjs";
+import { factsUrl, videoUrl } from "./clips.mjs";
 
 const PIECE = 4 * 1024 * 1024;
 const LANES = 4; // pieces fetched at the same time
@@ -115,7 +115,7 @@ export async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?8"; // raise the number with every change to it
+const WORKER = "media-worker.js?9"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -162,6 +162,8 @@ export async function keptWhole(file, store = globalThis.caches) {
     const name = `${SHELF}${file.id} ${Number(file.size)}`;
     if (!through || !(await store.has(name))) return null;
     const shelf = await store.open(name);
+    const whole = await (await shelf.match("whole"))?.blob();
+    if (whole?.size === Number(file.size)) return whole;
     const parts = await Promise.all(Array.from({ length: Math.ceil(Number(file.size) / (512 * 1024)) }, async (_, p) => (await shelf.match(`/clip-piece/${p}`))?.blob()));
     return parts.length && parts.every(Boolean) ? new Blob(parts, { type: file.mimeType ?? "" }) : null;
   } catch {
@@ -171,6 +173,9 @@ export async function keptWhole(file, store = globalThis.caches) {
 // A page can be ready before the worker is. That is worth a moment, but not more.
 export const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));
 const mediaUrl = (cfg, file, label = 0) => `media/${file.id}?${new URLSearchParams({ size: Number(file.size), label, type: file.mimeType ?? "", key: cfg.apiKey })}`;
+// Google can block all downloads for one network for a while. That looks like a lost connection, but Drive still answers what
+// the file is.
+export const blocks = (cfg, id) => fetch(factsUrl(cfg, id), { cache: "no-store", signal: AbortSignal.timeout(6000) }).then((answer) => answer.ok, () => false);
 export const addressOf = (cfg, file) => (through && Number(file.size) ? mediaUrl(cfg, file) : videoUrl(cfg, file.id));
 let filling = false;
 function tellWorker(fill) {
@@ -305,6 +310,10 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
         refused = true;
         why ||= (await answer.json().catch(() => null))?.error?.errors?.[0]?.reason ?? "";
       } else lost = !answer?.ok;
+    }
+    if (lost && !refused && (await blocks(cfg, file.id))) {
+      refused = true;
+      why = "network";
     }
     if (!stopped.signal.aborted) giveUp(refused, why, !refused && lost);
   };
