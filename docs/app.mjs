@@ -10,7 +10,7 @@ import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
 import { makeDesk } from "./desk.mjs";
-import { APPLE, addressOf, beginVisit, busyness, hev1Offset, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
+import { APPLE, addressOf, beginVisit, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
 import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
@@ -410,6 +410,7 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole,
     beats: () => beats,
     shown: () => tab === "tunes",
     notesOf: (file) => notesOf(noted, file.id),
@@ -436,6 +437,10 @@ function withTunes(then) {
     $("view").querySelector("button").onclick = show;
   });
 }
+// Once the page has come to rest its file is brought along, so that the tab opens at once: 38 KB, for whoever has beats to open.
+const bringTunes = () => setTimeout(() => {
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js" }));
+}, 2500);
 // A press that begins on that tab sends for it, so it's there sooner when the finger lifts.
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
@@ -2280,6 +2285,7 @@ async function begin() {
   forgetDeleted();
   begun();
   setTimeout(learnOld, 4000);
+  bringTunes();
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further

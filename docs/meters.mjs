@@ -88,11 +88,13 @@ export function loudAt({ tenths }, time) {
 }
 const db = (tall) => 20 * Math.log10(Math.max(tall, 1e-6));
 // Up at once, down 24 dB a second.
+const FALL = 10 ** (-0.24 / 20); // in the 10 ms between two peaks
 export function peakAt({ peaks }, side, time) {
   const now = Math.min(peaks[side].length - 1, Math.floor((time * RATE) / PEAK));
-  let best = -120;
-  for (let back = 0; back < 200 && now - back >= 0; back++) best = Math.max(best, db(peaks[side][now - back]) - back * 0.24);
-  return best;
+  let best = 0;
+  let much = 1;
+  for (let back = 0; back < 200 && now - back >= 0; back++, much *= FALL) if (peaks[side][now - back] * much > best) best = peaks[side][now - back] * much;
+  return db(best);
 }
 // 1: both sides the same. 0: nothing to do with each other. Under 0: they cancel out on one speaker.
 export function togetherAt({ left, right, long }, time, count = 4800) {
@@ -103,22 +105,24 @@ export function togetherAt({ left, right, long }, time, count = 4800) {
 }
 
 const SIZE = 4096;
-const [re, im] = [new Float32Array(SIZE), new Float32Array(SIZE)];
+const HALF = SIZE / 2;
+// Sound has no imaginary half, so two samples go in as one number, and the transform is half as long.
+const [re, im] = [new Float32Array(HALF), new Float32Array(HALF)];
 const BELL = Float32Array.from({ length: SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE));
-const TURN = [Float64Array.from({ length: SIZE / 2 }, (_, i) => Math.cos((-2 * Math.PI * i) / SIZE)), Float64Array.from({ length: SIZE / 2 }, (_, i) => Math.sin((-2 * Math.PI * i) / SIZE))];
+const TURN = [Float64Array.from({ length: HALF }, (_, i) => Math.cos((-2 * Math.PI * i) / SIZE)), Float64Array.from({ length: HALF }, (_, i) => Math.sin((-2 * Math.PI * i) / SIZE))];
 function fft() {
-  for (let i = 1, j = 0; i < SIZE; i++) {
-    let bit = SIZE >> 1;
+  for (let i = 1, j = 0; i < HALF; i++) {
+    let bit = HALF >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) { const [x, y] = [re[i], im[i]]; re[i] = re[j]; im[i] = im[j]; re[j] = x; im[j] = y; }
   }
-  for (let size = 2; size <= SIZE; size <<= 1) {
+  for (let size = 2; size <= HALF; size <<= 1) {
     const jump = SIZE / size;
     for (let k = 0; k < size / 2; k++) {
       const c = TURN[0][k * jump];
       const s = TURN[1][k * jump];
-      for (let i = k; i < SIZE; i += size) {
+      for (let i = k; i < HALF; i += size) {
         const j = i + size / 2;
         const x = re[j] * c - im[j] * s;
         const y = re[j] * s + im[j] * c;
@@ -127,26 +131,38 @@ function fft() {
     }
   }
 }
+// How strong bin k is, squared: the two halves of the pair are taken apart again.
+function powerOf(k) {
+  const [a, b, c, d] = [re[k], im[k], re[(HALF - k) % HALF], im[(HALF - k) % HALF]];
+  const [er, ei, or, oi] = [(a + c) / 2, (b - d) / 2, (b + d) / 2, (c - a) / 2];
+  const x = er + or * TURN[0][k] - oi * TURN[1][k];
+  const y = ei + or * TURN[1][k] + oi * TURN[0][k];
+  return x * x + y * y;
+}
 export const FROM = 30; // Hz
 export const TO = 18000;
 export const POINTS = 120;
 export const pitchOf = (i) => FROM * (TO / FROM) ** (i / (POINTS - 1));
-const tall = new Float32Array(SIZE / 2);
+const FULL = (4 / SIZE) ** 2;
+const loud = (power) => 10 * Math.log10(Math.max(power * FULL, 1e-12));
+// Which bins each point is made of: the two it lies between, and all that are nearer to it than to its neighbours.
+const BINS = Array.from({ length: POINTS }, (_, i) => {
+  const middle = (pitchOf(i) * SIZE) / RATE;
+  const under = Math.floor(middle);
+  const part = middle - under;
+  return { under, soft: part * part * (3 - 2 * part), low: Math.ceil((pitchOf(i - 0.5) * SIZE) / RATE), high: Math.floor((pitchOf(i + 0.5) * SIZE) / RATE) };
+});
 // dB for each of the points, from low to high. A full-scale tone reads 0.
 export function spectrumAt({ left, right, unit, long }, time, out = new Float32Array(POINTS)) {
   const from = Math.round(time * RATE) - SIZE;
-  for (let i = 0; i < SIZE; i++) { const k = from + i; re[i] = k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; im[i] = 0; }
+  const at = (i) => { const k = from + i; return k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; };
+  for (let i = 0; i < HALF; i++) { re[i] = at(2 * i); im[i] = at(2 * i + 1); }
   fft();
-  for (let k = 0; k < SIZE / 2; k++) tall[k] = db((Math.hypot(re[k], im[k]) * 4) / SIZE);
   for (let i = 0; i < POINTS; i++) {
-    const [low, high] = [(pitchOf(i - 0.5) * SIZE) / RATE, (pitchOf(i + 0.5) * SIZE) / RATE];
-    const middle = (pitchOf(i) * SIZE) / RATE;
-    const under = Math.floor(middle);
-    const part = middle - under;
-    const soft = part * part * (3 - 2 * part);
-    let top = tall[under] * (1 - soft) + tall[under + 1] * soft; // the lows have several points between two of the bins
-    for (let k = Math.ceil(low); k <= high; k++) top = Math.max(top, tall[k]);
-    out[i] = top;
+    const { under, soft, low, high } = BINS[i];
+    let top = 0;
+    for (let k = low; k <= high; k++) top = Math.max(top, powerOf(k));
+    out[i] = Math.max(loud(powerOf(under)) * (1 - soft) + loud(powerOf(under + 1)) * soft, loud(top)); // the lows have several points between two of the bins
   }
   return out;
 }
@@ -159,6 +175,7 @@ const ink = (rgb, much = 1) => `rgba(${rgb.join(",")},${much})`;
 export const coloursOf = (ground) => ({ low: mix(ground, 0.14), mid: mix(ground, 0.6), high: [255, 255, 255], hot: [255, 98, 66] });
 const SECONDS = 3; // of the waveform
 const now = new Float32Array(POINTS);
+const LIFT = Array.from({ length: POINTS }, (_, i) => 4.5 * Math.log2(pitchOf(i) / 1000));
 
 // Where each meter goes: in a row, or two by two when there is room. Loudness has its numbers in the page, right of its bars.
 export function placesOf(wide, tall, gap) {
@@ -178,49 +195,75 @@ const hair = (pen, x, y, w, h) => { pen.fillStyle = "rgba(255,255,255,.09)"; pen
 const word = (pen, text, x, y, dot, align = "left") => { pen.font = `600 ${9.5 * dot}px -apple-system, "Segoe UI", Roboto, sans-serif`; pen.textAlign = align; pen.textBaseline = "alphabetic"; pen.fillStyle = "rgba(255,255,255,.5)"; pen.fillText(text, x, y); };
 
 // The waveform: now is at its right end. Three shapes lie in each other: all of it, what isn't low, and the highs.
-function drawWave(pen, [x, y, w, h], { up, down, low, high }, time, colours, dot) {
-  const middle = y + h / 2;
-  hair(pen, x, middle, w, dot / 2);
-  const step = 1.5 * dot;
-  const cols = Math.ceil(w / step) + 1;
+// They only slide, so they are drawn once, some columns at a time, on a tape beside the page, one shape under the other. A
+// drawing then copies the part that shows. That is a tenth of the work of drawing them anew 60 times a second.
+const SHAPES = 3;
+const CHUNK = 16; // columns. An even number, so that pieces meet on a whole pixel
+function drawWave(pen, [x, y, w, h], wave, time, colours, memory, dot) {
+  hair(pen, x, y + h / 2, w, dot / 2);
+  const step = Math.round(3 * dot) / 2; // pixels a column
   const per = (SECONDS * RATE) / COL / (w / step);
-  const end = (time * RATE) / COL / per;
-  const last = Math.floor(end); // whole columns, or the shape would shimmer. They slide by the part that is left
-  const slide = (end - last) * step;
-  const shape = { all: [], mid: [], high: [] };
-  for (let c = 0; c <= cols; c++) {
-    const from = Math.floor((last - cols + c) * per);
-    let [u, d, l, t] = [0, 0, 0, 0];
-    const many = Math.max(1, Math.round(per));
-    for (let k = Math.max(0, from); k < Math.min(up.length, from + many); k++) { u = Math.max(u, up[k]); d = Math.min(d, down[k]); l += low[k]; t += high[k]; }
-    const at = x + w - (cols - c) * step - slide + step;
-    const [mid, top] = [Math.sqrt(Math.max(0, 1 - l / many)) * 0.86, Math.sqrt(Math.min(1, t / many)) * 0.8];
-    shape.all.push([at, u, d]);
-    shape.mid.push([at, u * mid, d * mid]);
-    shape.high.push([at, u * top, d * top]);
+  const end = (time * RATE) / COL / per - 1; // the column at the right edge
+  const [left, wide, top, tall] = [Math.round(x), Math.round(w), Math.floor(y), Math.ceil(h) + 1];
+  const name = [w, h, y - top, dot, colours.low, colours.mid].join();
+  let tape = memory.tape;
+  if (tape?.name !== name || tape.wave !== wave) {
+    const [plate, sight] = [tape?.plate, tape?.sight].map((one) => one ?? document.createElement("canvas"));
+    plate.width = wide * 3;
+    sight.width = wide;
+    plate.height = sight.height = tall * SHAPES;
+    const show = sight.getContext("2d");
+    const fade = show.createLinearGradient(0, 0, wide, 0);
+    for (const [at, much] of [[0, 0], [0.22, 0.75], [1, 1]]) fade.addColorStop(at, `rgba(0,0,0,${much})`);
+    tape = memory.tape = { name, wave, plate, sight, pen: plate.getContext("2d"), show, fade, from: 0, to: 0 };
   }
-  pen.save();
-  pen.beginPath();
-  pen.rect(x, y, w, h);
-  pen.clip();
-  const half = h / 2 - dot;
-  for (const [part, colour] of [["all", colours.low], ["mid", colours.mid], ["high", colours.high]]) {
-    const some = shape[part];
-    // Its start fades out, where the past goes.
-    const fade = pen.createLinearGradient(x, 0, x + w, 0);
-    const most = part === "high" ? 0.95 : 1;
-    fade.addColorStop(0, ink(colour, 0));
-    fade.addColorStop(0.22, ink(colour, most * 0.75));
-    fade.addColorStop(1, ink(colour, most));
-    pen.fillStyle = fade;
+  const first = Math.floor((end - w / step) / CHUNK) * CHUNK - CHUNK;
+  const last = Math.ceil(end) + 1;
+  const room = Math.floor((wide * 3) / step);
+  if (first < tape.from || first > tape.to || tape.to === tape.from) { // a jump: from the start
+    tape.pen.clearRect(0, 0, tape.plate.width, tape.plate.height);
+    tape.from = tape.to = first;
+  } else if (last + CHUNK - tape.from > room) { // the end of the tape: what still shows goes to its start
+    const gone = (first - tape.from) * step;
+    tape.pen.globalCompositeOperation = "copy";
+    tape.pen.drawImage(tape.plate, -gone, 0);
+    tape.pen.globalCompositeOperation = "source-over";
+    tape.from = first;
+  }
+  for (; tape.to < last; tape.to += CHUNK) paintTape(tape, wave, per, step, tall, y - top + h / 2, h / 2 - dot, colours, dot);
+  // Its start fades out, where the past goes: each shape by itself, and then they are laid on each other.
+  tape.show.globalCompositeOperation = "copy";
+  tape.show.drawImage(tape.plate, wide - Math.round((end - tape.from) * step), 0);
+  tape.show.globalCompositeOperation = "destination-in";
+  tape.show.fillStyle = tape.fade;
+  tape.show.fillRect(0, 0, wide, tall * SHAPES);
+  for (let shape = 0; shape < SHAPES; shape++) {
+    pen.globalAlpha = shape === 2 ? 0.95 : 1;
+    pen.drawImage(tape.sight, 0, shape * tall, wide, tall, left, top, wide, tall);
+  }
+  pen.globalAlpha = 1;
+}
+function paintTape({ pen, from, to }, { up, down, low, high }, per, step, tall, middle, half, colours, dot) {
+  const many = Math.max(1, Math.round(per));
+  const some = [];
+  for (let c = 0; c <= CHUNK; c++) {
+    const start = Math.floor((to + c) * per);
+    let [u, d, l, t] = [0, 0, 0, 0];
+    for (let k = Math.max(0, start); k < Math.min(up.length, start + many); k++) { u = Math.max(u, up[k]); d = Math.min(d, down[k]); l += low[k]; t += high[k]; }
+    some.push([(to + c - from) * step, u, d, Math.sqrt(Math.max(0, 1 - l / many)) * 0.86, Math.sqrt(Math.min(1, t / many)) * 0.8]);
+  }
+  for (const [shape, colour] of [colours.low, colours.mid, colours.high].entries()) {
+    const much = (one) => (shape ? one[2 + shape] : 1);
+    const line = shape * tall + middle;
+    pen.fillStyle = ink(colour);
     pen.beginPath();
-    pen.moveTo(some[0][0], middle);
-    for (const [at, u] of some) pen.lineTo(at, middle - Math.max(dot * 0.4, u * half));
-    for (let i = some.length - 1; i >= 0; i--) pen.lineTo(some[i][0], middle - Math.min(-dot * 0.4, some[i][2] * half));
+    pen.moveTo(some[0][0], line);
+    for (const one of some) pen.lineTo(one[0], line - Math.max(dot * 0.4, one[1] * much(one) * half));
+    pen.lineTo(some[CHUNK][0], line);
+    for (let i = CHUNK; i >= 0; i--) pen.lineTo(some[i][0], line - Math.min(-dot * 0.4, some[i][2] * much(some[i]) * half));
     pen.closePath();
     pen.fill();
   }
-  pen.restore();
 }
 
 // The spectrum: 4.5 dB an octave steeper than it is, as mixes are looked at, or the highs would lie on the floor.
@@ -237,13 +280,12 @@ function drawSpectrum(pen, [x, y, w, h], one, time, colours, memory, past, dot) 
   const curve = (memory.spectrum ??= new Float32Array(POINTS).fill(-120));
   const most = (memory.most ??= new Float32Array(POINTS).fill(-120));
   const since = (memory.since ??= new Float32Array(POINTS));
-  const lift = (i) => 4.5 * Math.log2(pitchOf(i) / 1000);
   const heights = [];
   for (let i = 0; i < POINTS; i++) {
     const level = (now[Math.max(0, i - 1)] + now[i] * 2 + now[Math.min(POINTS - 1, i + 1)]) / 4;
     curve[i] = past === null ? level : level > curve[i] ? curve[i] + (level - curve[i]) * Math.min(1, past * 38) : Math.max(level, curve[i] - past * 46);
     if (past === null || curve[i] >= most[i]) { most[i] = curve[i]; since[i] = 0; } else if ((since[i] += past) > 0.7) most[i] = Math.max(curve[i], most[i] - past * 20);
-    heights.push([curve[i] + lift(i), most[i] + lift(i)]);
+    heights.push([curve[i] + LIFT[i], most[i] + LIFT[i]]);
   }
   const place = (level, i) => [x + (i / (POINTS - 1)) * w, y + floor - Math.max(0, Math.min(1, (level + 66) / 62)) * (floor - dot)];
   const trace = (which) => {
@@ -295,14 +337,18 @@ function drawStereo(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
   const to = Math.min(one.long, Math.round(time * RATE));
   pen.globalCompositeOperation = "lighter";
   pen.lineWidth = (large ? 1.1 : 0.8) * dot;
+  pen.lineJoin = "bevel"; // at this width nobody sees a corner, and round ones take most of the time
   const half = (reach * one.unit) / 2;
   for (const [from, until, colour, much] of [[2880, 1920, colours.low, 0.2], [1920, 960, colours.low, 0.36], [960, 0, colours.mid, 0.5]]) {
     pen.strokeStyle = ink(colour, much);
     pen.beginPath();
-    for (let i = Math.max(0, to - from), first = true; i < to - until; i += 2, first = false) {
-      const [l, r] = [one.left[i], one.right[i]];
-      const spot = [cx + (r - l) * half, cy - (l + r) * half];
-      if (first) pen.moveTo(...spot); else pen.lineTo(...spot);
+    let [px, py] = [NaN, NaN];
+    for (let i = Math.max(0, to - from); i < to - until; i += 2) {
+      const x2 = cx + (one.right[i] - one.left[i]) * half;
+      const y2 = cy - (one.left[i] + one.right[i]) * half;
+      if (Math.abs(x2 - px) + Math.abs(y2 - py) < 0.5 * dot) continue; // too near to see
+      if (px === px) pen.lineTo(x2, y2); else pen.moveTo(x2, y2);
+      px = x2; py = y2;
     }
     pen.stroke();
   }
@@ -352,7 +398,7 @@ export function drawMeters(pen, wide, tall, one, time, colours, memory, fresh = 
   if (!one) return places;
   const past = fresh || memory.time === undefined || time < memory.time ? null : Math.min(0.1, time - memory.time); // seconds
   memory.time = time;
-  drawWave(pen, places.wave, one.wave, time, colours, dot);
+  drawWave(pen, places.wave, one.wave, time, colours, memory, dot);
   drawSpectrum(pen, places.spectrum, one, time, colours, memory, past, dot);
   drawStereo(pen, places.stereo, one, time, colours, memory, past, dot);
   drawPeaks(pen, places.loud, one, time, colours, memory, past, dot);

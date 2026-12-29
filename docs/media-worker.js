@@ -1,4 +1,4 @@
-// Answers media/<id> with a clip's bytes, so the browser can play and seek it as if the file were on this site.
+// Answers media/<id> with the bytes of a clip or a beat, so the browser can play and seek it as if the file were on this site.
 // Every byte that comes from Drive on the way to the player is also kept in this browser, in pieces, and a piece that
 // is here never comes from Drive again. player.mjs clears them when somebody has been away for a while.
 // H.265 is relabelled on the way out, so Apple devices play it. What is kept is the clip as Drive has it.
@@ -38,7 +38,7 @@ function clipFrom(id, params) {
   return {
     size,
     label: Number(params.get("label")),
-    type: /^video\/[\w.+-]+$/.test(type) ? type : "video/mp4",
+    type: /^(video|audio)\/[\w.+-]+$/.test(type) ? type : "video/mp4",
     shelf: `${SHELF}${id} ${size}`,
     drive: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(params.get("key"))}`,
   };
@@ -89,12 +89,27 @@ async function makeRoom(clip) {
 
 /* ---- Drive ---- */
 // One request that goes on from piece to piece: Drive can take a second to answer each new one.
+// A beat is read by its player and by the page for its meters. While the player has enough for now its request only waits,
+// so whoever needs the next bytes takes that one over. Two of them would load the beat from Drive twice.
+const lines = new Set();
 function connect(clip, until) {
   let reader;
   let rest;
   let at;
   let request;
   let over = false;
+  let busy = false;
+  const mine = {
+    shelf: clip.shelf,
+    // Gives its request away, if that stands idle at this byte.
+    pass(from) {
+      if (busy || !reader || at !== from) return null;
+      const all = { reader, rest, request };
+      reader = rest = request = undefined;
+      return all;
+    },
+  };
+  if (clip.type.startsWith("audio/")) lines.add(mine);
   const hangUp = () => {
     request?.abort();
     reader = rest = undefined;
@@ -103,11 +118,19 @@ function connect(clip, until) {
     hangUp,
     close() {
       over = true;
+      lines.delete(mine);
       hangUp();
     },
     async take(from, to, give) {
       if (at !== from) hangUp();
       at = from;
+      busy = true;
+      if (!reader) for (const one of lines) {
+        const all = one !== mine && one.shelf === clip.shelf && one.pass(from);
+        if (!all) continue;
+        ({ reader, rest, request } = all);
+        break;
+      }
       let failures = 0;
       while (at < to) {
         try {
@@ -137,9 +160,13 @@ function connect(clip, until) {
           failures = 0;
         } catch (error) {
           hangUp();
-          if (over || error.status || ++failures > 2) throw error;
+          if (over || error.status || ++failures > 2) {
+            busy = false;
+            throw error;
+          }
         }
       }
+      busy = false;
       if (at >= until) hangUp();
     },
   };

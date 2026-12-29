@@ -1,6 +1,6 @@
 // Made by build.mjs from tunes.css and sleeve.mjs, fade.mjs, hand.mjs, card.mjs, meters.mjs, hear.mjs, tunes.mjs. Change those, not this.
 export default (in_clips, in_glass, in_notes, in_beats) => {
-document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;align-items:baseline;gap:9px;align-self:start;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{flex:0 1 auto;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;font-size:14px}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0);transition:transform .26s linear}\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}\n.tunes .time{min-height:18px;margin-top:4px;z-index:1}\n.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}\n.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}\n#takes .seg.small{height:44px}#takes select{min-height:44px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:560px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}\n.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}\n.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}\n.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}\n.sleeve::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}\n.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}\n.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}\n.tunerow .best{align-self:center}\n.vol{position:relative;display:block}.vol[hidden]{display:none}\n.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}\n.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}\n.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
+document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;align-items:baseline;gap:9px;align-self:start;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{flex:0 1 auto;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;font-size:14px}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0)} /* no glide: it moves half a pixel at a time, and every step of a glide draws all the glass around it anew */\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .glass{-webkit-backdrop-filter:saturate(1.8) brightness(1.08);backdrop-filter:saturate(1.8) brightness(1.08)}\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}\n.tunes .time{min-height:18px;margin-top:4px;z-index:1}\n.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}\n.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}\n#takes .seg.small{height:44px}#takes select{min-height:44px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:560px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}\n.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}\n.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}\n.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}\n.sleeve::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}\n.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}\n.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}\n.tunerow .best{align-self:center}\n.vol{position:relative;display:block}.vol[hidden]{display:none}\n.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}\n.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}\n.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}\n\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
 // ---- sleeve.mjs
 const in_sleeve = (() => {
 const INKS = [["#c5301d", "#ffe3c4"], ["#db5a14", "#fff0cf"], ["#e8a317", "#3a1608"], ["#a3a11c", "#fffbd6"], ["#2b7a3d", "#f3f7c4"], ["#0b7566", "#ffe9c7"], ["#0c6c94", "#e2f7ff"], ["#1c50b8", "#ffe9d2"], ["#3a3cad", "#fff0d9"], ["#642b94", "#ffe3ee"], ["#97226d", "#ffe7d1"], ["#b01d47", "#ffe2dc"]];
@@ -443,11 +443,13 @@ function loudAt({ tenths }, time) {
   return to >= 30 ? lufs(between(tenths, to - 30, to)) : null;
 }
 const db = (tall) => 20 * Math.log10(Math.max(tall, 1e-6));
+const FALL = 10 ** (-0.24 / 20); // in the 10 ms between two peaks
 function peakAt({ peaks }, side, time) {
   const now = Math.min(peaks[side].length - 1, Math.floor((time * RATE) / PEAK));
-  let best = -120;
-  for (let back = 0; back < 200 && now - back >= 0; back++) best = Math.max(best, db(peaks[side][now - back]) - back * 0.24);
-  return best;
+  let best = 0;
+  let much = 1;
+  for (let back = 0; back < 200 && now - back >= 0; back++, much *= FALL) if (peaks[side][now - back] * much > best) best = peaks[side][now - back] * much;
+  return db(best);
 }
 function togetherAt({ left, right, long }, time, count = 4800) {
   const to = Math.min(long, Math.round(time * RATE));
@@ -457,22 +459,23 @@ function togetherAt({ left, right, long }, time, count = 4800) {
 }
 
 const SIZE = 4096;
-const [re, im] = [new Float32Array(SIZE), new Float32Array(SIZE)];
+const HALF = SIZE / 2;
+const [re, im] = [new Float32Array(HALF), new Float32Array(HALF)];
 const BELL = Float32Array.from({ length: SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE));
-const TURN = [Float64Array.from({ length: SIZE / 2 }, (_, i) => Math.cos((-2 * Math.PI * i) / SIZE)), Float64Array.from({ length: SIZE / 2 }, (_, i) => Math.sin((-2 * Math.PI * i) / SIZE))];
+const TURN = [Float64Array.from({ length: HALF }, (_, i) => Math.cos((-2 * Math.PI * i) / SIZE)), Float64Array.from({ length: HALF }, (_, i) => Math.sin((-2 * Math.PI * i) / SIZE))];
 function fft() {
-  for (let i = 1, j = 0; i < SIZE; i++) {
-    let bit = SIZE >> 1;
+  for (let i = 1, j = 0; i < HALF; i++) {
+    let bit = HALF >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) { const [x, y] = [re[i], im[i]]; re[i] = re[j]; im[i] = im[j]; re[j] = x; im[j] = y; }
   }
-  for (let size = 2; size <= SIZE; size <<= 1) {
+  for (let size = 2; size <= HALF; size <<= 1) {
     const jump = SIZE / size;
     for (let k = 0; k < size / 2; k++) {
       const c = TURN[0][k * jump];
       const s = TURN[1][k * jump];
-      for (let i = k; i < SIZE; i += size) {
+      for (let i = k; i < HALF; i += size) {
         const j = i + size / 2;
         const x = re[j] * c - im[j] * s;
         const y = re[j] * s + im[j] * c;
@@ -481,25 +484,35 @@ function fft() {
     }
   }
 }
+function powerOf(k) {
+  const [a, b, c, d] = [re[k], im[k], re[(HALF - k) % HALF], im[(HALF - k) % HALF]];
+  const [er, ei, or, oi] = [(a + c) / 2, (b - d) / 2, (b + d) / 2, (c - a) / 2];
+  const x = er + or * TURN[0][k] - oi * TURN[1][k];
+  const y = ei + or * TURN[1][k] + oi * TURN[0][k];
+  return x * x + y * y;
+}
 const FROM = 30; // Hz
 const TO = 18000;
 const POINTS = 120;
 const pitchOf = (i) => FROM * (TO / FROM) ** (i / (POINTS - 1));
-const tall = new Float32Array(SIZE / 2);
+const FULL = (4 / SIZE) ** 2;
+const loud = (power) => 10 * Math.log10(Math.max(power * FULL, 1e-12));
+const BINS = Array.from({ length: POINTS }, (_, i) => {
+  const middle = (pitchOf(i) * SIZE) / RATE;
+  const under = Math.floor(middle);
+  const part = middle - under;
+  return { under, soft: part * part * (3 - 2 * part), low: Math.ceil((pitchOf(i - 0.5) * SIZE) / RATE), high: Math.floor((pitchOf(i + 0.5) * SIZE) / RATE) };
+});
 function spectrumAt({ left, right, unit, long }, time, out = new Float32Array(POINTS)) {
   const from = Math.round(time * RATE) - SIZE;
-  for (let i = 0; i < SIZE; i++) { const k = from + i; re[i] = k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; im[i] = 0; }
+  const at = (i) => { const k = from + i; return k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; };
+  for (let i = 0; i < HALF; i++) { re[i] = at(2 * i); im[i] = at(2 * i + 1); }
   fft();
-  for (let k = 0; k < SIZE / 2; k++) tall[k] = db((Math.hypot(re[k], im[k]) * 4) / SIZE);
   for (let i = 0; i < POINTS; i++) {
-    const [low, high] = [(pitchOf(i - 0.5) * SIZE) / RATE, (pitchOf(i + 0.5) * SIZE) / RATE];
-    const middle = (pitchOf(i) * SIZE) / RATE;
-    const under = Math.floor(middle);
-    const part = middle - under;
-    const soft = part * part * (3 - 2 * part);
-    let top = tall[under] * (1 - soft) + tall[under + 1] * soft; // the lows have several points between two of the bins
-    for (let k = Math.ceil(low); k <= high; k++) top = Math.max(top, tall[k]);
-    out[i] = top;
+    const { under, soft, low, high } = BINS[i];
+    let top = 0;
+    for (let k = low; k <= high; k++) top = Math.max(top, powerOf(k));
+    out[i] = Math.max(loud(powerOf(under)) * (1 - soft) + loud(powerOf(under + 1)) * soft, loud(top)); // the lows have several points between two of the bins
   }
   return out;
 }
@@ -511,6 +524,7 @@ const ink = (rgb, much = 1) => `rgba(${rgb.join(",")},${much})`;
 const coloursOf = (ground) => ({ low: mix(ground, 0.14), mid: mix(ground, 0.6), high: [255, 255, 255], hot: [255, 98, 66] });
 const SECONDS = 3; // of the waveform
 const now = new Float32Array(POINTS);
+const LIFT = Array.from({ length: POINTS }, (_, i) => 4.5 * Math.log2(pitchOf(i) / 1000));
 
 function placesOf(wide, tall, gap) {
   if (tall > wide * 0.5) {
@@ -528,48 +542,72 @@ const pill = (pen, x, y, w, h, r) => { pen.beginPath(); pen.roundRect(x, y, w, M
 const hair = (pen, x, y, w, h) => { pen.fillStyle = "rgba(255,255,255,.09)"; pen.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
 const word = (pen, text, x, y, dot, align = "left") => { pen.font = `600 ${9.5 * dot}px -apple-system, "Segoe UI", Roboto, sans-serif`; pen.textAlign = align; pen.textBaseline = "alphabetic"; pen.fillStyle = "rgba(255,255,255,.5)"; pen.fillText(text, x, y); };
 
-function drawWave(pen, [x, y, w, h], { up, down, low, high }, time, colours, dot) {
-  const middle = y + h / 2;
-  hair(pen, x, middle, w, dot / 2);
-  const step = 1.5 * dot;
-  const cols = Math.ceil(w / step) + 1;
+const SHAPES = 3;
+const CHUNK = 16; // columns. An even number, so that pieces meet on a whole pixel
+function drawWave(pen, [x, y, w, h], wave, time, colours, memory, dot) {
+  hair(pen, x, y + h / 2, w, dot / 2);
+  const step = Math.round(3 * dot) / 2; // pixels a column
   const per = (SECONDS * RATE) / COL / (w / step);
-  const end = (time * RATE) / COL / per;
-  const last = Math.floor(end); // whole columns, or the shape would shimmer. They slide by the part that is left
-  const slide = (end - last) * step;
-  const shape = { all: [], mid: [], high: [] };
-  for (let c = 0; c <= cols; c++) {
-    const from = Math.floor((last - cols + c) * per);
-    let [u, d, l, t] = [0, 0, 0, 0];
-    const many = Math.max(1, Math.round(per));
-    for (let k = Math.max(0, from); k < Math.min(up.length, from + many); k++) { u = Math.max(u, up[k]); d = Math.min(d, down[k]); l += low[k]; t += high[k]; }
-    const at = x + w - (cols - c) * step - slide + step;
-    const [mid, top] = [Math.sqrt(Math.max(0, 1 - l / many)) * 0.86, Math.sqrt(Math.min(1, t / many)) * 0.8];
-    shape.all.push([at, u, d]);
-    shape.mid.push([at, u * mid, d * mid]);
-    shape.high.push([at, u * top, d * top]);
+  const end = (time * RATE) / COL / per - 1; // the column at the right edge
+  const [left, wide, top, tall] = [Math.round(x), Math.round(w), Math.floor(y), Math.ceil(h) + 1];
+  const name = [w, h, y - top, dot, colours.low, colours.mid].join();
+  let tape = memory.tape;
+  if (tape?.name !== name || tape.wave !== wave) {
+    const [plate, sight] = [tape?.plate, tape?.sight].map((one) => one ?? document.createElement("canvas"));
+    plate.width = wide * 3;
+    sight.width = wide;
+    plate.height = sight.height = tall * SHAPES;
+    const show = sight.getContext("2d");
+    const fade = show.createLinearGradient(0, 0, wide, 0);
+    for (const [at, much] of [[0, 0], [0.22, 0.75], [1, 1]]) fade.addColorStop(at, `rgba(0,0,0,${much})`);
+    tape = memory.tape = { name, wave, plate, sight, pen: plate.getContext("2d"), show, fade, from: 0, to: 0 };
   }
-  pen.save();
-  pen.beginPath();
-  pen.rect(x, y, w, h);
-  pen.clip();
-  const half = h / 2 - dot;
-  for (const [part, colour] of [["all", colours.low], ["mid", colours.mid], ["high", colours.high]]) {
-    const some = shape[part];
-    const fade = pen.createLinearGradient(x, 0, x + w, 0);
-    const most = part === "high" ? 0.95 : 1;
-    fade.addColorStop(0, ink(colour, 0));
-    fade.addColorStop(0.22, ink(colour, most * 0.75));
-    fade.addColorStop(1, ink(colour, most));
-    pen.fillStyle = fade;
+  const first = Math.floor((end - w / step) / CHUNK) * CHUNK - CHUNK;
+  const last = Math.ceil(end) + 1;
+  const room = Math.floor((wide * 3) / step);
+  if (first < tape.from || first > tape.to || tape.to === tape.from) { // a jump: from the start
+    tape.pen.clearRect(0, 0, tape.plate.width, tape.plate.height);
+    tape.from = tape.to = first;
+  } else if (last + CHUNK - tape.from > room) { // the end of the tape: what still shows goes to its start
+    const gone = (first - tape.from) * step;
+    tape.pen.globalCompositeOperation = "copy";
+    tape.pen.drawImage(tape.plate, -gone, 0);
+    tape.pen.globalCompositeOperation = "source-over";
+    tape.from = first;
+  }
+  for (; tape.to < last; tape.to += CHUNK) paintTape(tape, wave, per, step, tall, y - top + h / 2, h / 2 - dot, colours, dot);
+  tape.show.globalCompositeOperation = "copy";
+  tape.show.drawImage(tape.plate, wide - Math.round((end - tape.from) * step), 0);
+  tape.show.globalCompositeOperation = "destination-in";
+  tape.show.fillStyle = tape.fade;
+  tape.show.fillRect(0, 0, wide, tall * SHAPES);
+  for (let shape = 0; shape < SHAPES; shape++) {
+    pen.globalAlpha = shape === 2 ? 0.95 : 1;
+    pen.drawImage(tape.sight, 0, shape * tall, wide, tall, left, top, wide, tall);
+  }
+  pen.globalAlpha = 1;
+}
+function paintTape({ pen, from, to }, { up, down, low, high }, per, step, tall, middle, half, colours, dot) {
+  const many = Math.max(1, Math.round(per));
+  const some = [];
+  for (let c = 0; c <= CHUNK; c++) {
+    const start = Math.floor((to + c) * per);
+    let [u, d, l, t] = [0, 0, 0, 0];
+    for (let k = Math.max(0, start); k < Math.min(up.length, start + many); k++) { u = Math.max(u, up[k]); d = Math.min(d, down[k]); l += low[k]; t += high[k]; }
+    some.push([(to + c - from) * step, u, d, Math.sqrt(Math.max(0, 1 - l / many)) * 0.86, Math.sqrt(Math.min(1, t / many)) * 0.8]);
+  }
+  for (const [shape, colour] of [colours.low, colours.mid, colours.high].entries()) {
+    const much = (one) => (shape ? one[2 + shape] : 1);
+    const line = shape * tall + middle;
+    pen.fillStyle = ink(colour);
     pen.beginPath();
-    pen.moveTo(some[0][0], middle);
-    for (const [at, u] of some) pen.lineTo(at, middle - Math.max(dot * 0.4, u * half));
-    for (let i = some.length - 1; i >= 0; i--) pen.lineTo(some[i][0], middle - Math.min(-dot * 0.4, some[i][2] * half));
+    pen.moveTo(some[0][0], line);
+    for (const one of some) pen.lineTo(one[0], line - Math.max(dot * 0.4, one[1] * much(one) * half));
+    pen.lineTo(some[CHUNK][0], line);
+    for (let i = CHUNK; i >= 0; i--) pen.lineTo(some[i][0], line - Math.min(-dot * 0.4, some[i][2] * much(some[i]) * half));
     pen.closePath();
     pen.fill();
   }
-  pen.restore();
 }
 
 function drawSpectrum(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
@@ -584,13 +622,12 @@ function drawSpectrum(pen, [x, y, w, h], one, time, colours, memory, past, dot) 
   const curve = (memory.spectrum ??= new Float32Array(POINTS).fill(-120));
   const most = (memory.most ??= new Float32Array(POINTS).fill(-120));
   const since = (memory.since ??= new Float32Array(POINTS));
-  const lift = (i) => 4.5 * Math.log2(pitchOf(i) / 1000);
   const heights = [];
   for (let i = 0; i < POINTS; i++) {
     const level = (now[Math.max(0, i - 1)] + now[i] * 2 + now[Math.min(POINTS - 1, i + 1)]) / 4;
     curve[i] = past === null ? level : level > curve[i] ? curve[i] + (level - curve[i]) * Math.min(1, past * 38) : Math.max(level, curve[i] - past * 46);
     if (past === null || curve[i] >= most[i]) { most[i] = curve[i]; since[i] = 0; } else if ((since[i] += past) > 0.7) most[i] = Math.max(curve[i], most[i] - past * 20);
-    heights.push([curve[i] + lift(i), most[i] + lift(i)]);
+    heights.push([curve[i] + LIFT[i], most[i] + LIFT[i]]);
   }
   const place = (level, i) => [x + (i / (POINTS - 1)) * w, y + floor - Math.max(0, Math.min(1, (level + 66) / 62)) * (floor - dot)];
   const trace = (which) => {
@@ -641,14 +678,18 @@ function drawStereo(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
   const to = Math.min(one.long, Math.round(time * RATE));
   pen.globalCompositeOperation = "lighter";
   pen.lineWidth = (large ? 1.1 : 0.8) * dot;
+  pen.lineJoin = "bevel"; // at this width nobody sees a corner, and round ones take most of the time
   const half = (reach * one.unit) / 2;
   for (const [from, until, colour, much] of [[2880, 1920, colours.low, 0.2], [1920, 960, colours.low, 0.36], [960, 0, colours.mid, 0.5]]) {
     pen.strokeStyle = ink(colour, much);
     pen.beginPath();
-    for (let i = Math.max(0, to - from), first = true; i < to - until; i += 2, first = false) {
-      const [l, r] = [one.left[i], one.right[i]];
-      const spot = [cx + (r - l) * half, cy - (l + r) * half];
-      if (first) pen.moveTo(...spot); else pen.lineTo(...spot);
+    let [px, py] = [NaN, NaN];
+    for (let i = Math.max(0, to - from); i < to - until; i += 2) {
+      const x2 = cx + (one.right[i] - one.left[i]) * half;
+      const y2 = cy - (one.left[i] + one.right[i]) * half;
+      if (Math.abs(x2 - px) + Math.abs(y2 - py) < 0.5 * dot) continue; // too near to see
+      if (px === px) pen.lineTo(x2, y2); else pen.moveTo(x2, y2);
+      px = x2; py = y2;
     }
     pen.stroke();
   }
@@ -695,7 +736,7 @@ function drawMeters(pen, wide, tall, one, time, colours, memory, fresh = false, 
   if (!one) return places;
   const past = fresh || memory.time === undefined || time < memory.time ? null : Math.min(0.1, time - memory.time); // seconds
   memory.time = time;
-  drawWave(pen, places.wave, one.wave, time, colours, dot);
+  drawWave(pen, places.wave, one.wave, time, colours, memory, dot);
   drawSpectrum(pen, places.spectrum, one, time, colours, memory, past, dot);
   drawStereo(pen, places.stereo, one, time, colours, memory, past, dot);
   drawPeaks(pen, places.loud, one, time, colours, memory, past, dot);
@@ -881,18 +922,34 @@ function makeTunes(page) {
   /* ---- the list ---- */
   const heights = (take) => (take.wave ? [...take.wave].map((sign) => parseInt(sign, 36) / 35) : undefined);
   const safe = escapeHtml;
-  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
-  const rowsHtml = (some) => `<div class="files playlist">${some.map(rowHtml).join("")}</div>`;
+  const rowHtml = (beat, soon) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img${soon ? ` src="${safe(smallOf(beat))}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  const SOON = 12;
+  const rowsHtml = (some) => `<div class="files playlist">${some.map((beat, i) => rowHtml(beat, i < SOON)).join("")}</div>`;
+  let painting = 0;
+  async function paintRest() {
+    const mine = ++painting;
+    for (let one, since = performance.now(); (one = document.querySelector(".tunerow img:not([src])")); ) {
+      const beat = beatOf(one.closest("[data-beat]").dataset.beat);
+      if (beat) one.src = smallOf(beat);
+      else one.src = "data:,";
+      if (performance.now() - since < 6) continue;
+      await breathe();
+      if (mine !== painting) return;
+      since = performance.now();
+    }
+  }
   function list(view) {
     const some = all();
     view.innerHTML = `<div id="going"></div>${some.length ? rowsHtml(some) : `<div class="notice"><h2>No beats yet</h2><p>${owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."}</p></div>`}`;
     drawGoing();
     marks(true);
     tint();
+    paintRest();
   }
   function found(place, some) {
     place.innerHTML = rowsHtml(some);
     marks(true);
+    paintRest();
   }
   let lit = null; // the beat whose row is marked as the one that plays
   function marks(atOnce = false) {
@@ -972,10 +1029,21 @@ function makeTunes(page) {
     }
     return blob;
   }
-  async function fetchWhole({ id, size }) {
+  async function fetchWhole({ id, size, mimeType: type }) {
+    const pieces = await page.whole({ id, size, mimeType: type });
+    if (pieces) return pieces;
     const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
     const old = await shelf?.match("whole").catch(() => null);
     if (old) return old.blob();
+    if (oneWay({ id, size })) {
+      const answer = await fetch(page.address({ id, size, mimeType: type }), { priority: "low" }).catch(() => null);
+      const came = answer?.ok && (await answer.body.pipeTo(new WritableStream()).then(() => true, () => false));
+      for (let i = 0; came && i < 20; i++) { // the last piece is put away just after it was given
+        const there = await page.whole({ id, size, mimeType: type });
+        if (there) return there;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
     let answer = await fetch(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
@@ -983,9 +1051,10 @@ function makeTunes(page) {
     }
     if (!answer?.ok) throw new Error(`Drive answered ${answer?.status}`);
     const blob = await answer.blob();
-    shelf?.put("whole", new Response(blob)).catch(() => {});
-    return blob;
+    return (await shelf?.put("whole", new Response(blob)).then(() => shelf.match("whole")).then((one) => one.blob()).catch(() => null)) ?? blob;
   }
+  const straight = new Set(); // versions that didn't come that way
+  const oneWay = (take) => !straight.has(take.id) && !page.apple && page.address(take).startsWith("media/");
   function wholeOf(take) {
     if (here.has(take.id)) return Promise.resolve(here.get(take.id).blob);
     if (!coming.has(take.id)) coming.set(take.id, fetchWhole(take).then((blob) => hold(take.id, blob)).finally(() => coming.delete(take.id)));
@@ -1004,7 +1073,7 @@ function makeTunes(page) {
     const { id } = takeOf(beat);
     chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
     sound.dataset.take = id;
-    sound.src = here.get(id)?.url ?? videoUrl(cfg, id);
+    sound.src = here.get(id)?.url ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
     tellPhone(beat);
@@ -1020,6 +1089,12 @@ function makeTunes(page) {
   async function missing() {
     if (!playing || !sound.getAttribute("src")) return;
     const [beat, take, at, tried] = [playing, takeOf(playing), nowAt(), sound.src.startsWith("blob:")];
+    if (!tried && oneWay(take)) { // not through the worker, then
+      straight.add(take.id);
+      load(beat, at);
+      if (wants) start();
+      return;
+    }
     const blob = tried ? null : await wholeOf(take).catch(() => null);
     if (playing !== beat || takeOf(beat) !== take) return;
     if (blob) {
@@ -1033,7 +1108,7 @@ function makeTunes(page) {
   }
   function ahead() {
     const take = takeOf(playing);
-    if (take.size <= LARGE || here.has(take.id) || nowAt() > 12) return true;
+    if (take.size <= LARGE || oneWay(take) || here.has(take.id) || nowAt() > 12) return true;
     for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
     return false;
   }
@@ -1053,7 +1128,7 @@ function makeTunes(page) {
   }
   function hush() {
     if (!sound.paused) stop();
-    if (!current) studied = null; // a clip needs the room
+    if (!current) letGo(); // a clip needs the room
     if (told) tellPhone(null);
   }
   function hear(beat) {
@@ -1122,7 +1197,8 @@ function makeTunes(page) {
   }
 
   /* ---- the meters: read from the sound itself, for the open beat only ----
-     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays. */
+     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays or
+     nobody has looked at it for a while. A phone closes pages that hold much while its screen is locked. */
   const plate = $("meters").querySelector("canvas");
   const pen = plate.getContext("2d");
   const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
@@ -1139,7 +1215,7 @@ function makeTunes(page) {
     return [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
   }
   async function learn(take, asked = false) {
-    if (studied?.id === take.id || learning === take.id) return;
+    if (studied?.id === take.id || learning === take.id || document.hidden) return;
     if (!asked && (failed === take.id || (take.size > MOST && !here.has(take.id)))) return;
     learning = take.id;
     failed = null;
@@ -1150,19 +1226,33 @@ function makeTunes(page) {
       if (learning !== take.id) return;
       const sides = await decode(blob);
       if (learning !== take.id) return;
-      const one = await study(...sides, breathe);
-      if (learning !== take.id) return;
+      const one = await study(...sides, async () => {
+        await breathe();
+        if (learning !== take.id) throw new Error("another beat is open by now");
+      });
       studied = { id: take.id, one };
       if (reading()) crossPlate(plate);
     } catch (error) { // the strip stays empty, and the beat plays on
+      if (learning !== take.id) return;
       console.error(error);
-      if (learning === take.id) failed = take.id;
+      failed = take.id;
     } finally {
       if (learning === take.id) learning = null;
       settle();
     }
   }
   const reading = () => current && current === playing && studied?.id === takeOf(playing).id;
+  let resting;
+  function letGo() {
+    studied = null;
+    memory.tape = null;
+  }
+  function rest() {
+    clearTimeout(resting);
+    if (!current) learning = null;
+    if (!current || document.hidden) resting = setTimeout(letGo, 20000);
+    else if (current === playing && sound.readyState > 2 && sound.currentTime) learn(takeOf(playing));
+  }
   function offers() {
     const take = current && takeOf(current);
     const text = !take || reading() ? "" : learning === take.id ? "Reading the sound" : failed === take.id ? "The meters didn't load. Press to try again" : take.size > MOST ? `Press for the meters (${sizeText(take)})` : "";
@@ -1214,7 +1304,7 @@ function makeTunes(page) {
     lastLook = at;
     frame();
   }
-  document.addEventListener("visibilitychange", watch);
+  document.addEventListener("visibilitychange", () => (watch(), rest()));
   addEventListener("resize", settle);
   $("meters").onclick = () => {
     const take = takeOf(current);
@@ -1340,6 +1430,7 @@ function makeTunes(page) {
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
+    keepCover(coverOf(current));
     front(loadedMoves.has(movingOf(current)) ? movingOf(current) : coverOf(current), atOnce);
     startMoving(current);
     $("ttitle").style.setProperty("--signs", current.title.length);
@@ -1353,6 +1444,13 @@ function makeTunes(page) {
     } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
     else $("takes").innerHTML = "";
     showTake(atOnce);
+  }
+  const covers = new Map();
+  function keepCover(address) {
+    const image = covers.get(address) ?? Object.assign(new Image(), { referrerPolicy: "no-referrer", src: address });
+    covers.delete(address);
+    covers.set(address, image);
+    if (covers.size > 6) covers.delete(covers.keys().next().value);
   }
   const loadedMoves = new Set(); // addresses of moving covers that are here
   function startMoving(beat) {
@@ -1408,6 +1506,7 @@ function makeTunes(page) {
     }
     tapped = false;
     calmAt = performance.now() + FADE;
+    rest();
     player.hidden = false;
     root.classList.add("lock");
     $("home").inert = $("dock").inert = true;
@@ -1431,6 +1530,7 @@ function makeTunes(page) {
     compose(false);
     openVolume(false);
     current = null;
+    rest();
     fromList = false;
     cancelAnimationFrame(looks);
     const box = sleeve.getBoundingClientRect();

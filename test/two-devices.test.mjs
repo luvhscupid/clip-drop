@@ -131,9 +131,13 @@ async function device(drive, { owner = true, address = "", context, worker = fal
   await page.waitForFunction(() => window.clipsReady);
   return page;
 }
+// A sheet takes no tap in its first moment: that one was meant for what was there before. A robot is quicker than that.
+const moment = () => new Promise((resolve) => setTimeout(resolve, 500));
 const enter = async (page) => {
   const button = page.locator("#sheet #enter");
-  if (await button.waitFor({ timeout: 1500 }).then(() => true, () => false)) await button.click();
+  if (!(await button.waitFor({ timeout: 1500 }).then(() => true, () => false))) return;
+  await moment();
+  await button.click();
 };
 async function comment(page, text) {
   await page.click("#talk");
@@ -540,6 +544,7 @@ test("picked clips and files aren't dropped by a stray tap, and an upload that g
   await page.click("#put");
   await enter(page);
   await page.waitForSelector("#sheet .sending");
+  await moment();
   await page.mouse.click(5, 5);
   await soon(async () => assert.equal(await page.locator("#sheet .sheet").count(), 0));
 });

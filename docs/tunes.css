@@ -42,7 +42,7 @@
 #mini .under{margin:0;white-space:nowrap}
 #mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}
 #mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}
-#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0);transition:transform .26s linear}
+#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0)} /* no glide: it moves half a pixel at a time, and every step of a glide draws all the glass around it anew */
 .plays #home{padding-bottom:calc(200px + var(--sb))}
 @media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}
 @media(max-width:799px){
@@ -56,6 +56,8 @@
 .plays:has(.find) #mini{bottom:calc(84px + var(--sb))}
 
 /* an open beat: the cover, a strip of meters docked under it, and the player */
+/* behind this glass is only the soft light of the page, where a blur shows nothing. Its colours stay as they were */
+.tunes .glass{-webkit-backdrop-filter:saturate(1.8) brightness(1.08);backdrop-filter:saturate(1.8) brightness(1.08)}
 .tunes .more .two{gap:6px}
 .tunes.player{touch-action:pan-y;--strip:72px}
 .tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}

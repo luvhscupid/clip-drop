@@ -21,13 +21,15 @@ function wrap(file) {
     .replace(NOTES, "")
     .replace(/^import (\w+) from "\.\/config\.js";\n/m, "") // stays outside: see below
     .replace(LOCAL, (_, what, from) => `const ${what} = in_${from};`)
-    .replace('import("./tunes.mjs")', () => `import(new URL("./tunes.js?${createHash("sha256").update(tunes()).digest("hex").slice(0, 8)}", import.meta.url)).then((one) => one.default(${SHARED}))`)
+    .replace('import("./tunes.mjs")', () => `import(new URL("./tunes.js?${tunesHash()}", import.meta.url)).then((one) => one.default(${SHARED}))`)
+    .replace('"./tunes.js"', () => `"./tunes.js?${tunesHash()}"`)
     .replace(/\bimport\("\.\/([\w-]+)\.mjs"\)/g, "Promise.resolve(in_$1)")
     .replace(/^export ((?:async )?function|const) (\w+)/gm, (_, kind, name) => (names.push(name), `${kind} ${name}`));
   if (/^(import|export)\b/m.test(code)) throw new Error(`${file}: build.mjs can't read one of its import or export lines`);
   return `// ---- ${file}\nconst in_${file.replace(".mjs", "")} = (() => {\n${code}\nreturn { ${names.join(", ")} };\n})();\n`;
 }
 
+const tunesHash = () => createHash("sha256").update(tunes()).digest("hex").slice(0, 8);
 export function tunes() {
   const style = read("tunes.css").replace(/^\/\*[^*]*\*\/\n/gm, "");
   return `// Made by build.mjs from tunes.css and ${TUNES.join(", ")}. Change those, not this.
@@ -48,6 +50,7 @@ export function build() {
   };
   let page = put(read("page.html"), '<link rel="stylesheet" href="style.css">', `<style>\n${read("style.css").replace(/^\/\*[^*]*\*\/\n/gm, "")}</style>`);
   page = put(page, '<script type="module" src="app.mjs"></script>', `<script type="module">\n${script}</script>`);
+  page = put(page, '"./tunes.js" }', `"./tunes.js?${tunesHash()}" }`);
   return page.replace("<!doctype html>", "<!doctype html>\n<!-- Made by build.mjs from page.html, style.css and the .mjs files. Change those, not this. -->");
 }
 

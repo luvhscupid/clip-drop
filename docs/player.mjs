@@ -115,7 +115,7 @@ export async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?7"; // raise the number with every change to it
+const WORKER = "media-worker.js?8"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -155,6 +155,18 @@ async function shareKept(file) {
   const name = `${SHELF}${file.id} ${Number(file.size)}`;
   if (!(await caches.has(name))) return 0;
   return Math.min(1, ((await (await caches.open(name)).keys()).length * 512 * 1024) / Number(file.size));
+}
+// All of a file as the worker has kept it, or null when a piece is missing. Its parts stay on disk until somebody reads them.
+export async function keptWhole(file, store = globalThis.caches) {
+  try {
+    const name = `${SHELF}${file.id} ${Number(file.size)}`;
+    if (!through || !(await store.has(name))) return null;
+    const shelf = await store.open(name);
+    const parts = await Promise.all(Array.from({ length: Math.ceil(Number(file.size) / (512 * 1024)) }, async (_, p) => (await shelf.match(`/clip-piece/${p}`))?.blob()));
+    return parts.length && parts.every(Boolean) ? new Blob(parts, { type: file.mimeType ?? "" }) : null;
+  } catch {
+    return null;
+  }
 }
 // A page can be ready before the worker is. That is worth a moment, but not more.
 export const settled = () => (through ? Promise.resolve() : Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 1200))]));

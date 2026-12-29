@@ -148,18 +148,35 @@ export function makeTunes(page) {
   const safe = escapeHtml;
   // A press on the row plays it. The arrow at its end opens it, and so does the small player. The wave is saved with the beat,
   // so a list fetches no sound to draw itself.
-  const rowHtml = (beat) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img src="${safe(smallOf(beat))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
-  const rowsHtml = (some) => `<div class="files playlist">${some.map(rowHtml).join("")}</div>`;
+  const rowHtml = (beat, soon) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img${soon ? ` src="${safe(smallOf(beat))}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${factsOf(beat)}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
+  // The covers of the first rows are drawn at once. A long list gets the others a few at a time, while it can be used already.
+  const SOON = 12;
+  const rowsHtml = (some) => `<div class="files playlist">${some.map((beat, i) => rowHtml(beat, i < SOON)).join("")}</div>`;
+  let painting = 0;
+  async function paintRest() {
+    const mine = ++painting;
+    for (let one, since = performance.now(); (one = document.querySelector(".tunerow img:not([src])")); ) {
+      const beat = beatOf(one.closest("[data-beat]").dataset.beat);
+      if (beat) one.src = smallOf(beat);
+      else one.src = "data:,";
+      if (performance.now() - since < 6) continue;
+      await breathe();
+      if (mine !== painting) return;
+      since = performance.now();
+    }
+  }
   function list(view) {
     const some = all();
     view.innerHTML = `<div id="going"></div>${some.length ? rowsHtml(some) : `<div class="notice"><h2>No beats yet</h2><p>${owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."}</p></div>`}`;
     drawGoing();
     marks(true);
     tint();
+    paintRest();
   }
   function found(place, some) {
     place.innerHTML = rowsHtml(some);
     marks(true);
+    paintRest();
   }
   // Which of them plays.
   let lit = null; // the beat whose row is marked as the one that plays
@@ -242,10 +259,22 @@ export function makeTunes(page) {
     }
     return blob;
   }
-  async function fetchWhole({ id, size }) {
+  async function fetchWhole({ id, size, mimeType: type }) {
+    const pieces = await page.whole({ id, size, mimeType: type });
+    if (pieces) return pieces;
     const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
     const old = await shelf?.match("whole").catch(() => null);
     if (old) return old.blob();
+    // By way of the worker what the player has fetched already is here, and what comes now is there for the player.
+    if (oneWay({ id, size })) {
+      const answer = await fetch(page.address({ id, size, mimeType: type }), { priority: "low" }).catch(() => null);
+      const came = answer?.ok && (await answer.body.pipeTo(new WritableStream()).then(() => true, () => false));
+      for (let i = 0; came && i < 20; i++) { // the last piece is put away just after it was given
+        const there = await page.whole({ id, size, mimeType: type });
+        if (there) return there;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
     let answer = await fetch(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
@@ -253,9 +282,13 @@ export function makeTunes(page) {
     }
     if (!answer?.ok) throw new Error(`Drive answered ${answer?.status}`);
     const blob = await answer.blob();
-    shelf?.put("whole", new Response(blob)).catch(() => {});
-    return blob;
+    // From the shelf it is a file on disk. As it came, all of it would stay in memory, and a lossless beat is 30 MB.
+    return (await shelf?.put("whole", new Response(blob)).then(() => shelf.match("whole")).then((one) => one.blob()).catch(() => null)) ?? blob;
   }
+  // One load from Drive for both the player and the meters: media-worker.js gives the player its bytes and keeps them. An
+  // iPhone gets its sound straight from Drive, because nobody knows how long it lets a worker run behind a locked screen.
+  const straight = new Set(); // versions that didn't come that way
+  const oneWay = (take) => !straight.has(take.id) && !page.apple && page.address(take).startsWith("media/");
   function wholeOf(take) {
     if (here.has(take.id)) return Promise.resolve(here.get(take.id).blob);
     if (!coming.has(take.id)) coming.set(take.id, fetchWhole(take).then((blob) => hold(take.id, blob)).finally(() => coming.delete(take.id)));
@@ -275,7 +308,7 @@ export function makeTunes(page) {
     const { id } = takeOf(beat);
     chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
     sound.dataset.take = id;
-    sound.src = here.get(id)?.url ?? videoUrl(cfg, id);
+    sound.src = here.get(id)?.url ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
     tellPhone(beat);
@@ -292,6 +325,12 @@ export function makeTunes(page) {
   async function missing() {
     if (!playing || !sound.getAttribute("src")) return;
     const [beat, take, at, tried] = [playing, takeOf(playing), nowAt(), sound.src.startsWith("blob:")];
+    if (!tried && oneWay(take)) { // not through the worker, then
+      straight.add(take.id);
+      load(beat, at);
+      if (wants) start();
+      return;
+    }
     const blob = tried ? null : await wholeOf(take).catch(() => null);
     if (playing !== beat || takeOf(beat) !== take) return;
     if (blob) {
@@ -307,7 +346,7 @@ export function makeTunes(page) {
   // one for the meters, could make a slow line stop.
   function ahead() {
     const take = takeOf(playing);
-    if (take.size <= LARGE || here.has(take.id) || nowAt() > 12) return true;
+    if (take.size <= LARGE || oneWay(take) || here.has(take.id) || nowAt() > 12) return true;
     for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
     return false;
   }
@@ -327,7 +366,7 @@ export function makeTunes(page) {
   }
   function hush() {
     if (!sound.paused) stop();
-    if (!current) studied = null; // a clip needs the room
+    if (!current) letGo(); // a clip needs the room
     if (told) tellPhone(null);
   }
   function hear(beat) {
@@ -404,7 +443,8 @@ export function makeTunes(page) {
   }
 
   /* ---- the meters: read from the sound itself, for the open beat only ----
-     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays. */
+     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays or
+     nobody has looked at it for a while. A phone closes pages that hold much while its screen is locked. */
   const plate = $("meters").querySelector("canvas");
   const pen = plate.getContext("2d");
   const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
@@ -421,7 +461,7 @@ export function makeTunes(page) {
     return [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
   }
   async function learn(take, asked = false) {
-    if (studied?.id === take.id || learning === take.id) return;
+    if (studied?.id === take.id || learning === take.id || document.hidden) return;
     if (!asked && (failed === take.id || (take.size > MOST && !here.has(take.id)))) return;
     learning = take.id;
     failed = null;
@@ -432,19 +472,34 @@ export function makeTunes(page) {
       if (learning !== take.id) return;
       const sides = await decode(blob);
       if (learning !== take.id) return;
-      const one = await study(...sides, breathe);
-      if (learning !== take.id) return;
+      const one = await study(...sides, async () => {
+        await breathe();
+        if (learning !== take.id) throw new Error("another beat is open by now");
+      });
       studied = { id: take.id, one };
       if (reading()) crossPlate(plate);
     } catch (error) { // the strip stays empty, and the beat plays on
+      if (learning !== take.id) return;
       console.error(error);
-      if (learning === take.id) failed = take.id;
+      failed = take.id;
     } finally {
       if (learning === take.id) learning = null;
       settle();
     }
   }
   const reading = () => current && current === playing && studied?.id === takeOf(playing).id;
+  let resting;
+  function letGo() {
+    studied = null;
+    memory.tape = null;
+  }
+  // Called when the open beat is closed or opened, and when the page is left or looked at again.
+  function rest() {
+    clearTimeout(resting);
+    if (!current) learning = null;
+    if (!current || document.hidden) resting = setTimeout(letGo, 20000);
+    else if (current === playing && sound.readyState > 2 && sound.currentTime) learn(takeOf(playing));
+  }
   // What the strip says while it has nothing to show.
   function offers() {
     const take = current && takeOf(current);
@@ -498,7 +553,7 @@ export function makeTunes(page) {
     lastLook = at;
     frame();
   }
-  document.addEventListener("visibilitychange", watch);
+  document.addEventListener("visibilitychange", () => (watch(), rest()));
   addEventListener("resize", settle);
   $("meters").onclick = () => {
     const take = takeOf(current);
@@ -625,6 +680,7 @@ export function makeTunes(page) {
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
+    keepCover(coverOf(current));
     front(loadedMoves.has(movingOf(current)) ? movingOf(current) : coverOf(current), atOnce);
     startMoving(current);
     $("ttitle").style.setProperty("--signs", current.title.length);
@@ -638,6 +694,14 @@ export function makeTunes(page) {
     } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
     else $("takes").innerHTML = "";
     showTake(atOnce);
+  }
+  // The last covers stay unpacked, so that a beat that is opened again doesn't unpack its own anew each time.
+  const covers = new Map();
+  function keepCover(address) {
+    const image = covers.get(address) ?? Object.assign(new Image(), { referrerPolicy: "no-referrer", src: address });
+    covers.delete(address);
+    covers.set(address, image);
+    if (covers.size > 6) covers.delete(covers.keys().next().value);
   }
   const loadedMoves = new Set(); // addresses of moving covers that are here
   function startMoving(beat) {
@@ -696,6 +760,7 @@ export function makeTunes(page) {
     }
     tapped = false;
     calmAt = performance.now() + FADE;
+    rest();
     player.hidden = false;
     root.classList.add("lock");
     $("home").inert = $("dock").inert = true;
@@ -720,6 +785,7 @@ export function makeTunes(page) {
     compose(false);
     openVolume(false);
     current = null;
+    rest();
     fromList = false;
     cancelAnimationFrame(looks);
     const box = sleeve.getBoundingClientRect();

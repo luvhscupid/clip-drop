@@ -5,7 +5,7 @@ import test from "node:test";
 import { tunes } from "../build.mjs";
 import { factsOf, findTunes, heldBy, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
-import { loudAt, spectrumAt, study } from "../docs/meters.mjs";
+import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
 
 const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
@@ -22,7 +22,8 @@ test("tunes.js is made from the files as they are now, and index.html asks for t
   const page = read("index.html");
   const hash = createHash("sha256").update(built).digest("hex").slice(0, 8);
   assert.ok(page.includes(`import(new URL("./tunes.js?${hash}", import.meta.url))`));
-  assert.equal(page.match(/tunes\.js\?/g).length, 1);
+  // Beside that it is only fetched ahead: by a link to a beat, and once the page has come to rest. Always the same file.
+  assert.deepEqual(page.match(/tunes\.js\?\w+/g), Array(3).fill(`tunes.js?${hash}`));
   for (const heavy of ["BS.1770", "drawMeters", "#meters", "LUFS"]) assert.ok(!page.includes(heavy), heavy);
 });
 
@@ -244,4 +245,28 @@ test("a cover that moves is told from what is in the file, and goes with its own
   const list = (still, moving) => tunesOf([file("m", "s1.cover.gif", { mimeType: "image/gif", ...on(moving) }), file("c", "s1.cover.jpg", { mimeType: "image/jpeg", ...on(still) }), tune("t", "s1", beat()), file("s1", "a.wav")])[0];
   assert.equal(list(24, 24).moves.id, "m");
   assert.equal(list(25, 24).moves, undefined); // a newer still picture took its place
+});
+
+test("the quick way to the spectrum gives what the plain formula gives", () => {
+  const size = 4096;
+  const left = Float32Array.from({ length: size }, (_, i) => 0.4 * Math.sin(i * 0.031) + 0.2 * Math.sin(i * 0.9) + 0.05 * Math.sin(i * i * 0.0003));
+  const right = left.map((one, i) => one * 0.5 + 0.1 * Math.sin(i * 0.2));
+  const seen = spectrumAt({ left, right, unit: 1, long: size }, size / RATE);
+  const strength = (k) => {
+    let [x, y] = [0, 0];
+    for (let i = 0; i < size; i++) {
+      const one = ((left[i] + right[i]) / 2) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+      x += one * Math.cos((2 * Math.PI * k * i) / size);
+      y -= one * Math.sin((2 * Math.PI * k * i) / size);
+    }
+    return 20 * Math.log10(Math.max((Math.hypot(x, y) * 4) / size, 1e-6));
+  };
+  for (const i of [0, 7, 40, 77, 101, POINTS - 1]) {
+    const bin = (step) => (pitchOf(i + step) * size) / RATE;
+    const [under, part] = [Math.floor(bin(0)), bin(0) % 1];
+    const soft = part * part * (3 - 2 * part);
+    let top = strength(under) * (1 - soft) + strength(under + 1) * soft;
+    for (let k = Math.ceil(bin(-0.5)); k <= bin(0.5); k++) top = Math.max(top, strength(k));
+    assert.ok(Math.abs(top - seen[i]) < 0.01, `${i}: ${top} and ${seen[i]}`);
+  }
 });

@@ -246,7 +246,7 @@ function mediaWorker(file, { quota = 1e12, refuse = 0, breakAt = 0 } = {}) {
   };
   vm.runInNewContext(fs.readFileSync(new URL("../docs/media-worker.js", import.meta.url), "utf8"), {
     addEventListener: (type, handler) => (handlers[type] = handler),
-    location: new URL("https://me.github.io/clip-drop/media-worker.js?7"),
+    location: new URL("https://me.github.io/clip-drop/media-worker.js?8"),
     skipWaiting() {},
     clients: { matchAll: async () => [{ postMessage: (data) => (drive.told = data) }] },
     navigator: { storage: { estimate: async () => ({ quota, usage: 0 }) } },
@@ -314,6 +314,21 @@ test("the media worker serves any range and changes only the label", async () =>
     assert.equal(await ask("", { path: "style.css" }), undefined);
     assert.equal(drive.sent, bigClip.length);
   }
+});
+
+test("a beat's player and its meters share one request to Drive", async () => {
+  const { ask, drive } = mediaWorker(bigClip);
+  const type = "audio/flac";
+  const player = (await ask("bytes=0-", { type })).body.getReader();
+  let heard = 0;
+  while (heard < 2 * PIECE) heard += (await player.read()).value.length; // it has enough for now, and stops asking
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const answer = await ask("", { type }); // the meters want all of it
+  assert.equal(answer.headers.get("content-type"), type);
+  assert.ok(Buffer.from(await answer.arrayBuffer()).equals(bigClip));
+  for (let more; (more = await player.read()).value; ) heard += more.value.length;
+  assert.equal(heard, bigClip.length);
+  assert.deepEqual([drive.asked.length, drive.sent], [1, bigClip.length]);
 });
 
 test("nothing that has loaded comes from Drive twice", async () => {

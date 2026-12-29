@@ -38,6 +38,10 @@
   </script>
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="modulepreload" href="config.js">
+  <script>
+    // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js" }));
+  </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
   <link rel="stylesheet" href="style.css">
