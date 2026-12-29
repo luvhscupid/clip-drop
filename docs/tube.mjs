@@ -36,6 +36,8 @@ export function tubeDeck(place) {
   let over = false;
   let quiet = false;
   let quietAt = 0;
+  let loud = null; // 0 to 1, once the page has set it. Until then YouTube goes by its own, as on a phone
+  const hush = () => (quiet || resting) && player.mute();
   let rate = 1;
   let from = 0;
   let asked = false; // to play, before it could
@@ -80,6 +82,11 @@ export function tubeDeck(place) {
       quiet = !quiet; // with YouTube's own buttons
       tell("volumechange");
     }
+    const theirs = player.getVolume?.() / 100;
+    if (loud !== null && Date.now() - quietAt > 1000 && Math.abs(theirs - loud) > 0.011) {
+      loud = theirs; // there as well
+      tell("volumechange");
+    }
     tell("tick");
     if (++beat % 2 === 0) tell("timeupdate");
   };
@@ -109,6 +116,23 @@ export function tubeDeck(place) {
         tell("volumechange");
       },
     },
+    volume: {
+      get: () => loud ?? 1,
+      set(value) {
+        loud = value;
+        quietAt = Date.now();
+        player?.setVolume?.(Math.ceil(value * 100)); // it takes whole numbers, and the lowest that isn't silent is 1
+        player && hush();
+        tell("volumechange");
+      },
+    },
+    // It only tells how far it has loaded, as a part of the whole.
+    buffered: {
+      get() {
+        const to = (player?.getVideoLoadedFraction?.() || 0) * (deck.duration || 0);
+        return { length: to ? 1 : 0, start: () => 0, end: () => to };
+      },
+    },
     playbackRate: {
       get: () => rate,
       set(value) {
@@ -118,7 +142,6 @@ export function tubeDeck(place) {
     },
   }), {
     seeking: false,
-    buffered: { length: 0 },
     classList: { add() {}, remove() {}, contains: () => false },
     getAttribute: () => "youtube",
     async play() {
@@ -145,12 +168,14 @@ export function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, ...(rest && { mute: 1 }), controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, ...(rest && { mute: 1 }), controls: own ? 1 : 0, disablekb: own ? 0 : 1, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
               if (!resting) place.classList.add("here"); // until now the clip's own still is there, not a black box
-              if (quiet || resting) player.mute();
+              if (loud !== null) player.setVolume?.(Math.ceil(loud * 100));
+              quietAt = Date.now();
+              hush();
               if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
               tell("loadedmetadata");

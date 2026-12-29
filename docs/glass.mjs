@@ -209,5 +209,14 @@ export function scrubber(place, seek) {
     if (line.dataset.time !== text) line.dataset.time = text;
   };
   const tell = (text) => tip.textContent !== text && (tip.textContent = text);
-  return { draw, bars, leap, tell, aim };
+  // part: how far it has loaded, by whole bars. The rest is fainter. null: all of it, or nobody knows.
+  let had = null;
+  const got = (part) => {
+    const to = part === null || part > 0.995 ? null : Math.ceil(part * BARS) / BARS;
+    if (to === had) return;
+    had = to;
+    place.classList.toggle("gets", to !== null);
+    if (to !== null) place.style.setProperty("--got", `${(to * 100).toFixed(2)}%`);
+  };
+  return { draw, bars, leap, tell, aim, got };
 }

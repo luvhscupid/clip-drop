@@ -184,13 +184,6 @@ html:has(.playlist){transition:background-color var(--fade)}
 .clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:"/";margin:0 5px;opacity:.6}
 .best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}
 .tunerow .best{align-self:center}
-/* how loud */
-.vol{position:relative;display:block}.vol[hidden]{display:none}
-.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}
-.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}
-.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
-.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
-
 /* what a strip without meters says */
 .offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}
 .meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}

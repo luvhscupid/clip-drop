@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?fcad59a3" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?b39e0a57" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -204,6 +204,7 @@ video.hide{opacity:0}
 .wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
 .wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
 .wave .dim{opacity:.42}
+.wave.gets .dim svg{-webkit-mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0);mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0)} /* what has loaded, and what hasn't */
 .wave .done{position:absolute;inset:0;overflow:hidden}
 .wave .done>div{position:absolute;inset:0}
 .wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
@@ -306,6 +307,15 @@ video.hide{opacity:0}
 video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
+.vol{position:relative;display:block}.vol[hidden]{display:none}
+.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}
+.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}
+.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.vol:has(>#loud[hidden]){display:none}
+:is(.full.tubed,.lean) .slide{right:calc(100% + 8px);bottom:0;height:44px;background:#1d1814} /* never over YouTube's picture */
+:is(.full.tubed,.lean):has(#slide:not([hidden])) #length{visibility:hidden}
+.slide input:focus-visible{outline-width:2px;outline-offset:4px;border-radius:99px;height:26px}
 
 .info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
@@ -576,7 +586,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
         <div class="more">
           <button type="button" class="pill glass press" id="sides" hidden>Try YouTube</button>
           <span class="two">
-            <button type="button" class="round glass press" id="loud" aria-label="Turn sound on" hidden></button>
+            <span class="vol"><button type="button" class="round glass press" id="loud" aria-label="Turn sound on" hidden></button><span class="slide glass" id="slide" hidden><input type="range" id="level" min="0" max="100" aria-label="Volume"></span></span>
             <button type="button" class="round glass press" id="gear" aria-label="Speed, subtitles, sound, quality and download" aria-expanded="false" aria-controls="gears"></button>
             <button type="button" class="round glass press" id="full"></button>
           </span>
@@ -587,7 +597,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
           <button type="button" class="tile press" id="mute"></button>
           <button type="button" class="tile press" id="sharp"></button>
           <a class="tile press" id="save" aria-label="Download clip"></a>
-          <p class="hint">Scroll or ↑ ↓ for the next clip, space plays, ← → skip, S slows, F fills the screen</p>
+          <p class="hint">Scroll or ↑ ↓ for the next clip, space plays, ← → skip, S slows, M mutes, F fills the screen</p>
         </div>
       </div>
     </div>
@@ -1010,7 +1020,15 @@ function scrubber(place, seek) {
     if (line.dataset.time !== text) line.dataset.time = text;
   };
   const tell = (text) => tip.textContent !== text && (tip.textContent = text);
-  return { draw, bars, leap, tell, aim };
+  let had = null;
+  const got = (part) => {
+    const to = part === null || part > 0.995 ? null : Math.ceil(part * BARS) / BARS;
+    if (to === had) return;
+    had = to;
+    place.classList.toggle("gets", to !== null);
+    if (to !== null) place.style.setProperty("--got", `${(to * 100).toFixed(2)}%`);
+  };
+  return { draw, bars, leap, tell, aim, got };
 }
 
 return { still, askFiles, icon, clockText, choices, BARS, barsSvg, scrubber };
@@ -1927,6 +1945,8 @@ function tubeDeck(place) {
   let over = false;
   let quiet = false;
   let quietAt = 0;
+  let loud = null; // 0 to 1, once the page has set it. Until then YouTube goes by its own, as on a phone
+  const hush = () => (quiet || resting) && player.mute();
   let rate = 1;
   let from = 0;
   let asked = false; // to play, before it could
@@ -1971,6 +1991,11 @@ function tubeDeck(place) {
       quiet = !quiet; // with YouTube's own buttons
       tell("volumechange");
     }
+    const theirs = player.getVolume?.() / 100;
+    if (loud !== null && Date.now() - quietAt > 1000 && Math.abs(theirs - loud) > 0.011) {
+      loud = theirs; // there as well
+      tell("volumechange");
+    }
     tell("tick");
     if (++beat % 2 === 0) tell("timeupdate");
   };
@@ -2000,6 +2025,22 @@ function tubeDeck(place) {
         tell("volumechange");
       },
     },
+    volume: {
+      get: () => loud ?? 1,
+      set(value) {
+        loud = value;
+        quietAt = Date.now();
+        player?.setVolume?.(Math.ceil(value * 100)); // it takes whole numbers, and the lowest that isn't silent is 1
+        player && hush();
+        tell("volumechange");
+      },
+    },
+    buffered: {
+      get() {
+        const to = (player?.getVideoLoadedFraction?.() || 0) * (deck.duration || 0);
+        return { length: to ? 1 : 0, start: () => 0, end: () => to };
+      },
+    },
     playbackRate: {
       get: () => rate,
       set(value) {
@@ -2009,7 +2050,6 @@ function tubeDeck(place) {
     },
   }), {
     seeking: false,
-    buffered: { length: 0 },
     classList: { add() {}, remove() {}, contains: () => false },
     getAttribute: () => "youtube",
     async play() {
@@ -2035,12 +2075,14 @@ function tubeDeck(place) {
           width: "100%",
           height: "100%",
           videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, ...(rest && { mute: 1 }), controls: own ? 1 : 0, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, ...(rest && { mute: 1 }), controls: own ? 1 : 0, disablekb: own ? 0 : 1, fs: wide ? 1 : 0, start: Math.floor(at), origin: location.origin, ...(captions && { cc_load_policy: 1 }) },
           events: {
             onReady: mineOnly(() => {
               player = made;
               if (!resting) place.classList.add("here"); // until now the clip's own still is there, not a black box
-              if (quiet || resting) player.mute();
+              if (loud !== null) player.setVolume?.(Math.ceil(loud * 100));
+              quietAt = Date.now();
+              hush();
               if (rate !== 1) player.setPlaybackRate(rate);
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
@@ -5334,6 +5376,8 @@ const reel = $("reel");
 const light = makeLight({ place: player.querySelector(".glows"), player, stage, foot: player.querySelector(".foot"), time: () => wanted ?? video.currentTime, still, words: () => wordsNow() });
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const LEVELS = !PHONE && !(APPLE && navigator.maxTouchPoints > 1); // the page sets how loud it is. An iPad with a mouse says it is a Mac
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
@@ -5686,7 +5730,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?fcad59a3", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?b39e0a57", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -5717,7 +5761,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?fcad59a3" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?b39e0a57" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
@@ -6271,6 +6315,15 @@ function draw() {
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
   $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
   speak();
+  loads();
+}
+function loads() {
+  const { buffered, currentTime } = video;
+  const all = length();
+  if (!all || !buffered.length) return wave.got(null);
+  let to = currentTime;
+  for (let i = 0; i < buffered.length; i++) if (buffered.start(i) <= currentTime + 0.5) to = Math.max(to, buffered.end(i));
+  wave.got(to / all);
 }
 function buttons() {
   const paused = video.paused || video.ended;
@@ -6278,7 +6331,14 @@ function buttons() {
   put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
   $("mute").dataset.word = `Sound ${video.muted ? "off" : "on"}`;
   $("mute").setAttribute("aria-pressed", !video.muted);
-  $("loud").hidden = !video.muted; // a browser may start a clip without sound, and nobody looks for that behind the gear
+  $("loud").hidden = !video.muted && !LEVELS; // a browser may start a clip without sound, and nobody looks for that behind the gear
+  if (LEVELS) {
+    const to = video.muted ? 0 : Math.round(Math.sqrt(video.volume) * 100);
+    put($("loud"), to ? "on" : "off", video.muted ? "Turn sound on" : "Volume");
+    $("level").value = to;
+    $("level").style.setProperty("--to", `${to}%`);
+    $("level").ariaValueText = `${to}%`;
+  }
   const leave = full && canFill();
   $("full").hidden = video === deck && !canFill(); // YouTube's own button does it there, in one tap
   put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
@@ -6306,7 +6366,6 @@ function seekTo(seconds) {
    Most of the wait is Drive's: about a second for each of the first requests. So the browser may ask for the start of
    one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
-const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
   if (!file || tubeFirst(file)) return; // for one on YouTube Drive isn't needed
   if (file === current || spare.dataset.clip === file.id) return;
@@ -6329,6 +6388,7 @@ const loaded = () => video.duration && video.buffered.length && video.buffered.e
 const readyNext = () => current && video !== deck && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
 onVideo("ended", readyNext);
 onVideo("progress", readyNext);
+onVideo("progress", loads);
 let resting;
 const rest = (event) => {
   clearTimeout(resting);
@@ -6669,6 +6729,7 @@ function showTube(file, at = 0) {
     if (full && !document.fullscreenElement) setFull(false);
     video = kept;
     video.muted = deck.muted;
+    if (LEVELS) video.volume = deck.volume;
     $("tube").hidden = true;
     $("over").before(lines);
     $("soon").hidden = true;
@@ -6718,7 +6779,7 @@ for (const area of [stage, player]) {
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
-    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet, #write") || player.classList.contains("tall")) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, .slide, #sheet, #write") || player.classList.contains("tall")) return;
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
@@ -6789,7 +6850,7 @@ player.addEventListener("click", (event) => {
 let rolled = 0;
 let quiet;
 player.addEventListener("wheel", (event) => {
-  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears")) return;
+  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears, .slide")) return;
   clearTimeout(quiet);
   quiet = setTimeout(() => (rolled = 0), 160);
   if (rolled === null) return;
@@ -6975,6 +7036,7 @@ async function hidePlayer() {
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
   await fly(card, false, top);
   if (current) return;
+  showLevel(false);
   player.hidden = true;
   light.stop();
   learnOld();
@@ -7349,7 +7411,29 @@ $("next").onclick = () => step(1);
 $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
-$("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
+$("mute").onclick = () => (video.muted = !video.muted);
+/* ---- how loud, on a computer: this browser remembers it. A phone has its own buttons, and an iPhone lets no page do it ---- */
+if (LEVELS) {
+  const was = Number(kept("clip volume") ?? 100);
+  for (const one of [video, spare, deck]) one.volume = (was > 0 && was <= 100 ? was / 100 : 1) ** 2; // the ear hears that evenly
+}
+function showLevel(on) {
+  $("slide").hidden = !on;
+  $("loud").ariaExpanded = on;
+  if (on) $("level").focus({ preventScroll: true });
+}
+$("loud").onclick = () => {
+  const silent = video.muted;
+  if (silent) video.muted = false;
+  if (LEVELS) showLevel(silent || $("slide").hidden);
+};
+$("level").oninput = () => {
+  const to = Number($("level").value);
+  if (to) for (const one of [video, spare, deck]) one.volume = (to / 100) ** 2;
+  if (to) keep("clip volume", to);
+  if (video.muted !== !to) video.muted = !to; // back from there it is as loud as before
+};
+document.addEventListener("pointerdown", (event) => $("slide").hidden || event.target.closest?.(".vol") || showLevel(false));
 $("gear").onclick = () => showGears(!geared());
 $("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
@@ -7383,6 +7467,13 @@ addEventListener("keydown", (event) => {
     return;
   }
   const key = event.key.toLowerCase();
+  if (!$("slide").hidden && $("slide").parentNode.contains(event.target)) {
+    if (/^(arrow|page|home|end)/.test(key)) return; // these move the slider
+    if (key === "escape") {
+      showLevel(false);
+      return $("loud").focus({ preventScroll: true });
+    }
+  }
   if ((key === " " || key === "enter") && event.target.closest?.("button, a, summary")) return;
   if (beside && ["arrowup", "arrowdown"].includes(key)) return; // these scroll the panel
   const slower = () => {

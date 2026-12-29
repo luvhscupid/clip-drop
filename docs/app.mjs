@@ -32,6 +32,8 @@ const reel = $("reel");
 const light = makeLight({ place: player.querySelector(".glows"), player, stage, foot: player.querySelector(".foot"), time: () => wanted ?? video.currentTime, still, words: () => wordsNow() });
 const wantStats = new URLSearchParams(location.search).has("stats"); // see stats.mjs
 const HEAVY = 100; // Mbps
+const PHONE = matchMedia("(pointer: coarse)").matches;
+const LEVELS = !PHONE && !(APPLE && navigator.maxTouchPoints > 1); // the page sets how loud it is. An iPad with a mouse says it is a Mac
 
 let files; // the folder, as Drive lists it, without the subtitles
 let texts = []; // the subtitles in it
@@ -1018,6 +1020,16 @@ function draw() {
   $("wave").ariaValueNow = video.currentTime.toFixed(1);
   $("wave").ariaValueText = `${clockText(video.currentTime)} of ${clockText(all)}`;
   speak();
+  loads();
+}
+// How far it has loaded from here on.
+function loads() {
+  const { buffered, currentTime } = video;
+  const all = length();
+  if (!all || !buffered.length) return wave.got(null);
+  let to = currentTime;
+  for (let i = 0; i < buffered.length; i++) if (buffered.start(i) <= currentTime + 0.5) to = Math.max(to, buffered.end(i));
+  wave.got(to / all);
 }
 function buttons() {
   const paused = video.paused || video.ended;
@@ -1025,7 +1037,14 @@ function buttons() {
   put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
   $("mute").dataset.word = `Sound ${video.muted ? "off" : "on"}`;
   $("mute").setAttribute("aria-pressed", !video.muted);
-  $("loud").hidden = !video.muted; // a browser may start a clip without sound, and nobody looks for that behind the gear
+  $("loud").hidden = !video.muted && !LEVELS; // a browser may start a clip without sound, and nobody looks for that behind the gear
+  if (LEVELS) {
+    const to = video.muted ? 0 : Math.round(Math.sqrt(video.volume) * 100);
+    put($("loud"), to ? "on" : "off", video.muted ? "Turn sound on" : "Volume");
+    $("level").value = to;
+    $("level").style.setProperty("--to", `${to}%`);
+    $("level").ariaValueText = `${to}%`;
+  }
   const leave = full && canFill();
   $("full").hidden = video === deck && !canFill(); // YouTube's own button does it there, in one tap
   put($("full"), leave ? "small" : "full", leave ? "Leave full screen" : "Full screen");
@@ -1053,7 +1072,6 @@ function seekTo(seconds) {
    Most of the wait is Drive's: about a second for each of the first requests. So the browser may ask for the start of
    one clip ahead of time: the newest one, one that a finger or mouse rests on, or the next one when the open clip has
    nothing left to load. Only ever one, only its first part, and never while a phone is playing. */
-const PHONE = matchMedia("(pointer: coarse)").matches;
 function ready(file, asked = false) {
   if (!file || tubeFirst(file)) return; // for one on YouTube Drive isn't needed
   if (file === current || spare.dataset.clip === file.id) return;
@@ -1076,6 +1094,7 @@ const loaded = () => video.duration && video.buffered.length && video.buffered.e
 const readyNext = () => current && video !== deck && clips.length > 1 && (video.ended || (!PHONE && loaded())) && ready(around(1));
 onVideo("ended", readyNext);
 onVideo("progress", readyNext);
+onVideo("progress", loads);
 // A finger that stays on a card for a moment is a tap, not a scroll.
 let resting;
 const rest = (event) => {
@@ -1432,6 +1451,7 @@ function showTube(file, at = 0) {
     if (full && !document.fullscreenElement) setFull(false);
     video = kept;
     video.muted = deck.muted;
+    if (LEVELS) video.volume = deck.volume;
     $("tube").hidden = true;
     $("over").before(lines);
     $("soon").hidden = true;
@@ -1481,7 +1501,7 @@ for (const area of [stage, player]) {
   let lastTap = 0;
   area.addEventListener("pointerdown", (event) => {
     if (event.button || !event.isPrimary) return;
-    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, #sheet, #write") || player.classList.contains("tall")) return;
+    if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, .slide, #sheet, #write") || player.classList.contains("tall")) return;
     // A thumb rolls a little on a button, and that is still a press.
     touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
@@ -1554,7 +1574,7 @@ player.addEventListener("click", (event) => {
 let rolled = 0;
 let quiet;
 player.addEventListener("wheel", (event) => {
-  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears")) return;
+  if ($("sheet").firstChild || event.ctrlKey || player.classList.contains("tall") || event.target.closest("#gears, .slide")) return;
   clearTimeout(quiet);
   quiet = setTimeout(() => (rolled = 0), 160);
   if (rolled === null) return;
@@ -1745,6 +1765,7 @@ async function hidePlayer() {
   if (box && (box.top < 0 || box.bottom > innerHeight)) card.scrollIntoView({ block: "center" });
   await fly(card, false, top);
   if (current) return;
+  showLevel(false);
   player.hidden = true;
   light.stop();
   learnOld();
@@ -2132,7 +2153,29 @@ $("next").onclick = () => step(1);
 $("rew").onclick = () => skip(-5);
 $("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
-$("mute").onclick = $("loud").onclick = () => (video.muted = !video.muted);
+$("mute").onclick = () => (video.muted = !video.muted);
+/* ---- how loud, on a computer: this browser remembers it. A phone has its own buttons, and an iPhone lets no page do it ---- */
+if (LEVELS) {
+  const was = Number(kept("clip volume") ?? 100);
+  for (const one of [video, spare, deck]) one.volume = (was > 0 && was <= 100 ? was / 100 : 1) ** 2; // the ear hears that evenly
+}
+function showLevel(on) {
+  $("slide").hidden = !on;
+  $("loud").ariaExpanded = on;
+  if (on) $("level").focus({ preventScroll: true });
+}
+$("loud").onclick = () => {
+  const silent = video.muted;
+  if (silent) video.muted = false;
+  if (LEVELS) showLevel(silent || $("slide").hidden);
+};
+$("level").oninput = () => {
+  const to = Number($("level").value);
+  if (to) for (const one of [video, spare, deck]) one.volume = (to / 100) ** 2;
+  if (to) keep("clip volume", to);
+  if (video.muted !== !to) video.muted = !to; // back from there it is as loud as before
+};
+document.addEventListener("pointerdown", (event) => $("slide").hidden || event.target.closest?.(".vol") || showLevel(false));
 $("gear").onclick = () => showGears(!geared());
 $("save").addEventListener("click", () => showGears(false));
 $("full").onclick = fullscreen;
@@ -2166,6 +2209,13 @@ addEventListener("keydown", (event) => {
     return;
   }
   const key = event.key.toLowerCase();
+  if (!$("slide").hidden && $("slide").parentNode.contains(event.target)) {
+    if (/^(arrow|page|home|end)/.test(key)) return; // these move the slider
+    if (key === "escape") {
+      showLevel(false);
+      return $("loud").focus({ preventScroll: true });
+    }
+  }
   if ((key === " " || key === "enter") && event.target.closest?.("button, a, summary")) return;
   if (beside && ["arrowup", "arrowdown"].includes(key)) return; // these scroll the panel
   const slower = () => {

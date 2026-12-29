@@ -92,7 +92,7 @@ const film = { id: "film", name: "Film 2026-12-20 20-00-00.mp4", mimeType: "vide
 // YouTube's player, as far as the page uses it: it starts by itself, and says what it was opened with. seen: every one of them.
 const TUBE = `window.seen = []; window.YT = { Player: class {
   constructor(spot, { playerVars, events }) {
-    Object.assign(this, { vars: playerVars, events, state: -1, now: playerVars.start, quiet: Boolean(playerVars.mute), heard: false, gone: false });
+    Object.assign(this, { vars: playerVars, events, state: -1, now: playerVars.start, quiet: Boolean(playerVars.mute), heard: false, gone: false, loud: 50 });
     seen.push(this);
     this.clock = setInterval(() => { if (this.state === 1) { this.now += 0.05; if (!this.quiet) this.heard = true; } }, 50);
     setTimeout(() => { if (this.gone) return; events.onReady({}); setTimeout(() => this.gone || this.playVideo(), 60); }, 60);
@@ -101,6 +101,7 @@ const TUBE = `window.seen = []; window.YT = { Player: class {
   playVideo() { this.say(1); } pauseVideo() { this.say(2); }
   seekTo(to) { this.now = to; } getCurrentTime() { return this.now; } getDuration() { return 16; }
   mute() { this.quiet = true; } unMute() { this.quiet = false; } isMuted() { return this.quiet; }
+  setVolume(to) { this.loud = to; } getVolume() { return this.loud; } getVideoLoadedFraction() { return window.arrived ?? 0; }
   getPlayerState() { return this.state; } setPlaybackRate() {} getAvailableQualityLevels() { return ["hd2160"]; }
   destroy() { this.gone = true; clearInterval(this.clock); }
 } }; setTimeout(() => onYouTubeIframeAPIReady());`;
@@ -771,6 +772,81 @@ test("YouTube's subtitles are asked for only when the clip has none of its own",
   assert.deepEqual((await tubes(own)).map((one) => one.theirs), [false]);
   await bare.waitForTimeout(500);
   assert.equal((await tubes(bare)).length, 1, "nothing changed, so it is left alone");
+});
+
+test("on a computer a clip has its own loudness, on YouTube too, and the page remembers it", { skip }, async () => {
+  const page = await onTube(makeDrive());
+  const now = () => page.evaluate(() => [seen.at(-1).loud, seen.at(-1).quiet]);
+  await soon(async () => assert.deepEqual(await now(), [100, false]));
+  await page.click("#loud");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "level");
+  await page.fill("#level", "50");
+  assert.deepEqual(await now(), [25, false], "half to the ear is a quarter of the number");
+  const place = page.url();
+  for (const key of ["ArrowRight", "ArrowUp"]) await page.keyboard.press(key);
+  assert.equal(await page.inputValue("#level"), "52");
+  assert.equal(page.url(), place, "no other clip");
+  await page.fill("#level", "0");
+  assert.equal((await now())[1], true);
+  assert.equal(await page.getAttribute("#loud", "aria-label"), "Turn sound on");
+  await page.keyboard.press("m");
+  assert.deepEqual([await now(), await page.inputValue("#level")], [[28, false], "52"], "as loud as before");
+  await page.waitForTimeout(1300);
+  assert.equal(await page.inputValue("#level"), "52", "it stays");
+  await page.evaluate(() => seen.at(-1).setVolume(81));
+  await soon(async () => assert.equal(await page.inputValue("#level"), "90", "changed with YouTube's own buttons"));
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.getElementById("slide").hidden, document.getElementById("player").hidden]), ["loud", true, false]);
+  await page.reload();
+  await soon(async () => assert.equal((await now())[0], 28));
+  assert.equal(await page.evaluate(() => document.getElementById("video").volume.toFixed(2)), "0.27", "and from Drive");
+});
+
+test("the slider never lies over YouTube's picture", { skip }, async () => {
+  const page = await onTube(makeDrive());
+  const apart = async (what) => {
+    await page.click("#loud");
+    await page.waitForTimeout(400);
+    const [slide, tube] = await page.evaluate(() => ["slide", "tube"].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+    assert.ok(slide.width > 100 && slide.left >= 0, what);
+    assert.ok(slide.top >= tube.bottom || slide.left >= tube.right, `${what}: ${slide.top} is below ${tube.bottom}`);
+    await page.click("#loud");
+  };
+  for (const [width, height] of [[1000, 800], [1440, 860], [1280, 560], [820, 500]]) {
+    await page.setViewportSize({ width, height });
+    await apart(`${width} x ${height}`);
+  }
+  await page.keyboard.press("f");
+  await page.waitForSelector("#player.full");
+  await apart("full screen");
+});
+
+test("a phone keeps its own loudness: no slider, and YouTube's isn't touched", { skip }, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+  const drive = makeDrive();
+  await context.route((url) => url.hostname !== "localhost", (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: TUBE }) : /googleapis/.test(route.request().url()) ? route.fulfill({ ...drive.answer(route.request()), headers: { "access-control-allow-origin": "*" } }) : route.abort()));
+  const page = await device(drive, { address: "?v=clipA", context });
+  await soon(async () => assert.equal((await tubes(page)).at(-1)?.state, 1));
+  assert.equal(await page.evaluate(() => seen.at(-1).loud), 50);
+  assert.equal(await page.isVisible("#loud"), false);
+  await page.keyboard.press("m");
+  await page.click("#loud"); // the way back to the sound
+  assert.deepEqual(await page.evaluate(() => [seen.at(-1).quiet, document.getElementById("slide").hidden]), [false, true]);
+});
+
+test("the bar shows how far a clip has loaded, from YouTube and from Drive", { skip }, async () => {
+  const page = await onTube(makeDrive());
+  const got = () => page.evaluate(() => document.getElementById("wave").classList.contains("gets") && parseFloat(document.getElementById("wave").style.getPropertyValue("--got")));
+  assert.equal(await got(), false, "it doesn't say yet");
+  await page.evaluate(() => (window.arrived = 0.5));
+  await soon(async () => assert.equal(await got(), 50));
+  const faint = await page.evaluate(() => [...document.querySelectorAll("#wave *")].filter((one) => getComputedStyle(one).maskImage !== "none").map((one) => one.getBoundingClientRect().height > 20));
+  assert.deepEqual(faint, [true], "the bars themselves: a mask on a box without height hides them all");
+  await page.evaluate(() => (window.arrived = 1));
+  await soon(async () => assert.equal(await got(), false));
+  const film1 = await device(makeDrive(film), { address: "?v=film" });
+  await film1.evaluate(() => Object.defineProperty(document.getElementById("video"), "buffered", { value: { length: 2, start: (i) => [0, 12][i], end: (i) => [8, 14][i] } }));
+  await soon(async () => assert.ok(Math.abs((await film1.evaluate(() => parseFloat(document.getElementById("wave").style.getPropertyValue("--got")))) - 50) < 2, "the piece after a gap doesn't count"));
 });
 
 test("the first words typed take YouTube's subtitles away, and a paused clip stays where it is, without a sound", { skip }, async () => {

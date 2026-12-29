@@ -176,6 +176,7 @@ video.hide{opacity:0}
 .wave{position:relative;height:76px;margin-top:8px;touch-action:none;cursor:pointer;border-radius:16px}
 .wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
 .wave .dim{opacity:.42}
+.wave.gets .dim svg{-webkit-mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0);mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0)} /* what has loaded, and what hasn't */
 .wave .done{position:absolute;inset:0;overflow:hidden}
 .wave .done>div{position:absolute;inset:0}
 /* while it plays, the scrubber glides from one time update to the next */
@@ -288,6 +289,16 @@ video.hide{opacity:0}
 video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
 .full #lines{bottom:4%}.full.player:not(.idle) #lines{bottom:170px}
 .two{display:flex;gap:10px}
+/* how loud, here and under Tunes */
+.vol{position:relative;display:block}.vol[hidden]{display:none}
+.slide{position:absolute;z-index:4;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;width:210px;height:48px;padding:0 18px;border-radius:99px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);animation:opens .3s var(--sp);transform-origin:100% 100%}.slide[hidden]{display:none}
+.slide input{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:linear-gradient(90deg,#fff var(--to,100%),rgba(255,255,255,.28) 0) center/100% 5px no-repeat;border-radius:4px;cursor:pointer}
+.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.slide input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.vol:has(>#loud[hidden]){display:none}
+:is(.full.tubed,.lean) .slide{right:calc(100% + 8px);bottom:0;height:44px;background:#1d1814} /* never over YouTube's picture */
+:is(.full.tubed,.lean):has(#slide:not([hidden])) #length{visibility:hidden}
+.slide input:focus-visible{outline-width:2px;outline-offset:4px;border-radius:99px;height:26px}
 
 /* the owner's note under the title, and comments on the play bar */
 .info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}

@@ -41,6 +41,8 @@ test("YouTube's player answers like a video, and late answers for a closed clip 
     getCurrentTime() { return this.now; }
     getDuration() { return 30; }
     isMuted() { return true; }
+    setVolume(to) { this.sent.push(`loud ${to}`); }
+    getVideoLoadedFraction() { return 0.4; }
     getPlayerState() { return 1; }
     mute() { this.sent.push("mute"); }
     setPlaybackRate(rate) { this.sent.push(rate); }
@@ -57,10 +59,13 @@ test("YouTube's player answers like a video, and late answers for a closed clip 
   open();
   await new Promise((resolve) => setTimeout(resolve));
   const [{ options: { playerVars, events } }] = made;
-  assert.deepEqual([playerVars.controls, playerVars.start], [0, 4]);
-  assert.equal(deck.readyState, 0);
+  assert.deepEqual([playerVars.controls, playerVars.disablekb, playerVars.start], [0, 1, 4]);
+  assert.deepEqual([deck.readyState, deck.buffered.length], [0, 0]);
   events.onReady();
   assert.deepEqual(made[0].sent, ["mute", 0.5]);
+  assert.deepEqual([deck.buffered.length, deck.buffered.end(0)], [1, 12]);
+  deck.volume = 0.001;
+  assert.deepEqual(made[0].sent.splice(2), ["loud 1", "mute"], "the lowest isn't silence, and it stays muted");
   events.onStateChange({ data: 1 });
   events.onStateChange({ data: 3 }); // loading isn't a pause
   assert.equal(deck.paused, false);
