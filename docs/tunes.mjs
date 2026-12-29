@@ -3,6 +3,7 @@
 import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } from "./clips.mjs";
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
+import { everybody, marksHtml, some } from "./visitors.mjs";
 import { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
@@ -34,10 +35,10 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
 <div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
-<div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><p class="when" id="twhen"></p></div>
+<div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><div class="since"><p class="when" id="twhen"></p><button type="button" id="ttalks" hidden></button></div></div>
 <div class="controls"><div class="clock"><span class="best" id="tbest" hidden>Lossless</span><span id="tnow">0:00</span><span id="tlength"></span></div><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
 <div class="time">${round("ttalk", "Comment")}<p id="tsaid" hidden></p>
-<form id="twrite" hidden><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
+<form id="twrite" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
 <div class="keys">${round("tprev", "Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${round("tnext", "Next beat")}</div>
 <div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${round("tvol", "Volume", ' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="Volume"></span></span>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
 </div></div></div></section>`;
@@ -50,7 +51,7 @@ const typed = (file) => (file.type ? file : new File([file], file.name, { type: 
 
 // page: what app.mjs lends to this tab.
 export function makeTunes(page) {
-  const { cfg, owner, sheets, openSheet, closeSheet, toast, move } = page;
+  const { cfg, owner, visitors, sheets, openSheet, closeSheet, toast, move } = page;
   const root = document.documentElement;
   $("sheet").insertAdjacentHTML("beforebegin", BODY);
   const player = $("tune");
@@ -754,7 +755,10 @@ export function makeTunes(page) {
     tick();
     settle();
   }
-  let comments = []; // of the version that is open
+  let comments = []; // the owner's, of the version that is open
+  let theirs = null; // visitors' of the same, or null where they can't
+  let everyone = []; // both, in their order
+  let opened = false; // whether the owner has opened it for them
   let spoke;
   let landed = null; // the comment that has just come down on the bar
   function tick() {
@@ -777,14 +781,14 @@ export function makeTunes(page) {
     $("twave").setAttribute("aria-valuetext", `${time} of ${clockText(long())}`);
     if (sound.paused) frame();
     // The comment it is at.
-    const one = commentAt(comments, at);
+    const one = commentAt(everyone, at);
     if (one === spoke) return;
     spoke = one;
     const said = $("tsaid");
     said.hidden = !one;
-    [...$("twave").querySelectorAll(".marks i")].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+    [...$("twave").querySelectorAll(".marks i")].forEach((mark, i) => mark.classList.toggle("on", everyone[i] === one));
     if (!one) return;
-    said.textContent = one.text;
+    said.textContent = one.text; // only ever as text: a visitor may have written it
     const wide = $("twave").clientWidth;
     const x = (one.at / (long() || 1)) * wide;
     const first = $("ttalk").offsetWidth && $("ttalk").offsetWidth + 8; // beside the owner's button
@@ -795,7 +799,11 @@ export function makeTunes(page) {
   }
   function showMarks() {
     const length = takeOf(current).long || long();
-    $("twave").querySelector(".marks").innerHTML = length ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / length) * 100}%">C</i>`).join("") : "";
+    everyone = everybody(comments, theirs ?? []);
+    $("ttalks").hidden = !theirs || !everyone.length;
+    $("ttalks").textContent = some(everyone.length, "comment");
+    $("ttalk").hidden = !owner.known() && !theirs;
+    $("twave").querySelector(".marks").innerHTML = length ? marksHtml(everyone, length, landed) : "";
     spoke = undefined;
     $("tsaid").hidden = true;
     tick();
@@ -804,14 +812,26 @@ export function makeTunes(page) {
     const take = takeOf(current);
     if (anew) {
       comments = [];
+      theirs = null;
+      opened = false;
       landed = null;
       showMarks();
     }
     const notes = await page.notesFor(take).catch((error) => (console.error(error), null));
     if (!current || takeOf(current).id !== take.id || sending) return;
     if (!notes) return toast("The comments didn't load. Google is holding them back in this browser");
+    opened = Boolean(notes.open);
+    showTheirs(take);
     if (!anew && JSON.stringify(notes.comments) === JSON.stringify(comments)) return;
     comments = notes.comments;
+    showMarks();
+  }
+  // Only an open beat asks the comments server. Without an answer the beat and the owner's comments are there all the same.
+  async function showTheirs(take) {
+    const got = opened && visitors.on ? await visitors.of(take.id).catch((error) => (console.error(error), null)) : null;
+    if (!current || takeOf(current).id !== take.id || sent || JSON.stringify(got) === JSON.stringify(theirs)) return;
+    theirs = got;
+    if (!got && !owner.known()) compose(false);
     showMarks();
   }
   let drawnTake = null; // the version whose wave the bar shows
@@ -833,7 +853,8 @@ export function makeTunes(page) {
     showText($("ttitle"), current.title, atOnce);
     showText($("tfacts"), saysAll(current), atOnce);
     document.title = `${current.title} - Cupid's tunes`;
-    $("tedit").hidden = $("ttalk").hidden = $("look").hidden = !owner.known();
+    $("tedit").hidden = $("look").hidden = !owner.known();
+    $("ttalk").hidden = !owner.known() && !theirs;
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
@@ -998,6 +1019,7 @@ export function makeTunes(page) {
   /* ---- comments ---- */
   let writing = null; // the moment that one is being written for
   let sending = 0; // on their way to Drive
+  let sent = 0; // visitors' ones, on their way to their server
   const drafts = new Map(); // id of a version: a comment that was written there and not sent
   // done: the words were sent, or crossed out. Otherwise they are there again the next time.
   function compose(on, done = false) {
@@ -1023,6 +1045,7 @@ export function makeTunes(page) {
   function sendComment() {
     const text = $("tsaying").value.replace(/\s+/g, " ").trim();
     if (!text) return compose(false);
+    if (!owner.known()) return sendTheirs(text);
     sheets.signedIn(() => {
       if (writing === null) return;
       const take = takeOf(current);
@@ -1043,6 +1066,36 @@ export function makeTunes(page) {
         compose(true);
         $("tsaying").value = text;
       });
+    });
+  }
+
+  // A visitor's goes to the comments server instead of the owner's Drive.
+  function sendTheirs(text) {
+    const take = takeOf(current);
+    const mine = { at: writing, text, guest: true };
+    const fax = $("twrite").elements.fax.value;
+    compose(false, true);
+    landed = mine;
+    theirs = [...(theirs ?? []), mine]; // on the bar at once
+    showMarks();
+    sent++;
+    const here = () => current && takeOf(current).id === take.id;
+    visitors.say(take.id, { at: mine.at, text, fax }).finally(() => sent--).then((made) => {
+      if (!here()) return;
+      theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
+      if (landed === mine) landed = made;
+      showMarks();
+    }, (error) => {
+      console.error(error);
+      toast(visitors.inWords(error));
+      if (!here()) return void drafts.set(take.id, text); // the words aren't lost
+      theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
+      showMarks();
+      if (!theirs) return;
+      if (writing !== null) return void ($("tsaying").value ||= text);
+      seek(mine.at);
+      compose(true);
+      $("tsaying").value = text;
     });
   }
 
@@ -1254,6 +1307,9 @@ export function makeTunes(page) {
       });
       if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
       if (job.picture) await putCover(id, job);
+      // A new version takes visitors' comments when the one before it does.
+      const older = visitors.on && beatOf(id)?.takes.filter((one) => one.id !== sounds).at(-1);
+      if (older && (await page.notesFor(older).catch(() => ({}))).open) await sheets.setOpen({ id: sounds }, true).catch(console.error);
     } catch (error) {
       console.error(error);
       Object.assign(job, { state: "failed", why: sheets.inWords(error) });
@@ -1456,7 +1512,8 @@ export function makeTunes(page) {
       swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
       says("Nearly there");
       const old = await sheets.saveNotes(take, (now) => now);
-      if (old.note || old.comments.length) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, { note: old.note, comments: old.comments }));
+      if (old.open) await visitors.move(take.id, swap.id).catch(console.error); // the sound doesn't wait for that server
+      if (old.note || old.comments.length || old.open) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, old));
       await changeTune(beat.id, (now) => {
         if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
         return {
@@ -1491,9 +1548,10 @@ export function makeTunes(page) {
     const take = takeOf(beat);
     const draft = draftOf(beat);
     const before = tidyNotes({ comments });
+    const wasOpen = opened;
     let project = null; // one that was chosen here
     const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
+    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}${sheets.openHtml(opened, true)}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
     const cover = () => {
       sheet.querySelector(".hearing img").src = largeOf(draft);
       sheet.querySelector(".hearing p").textContent = pictureOf(draft) ? "Your own picture." : "Plain, with the title on it.";
@@ -1576,6 +1634,10 @@ export function makeTunes(page) {
           throw error;
         });
       });
+      const wanted = $("public")?.checked ?? wasOpen; // for all versions of the beat
+      if (wanted !== wasOpen) steps.push(async () => {
+        for (const { id } of beat.takes) await sheets.setOpen({ id: swap && id === take.id ? swap.id : id }, wanted);
+      });
       save(sheet, $("keeps"), beat, draft, steps, () => swap && goOn(beat, take, swap));
     };
   }
@@ -1602,6 +1664,10 @@ export function makeTunes(page) {
       await page.reload().catch(console.error);
     };
     // ids: files that go. Those the page may not touch stay where they are.
+    const closing = async (takes) => {
+      if (!visitors.on) return;
+      for (const one of takes) if ((await page.notesFor(one).catch(() => ({}))).open) visitors.open(one.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
+    };
     const trash = async (ids) => {
       const mine = ids.filter((id) => id && owner.can(id));
       for (const id of mine) await owner.trash(id);
@@ -1617,6 +1683,7 @@ export function makeTunes(page) {
     const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
     if (many) $("tone").onclick = go(async () => {
       await changeTune(beat.id, leave([take.id]));
+      await closing([take]);
       await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
       const played = playing?.id === beat.id && takeOf(playing).id === take.id;
       if (played) silence();
@@ -1624,6 +1691,7 @@ export function makeTunes(page) {
       if (current) page.go("?tunes");
     });
     $("tall").onclick = go(async () => {
+      await closing(beat.takes);
       // The beat's own file goes last: if this is cut off, what is left still shows as a beat and can be deleted again.
       await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
       if (beat.files.every(owner.can)) await trash(beat.files);
@@ -1649,6 +1717,13 @@ export function makeTunes(page) {
   };
   $("tloop").onclick = repeat;
   $("ttalk").onclick = () => compose(true);
+  $("ttalks").onclick = () => visitors.talkSheet({
+    own: comments, theirs: theirs ?? [], jump: seek,
+    gone(ids) {
+      theirs = theirs?.filter(({ id }) => !ids.includes(id)) ?? null;
+      showMarks();
+    },
+  });
   $("tunsaid").onclick = () => compose(false, true);
   $("twrite").onsubmit = (event) => {
     event.preventDefault();
@@ -1674,7 +1749,7 @@ export function makeTunes(page) {
       skipBars(name === "arrowright" ? 4 : -4);
       return true;
     }
-    const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => owner.known() && compose(true), escape: back }
+    const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => !$("ttalk").hidden && compose(true), escape: back }
       : { " ": playing && page.shown() && (() => hear(playing)) })[name];
     if (!act) return Boolean(current);
     event.preventDefault();

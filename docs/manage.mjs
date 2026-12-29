@@ -26,7 +26,7 @@ export const putText = (files) => (files.length > 1 ? `Put ${files.length} files
 
 // page: what app.mjs lends to these sheets.
 export function makeTools(page) {
-  const { cfg, owner, openSheet, closeSheet, leave, toast, reload } = page;
+  const { cfg, owner, visitors, openSheet, closeSheet, leave, toast, reload } = page;
 
   // then: what the owner wanted to do before being asked to sign in.
   function signInSheet(then) {
@@ -283,8 +283,10 @@ export function makeTools(page) {
         // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
         const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
+        const opened = await page.isOpen(file).catch(() => false);
         await owner.trash(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
+        if (opened) visitors.open(file.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -410,6 +412,7 @@ export function makeTools(page) {
 <label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
 <label for="fresh">Comment at <span id="when-fresh">${clockText(at)}</span></label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
 <div class="talks"></div>
+${openHtml()}
 <details class="extra" id="words"><summary>Subtitles</summary><textarea id="draft" aria-label="Subtitles" spellcheck="false" placeholder="0:03.2 what was said" disabled></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen" disabled>Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
@@ -458,6 +461,7 @@ export function makeTools(page) {
         $("said-note").value = notes.note;
         sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
         $("said-note").disabled = $("fresh").disabled = false;
+        if ($("public")) Object.assign($("public"), { checked: Boolean(notes.open), disabled: false });
       }).catch(failed("note and comments")),
       page.linesOf(file).then((got) => {
         before = heard = got;
@@ -524,7 +528,7 @@ export function makeTools(page) {
       if (notes) {
         const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
         if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
-        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
+        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }], open: notes.open });
         if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
           await saveNotes(file, (now) => changeNotes(now, notes, next));
           notes = next; // as this sheet has it: what another device added isn't in its rows
@@ -532,6 +536,11 @@ export function makeTools(page) {
       }
       if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
       if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
+      const wanted = $("public")?.checked;
+      if (notes && $("public") && wanted !== Boolean(notes.open)) steps.push(async () => { // last: it needs the other server, and the rest is safe by then
+        await setOpen(file, wanted);
+        notes = tidyNotes({ ...notes, open: wanted });
+      });
       return steps;
     }
     // Gives whether everything is safe.
@@ -576,7 +585,7 @@ export function makeTools(page) {
     const mine = writing.then(async () => {
       const { there: [keeper, ...spare], notes: now } = await notesNow(file);
       const next = tidyNotes(change(now));
-      const some = next.note || next.comments.length;
+      const some = next.note || next.comments.length || next.open;
       if (!spare.length && JSON.stringify(next) === JSON.stringify(now)) {
         page.wrote(file, keeper?.id, now);
         return now;
@@ -585,7 +594,7 @@ export function makeTools(page) {
       if (!some && keeper) await owner.trash(keeper.id);
       page.wrote(file, id, next);
       // Their words are in the first one now. What was taken out would come back with one that stays, so that isn't saved yet.
-      const less = next.note !== now.note || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
+      const less = next.note !== now.note || next.open !== now.open || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
       for (const one of spare) await owner.trash(one.id).catch((error) => {
         console.error(error);
         if (less) throw error;
@@ -600,9 +609,17 @@ export function makeTools(page) {
   // A comment from the player itself.
   const addComment = (file, comment) => saveNotes(file, (now) => withComment(now, comment));
 
+  /* ---- comments by visitors: whether a clip or beat takes them ---- */
+  // The comments server has the last word, so it goes first. The small file beside the clip only tells the page to ask it.
+  async function setOpen(file, wanted) {
+    await visitors.open(file.id, wanted);
+    await saveNotes(file, (now) => ({ ...now, open: wanted }));
+  }
+  const openHtml = (on = false, ready = false) => (visitors.on ? `<label class="tick switch"><input type="checkbox" role="switch" id="public"${on ? " checked" : ""}${ready ? "" : " disabled"}><span>Make comments public<small>Anyone can write here, without a name. Remove any you like.</small></span></label>` : "");
+
   const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
+  return { signedIn, addComment, setOpen, openHtml, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }

@@ -1,5 +1,6 @@
 // What the owner writes at a clip: a note under its title, and comments at moments on the play bar.
-// Both are one small file beside the clip, like the subtitles: { note, comments: [{ at, text }] }.
+// Both are one small file beside the clip, like the subtitles: { note, comments: [{ at, text }] }. open: true is in it as well
+// where visitors can comment too. What they write is kept elsewhere: visitors.mjs.
 const NOTES_FILE = /^[\w-]+\.notes\.json$/;
 export const NOTE = 200;
 export const COMMENT = 120;
@@ -17,7 +18,7 @@ export function tidyNotes(notes) {
     .map((one) => ({ at: Math.round(Number(one?.at) * 10) / 10, text: oneLine(one?.text, COMMENT) }))
     .filter(({ at, text }) => at >= 0 && at < 1e6 && text)
     .sort((a, b) => a.at - b.at);
-  return { note: oneLine(notes?.note, NOTE), comments: comments.slice(0, 200) };
+  return { note: oneLine(notes?.note, NOTE), comments: comments.slice(0, 200), ...(notes?.open === true && { open: true }) };
 }
 export const readNotes = (text) => tidyNotes(JSON.parse(text));
 
@@ -40,14 +41,14 @@ export const withComment = (notes, comment) => {
   return tidyNotes({ ...notes, comments: [...notes.comments, one] });
 };
 // Several files as one: every comment once, and the note of the newest file that has one.
-export const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, { note: one.note || sum.note, comments: sum.comments }), { note: "", comments: [] });
+export const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, tidyNotes({ note: one.note || sum.note, comments: sum.comments, open: one.open || sum.open })), { note: "", comments: [] });
 // What was changed between before and after, done to now: what another device wrote meanwhile stays.
 export function changeNotes(now, before, after) {
   const has = (list, one) => list.some(({ at, text }) => at === one.at && text === one.text);
   const [old, next] = [tidyNotes(before), tidyNotes(after)];
   const gone = old.comments.filter((one) => !has(next.comments, one));
   const more = next.comments.filter((one) => !has(old.comments, one));
-  const left = { note: next.note === old.note ? now.note : next.note, comments: now.comments.filter((one) => !has(gone, one)) };
+  const left = { note: next.note === old.note ? now.note : next.note, open: next.open === old.open ? now.open : next.open, comments: now.comments.filter((one) => !has(gone, one)) };
   return more.reduce(withComment, tidyNotes(left));
 }
 // "0:07", "1:02.5" or "7" in seconds, NaN for anything else.

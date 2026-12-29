@@ -49,6 +49,7 @@
 <body>
   <main id="home">
     <h1 id="head">Cupid's clips</h1>
+    <button type="button" class="pill glass press" id="news" hidden></button>
     <div id="view"><div class="waiting" role="status"><span class="unseen">Loading clips</span></div></div>
     <footer>made with <a id="made" href="?about">cupid.js</a></footer>
   </main>
@@ -81,7 +82,7 @@
     <div class="foot rise">
       <div class="info" id="info">
         <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
-        <p id="note" hidden></p><p id="when"></p>
+        <p id="note" hidden></p><div class="since"><p id="when"></p><button type="button" id="talks" hidden></button></div>
         <p id="soon" role="status" hidden>YouTube is still making the sharp version. <button type="button">Check again</button></p>
         <button type="button" class="unseen" id="prev">Previous clip</button>
         <button type="button" class="unseen" id="next">Next clip</button>
@@ -90,7 +91,7 @@
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
         <div class="time">
           <button type="button" class="round glass press" id="talk" aria-label="Comment" title="Comment" hidden></button><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p>
-          <form id="write" hidden><button type="button" class="press" id="unsaid" aria-label="Don't comment"></button><input type="text" id="saying" aria-label="Comment" maxlength="120" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="land" aria-label="Put it on the bar"></button></form>
+          <form id="write" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="unsaid" aria-label="Don't comment"></button><input type="text" id="saying" aria-label="Comment" maxlength="120" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="land" aria-label="Put it on the bar"></button></form>
         </div>
         <div class="keys">
           <button type="button" class="round glass press" id="rew" aria-label="Back 5 seconds"></button>

@@ -234,6 +234,12 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
         if (!door.canYouTube()) throw Object.assign(said("Google doesn't let this page into your YouTube yet. Connect Google again on the devices page and tick YouTube."), { code: "no_youtube" });
       }
     },
+    // What the comments server takes as the owner's word. Google's window alone has no such thing.
+    async commentsNote() {
+      await owner.signIn();
+      if (!door.commentsNote) throw said("This needs the sign-in server.");
+      return door.commentsNote();
+    },
     signOut() {
       door.signOut();
       inside = false;

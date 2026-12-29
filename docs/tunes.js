@@ -1,5 +1,5 @@
 // Made by build.mjs from tunes.css and sleeve.mjs, fade.mjs, hand.mjs, card.mjs, meters.mjs, hear.mjs, tunes.mjs. Change those, not this.
-export default (in_clips, in_glass, in_notes, in_beats) => {
+export default (in_clips, in_glass, in_notes, in_beats, in_visitors) => {
 document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;align-self:start;height:33px;overflow:hidden;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{display:contents;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}.tunerow .best{order:1}.tunerow .under .last{order:2}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.rowwave .done{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;height:auto;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;font-size:14px}.tunerow .under span+span::before{content:\", \"}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#groups{margin:0 0 14px}\n#groups .seg{--tab:min(112px,(100vw - 40px)/var(--n));height:48px;-webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-y}\n#groups .run>span{font-size:clamp(10.5px,3.1vw,15px);letter-spacing:-.01em}#groups .run i{font-style:normal;opacity:.55}#groups .run .on i{opacity:1}\n.sheet .four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}\n.four button{min-height:48px;padding:0;font-size:clamp(12px,3.2vw,14px)}\n@media(max-width:350px){.sheet .four{grid-template-columns:1fr 1fr}}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0)} /* no glide: it moves half a pixel at a time, and every step of a glide draws all the glass around it anew */\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .glass{-webkit-backdrop-filter:saturate(1.8) brightness(1.08);backdrop-filter:saturate(1.8) brightness(1.08)}\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}\n.tunes .time{min-height:18px;margin-top:4px;z-index:1}\n.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}\n.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}\n#takes .seg.small{height:44px}#takes select{min-height:44px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:560px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}\n.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}\n.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}\n.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}\n.sleeve::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}\n.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}\n.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}\n.tunerow .best{align-self:center}\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
 // ---- sleeve.mjs
 const in_sleeve = (() => {
@@ -786,6 +786,7 @@ const in_tunes = (() => {
 const { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } = in_clips;
 const { askFiles, choices, scrubber, icon, clockText, still } = in_glass;
 const { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } = in_notes;
+const { everybody, marksHtml, some } = in_visitors;
 const { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } = in_beats;
 const { makeLean } = in_card;
 const { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } = in_fade;
@@ -817,10 +818,10 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
 <div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
-<div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><p class="when" id="twhen"></p></div>
+<div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><div class="since"><p class="when" id="twhen"></p><button type="button" id="ttalks" hidden></button></div></div>
 <div class="controls"><div class="clock"><span class="best" id="tbest" hidden>Lossless</span><span id="tnow">0:00</span><span id="tlength"></span></div><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
 <div class="time">${round("ttalk", "Comment")}<p id="tsaid" hidden></p>
-<form id="twrite" hidden><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
+<form id="twrite" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
 <div class="keys">${round("tprev", "Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${round("tnext", "Next beat")}</div>
 <div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${round("tvol", "Volume", ' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="Volume"></span></span>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
 </div></div></div></section>`;
@@ -830,7 +831,7 @@ const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "a
 const typed = (file) => (file.type ? file : new File([file], file.name, { type: TYPES[/\.(\w+)$/.exec(file.name)?.[1].toLowerCase()] ?? "", lastModified: file.lastModified }));
 
 function makeTunes(page) {
-  const { cfg, owner, sheets, openSheet, closeSheet, toast, move } = page;
+  const { cfg, owner, visitors, sheets, openSheet, closeSheet, toast, move } = page;
   const root = document.documentElement;
   $("sheet").insertAdjacentHTML("beforebegin", BODY);
   const player = $("tune");
@@ -1491,7 +1492,10 @@ function makeTunes(page) {
     tick();
     settle();
   }
-  let comments = []; // of the version that is open
+  let comments = []; // the owner's, of the version that is open
+  let theirs = null; // visitors' of the same, or null where they can't
+  let everyone = []; // both, in their order
+  let opened = false; // whether the owner has opened it for them
   let spoke;
   let landed = null; // the comment that has just come down on the bar
   function tick() {
@@ -1513,14 +1517,14 @@ function makeTunes(page) {
     $("twave").setAttribute("aria-valuenow", Math.round(at));
     $("twave").setAttribute("aria-valuetext", `${time} of ${clockText(long())}`);
     if (sound.paused) frame();
-    const one = commentAt(comments, at);
+    const one = commentAt(everyone, at);
     if (one === spoke) return;
     spoke = one;
     const said = $("tsaid");
     said.hidden = !one;
-    [...$("twave").querySelectorAll(".marks i")].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+    [...$("twave").querySelectorAll(".marks i")].forEach((mark, i) => mark.classList.toggle("on", everyone[i] === one));
     if (!one) return;
-    said.textContent = one.text;
+    said.textContent = one.text; // only ever as text: a visitor may have written it
     const wide = $("twave").clientWidth;
     const x = (one.at / (long() || 1)) * wide;
     const first = $("ttalk").offsetWidth && $("ttalk").offsetWidth + 8; // beside the owner's button
@@ -1531,7 +1535,11 @@ function makeTunes(page) {
   }
   function showMarks() {
     const length = takeOf(current).long || long();
-    $("twave").querySelector(".marks").innerHTML = length ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / length) * 100}%">C</i>`).join("") : "";
+    everyone = everybody(comments, theirs ?? []);
+    $("ttalks").hidden = !theirs || !everyone.length;
+    $("ttalks").textContent = some(everyone.length, "comment");
+    $("ttalk").hidden = !owner.known() && !theirs;
+    $("twave").querySelector(".marks").innerHTML = length ? marksHtml(everyone, length, landed) : "";
     spoke = undefined;
     $("tsaid").hidden = true;
     tick();
@@ -1540,14 +1548,25 @@ function makeTunes(page) {
     const take = takeOf(current);
     if (anew) {
       comments = [];
+      theirs = null;
+      opened = false;
       landed = null;
       showMarks();
     }
     const notes = await page.notesFor(take).catch((error) => (console.error(error), null));
     if (!current || takeOf(current).id !== take.id || sending) return;
     if (!notes) return toast("The comments didn't load. Google is holding them back in this browser");
+    opened = Boolean(notes.open);
+    showTheirs(take);
     if (!anew && JSON.stringify(notes.comments) === JSON.stringify(comments)) return;
     comments = notes.comments;
+    showMarks();
+  }
+  async function showTheirs(take) {
+    const got = opened && visitors.on ? await visitors.of(take.id).catch((error) => (console.error(error), null)) : null;
+    if (!current || takeOf(current).id !== take.id || sent || JSON.stringify(got) === JSON.stringify(theirs)) return;
+    theirs = got;
+    if (!got && !owner.known()) compose(false);
     showMarks();
   }
   let drawnTake = null; // the version whose wave the bar shows
@@ -1569,7 +1588,8 @@ function makeTunes(page) {
     showText($("ttitle"), current.title, atOnce);
     showText($("tfacts"), saysAll(current), atOnce);
     document.title = `${current.title} - Cupid's tunes`;
-    $("tedit").hidden = $("ttalk").hidden = $("look").hidden = !owner.known();
+    $("tedit").hidden = $("look").hidden = !owner.known();
+    $("ttalk").hidden = !owner.known() && !theirs;
     $("tflp").hidden = !current.project;
     if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
     sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
@@ -1729,6 +1749,7 @@ function makeTunes(page) {
   /* ---- comments ---- */
   let writing = null; // the moment that one is being written for
   let sending = 0; // on their way to Drive
+  let sent = 0; // visitors' ones, on their way to their server
   const drafts = new Map(); // id of a version: a comment that was written there and not sent
   function compose(on, done = false) {
     if (!on && writing === null) return;
@@ -1753,6 +1774,7 @@ function makeTunes(page) {
   function sendComment() {
     const text = $("tsaying").value.replace(/\s+/g, " ").trim();
     if (!text) return compose(false);
+    if (!owner.known()) return sendTheirs(text);
     sheets.signedIn(() => {
       if (writing === null) return;
       const take = takeOf(current);
@@ -1773,6 +1795,35 @@ function makeTunes(page) {
         compose(true);
         $("tsaying").value = text;
       });
+    });
+  }
+
+  function sendTheirs(text) {
+    const take = takeOf(current);
+    const mine = { at: writing, text, guest: true };
+    const fax = $("twrite").elements.fax.value;
+    compose(false, true);
+    landed = mine;
+    theirs = [...(theirs ?? []), mine]; // on the bar at once
+    showMarks();
+    sent++;
+    const here = () => current && takeOf(current).id === take.id;
+    visitors.say(take.id, { at: mine.at, text, fax }).finally(() => sent--).then((made) => {
+      if (!here()) return;
+      theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
+      if (landed === mine) landed = made;
+      showMarks();
+    }, (error) => {
+      console.error(error);
+      toast(visitors.inWords(error));
+      if (!here()) return void drafts.set(take.id, text); // the words aren't lost
+      theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
+      showMarks();
+      if (!theirs) return;
+      if (writing !== null) return void ($("tsaying").value ||= text);
+      seek(mine.at);
+      compose(true);
+      $("tsaying").value = text;
     });
   }
 
@@ -1974,6 +2025,8 @@ function makeTunes(page) {
       });
       if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
       if (job.picture) await putCover(id, job);
+      const older = visitors.on && beatOf(id)?.takes.filter((one) => one.id !== sounds).at(-1);
+      if (older && (await page.notesFor(older).catch(() => ({}))).open) await sheets.setOpen({ id: sounds }, true).catch(console.error);
     } catch (error) {
       console.error(error);
       Object.assign(job, { state: "failed", why: sheets.inWords(error) });
@@ -2171,7 +2224,8 @@ function makeTunes(page) {
       swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
       says("Nearly there");
       const old = await sheets.saveNotes(take, (now) => now);
-      if (old.note || old.comments.length) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, { note: old.note, comments: old.comments }));
+      if (old.open) await visitors.move(take.id, swap.id).catch(console.error); // the sound doesn't wait for that server
+      if (old.note || old.comments.length || old.open) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, old));
       await changeTune(beat.id, (now) => {
         if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
         return {
@@ -2205,9 +2259,10 @@ function makeTunes(page) {
     const take = takeOf(beat);
     const draft = draftOf(beat);
     const before = tidyNotes({ comments });
+    const wasOpen = opened;
     let project = null; // one that was chosen here
     const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
+    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}${sheets.openHtml(opened, true)}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
     const cover = () => {
       sheet.querySelector(".hearing img").src = largeOf(draft);
       sheet.querySelector(".hearing p").textContent = pictureOf(draft) ? "Your own picture." : "Plain, with the title on it.";
@@ -2289,6 +2344,10 @@ function makeTunes(page) {
           throw error;
         });
       });
+      const wanted = $("public")?.checked ?? wasOpen; // for all versions of the beat
+      if (wanted !== wasOpen) steps.push(async () => {
+        for (const { id } of beat.takes) await sheets.setOpen({ id: swap && id === take.id ? swap.id : id }, wanted);
+      });
       save(sheet, $("keeps"), beat, draft, steps, () => swap && goOn(beat, take, swap));
     };
   }
@@ -2314,6 +2373,10 @@ function makeTunes(page) {
       }
       await page.reload().catch(console.error);
     };
+    const closing = async (takes) => {
+      if (!visitors.on) return;
+      for (const one of takes) if ((await page.notesFor(one).catch(() => ({}))).open) visitors.open(one.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
+    };
     const trash = async (ids) => {
       const mine = ids.filter((id) => id && owner.can(id));
       for (const id of mine) await owner.trash(id);
@@ -2328,6 +2391,7 @@ function makeTunes(page) {
     const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
     if (many) $("tone").onclick = go(async () => {
       await changeTune(beat.id, leave([take.id]));
+      await closing([take]);
       await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
       const played = playing?.id === beat.id && takeOf(playing).id === take.id;
       if (played) silence();
@@ -2335,6 +2399,7 @@ function makeTunes(page) {
       if (current) page.go("?tunes");
     });
     $("tall").onclick = go(async () => {
+      await closing(beat.takes);
       await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
       if (beat.files.every(owner.can)) await trash(beat.files);
       else await changeTune(beat.id, leave(beat.takes.map(({ id }) => id))); // its own file stays too, so a newer one says that it's over
@@ -2359,6 +2424,13 @@ function makeTunes(page) {
   };
   $("tloop").onclick = repeat;
   $("ttalk").onclick = () => compose(true);
+  $("ttalks").onclick = () => visitors.talkSheet({
+    own: comments, theirs: theirs ?? [], jump: seek,
+    gone(ids) {
+      theirs = theirs?.filter(({ id }) => !ids.includes(id)) ?? null;
+      showMarks();
+    },
+  });
   $("tunsaid").onclick = () => compose(false, true);
   $("twrite").onsubmit = (event) => {
     event.preventDefault();
@@ -2383,7 +2455,7 @@ function makeTunes(page) {
       skipBars(name === "arrowright" ? 4 : -4);
       return true;
     }
-    const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => owner.known() && compose(true), escape: back }
+    const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => !$("ttalk").hidden && compose(true), escape: back }
       : { " ": playing && page.shown() && (() => hear(playing)) })[name];
     if (!act) return Boolean(current);
     event.preventDefault();

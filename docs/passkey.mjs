@@ -107,6 +107,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
   let ahead = null; // sign-in options fetched before the tap
   let place = null; // what is needed to make the iPhone's passkey
   let renewing = null;
+  let noted = null; // the note for the comments server
 
   const ask = async (what, more) => {
     let answer;
@@ -122,7 +123,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     throw said(body.error);
   };
   const leave = () => {
-    session = google = null;
+    session = google = noted = null;
     sessionEnds = 0;
   };
   const take = (pass) => (google = pass && { token: pass.token, until: now() + pass.expiresIn * 1000, youtube: pass.youtube });
@@ -219,6 +220,18 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
         await renewing;
       }
       return google.token;
+    },
+
+    // For the comments server: proof that the owner asks, good for some minutes. It opens nothing of Google's.
+    async commentsNote() {
+      if (noted && noted.until - now() > RENEW) return noted.note;
+      if (!door.signedIn()) {
+        if (phone) throw said("signed_out");
+        await pcIn();
+      }
+      const { note, goodFor } = await ask("comments-note", { session });
+      noted = { note, until: now() + goodFor * 1000 };
+      return note;
     },
 
     /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */

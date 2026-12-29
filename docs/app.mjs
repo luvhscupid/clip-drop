@@ -6,6 +6,7 @@ import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNot
 import { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
+import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -411,7 +412,7 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
   // The plain covers are drawn with the page's own letters, so those come first.
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
-    cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
     apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
     shown: () => tab === "tunes",
@@ -747,11 +748,22 @@ $("cc").onclick = () => {
 
 /* ---- the owner's buttons. What they do is in manage.mjs ---- */
 const owner = makeOwner(cfg);
+const visitors = makeVisitors({
+  cfg, owner, openSheet, closeSheet, toast, go,
+  signedIn: (then) => sheets.signedIn(then),
+  about(id) {
+    const file = clips.find((one) => one.id === id);
+    if (file) return { title: clipText(file).title, address: `?v=${id}` };
+    const beat = beats.find((one) => one.takes.some((take) => take.id === id));
+    return beat ? { title: beat.title, address: `?tune=${beat.id}` } : null;
+  },
+});
 const sheets = makeTools({
-  cfg, owner, openSheet, closeSheet, leave, toast, linesOf, reload,
+  cfg, owner, visitors, openSheet, closeSheet, leave, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
+  isOpen: async (file) => Boolean((await notesFor(file)).open),
   // Drive's list can be a moment behind, so what was just written is known from here.
   wrote(file, id, notes) {
     const name = notesName(file.id);
@@ -778,9 +790,11 @@ const sheets = makeTools({
   take: (files) => fitter.take(files),
   pass: (file) => fitter.pass(file),
 });
-// Everybody reads the comments. The buttons are only there where the owner has signed in.
+// Everybody reads the comments. The buttons are only there where the owner has signed in, and the one to comment also for
+// visitors, at a clip the owner has opened for it.
 function ownButtonsShow() {
-  $("edit").hidden = $("talk").hidden = !owner.known();
+  $("edit").hidden = !owner.known();
+  $("talk").hidden = !owner.known() && !theirs;
 }
 function changed() {
   const address = new URL(location);
@@ -843,6 +857,43 @@ $("edit").onclick = () => {
 
 /* ---- the owner's note, and comments on the play bar ---- */
 let comments = [];
+let theirs = null; // what visitors wrote at the open clip, or null where they can't
+let everyone = []; // both, in their order
+function mix() {
+  everyone = everybody(comments, theirs ?? []);
+  $("talks").hidden = !theirs || !everyone.length;
+  $("talks").textContent = some(everyone.length, "comment");
+  pointed = null;
+  marked = 0;
+  ownButtonsShow();
+  fit();
+  if (current) speak();
+}
+// Only an open clip asks the comments server. Without an answer the clip and the owner's comments are there all the same.
+async function showTheirs(file, open) {
+  const got = open && visitors.on ? await visitors.of(file.id).catch((error) => (console.error(error), null)) : null;
+  if (file !== current || JSON.stringify(got) === JSON.stringify(theirs) || sent) return;
+  theirs = got;
+  if (!got && composing && !owner.known()) compose(false);
+  mix();
+}
+const forget = (ids) => {
+  theirs = theirs?.filter(({ id }) => !ids.includes(id)) ?? null;
+  mix();
+};
+$("talks").onclick = () => visitors.talkSheet({ own: comments, theirs: theirs ?? [], jump: (at) => seekTo(at), gone: forget });
+// What visitors wrote since the owner last looked, over the list. Nobody else sees that button.
+async function showNews() {
+  if (!visitors.on || !owner.known() || !noted.some(({ description }) => !description || /"open":true/.test(description))) return;
+  const got = await visitors.news().catch((error) => (console.error(error), null));
+  if (!got) return;
+  $("news").hidden = !got.fresh;
+  $("news").textContent = some(got.fresh, "new comment");
+  $("news").onclick = () => {
+    $("news").hidden = true;
+    visitors.newsSheet(got, (ids) => theirs && forget(ids));
+  };
+}
 let pointed = null; // the comment under the mouse
 const wroteAt = new Map(); // id of a notes file: when this page wrote it last
 const lately = (id) => Date.now() - wroteAt.get(id) < 60000; // Drive's list, and what it says of a file, can be behind that long
@@ -852,19 +903,21 @@ async function notesFor(file) {
 async function showNotes(file, fresh = true) {
   const put = (notes) => {
     comments = notes.comments;
-    pointed = null;
     $("note").textContent = notes.note;
     $("note").hidden = !notes.note;
-    marked = 0;
-    fit();
-    speak();
+    mix();
   };
   landed = null;
-  if (fresh) put({ note: "", comments: [] }); // not the last clip's
+  if (fresh) {
+    theirs = null;
+    put({ note: "", comments: [] }); // not the last clip's
+  }
   const notes = await notesFor(file).catch((error) => (console.error(error), null));
   if (file !== current) return;
-  if (notes) put(notes);
-  else toast("The comments didn't load. Google is holding them back in this browser"); // never gone without a word
+  if (notes) {
+    put(notes);
+    showTheirs(file, notes.open);
+  } else toast("The comments didn't load. Google is holding them back in this browser"); // never gone without a word
 }
 let marked = 0; // the length that the marks were placed for
 function speak() {
@@ -872,18 +925,18 @@ function speak() {
   const marks = $("wave").querySelector(".marks");
   if (all !== marked) {
     marked = all;
-    marks.innerHTML = all ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / all) * 100}%">C</i>`).join("") : "";
+    marks.innerHTML = all ? marksHtml(everyone, all, landed) : "";
   }
   if (composing) follow(all);
-  const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
+  const one = pointed ?? commentAt(everyone, wanted ?? video.currentTime);
   const said = $("said");
-  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", everyone[i] === one));
   if (one !== shown) said.getAnimations().forEach((move) => move.cancel());
   const fresh = one !== shown;
   shown = one;
   said.hidden = !one || !all || Boolean(composing);
   if (said.hidden) return void (shown = null);
-  if (said.textContent !== one.text) said.textContent = one.text;
+  if (said.textContent !== one.text) said.textContent = one.text; // only ever as text: a visitor may have written it
   const room = said.parentNode.clientWidth;
   const spot = Math.min(1, one.at / all) * room;
   const left = Math.max($("talk").offsetWidth && $("talk").offsetWidth + 8, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
@@ -896,12 +949,13 @@ let shown = null; // the comment in the bubble
 /* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
 let composing = null; // { file, at, was }
 let unsaved = 0; // comments on their way to Drive
+let sent = 0; // visitors' ones on their way to their server
 let landed = null; // the comment that has just come down on the bar
 function follow(all) {
   if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
   $("saying").placeholder = `Comment at ${clockText(composing.at)}`;
   let ghost = $("wave").querySelector(".ghost");
-  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: "ghost", textContent: "C" })));
+  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: `ghost${owner.known() ? "" : " guest"}`, textContent: owner.known() ? "C" : "" })));
   ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
 }
 const drafts = new Map(); // id of a clip: a comment that was written there and not sent
@@ -933,6 +987,7 @@ function compose(on, done) {
 function sendComment() {
   const text = $("saying").value;
   if (!text.trim()) return $("saying").focus();
+  if (!owner.known()) return sendTheirs(text);
   sheets.signedIn(() => {
     if (!composing) return;
     const { file, at, was } = compose(false, true);
@@ -940,8 +995,7 @@ function sendComment() {
     const next = withComment(old, { at, text });
     landed = next.comments.find((one) => one.at === at && !comments.includes(one));
     comments = next.comments; // on the bar at once, in Drive a moment later
-    marked = 0;
-    speak();
+    mix();
     if (was) video.play().catch(() => {});
     unsaved++;
     sheets.addComment(file, { at, text }).finally(() => unsaved--).then((all) => {
@@ -955,13 +1009,39 @@ function sendComment() {
       if (file !== current) return void drafts.set(file.id, join(drafts.get(file.id)));
       if (composing) $("saying").value = join($("saying").value);
       comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
-      marked = 0;
-      speak();
+      mix();
       if (composing) return;
       compose(true);
       seekTo(at);
       $("saying").value = text;
     });
+  });
+}
+// A visitor's goes to the comments server instead of the owner's Drive.
+function sendTheirs(text) {
+  const fax = $("write").elements.fax.value;
+  const { file, at, was } = compose(false, true);
+  const mine = (landed = { at, text: text.replace(/\s+/g, " ").trim(), guest: true });
+  theirs = [...(theirs ?? []), mine]; // on the bar at once
+  mix();
+  if (was) video.play().catch(() => {});
+  sent++;
+  visitors.say(file.id, { at, text, fax }).finally(() => sent--).then((made) => {
+    if (file !== current) return;
+    theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
+    if (landed === mine) landed = made;
+    mix();
+  }, (error) => {
+    console.error(error);
+    toast(visitors.inWords(error));
+    if (file !== current) return void drafts.set(file.id, text);
+    theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
+    mix();
+    if (!theirs) return;
+    if (composing) return void ($("saying").value ||= text);
+    compose(true); // the words aren't lost
+    seekTo(at);
+    $("saying").value = text;
   });
 }
 $("talk").onclick = () => compose(true);
@@ -988,7 +1068,7 @@ $("wave").addEventListener("pointermove", (event) => {
   const box = $("wave").getBoundingClientRect();
   const spot = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
   if (length()) wave.aim(spot, clockText(spot * length()));
-  pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
+  pointed = $("wave").classList.contains("grab") ? null : commentNear(everyone, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
   speak();
 });
 $("wave").addEventListener("pointerleave", () => {
@@ -1110,7 +1190,7 @@ let playedBefore = false;
 let caught = null; // a tap on a comment's mark goes to its moment; a finger that moves on is free again
 function scrub(part, step) {
   if (step === "start") {
-    const one = commentNear(comments, part, length(), $("wave").clientWidth);
+    const one = commentNear(everyone, part, length(), $("wave").clientWidth);
     caught = one && { part, to: one.at / length() };
   }
   if (caught && part !== null && Math.abs(part - caught.part) * $("wave").clientWidth < 8) part = caught.to;
@@ -2319,6 +2399,7 @@ async function begin() {
   begun();
   setTimeout(learnOld, 4000);
   bringTunes();
+  showNews();
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further

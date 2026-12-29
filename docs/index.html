@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?fcefac4b" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?b8f1d0e1" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -320,6 +320,33 @@ video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);col
 .info #soon{font-size:14px;line-height:1.35}#soon button{min-height:32px;text-decoration:underline;text-underline-offset:3px;color:#fff}
 .info #note{color:#fff;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 
+.marks i.guest{background:radial-gradient(circle,#fff 0 24%,#2b2023 26%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 0 0 2px var(--ground)}
+.ghost.guest{background:radial-gradient(circle,#fff 0 20%,var(--ground) 22%)}
+.fax{position:absolute!important;left:-9999px;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+.since{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px}
+#talks,#ttalks{position:relative;color:rgba(255,255,255,.85);font-size:14px;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:3px}
+:is(#talks,#ttalks)::after{content:"";position:absolute;inset:-13px -10px}
+.heard{display:grid;gap:4px;margin:0 -6px}
+.heard>div{display:flex;align-items:flex-start;gap:10px;padding:6px;border-radius:16px}
+.heard .fresh{background:rgba(255,255,255,.1)}
+.heard .at{flex:none;min-width:56px;height:34px;border-radius:99px;background:rgba(255,255,255,.14);font-size:14px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums}
+.sheet .heard p{flex:1;min-width:0;color:#fff;line-height:1.35;overflow-wrap:anywhere;padding:7px 0 0 4px}
+.heard b{font-size:12px;padding:1px 8px;border-radius:99px;background:#fff;color:#1b0a10;margin-right:8px;vertical-align:1px}
+.heard small{display:block;font-size:13px;color:rgba(255,255,255,.72);margin-top:3px}
+.pick1{flex:none;position:relative;width:28px;height:28px;margin:3px 4px 0 6px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.pick1::after{content:"";position:absolute;inset:-9px}
+.pick1 svg{width:17px;height:17px;opacity:0;stroke-width:3}
+.pick1[aria-checked=true]{background:#fff;color:#1b0a10;box-shadow:none}.pick1[aria-checked=true] svg{opacity:1}
+.sheet:has(#unhear) .act{position:sticky;bottom:-22px;margin:10px -22px -22px;padding:14px 22px 22px;background:linear-gradient(transparent,rgba(48,32,40,.96) 34%)}
+#unhear:disabled{opacity:.55}
+#news{position:relative;margin:-4px 0 18px}#news[hidden]{display:none}
+#news::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;margin-right:9px;display:inline-block}
+.sheet label.switch{gap:14px;margin:14px 0 4px;align-items:center}.switch span{order:-1;flex:1;font-weight:600}
+.switch small{display:block;font-weight:400;font-size:13px;line-height:1.35;color:rgba(255,255,255,.75);margin-top:2px}
+.sheet .switch input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border-radius:99px;background:rgba(255,255,255,.24);transition:background-color .25s;cursor:pointer}
+.sheet .switch input::before{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .35s var(--sp)}
+.sheet .switch input:checked{background:#34c759}.sheet .switch input:checked::before{transform:translateX(20px)}.sheet .switch input:disabled{opacity:.5}
+
 #gears{position:absolute;z-index:4;right:16px;left:16px;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border-radius:30px;background:rgba(46,34,38,.72);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--rim);transform-origin:calc(100% - 80px) 100%;visibility:hidden;opacity:0;scale:.86;transition:scale .2s ease-in,opacity .18s,visibility 0s .2s}
 .geared #gears{visibility:visible;opacity:1;scale:1;transition:scale .42s var(--sp),opacity .16s}
 #gears #speed{grid-column:1/-1}#gears .seg.small{--tab:calc((100cqw - 8px)/3)}#speed{container-type:inline-size}
@@ -535,6 +562,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
 <body>
   <main id="home">
     <h1 id="head">Cupid's clips</h1>
+    <button type="button" class="pill glass press" id="news" hidden></button>
     <div id="view"><div class="waiting" role="status"><span class="unseen">Loading clips</span></div></div>
     <footer>made with <a id="made" href="?about">cupid.js</a></footer>
   </main>
@@ -567,7 +595,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
     <div class="foot rise">
       <div class="info" id="info">
         <div class="named"><h2 id="title"></h2><button type="button" class="press" id="edit" aria-label="Edit this clip" hidden></button></div>
-        <p id="note" hidden></p><p id="when"></p>
+        <p id="note" hidden></p><div class="since"><p id="when"></p><button type="button" id="talks" hidden></button></div>
         <p id="soon" role="status" hidden>YouTube is still making the sharp version. <button type="button">Check again</button></p>
         <button type="button" class="unseen" id="prev">Previous clip</button>
         <button type="button" class="unseen" id="next">Next clip</button>
@@ -576,7 +604,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
         <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0"></div>
         <div class="time">
           <button type="button" class="round glass press" id="talk" aria-label="Comment" title="Comment" hidden></button><span id="now">0:00</span><span id="length"></span><p id="said" hidden></p>
-          <form id="write" hidden><button type="button" class="press" id="unsaid" aria-label="Don't comment"></button><input type="text" id="saying" aria-label="Comment" maxlength="120" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="land" aria-label="Put it on the bar"></button></form>
+          <form id="write" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="unsaid" aria-label="Don't comment"></button><input type="text" id="saying" aria-label="Comment" maxlength="120" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="land" aria-label="Put it on the bar"></button></form>
         </div>
         <div class="keys">
           <button type="button" class="round glass press" id="rew" aria-label="Back 5 seconds"></button>
@@ -1765,7 +1793,7 @@ function tidyNotes(notes) {
     .map((one) => ({ at: Math.round(Number(one?.at) * 10) / 10, text: oneLine(one?.text, COMMENT) }))
     .filter(({ at, text }) => at >= 0 && at < 1e6 && text)
     .sort((a, b) => a.at - b.at);
-  return { note: oneLine(notes?.note, NOTE), comments: comments.slice(0, 200) };
+  return { note: oneLine(notes?.note, NOTE), comments: comments.slice(0, 200), ...(notes?.open === true && { open: true }) };
 }
 const readNotes = (text) => tidyNotes(JSON.parse(text));
 
@@ -1784,13 +1812,13 @@ const withComment = (notes, comment) => {
   if (!one || notes.comments.some(({ at, text }) => at === one.at && text === one.text)) return tidyNotes(notes);
   return tidyNotes({ ...notes, comments: [...notes.comments, one] });
 };
-const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, { note: one.note || sum.note, comments: sum.comments }), { note: "", comments: [] });
+const joinNotes = (all) => all.reduce((sum, one) => one.comments.reduce(withComment, tidyNotes({ note: one.note || sum.note, comments: sum.comments, open: one.open || sum.open })), { note: "", comments: [] });
 function changeNotes(now, before, after) {
   const has = (list, one) => list.some(({ at, text }) => at === one.at && text === one.text);
   const [old, next] = [tidyNotes(before), tidyNotes(after)];
   const gone = old.comments.filter((one) => !has(next.comments, one));
   const more = next.comments.filter((one) => !has(old.comments, one));
-  const left = { note: next.note === old.note ? now.note : next.note, comments: now.comments.filter((one) => !has(gone, one)) };
+  const left = { note: next.note === old.note ? now.note : next.note, open: next.open === old.open ? now.open : next.open, comments: now.comments.filter((one) => !has(gone, one)) };
   return more.reduce(withComment, tidyNotes(left));
 }
 function secondsOf(text) {
@@ -2552,6 +2580,7 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
   let ahead = null; // sign-in options fetched before the tap
   let place = null; // what is needed to make the iPhone's passkey
   let renewing = null;
+  let noted = null; // the note for the comments server
 
   const ask = async (what, more) => {
     let answer;
@@ -2567,7 +2596,7 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
     throw said(body.error);
   };
   const leave = () => {
-    session = google = null;
+    session = google = noted = null;
     sessionEnds = 0;
   };
   const take = (pass) => (google = pass && { token: pass.token, until: now() + pass.expiresIn * 1000, youtube: pass.youtube });
@@ -2660,6 +2689,17 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
       return google.token;
     },
 
+    async commentsNote() {
+      if (noted && noted.until - now() > RENEW) return noted.note;
+      if (!door.signedIn()) {
+        if (phone) throw said("signed_out");
+        await pcIn();
+      }
+      const { note, goodFor } = await ask("comments-note", { session });
+      noted = { note, until: now() + goodFor * 1000 };
+      return note;
+    },
+
     /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */
     async connectGoogle({ startOver = false } = {}) {
       const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey(), name }) });
@@ -2714,6 +2754,192 @@ function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, name = 
 }
 
 return { words, googleReady, isPhone, browserName, makeDoor };
+})();
+
+// ---- visitors.mjs
+const in_visitors = (() => {
+const { escapeHtml } = in_clips;
+const { clockText, icon } = in_glass;
+const { COMMENT } = in_notes;
+
+const SEEN = "clip-drop comments seen"; // when the newest comment was written that the owner has seen on this device
+const FRESH = 60_000; // after a change this browser asks past what Vercel repeats for others, for so long
+const STALE = 20 * 60 * 60_000; // a ticket is good for a day
+
+const words = {
+  link: "Links don't work in comments",
+  again: "That's been said here already",
+  empty: "Write a few words first",
+  slow_down: "That's a lot at once. Wait a minute",
+  busy: "A lot is coming in right now. Try again in a minute",
+  full: "This one has all the comments it can take",
+  closed: "Comments are closed here",
+  offline: "No connection. Check your internet and try again",
+  owner_only: "Only the owner can do that. Sign in again",
+};
+const said = (code) => Object.assign(new Error(words[code] ?? "That didn't go through. Try again in a minute"), { plain: true, code }); // fit for the screen
+const some = (count, one) => `${count.toLocaleString("en")} ${one}${count === 1 ? "" : "s"}`;
+const everybody = (own, theirs) => [...own, ...theirs].sort((a, b) => a.at - b.at);
+const marksHtml = (all, length, landed) => all.map((one) => `<i class="${one.guest ? "guest" : ""}${one === landed ? " lands" : ""}" style="left:${Math.min(1, one.at / length) * 100}%">${one.guest ? "" : "C"}</i>`).join("");
+
+function agoText(then, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - then) / 60e3));
+  if (minutes < 2) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 48 * 60) return `${some(Math.floor(minutes / 60), "hour")} ago`;
+  return `${Math.floor(minutes / 1440)} days ago`;
+}
+const tidyTheirs = (list) => (Array.isArray(list) ? list : [])
+  .filter((one) => typeof one?.id === "string" && Number.isFinite(one.at) && one.at >= 0 && typeof one.text === "string" && one.text.trim())
+  .map(({ id, item, at, text, made }) => ({ id, item, at, text: [...text].slice(0, COMMENT).join(""), made: Number(made) || 0, guest: true }));
+
+function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), now = Date.now, wait = (ms) => new Promise((done) => setTimeout(done, ms)), store = globalThis.localStorage } = {}) {
+  const { cfg, owner, openSheet, closeSheet, toast } = page;
+  const on = Boolean(cfg.comments);
+  const tickets = new Map(); // id of a clip: { ticket, at }. Whoever writes must have read first: it keeps out most robots
+  let changedAt = -FRESH; // when this browser last changed something
+
+  const answerOf = async (address, init) => {
+    let answer;
+    let body;
+    try {
+      answer = await fetch(address, init);
+      body = await answer.json();
+    } catch {
+      throw said("offline");
+    }
+    if (!answer.ok) throw said(body?.error);
+    return body;
+  };
+  const send = (what, more) => answerOf(cfg.comments, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ do: what, ...more }) });
+  const asOwner = async (what, more) => {
+    const answer = await send(what, { ...more, owner: await owner.commentsNote() });
+    changedAt = now();
+    return answer;
+  };
+  const past = (hurry) => (hurry || owner.known() || now() - changedAt < FRESH ? `&now=${now()}` : "");
+
+  const visitors = {
+    on,
+    inWords: (error) => (error?.plain ? error.message : "That didn't work. Try again"),
+    async of(item, hurry = false) {
+      const got = await answerOf(`${cfg.comments}?item=${encodeURIComponent(item)}${past(hurry)}`);
+      if (!got.open) return null;
+      tickets.set(item, { ticket: got.ticket, at: now() });
+      return tidyTheirs(got.comments);
+    },
+    async say(item, { at, text, fax }) {
+      const go = () => send("say", { item, at, text, fax, ticket: tickets.get(item)?.ticket });
+      const again = async () => {
+        if (!(await visitors.of(item, true))) throw said("closed");
+        await wait(2000); // no person writes sooner than that, says the server
+        return go();
+      };
+      const { ticket, at: since } = tickets.get(item) ?? {};
+      const { comment } = await (!ticket || now() - since > STALE ? again() : go().catch((error) => (error.code === "stale" ? again() : Promise.reject(error))));
+      changedAt = now();
+      return tidyTheirs([comment])[0];
+    },
+    /* ---- the owner's. Their own sign-in is what counts at the server, each time ---- */
+    open: (item, wanted, gone) => asOwner("open", { item, on: wanted, gone }),
+    move: (item, to) => asOwner("move", { item, to }),
+    remove: (ids) => asOwner("remove", { ids }),
+    async news() {
+      const all = tidyTheirs((await answerOf(`${cfg.comments}?latest${past()}`)).comments);
+      let since = 0;
+      try {
+        since = Number(store[SEEN]) || 0;
+      } catch { /* a private window: then all are new */ }
+      return { all, fresh: all.filter(({ made }) => made > since).length };
+    },
+
+    list(title, all, { where, jump, gone, retitle, first = 0 }) {
+      const boss = owner.known();
+      const place = (one) => (where ? page.about(one.item) : null);
+      const rows = all.map((one, i) => {
+        const at = clockText(one.at);
+        const spot = place(one);
+        return `<div data-i="${i}"${i < first ? ' class="fresh"' : ""}>${where ? "" : `<button type="button" class="at press" aria-label="Go to ${at}">${at}</button>`}<p>${one.guest ? "" : "<b>Cupid</b>"}<span></span>${where ? `<small>${spot ? `<a href="${escapeHtml(`${spot.address}&t=${Math.floor(one.at)}`)}">${escapeHtml(spot.title)} at ${at}</a>, ` : ""}${agoText(one.made, now())}</small>` : ""}</p>${boss && one.guest ? `<button type="button" class="pick1 press" role="checkbox" aria-checked="false">${icon("tick")}</button>` : ""}</div>`;
+      });
+      const many = all.filter(({ guest }) => guest).length;
+      const sheet = openSheet(title, `<div class="heard">${rows.join("")}</div><p class="note bad" role="alert"></p>${boss && many ? `<div class="act"><button type="button" class="pill w press" id="unhear" disabled></button>${many > 1 ? '<button type="button" class="pill press" id="allof">Choose all</button>' : ""}</div>` : ""}`);
+      sheet.querySelectorAll(".heard>div").forEach((row, i) => {
+        row.querySelector("span").textContent = all[i].text; // only ever as text: anybody may have written it
+        row.querySelector(".pick1")?.setAttribute("aria-label", `Choose "${all[i].text}"`);
+      });
+      const picks = () => [...sheet.querySelectorAll(".pick1")];
+      const picked = () => picks().filter((one) => one.ariaChecked === "true");
+      const button = sheet.querySelector("#unhear");
+      const allOf = sheet.querySelector("#allof");
+      const draw = () => {
+        if (!button) return;
+        button.disabled = !picked().length;
+        button.textContent = picked().length ? `Remove ${picked().length}` : "Remove";
+        if (allOf) allOf.textContent = picked().length === picks().length ? "Choose none" : "Choose all";
+      };
+      draw();
+      const idOf = (row) => all[row.closest("[data-i]").dataset.i].id;
+      sheet.querySelector(".heard").onclick = (event) => {
+        const row = event.target.closest("[data-i]");
+        const link = event.target.closest("a");
+        if (link && !(event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+          event.preventDefault();
+          closeSheet();
+          return page.go(link.getAttribute("href"));
+        }
+        if (event.target.closest(".at")) {
+          closeSheet();
+          return jump(all[row.dataset.i].at);
+        }
+        const pick = row?.querySelector(".pick1");
+        if (!pick || link) return;
+        pick.ariaChecked = String(pick.ariaChecked !== "true");
+        draw();
+      };
+      if (allOf) allOf.onclick = () => {
+        const wanted = String(picked().length !== picks().length);
+        for (const one of picks()) one.ariaChecked = wanted;
+        draw();
+      };
+      if (button) button.onclick = () => {
+        const ids = picked().map(idOf);
+        page.signedIn(async () => { // on the iPhone that can put Face ID in this sheet's place
+          button.disabled = true;
+          try {
+            await visitors.remove(ids);
+          } catch (error) {
+            console.error(error);
+            draw();
+            if (!sheet.isConnected) return toast(visitors.inWords(error));
+            return void (sheet.querySelector("[role=alert]").textContent = visitors.inWords(error));
+          }
+          gone(ids);
+          toast(`Removed ${some(ids.length, "comment")}`);
+          if (!sheet.isConnected) return;
+          for (const row of sheet.querySelectorAll("[data-i]")) if (ids.includes(idOf(row))) row.remove();
+          const left = sheet.querySelectorAll("[data-i]").length;
+          if (!left) return closeSheet();
+          sheet.querySelector("h2").textContent = retitle(left);
+          if (!picks().length) sheet.querySelector(".act").remove();
+          else draw();
+        });
+      };
+    },
+    talkSheet({ own, theirs, jump, gone }) {
+      const all = everybody(own, theirs);
+      visitors.list(some(all.length, "comment"), all, { jump, gone, retitle: (left) => some(left, "comment") });
+    },
+    newsSheet({ all, fresh }, gone) {
+      try {
+        if (all.length) store[SEEN] = String(all[0].made);
+      } catch { /* they stay new, then */ }
+      visitors.list("From visitors", all, { where: true, first: fresh, gone, retitle: () => "From visitors" });
+    },
+  };
+  return visitors;
+}
+
+return { some, everybody, marksHtml, agoText, tidyTheirs, makeVisitors };
 })();
 
 // ---- owner.mjs
@@ -2936,6 +3162,11 @@ function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server, clien
         if (!door.canYouTube()) throw Object.assign(said("Google doesn't let this page into your YouTube yet. Connect Google again on the devices page and tick YouTube."), { code: "no_youtube" });
       }
     },
+    async commentsNote() {
+      await owner.signIn();
+      if (!door.commentsNote) throw said("This needs the sign-in server.");
+      return door.commentsNote();
+    },
     signOut() {
       door.signOut();
       inside = false;
@@ -3094,7 +3325,7 @@ const waitingHtml = (files, can = true) => files.map((file, i) => `<div class="s
 const putText = (files) => (files.length > 1 ? `Put ${files.length} files on my page` : "Put it on my page");
 
 function makeTools(page) {
-  const { cfg, owner, openSheet, closeSheet, leave, toast, reload } = page;
+  const { cfg, owner, visitors, openSheet, closeSheet, leave, toast, reload } = page;
 
   function signInSheet(then) {
     const { title, text, press } = {
@@ -3339,8 +3570,10 @@ function makeTools(page) {
       try {
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
         const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
+        const opened = await page.isOpen(file).catch(() => false);
         await owner.trash(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
+        if (opened) visitors.open(file.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
         closeSheet();
         toast("Moved to your Drive trash");
         await reload();
@@ -3457,6 +3690,7 @@ function makeTools(page) {
 <label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
 <label for="fresh">Comment at <span id="when-fresh">${clockText(at)}</span></label><input type="text" id="fresh" placeholder="What happens here" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="done" disabled>
 <div class="talks"></div>
+${openHtml()}
 <details class="extra" id="words"><summary>Subtitles</summary><textarea id="draft" aria-label="Subtitles" spellcheck="false" placeholder="0:03.2 what was said" disabled></textarea>
 <div class="row"><select id="tongue" aria-label="Language spoken"><option value="">Find the language</option><option value="id">Indonesian</option><option value="en">English</option></select><button type="button" class="pill press" id="listen" disabled>Write from speech</button></div>
 <button type="button" class="out" id="here" hidden>Use the file on this device</button>
@@ -3504,6 +3738,7 @@ function makeTools(page) {
         $("said-note").value = notes.note;
         sheet.querySelector(".talks").innerHTML = notes.comments.map(row).join("");
         $("said-note").disabled = $("fresh").disabled = false;
+        if ($("public")) Object.assign($("public"), { checked: Boolean(notes.open), disabled: false });
       }).catch(failed("note and comments")),
       page.linesOf(file).then((got) => {
         before = heard = got;
@@ -3569,7 +3804,7 @@ function makeTools(page) {
       if (notes) {
         const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
         if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
-        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }] });
+        const next = tidyNotes({ note: $("said-note").value, comments: [...comments, { at, text: $("fresh").value }], open: notes.open });
         if (JSON.stringify(next) !== JSON.stringify(tidyNotes(notes))) steps.push(async () => {
           await saveNotes(file, (now) => changeNotes(now, notes, next));
           notes = next; // as this sheet has it: what another device added isn't in its rows
@@ -3577,6 +3812,11 @@ function makeTools(page) {
       }
       if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
       if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
+      const wanted = $("public")?.checked;
+      if (notes && $("public") && wanted !== Boolean(notes.open)) steps.push(async () => { // last: it needs the other server, and the rest is safe by then
+        await setOpen(file, wanted);
+        notes = tidyNotes({ ...notes, open: wanted });
+      });
       return steps;
     }
     async function save() {
@@ -3617,7 +3857,7 @@ function makeTools(page) {
     const mine = writing.then(async () => {
       const { there: [keeper, ...spare], notes: now } = await notesNow(file);
       const next = tidyNotes(change(now));
-      const some = next.note || next.comments.length;
+      const some = next.note || next.comments.length || next.open;
       if (!spare.length && JSON.stringify(next) === JSON.stringify(now)) {
         page.wrote(file, keeper?.id, now);
         return now;
@@ -3625,7 +3865,7 @@ function makeTools(page) {
       const id = some ? await owner.saveSubtitles(notesName(file.id), JSON.stringify(next), keeper?.id, "application/json") : undefined;
       if (!some && keeper) await owner.trash(keeper.id);
       page.wrote(file, id, next);
-      const less = next.note !== now.note || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
+      const less = next.note !== now.note || next.open !== now.open || JSON.stringify(changeNotes(next, { comments: [] }, { comments: now.comments })) !== JSON.stringify(next);
       for (const one of spare) await owner.trash(one.id).catch((error) => {
         console.error(error);
         if (less) throw error;
@@ -3639,11 +3879,18 @@ function makeTools(page) {
   }
   const addComment = (file, comment) => saveNotes(file, (now) => withComment(now, comment));
 
+  /* ---- comments by visitors: whether a clip or beat takes them ---- */
+  async function setOpen(file, wanted) {
+    await visitors.open(file.id, wanted);
+    await saveNotes(file, (now) => ({ ...now, open: wanted }));
+  }
+  const openHtml = (on = false, ready = false) => (visitors.on ? `<label class="tick switch"><input type="checkbox" role="switch" id="public"${on ? " checked" : ""}${ready ? "" : " disabled"}><span>Make comments public<small>Anyone can write here, without a name. Remove any you like.</small></span></label>` : "");
+
   const tie = async (id, post, video, tubed) => {
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
+  return { signedIn, addComment, setOpen, openHtml, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }
 
 return { deleteText, waitingHtml, putText, makeTools };
@@ -5376,6 +5623,7 @@ const { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNote
 const { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } = in_beats;
 const { tubeDeck } = in_tube;
 const { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } = in_ambient;
+const { everybody, makeVisitors, marksHtml, some } = in_visitors;
 const { makeOwner } = in_owner;
 const { makeTools } = in_manage;
 const { makeFitter } = in_fitter;
@@ -5755,10 +6003,10 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?fcefac4b", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?b8f1d0e1", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats, in_visitors)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
-    cfg, owner, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
     apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
     shown: () => tab === "tunes",
@@ -5786,7 +6034,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?fcefac4b" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?b8f1d0e1" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
@@ -6076,11 +6324,22 @@ $("cc").onclick = () => {
 
 /* ---- the owner's buttons. What they do is in manage.mjs ---- */
 const owner = makeOwner(cfg);
+const visitors = makeVisitors({
+  cfg, owner, openSheet, closeSheet, toast, go,
+  signedIn: (then) => sheets.signedIn(then),
+  about(id) {
+    const file = clips.find((one) => one.id === id);
+    if (file) return { title: clipText(file).title, address: `?v=${id}` };
+    const beat = beats.find((one) => one.takes.some((take) => take.id === id));
+    return beat ? { title: beat.title, address: `?tune=${beat.id}` } : null;
+  },
+});
 const sheets = makeTools({
-  cfg, owner, openSheet, closeSheet, leave, toast, linesOf, reload,
+  cfg, owner, visitors, openSheet, closeSheet, leave, toast, linesOf, reload,
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
+  isOpen: async (file) => Boolean((await notesFor(file)).open),
   wrote(file, id, notes) {
     const name = notesName(file.id);
     noted = noted.filter((one) => one.name !== name);
@@ -6105,7 +6364,8 @@ const sheets = makeTools({
   pass: (file) => fitter.pass(file),
 });
 function ownButtonsShow() {
-  $("edit").hidden = $("talk").hidden = !owner.known();
+  $("edit").hidden = !owner.known();
+  $("talk").hidden = !owner.known() && !theirs;
 }
 function changed() {
   const address = new URL(location);
@@ -6167,6 +6427,41 @@ $("edit").onclick = () => {
 
 /* ---- the owner's note, and comments on the play bar ---- */
 let comments = [];
+let theirs = null; // what visitors wrote at the open clip, or null where they can't
+let everyone = []; // both, in their order
+function mix() {
+  everyone = everybody(comments, theirs ?? []);
+  $("talks").hidden = !theirs || !everyone.length;
+  $("talks").textContent = some(everyone.length, "comment");
+  pointed = null;
+  marked = 0;
+  ownButtonsShow();
+  fit();
+  if (current) speak();
+}
+async function showTheirs(file, open) {
+  const got = open && visitors.on ? await visitors.of(file.id).catch((error) => (console.error(error), null)) : null;
+  if (file !== current || JSON.stringify(got) === JSON.stringify(theirs) || sent) return;
+  theirs = got;
+  if (!got && composing && !owner.known()) compose(false);
+  mix();
+}
+const forget = (ids) => {
+  theirs = theirs?.filter(({ id }) => !ids.includes(id)) ?? null;
+  mix();
+};
+$("talks").onclick = () => visitors.talkSheet({ own: comments, theirs: theirs ?? [], jump: (at) => seekTo(at), gone: forget });
+async function showNews() {
+  if (!visitors.on || !owner.known() || !noted.some(({ description }) => !description || /"open":true/.test(description))) return;
+  const got = await visitors.news().catch((error) => (console.error(error), null));
+  if (!got) return;
+  $("news").hidden = !got.fresh;
+  $("news").textContent = some(got.fresh, "new comment");
+  $("news").onclick = () => {
+    $("news").hidden = true;
+    visitors.newsSheet(got, (ids) => theirs && forget(ids));
+  };
+}
 let pointed = null; // the comment under the mouse
 const wroteAt = new Map(); // id of a notes file: when this page wrote it last
 const lately = (id) => Date.now() - wroteAt.get(id) < 60000; // Drive's list, and what it says of a file, can be behind that long
@@ -6176,19 +6471,21 @@ async function notesFor(file) {
 async function showNotes(file, fresh = true) {
   const put = (notes) => {
     comments = notes.comments;
-    pointed = null;
     $("note").textContent = notes.note;
     $("note").hidden = !notes.note;
-    marked = 0;
-    fit();
-    speak();
+    mix();
   };
   landed = null;
-  if (fresh) put({ note: "", comments: [] }); // not the last clip's
+  if (fresh) {
+    theirs = null;
+    put({ note: "", comments: [] }); // not the last clip's
+  }
   const notes = await notesFor(file).catch((error) => (console.error(error), null));
   if (file !== current) return;
-  if (notes) put(notes);
-  else toast("The comments didn't load. Google is holding them back in this browser"); // never gone without a word
+  if (notes) {
+    put(notes);
+    showTheirs(file, notes.open);
+  } else toast("The comments didn't load. Google is holding them back in this browser"); // never gone without a word
 }
 let marked = 0; // the length that the marks were placed for
 function speak() {
@@ -6196,18 +6493,18 @@ function speak() {
   const marks = $("wave").querySelector(".marks");
   if (all !== marked) {
     marked = all;
-    marks.innerHTML = all ? comments.map((one) => `<i${one === landed ? ' class="lands"' : ""} style="left:${Math.min(1, one.at / all) * 100}%">C</i>`).join("") : "";
+    marks.innerHTML = all ? marksHtml(everyone, all, landed) : "";
   }
   if (composing) follow(all);
-  const one = pointed ?? commentAt(comments, wanted ?? video.currentTime);
+  const one = pointed ?? commentAt(everyone, wanted ?? video.currentTime);
   const said = $("said");
-  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", comments[i] === one));
+  [...marks.children].forEach((mark, i) => mark.classList.toggle("on", everyone[i] === one));
   if (one !== shown) said.getAnimations().forEach((move) => move.cancel());
   const fresh = one !== shown;
   shown = one;
   said.hidden = !one || !all || Boolean(composing);
   if (said.hidden) return void (shown = null);
-  if (said.textContent !== one.text) said.textContent = one.text;
+  if (said.textContent !== one.text) said.textContent = one.text; // only ever as text: a visitor may have written it
   const room = said.parentNode.clientWidth;
   const spot = Math.min(1, one.at / all) * room;
   const left = Math.max($("talk").offsetWidth && $("talk").offsetWidth + 8, Math.min(room - said.offsetWidth, spot - 18)); // beside the owner's button
@@ -6220,12 +6517,13 @@ let shown = null; // the comment in the bubble
 /* ---- writing one, right under the bar. The clip waits meanwhile, and the bar still moves the moment ---- */
 let composing = null; // { file, at, was }
 let unsaved = 0; // comments on their way to Drive
+let sent = 0; // visitors' ones on their way to their server
 let landed = null; // the comment that has just come down on the bar
 function follow(all) {
   if (video.paused && !video.seeking) composing.at = Math.round((wanted ?? video.currentTime) * 10) / 10;
   $("saying").placeholder = `Comment at ${clockText(composing.at)}`;
   let ghost = $("wave").querySelector(".ghost");
-  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: "ghost", textContent: "C" })));
+  if (!ghost) $("wave").append((ghost = Object.assign(document.createElement("i"), { className: `ghost${owner.known() ? "" : " guest"}`, textContent: owner.known() ? "C" : "" })));
   ghost.style.left = `${all ? Math.min(1, composing.at / all) * 100 : 0}%`;
 }
 const drafts = new Map(); // id of a clip: a comment that was written there and not sent
@@ -6256,6 +6554,7 @@ function compose(on, done) {
 function sendComment() {
   const text = $("saying").value;
   if (!text.trim()) return $("saying").focus();
+  if (!owner.known()) return sendTheirs(text);
   sheets.signedIn(() => {
     if (!composing) return;
     const { file, at, was } = compose(false, true);
@@ -6263,8 +6562,7 @@ function sendComment() {
     const next = withComment(old, { at, text });
     landed = next.comments.find((one) => one.at === at && !comments.includes(one));
     comments = next.comments; // on the bar at once, in Drive a moment later
-    marked = 0;
-    speak();
+    mix();
     if (was) video.play().catch(() => {});
     unsaved++;
     sheets.addComment(file, { at, text }).finally(() => unsaved--).then((all) => {
@@ -6276,13 +6574,38 @@ function sendComment() {
       if (file !== current) return void drafts.set(file.id, join(drafts.get(file.id)));
       if (composing) $("saying").value = join($("saying").value);
       comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
-      marked = 0;
-      speak();
+      mix();
       if (composing) return;
       compose(true);
       seekTo(at);
       $("saying").value = text;
     });
+  });
+}
+function sendTheirs(text) {
+  const fax = $("write").elements.fax.value;
+  const { file, at, was } = compose(false, true);
+  const mine = (landed = { at, text: text.replace(/\s+/g, " ").trim(), guest: true });
+  theirs = [...(theirs ?? []), mine]; // on the bar at once
+  mix();
+  if (was) video.play().catch(() => {});
+  sent++;
+  visitors.say(file.id, { at, text, fax }).finally(() => sent--).then((made) => {
+    if (file !== current) return;
+    theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
+    if (landed === mine) landed = made;
+    mix();
+  }, (error) => {
+    console.error(error);
+    toast(visitors.inWords(error));
+    if (file !== current) return void drafts.set(file.id, text);
+    theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
+    mix();
+    if (!theirs) return;
+    if (composing) return void ($("saying").value ||= text);
+    compose(true); // the words aren't lost
+    seekTo(at);
+    $("saying").value = text;
   });
 }
 $("talk").onclick = () => compose(true);
@@ -6308,7 +6631,7 @@ $("wave").addEventListener("pointermove", (event) => {
   const box = $("wave").getBoundingClientRect();
   const spot = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
   if (length()) wave.aim(spot, clockText(spot * length()));
-  pointed = $("wave").classList.contains("grab") ? null : commentNear(comments, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
+  pointed = $("wave").classList.contains("grab") ? null : commentNear(everyone, (event.clientX - box.left) / box.width, length(), box.width) ?? null;
   speak();
 });
 $("wave").addEventListener("pointerleave", () => {
@@ -6428,7 +6751,7 @@ let playedBefore = false;
 let caught = null; // a tap on a comment's mark goes to its moment; a finger that moves on is free again
 function scrub(part, step) {
   if (step === "start") {
-    const one = commentNear(comments, part, length(), $("wave").clientWidth);
+    const one = commentNear(everyone, part, length(), $("wave").clientWidth);
     caught = one && { part, to: one.at / length() };
   }
   if (caught && part !== null && Math.abs(part - caught.part) * $("wave").clientWidth < 8) part = caught.to;
@@ -7592,6 +7915,7 @@ async function begin() {
   begun();
   setTimeout(learnOld, 4000);
   bringTunes();
+  showNews();
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further
