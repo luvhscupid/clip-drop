@@ -1076,13 +1076,16 @@ function makeTunes(page) {
   /* ---- the sound: it belongs to the whole page, so it never stops for a new screen ----
      It comes from Drive as it plays. The meters need all of it, so for an open beat it is also fetched whole, once: what
      has come stays in this browser as clips do (player.mjs lets go of it), and from then on nothing comes from Drive. */
-  const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over() });
+  const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over(), seeked: () => landedAt() });
   let sound = hands.now; // the element that plays, or will
   const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
+  const spent = new Set(); // addresses of copies that gave way to others. Their bytes stay as long as the page if nobody lets go of them
+  const letGoOf = (id) => here.has(id) && spent.add(here.get(id).url);
   function hold(id, blob, type = all().flatMap((beat) => beat.takes).find((take) => take.id === id)?.mimeType || blob.type) {
     if (blob.type !== type) blob = new Blob([blob], { type });
+    letGoOf(id);
     here.set(id, { blob, url: URL.createObjectURL(blob) });
     let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
     for (const [old, { url, blob: { size } }] of here) {
@@ -1179,10 +1182,16 @@ function makeTunes(page) {
   let wantAt = null; // where to go as soon as the sound can
   let wants = false; // it should be playing
   let looping = false;
+  let later = null; // where to go once the jump before it has landed
+  const landedAt = () => {
+    if (later !== null) [sound.currentTime, later] = [later, null];
+  };
   let lost = null; // { id, why }: the version that didn't come. Play asks for it anew
   let along = null; // the version that plays until this one does: it goes on from where that one is by then
   function load(beat, at = 0, softly = false, asked = false) {
-    along = playing === beat ? sound : null;
+    along = playing === beat && wantAt === null ? sound : null;
+    if (along && later !== null) along.currentTime = later;
+    later = null;
     playing = beat;
     sound = hands.next(softly, at);
     if (sound === along) along = null;
@@ -1196,6 +1205,7 @@ function makeTunes(page) {
       sound.removeAttribute("src");
       sound.load();
     } else sound.src = kept ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
+    for (const url of spent) if (!hands.uses(url)) spent.delete(url), URL.revokeObjectURL(url);
     wantAt = at > 0.05 ? at : null;
     sound.loop = looping;
     tellPhone(beat);
@@ -1225,6 +1235,7 @@ function makeTunes(page) {
         if (plain) return hold(take.id, plain, "audio/wav"), again();
       }
       if (dud) return giveUp("This browser can't play this sound");
+      letGoOf(take.id);
       here.delete(take.id); // the copy may be gone from the disk
       shelved.delete(take.id);
       return again();
@@ -1282,7 +1293,7 @@ function makeTunes(page) {
     for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
     return false;
   }
-  const nowAt = () => wantAt ?? sound.currentTime;
+  const nowAt = () => wantAt ?? later ?? sound.currentTime;
   function start() {
     if (lost) return giveUp(lost.why);
     if (!sound.getAttribute("src")) load(playing, nowAt(), true);
@@ -1337,15 +1348,17 @@ function makeTunes(page) {
   const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
   function ready() {
     const next = !looping && beside(1);
-    const take = next && next !== playing && newest(next);
+    const take = next && next !== playing && takeOf(next);
     if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
     if (long() - nowAt() > leadOf(long(), take.size)) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
+  const has = (at) => Array.from(sound.buffered, (_, i) => i).some((i) => sound.buffered.start(i) <= at && sound.buffered.end(i) > at + 0.2);
   function seek(at) {
     at = Math.max(0, Math.min(long() - 0.05, at));
-    if (sound.readyState) sound.currentTime = at;
-    else wantAt = at;
+    if (!sound.readyState) wantAt = at;
+    else if (sound.seeking && !has(at)) later = at; // one jump at a time, or each would be a request of its own
+    else [sound.currentTime, later] = [at, null];
     tick();
   }
   function skipBars(by) {
@@ -1354,12 +1367,13 @@ function makeTunes(page) {
     const place = nowAt() / bar;
     seek((by > 0 ? Math.floor(place + 0.02) + by : Math.ceil(place - 0.3) + by) * bar);
   }
+  const asking = (then) => (current && current === playing && $("sheet").firstChild ? page.leave(then) : then());
   let told = false;
   function tellPhone(beat) {
     if (!navigator.mediaSession || !window.MediaMetadata) return;
     told = Boolean(beat);
     navigator.mediaSession.metadata = beat && new MediaMetadata({ title: beat.title, artist: "Cupid", album: factsOf(beat), artwork: [{ src: coverOf(beat), sizes: "640x640" }] });
-    for (const [name, act] of Object.entries({ play: () => sound.paused && hear(playing), pause: stop, nexttrack: () => step(1), previoustrack: previous })) {
+    for (const [name, act] of Object.entries({ play: () => sound.paused && hear(playing), pause: stop, nexttrack: () => asking(() => step(1)), previoustrack: () => (nowAt() > 3 ? again() : asking(previous)) })) {
       try {
         navigator.mediaSession.setActionHandler(name, beat ? act : null);
       } catch { /* not in this browser */ }
@@ -1448,7 +1462,7 @@ function makeTunes(page) {
     numbers.style.top = `${plate.offsetTop + y / dot}px`;
     numbers.style.width = `${(w - barsWide(h, dot) - 7 * dot) / dot}px`;
     numbers.style.height = `${h / dot}px`;
-    loudWhole.innerHTML = reading() ? `<span class="far">whole beat</span><span class="near">all</span> ${studied.one.whole.toFixed(1).replace("-", "−")}` : "";
+    loudWhole.innerHTML = reading() ? `<span class="far">whole beat</span><span class="near">all</span> ${Number.isFinite(studied.one.whole) ? studied.one.whole.toFixed(1).replace("-", "−") : "–"}` : "";
     frame(true);
     watch();
   }
@@ -1591,7 +1605,7 @@ function makeTunes(page) {
   }
   async function showTheirs(take) {
     const got = opened && visitors.on ? await visitors.of(take.id).catch((error) => (console.error(error), null)) : null;
-    if (!current || takeOf(current).id !== take.id || sent || JSON.stringify(got) === JSON.stringify(theirs)) return;
+    if (!current || takeOf(current).id !== take.id || (sent && theirs) || JSON.stringify(got) === JSON.stringify(theirs)) return;
     theirs = got;
     if (!got && !owner.known()) compose(false);
     showMarks();
@@ -1689,7 +1703,7 @@ function makeTunes(page) {
     const box = document.querySelector(`[data-beat="${beat.id}"] .kind`)?.getBoundingClientRect();
     compose(false);
     current = beat;
-    if (asked.take) chosen.set(beat.id, beat.takes.find(({ v }) => v === asked.take)?.id);
+    if (asked.take && playing !== beat) chosen.set(beat.id, beat.takes.find(({ v }) => v === asked.take)?.id);
     if (playing !== beat) {
       if (beat.group !== queue) queue = ""; // it came by a link
       load(beat, at, tapped);
@@ -1837,13 +1851,14 @@ function makeTunes(page) {
     const here = () => current && takeOf(current).id === take.id;
     visitors.say(take.id, { at: mine.at, text, fax }).finally(() => sent--).then((made) => {
       if (!here()) return;
+      if (!theirs?.includes(mine)) return void showNotes(false); // they were elsewhere in between
       theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
       if (landed === mine) landed = made;
       showMarks();
     }, (error) => {
       console.error(error);
       toast(visitors.inWords(error));
-      if (!here()) return void drafts.set(take.id, text); // the words aren't lost
+      if (!here() || !theirs?.includes(mine)) return void drafts.set(take.id, text); // the words aren't lost
       theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
       showMarks();
       if (!theirs) return;
@@ -2063,7 +2078,7 @@ function makeTunes(page) {
     if (playing?.id !== id || sound.paused) chosen.delete(id);
     await page.reload().catch(console.error);
     const beat = beatOf(id);
-    if (beat && playing?.id === id && sound.paused && takeOf(playing).id !== takeOf(beat).id) load(beat);
+    if (beat && playing?.id === id && sound.paused && sound.dataset.take !== takeOf(beat).id) load(beat);
     state();
     toast(beat && beat.takes.length > 1 ? `v${newest(beat).v} of ${beat.title} is in Tunes` : beat && group && beat.group !== group ? `It's in Tunes, under ${groupName(beat) || "All"}` : "It's in Tunes");
     if (page.shown() && !current) {
@@ -2312,7 +2327,7 @@ function makeTunes(page) {
     soundSays();
     page.onLeave(() => {
       hearing = -1;
-      if (swap?.id && !swap.done) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
+      if (swap?.id && !swap.done && !sheet.saving) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
     });
     $("swap").onclick = () => askFiles({ accept: SOUNDS }, async ([file]) => {
       if (!isSound(file)) return soundSays("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");

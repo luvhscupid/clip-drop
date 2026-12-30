@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?bb2c2e04" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?5d424ae4" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -6040,7 +6040,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?bb2c2e04", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats, in_visitors)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?5d424ae4", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats, in_visitors)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -6071,7 +6071,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?bb2c2e04" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?5d424ae4" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
