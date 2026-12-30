@@ -569,6 +569,7 @@ test("a clip that was thrown away beside an upload isn't asked about again", { s
   await page.waitForSelector("#sheet [data-up]");
   await page.keyboard.press("Escape");
   await page.click("#add");
+  await moment();
   await page.click("#more");
   await page.setInputFiles("#pick", [{ ...CLIP, name: "second.mp4", buffer: Buffer.alloc(800, 2) }]);
   await page.waitForSelector("#start");
@@ -750,6 +751,7 @@ test("on a phone the panel is below the clip, and both stay in sight over the ke
   await page.waitForTimeout(700);
   await check(0, 664);
   await page.click("#words summary");
+  await page.waitForTimeout(300); // the panel scrolls to them, before any keyboard can be there
   await page.focus("#draft");
   // The page listens to the real one, so a resize tells it to look again. A keyboard: 400 px are left, 150 further down.
   await page.evaluate(() => {
@@ -863,7 +865,7 @@ test("the first words typed take YouTube's subtitles away, and a paused clip sta
   await soon(async () => assert.ok((await tubes(page))[0].now > 1.2));
   await page.waitForSelector("#play[aria-label=Pause]"); // it went on after the sign-in
   await page.click("#play");
-  await soon(async () => assert.equal((await tubes(page))[0].state, 2));
+  await page.waitForSelector("#play[aria-label=Play]"); // the page has heard of it: a robot types quicker than YouTube tells
   const [{ now }] = await tubes(page);
   await page.fill("#draft", "0:00.0 mine and long enough to stay up for a while");
   await soon(async () => assert.equal((await tubes(page))[1]?.state, 2));
