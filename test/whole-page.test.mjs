@@ -678,6 +678,7 @@ const MAKER = () => {
       if (about.look) return say({ clip: { w: 2560, h: 1440, seconds: 10, fps: 60, bytes: about.file.size, full: "avc1.64", hdr: false } });
       if (about.stop) return say({ stopped: true });
       (window.wanted ??= []).push(about.how);
+      if (about.how.way < (window.stuckFor ?? 0)) return say({ failed: "The copy kept getting stuck", plain: true, stuck: true });
       navigator.storage.getDirectory().then((root) => root.getDirectoryHandle("clip-drop-copies", { create: true })).then(async (folder) => {
         const handle = await folder.getFileHandle(`${crypto.randomUUID()}.mp4`, { create: true });
         const out = await handle.createWritable();
@@ -802,6 +803,47 @@ test("a copy that is on YouTube is neither measured for nobody nor kept", { skip
     for await (const _ of (await (await navigator.storage.getDirectory()).getDirectoryHandle("clip-drop-copies")).keys()) count++;
     return count;
   }), 0));
+  await world.close();
+});
+
+test("a copy that got stuck is made again another way, and only a good one goes up", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit();
+  await page.evaluate(() => (window.stuckFor = 2));
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  assert.deepEqual(await page.evaluate(() => wanted.map(({ way }) => way)), [0, 1, 2]);
+  await page.evaluate(() => (window.stuckFor = 9));
+  await drop(page, ["beta.mp4", "bbbbbbbbbbbb"]);
+  await press(page);
+  await soon(async () => assert.match(await page.textContent("#sheet"), /The copy kept getting stuck.*Try again/s));
+  await sleep(500);
+  assert.deepEqual(world.posted, ["alpha"]);
+  assert.equal([...world.files.values()].filter(({ name }) => name === "beta.mp4").length, 0);
+  await page.evaluate(() => (window.stuckFor = 0));
+  await page.click("#sheet >> text=Try again");
+  await soon(() => assert.deepEqual(world.posted, ["alpha", "beta"]));
+  await world.close();
+});
+
+test("a clip that is on YouTube can go up once more, and the new video takes the old one's place", { skip }, async () => {
+  const world = await make([clip("old", 9, { properties: { youtube: "oldvideo001" } })], { owner: true });
+  await world.context.addInitScript(MAKER);
+  const page = await world.visit("?owner");
+  await enter(page);
+  const tube = () => world.files.get("old").properties.youtube;
+  assert.equal(tube(), "oldvideo001");
+  await page.click('[data-id="old"]');
+  await sleep(500);
+  await page.click("#edit");
+  await page.click("#send");
+  await page.waitForSelector("#start:enabled");
+  assert.match(await page.textContent("#sheet"), /takes that one's place in the player/);
+  await page.click("#start");
+  await soon(() => assert.equal(world.posted.length, 1), 100);
+  await soon(() => assert.ok(tube() && tube() !== "oldvideo001"));
+  assert.ok(!world.files.get("old").trashed);
   await world.close();
 });
 

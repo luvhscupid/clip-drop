@@ -156,7 +156,7 @@ The page can change what it added itself and what OBS sent. Something you droppe
 
 Drop one or more videos anywhere on the page, or tap **+** and choose them, also on a phone. Check the title and who can watch, and press **Upload** once. From there nothing is asked:
 
-1. The copy is made on your own device, scaled up to 4K, on its graphics card where the browser can use it.
+1. The copy is made on your own device, scaled up to 4K, on its graphics card where the browser can use it. While it is made, its pictures are held against the clip's. A busy graphics card can hand back old pictures over and over: then the copy is made again another way, and one that still doesn't follow the clip is never uploaded.
 2. It goes to your YouTube, and the clip is on your page from that moment.
 3. When all copies are up, the originals go to Drive, whole, for downloads and for when YouTube can't play.
 

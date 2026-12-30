@@ -115,3 +115,53 @@ export function cutAt(packets, long) {
   }
   return cuts;
 }
+
+/* ---- whether a copy follows its clip ----
+   A print is a picture made very small: the brightness of each of its fields, 0 to 255. On Dec 30, 2026 a graphics card
+   handed back ten old pictures over and over. Nothing was missing in that copy, so only its pictures could tell. */
+export const PRINT = { w: 48, h: 27 };
+// How far two prints are apart: the average difference of a field. A picture that is only a little brighter or has a little
+// more contrast as a whole is the same picture: two decoders can differ in that.
+export function apart(a, b) {
+  const n = a.length;
+  let [ma, mb, bb, ab, sum] = [0, 0, 0, 0, 0];
+  for (let i = 0; i < n; i++) ma += a[i] / n, mb += b[i] / n;
+  for (let i = 0; i < n; i++) bb += (b[i] - mb) ** 2, ab += (a[i] - ma) * (b[i] - mb);
+  const more = bb ? Math.min(1.25, Math.max(0.8, ab / bb)) : 1;
+  for (let i = 0; i < n; i++) sum += Math.abs(a[i] - ma - more * (b[i] - mb));
+  return sum / n;
+}
+// Whether some of a copy's pictures show something else than they should. want: what they should show, mine: what they
+// do show, both { time, print }. around: more of the clip, where a wrong picture may have come from.
+export function strays(mine, want, around = want) {
+  let wrong = 0;
+  let at = 0;
+  for (const { time, print } of want) {
+    while (at < mine.length && mine[at].time < time - 0.002) at++;
+    const one = mine[at]?.time < time + 0.002 ? mine[at].print : null;
+    const off = one ? apart(one, print) : Infinity;
+    // Clearly another picture, or one that fits another moment far better. In a slow scene that is all there is to see.
+    if (off > FAR || (off > 0.3 && around.some((other) => apart(one, other.print) < off / 2))) wrong++;
+  }
+  return wrong > 0 && wrong >= Math.min(3, want.length);
+}
+const FAR = 2.5;
+// Notices pictures that come back, one print after the other: true once in every stretch in which they do. That can be a menu
+// as well as a decoder that is stuck, so the clip has to be looked at again there.
+export function echo() {
+  const past = [];
+  const runs = new Array(41).fill(0);
+  let before = false;
+  return (print) => {
+    let back = false;
+    for (let k = 1; k <= past.length; k++) {
+      runs[k] = apart(past[past.length - k], print) < 0.05 ? runs[k] + 1 : 0;
+      if (runs[k] >= (k === 1 ? 15 : 8)) back = true;
+    }
+    past.push(print);
+    if (past.length > 40) past.shift();
+    const fresh = back && !before;
+    before = back;
+    return fresh;
+  };
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import test from "node:test";
-import { APPS, asItIs, copyName, cutAt, plan, ticks } from "../docs/fitplan.mjs";
+import { APPS, PRINT, apart, asItIs, copyName, cutAt, echo, plan, strays, ticks } from "../docs/fitplan.mjs";
 
 const clip = { w: 2560, h: 1440, fps: 60, seconds: 29, bytes: 474e6, hdr: false };
 
@@ -88,4 +88,37 @@ test("a clip that already is what the app wants goes over as it is", () => {
   // YouTube shows a smaller clip better once it is made 4K, so only 4K goes over untouched.
   assert.equal(asItIs({ ...clip, full: "hvc1.1.6.L153.B0" }, "youtube"), false);
   assert.equal(asItIs({ ...clip, w: 3840, h: 2160, full: "hvc1.1.6.L153.B0" }, "youtube"), true);
+});
+
+// A made-up picture that moves with n, as a print. noise: what an encoder does to it.
+const print = (n, noise = 0) => Float32Array.from({ length: PRINT.w * PRINT.h }, (_, i) => 120 + 60 * Math.sin((i % PRINT.w) / 5 + n / 8) + 30 * Math.cos(i / 90 - n / 5) + noise * Math.sin(i * 7.7 + n * 3.1));
+const film = (from, to, shows = (n) => n, noise = 0.4) => Array.from({ length: to - from }, (_, i) => ({ time: (from + i) / 60, print: print(shows(from + i), noise) }));
+
+test("a copy that follows its clip is told from one that goes round", () => {
+  const want = film(60, 120, undefined, 0);
+  const around = film(0, 120, undefined, 0);
+  assert.equal(strays(film(60, 120), want, around), false);
+  assert.equal(strays(film(60, 120, (n) => 50 + (n % 10)), want, around), true); // ten old pictures
+  assert.equal(strays(film(60, 120, (n) => (n > 80 && n < 91 ? 80 : n)), want, around), true); // it stands still for a moment
+  assert.equal(strays(film(60, 100), want, around), true); // pictures are missing
+  assert.equal(strays(film(60, 120, () => 7), film(60, 120, () => 7, 0), film(0, 120, () => 7, 0)), false); // the clip stands still itself
+  assert.equal(strays([], []), false);
+});
+
+test("a picture that is a little brighter as a whole, or has more contrast, is the same picture", () => {
+  const one = print(3);
+  assert.ok(apart(one, one.map((light) => light * 1.1 + 6)) < 0.01);
+  assert.ok(apart(one, print(11)) > 5);
+  assert.ok(apart(one.map(() => 5), one.map(() => 200)) < 0.01);
+});
+
+test("pictures that come back are noticed, once in every stretch", () => {
+  const heard = (shows) => {
+    const back = echo();
+    return Array.from({ length: 200 }, (_, n) => back(print(shows(n)))).filter(Boolean).length;
+  };
+  assert.equal(heard((n) => n), 0);
+  assert.equal(heard((n) => Math.floor(n / 2)), 0); // a game at 30 in a clip at 60
+  assert.equal(heard((n) => (n < 50 ? n : 40 + (n % 10))), 1);
+  assert.equal(heard((n) => (n < 50 || n > 90 ? n : 50)), 1);
 });

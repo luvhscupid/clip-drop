@@ -166,7 +166,7 @@ export function makeFitter(page) {
   /* ---- the work ---- */
   let worker;
   let running;
-  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?9", import.meta.url), { type: "module" }));
+  const start = () => (worker ??= new Worker(new URL("./fit-worker.js?10", import.meta.url), { type: "module" }));
   const ask = (about, onPart = () => {}) => new Promise((resolve, reject) => {
     const one = start();
     one.onerror = (event) => {
@@ -176,7 +176,7 @@ export function makeFitter(page) {
     };
     one.onmessage = ({ data }) => {
       if (data.part !== undefined) return onPart(data);
-      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, known: data.plain, detail: data.detail }));
+      if (data.failed) return reject(Object.assign(new Error(data.failed), { plain: true, known: data.plain, stuck: data.stuck, detail: data.detail }));
       resolve(data);
     };
     one.postMessage(about);
@@ -187,9 +187,22 @@ export function makeFitter(page) {
     worker?.terminate();
     worker = undefined;
   });
+  // A busy graphics card can hand back old pictures (see `stuck` in fit-worker.js). Then the copy is made again, another way.
   async function copyOf(one, onPart, over) {
-    const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
-    if (!PHONE) return (await ask({ ...about, how: { ...about.how, compare: !one.direct } }, onPart)).done;
+    for (let way = 0; ; way++) {
+      try {
+        return await copyBy(one, onPart, over, way);
+      } catch (error) {
+        if (!error.stuck || way === 2 || over()) throw error;
+        console.warn(`the copy got stuck, and is made again another way (${way + 1})`);
+        worker?.terminate(); // a fresh start for all of it
+        worker = undefined;
+      }
+    }
+  }
+  async function copyBy(one, onPart, over, way) {
+    const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x, way } };
+    if (!PHONE || way) return (await ask({ ...about, how: { ...about.how, compare: !one.direct } }, onPart)).done;
     try {
       const { plan: work } = await alone({ ...about, plan: true });
       if (work.same) return (await ask(about, onPart)).done;
@@ -203,12 +216,13 @@ export function makeFitter(page) {
       tell(had, 0);
       for (let n = 0, ready = had; n < all; n++) {
         if (work.made[n]) continue;
-        for (let tries = 1; ; tries++) {
+        for (let tries = 1, again = 0; ; tries++) {
           try {
-            await alone({ file: one.file, work, piece: n }, ({ part }) => tell(ready, part));
+            await alone({ file: one.file, work, piece: n, way: again }, ({ part }) => tell(ready, part));
             break;
           } catch (error) {
-            if (error.known || tries > 1) throw error;
+            if ((error.known && !error.stuck) || tries > 1) throw error;
+            again = error.stuck ? 1 : 0;
             console.error(error.detail ?? error);
           }
         }
@@ -346,7 +360,7 @@ export function makeFitter(page) {
     one.looks = true;
     try {
       // Its own worker, so a copy that is being made goes on.
-      const reader = new Worker(new URL("./fit-worker.js?9", import.meta.url), { type: "module" });
+      const reader = new Worker(new URL("./fit-worker.js?10", import.meta.url), { type: "module" });
       const { clip, failed } = await new Promise((resolve, reject) => {
         reader.onmessage = ({ data }) => resolve(data);
         reader.onerror = (event) => reject(new Error(event.message || "the fitter did not start"));

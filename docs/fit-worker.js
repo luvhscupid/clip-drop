@@ -2,11 +2,15 @@
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
 import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { APPS, asItIs, cutAt, plan, ticks } from "./fitplan.mjs?5";
+import { APPS, PRINT, apart, asItIs, cutAt, echo, plan, strays, ticks } from "./fitplan.mjs?6";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const FIREFOX = navigator.userAgent.includes("Firefox");
 const SHELF = "clip-drop-copies"; // a folder only this page can see, in the browser's own storage
+// A copy that got stuck is made again another way (how.way): 0 is the quick one. From 1 on the clip is opened without the
+// graphics card, and the pictures go to the encoder from memory, not in the browser's own few textures that it uses over and
+// over. 2 also does without the card's encoder, which takes much longer. The page starts each in a new worker.
+const stuck = () => Object.assign(said("The copy kept getting stuck on a few old pictures, so it was thrown away and nothing was uploaded. Close the game or other heavy programs, then try again."), { stuck: true });
 
 /* ---- the picture ---- */
 const VERTEX = `#version 300 es
@@ -46,7 +50,36 @@ precision highp float;
 uniform sampler2D from; uniform float darker; in vec2 at; out vec4 colour;
 void main() { colour = vec4(texture(from, vec2(at.x, 1. - at.y)).rgb - darker, 1); }`;
 
-function painter(clip, { w, h, part, place, blur }) {
+// The finished picture as a video has it (NV12, BT.709): brightness first, then the colours of every four pixels. Four bytes
+// go into each pixel here. The finished picture stands on its head, as on a canvas.
+const PACK = `#version 300 es
+precision highp float;
+uniform sampler2D from; uniform ivec2 size; out vec4 colour;
+const vec3 LIGHT = vec3(.2126, .7152, .0722);
+vec3 pixel(int x, int y) { return clamp(texelFetch(from, ivec2(min(x, size.x - 1), size.y - 1 - min(y, size.y - 1)), 0).rgb, 0., 1.); }
+vec2 pair(int x, int y) {
+  vec3 c = (pixel(x, y) + pixel(x + 1, y) + pixel(x, y + 1) + pixel(x + 1, y + 1)) / 4.;
+  float light = dot(c, LIGHT);
+  return (128. + 224. * vec2((c.b - light) / 1.8556, (c.r - light) / 1.5748)) / 255.;
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int x = p.x * 4, y = p.y - size.y;
+  if (y < 0) colour = (16. + 219. * vec4(dot(pixel(x, p.y), LIGHT), dot(pixel(x + 1, p.y), LIGHT), dot(pixel(x + 2, p.y), LIGHT), dot(pixel(x + 3, p.y), LIGHT))) / 255.;
+  else colour = vec4(pair(x, y * 2), pair(x + 2, y * 2));
+}`;
+// One field of a print: 256 points of it, as a whole number and what is left.
+const SMALL = `#version 300 es
+precision highp float;
+uniform sampler2D from; uniform vec4 part; in vec2 at; out vec4 colour;
+void main() {
+  vec2 all = vec2(${PRINT.w}, ${PRINT.h}), field = floor(at * all);
+  float sum = 0.;
+  for (int i = 0; i < 256; i++) sum += dot(texture(from, part.xy + part.zw * (field + (vec2(i % 16, i / 16) + .5) / 16.) / all).rgb, vec3(.2126, .7152, .0722));
+  colour = vec4(floor(sum * 255. / 256.) / 255., fract(sum * 255. / 256.), 0, 1);
+}`;
+
+function brushes(w, h) {
   const canvas = new OffscreenCanvas(w, h);
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, desynchronized: false, powerPreference: "high-performance" });
   if (!gl) throw said("This browser can't use the graphics card here. Try Chrome or Edge on a computer.");
@@ -65,33 +98,49 @@ function painter(clip, { w, h, part, place, blur }) {
     const places = {};
     return { use: () => gl.useProgram(made), at: (name) => (places[name] ??= gl.getUniformLocation(made, name)) };
   };
-  const texture = (tw, th) => {
+  const texture = (tw, th, kind = fine ? gl.RGBA16F : gl.RGBA8) => {
     const made = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, made);
-    if (tw) gl.texStorage2D(gl.TEXTURE_2D, 1, fine ? gl.RGBA16F : gl.RGBA8, tw, th);
+    if (tw) gl.texStorage2D(gl.TEXTURE_2D, 1, kind, tw, th);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return made;
   };
-  const board = (tw, th) => {
-    const made = { texture: texture(tw, th), frame: gl.createFramebuffer(), w: tw, h: th };
+  const board = (tw, th, kind) => {
+    const made = { texture: texture(tw, th, kind), frame: gl.createFramebuffer(), w: tw, h: th };
     gl.bindFramebuffer(gl.FRAMEBUFFER, made.frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made.texture, 0);
     return made;
   };
-  const resize = program(RESIZE);
-  const source = texture();
-  const [left, top, pw, ph] = place;
-  const narrow = board(pw, clip.h);
-  const back = blur && { soften: program(SOFTEN), show: program(SHOW), thin: board(270, clip.h), small: board(270, 480), other: board(270, 480) };
-
   const draw = (to, x, y, dw, dh) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.frame ?? null);
     gl.viewport(x, y, dw, dh);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
+  const load = (into, image) => {
+    gl.bindTexture(gl.TEXTURE_2D, into);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  };
+  const lost = () => {
+    if (gl.isContextLost()) throw said("The graphics card stopped answering. Close the game or other heavy programs, then try again.");
+  };
+  return { canvas, gl, program, texture, board, draw, load, lost };
+}
+
+// memory: the pictures are handed over from memory, see `stuck`.
+function painter(clip, { w, h, part, place, blur }, memory) {
+  const { canvas, gl, program, texture, board, draw, load, lost } = brushes(w, h);
+  const resize = program(RESIZE);
+  const source = texture();
+  const [left, top, pw, ph] = place;
+  const narrow = board(pw, clip.h);
+  const back = blur && { soften: program(SOFTEN), show: program(SHOW), thin: board(270, clip.h), small: board(270, 480), other: board(270, 480) };
+  const whole = memory ? board(w, h) : null;
+  const packed = memory && { ...board(Math.ceil(w / 4), h * 1.5, gl.RGBA8), pack: program(PACK) };
+  const bytes = packed && new Uint8Array(packed.w * 4 * packed.h);
+
   // Across first, then down.
   const scale = (area, between, to, x, y, dw, dh, flip) => {
     resize.use();
@@ -112,27 +161,33 @@ function painter(clip, { w, h, part, place, blur }) {
   const k = Math.max(w / clip.w, h / clip.h);
   const cover = [(1 - w / k / clip.w) / 2, (1 - h / k / clip.h) / 2, w / k / clip.w, h / k / clip.h];
 
-  const load = (image) => {
-    gl.bindTexture(gl.TEXTURE_2D, source);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-  };
   const paint = (image, time, duration) => {
-    load(image);
+    load(source, image);
     if (back) {
       back.show.use();
       gl.uniform1f(back.show.at("darker"), 0.08);
       // The first row of the small picture is its top, and the screen counts from the bottom.
       gl.bindTexture(gl.TEXTURE_2D, back.small.texture);
-      draw(null, 0, 0, w, h);
+      draw(whole, 0, 0, w, h);
     }
-    scale(part, narrow, null, left, h - top - ph, pw, ph, true);
-    if (gl.isContextLost()) throw said("The graphics card stopped answering. Close the game or other heavy programs, then try again.");
-    return new VideoFrame(canvas, { timestamp: Math.round(time * 1e6), duration: Math.round(duration * 1e6), alpha: "discard" });
+    scale(part, narrow, whole, left, h - top - ph, pw, ph, true);
+    const when = { timestamp: Math.round(time * 1e6), duration: Math.round(duration * 1e6) };
+    if (memory) {
+      packed.pack.use();
+      gl.bindTexture(gl.TEXTURE_2D, whole.texture);
+      gl.uniform2i(packed.pack.at("size"), w, h);
+      draw(packed, 0, 0, packed.w, packed.h);
+      gl.readPixels(0, 0, packed.w, packed.h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    }
+    lost();
+    if (!memory) return new VideoFrame(canvas, { ...when, alpha: "discard" });
+    const stride = packed.w * 4;
+    return new VideoFrame(bytes, { ...when, format: "NV12", codedWidth: w, codedHeight: h, layout: [{ offset: 0, stride }, { offset: stride * h, stride }], colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } });
   };
   // The blurred background is one still picture. A moving one takes so much of what an app gives a clip that the game
   // itself came out worse: 51 against 62 of 100 (VMAF, fast made-up game, H.265 at 1.5 Mbps, Dec 24, 2026).
   paint.behind = (image) => {
-    load(image);
+    load(source, image);
     scale(cover, back.thin, back.small, 0, 0, 270, 480, false);
     back.soften.use();
     for (const [from, to, x, y] of [[back.small, back.other, 1, 0], [back.other, back.small, 0, 1]]) {
@@ -145,12 +200,12 @@ function painter(clip, { w, h, part, place, blur }) {
 }
 // The painter, with its background ready: from a picture near the middle that stands on its own, so it is the same one
 // for every piece and quick to get.
-async function painterFor(video, clip, goal, turned) {
-  const paint = painter(clip, goal);
+async function painterFor(video, clip, goal, turned, way = 0) {
+  const paint = painter(clip, goal, way > 0);
   if (!goal.blur) return paint;
   const middle = (await video.getFirstTimestamp()) + clip.seconds / 2;
   const key = (await new EncodedPacketSink(video).getKeyPacket(middle)) ?? { timestamp: middle };
-  const sample = await new VideoSampleSink(video).getSample(key.timestamp + NEAR);
+  const sample = await new VideoSampleSink(video, way ? await slowly(await video.getDecoderConfig()) : {}).getSample(key.timestamp + NEAR);
   if (!sample) throw new Error("no picture for the background");
   if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
   const image = turned ? null : sample.toVideoFrame();
@@ -158,6 +213,198 @@ async function painterFor(video, clip, goal, turned) {
   image?.close();
   sample.close();
   return paint;
+}
+
+/* ---- does the copy follow the clip? ---- */
+// Opens a video without the graphics card where the browser can: another way to the same pictures.
+async function slowly(config) {
+  const slow = { hardwareAcceleration: "prefer-software" };
+  const { supported } = await VideoDecoder.isConfigSupported({ ...config, ...slow }).catch(() => ({}));
+  return supported ? slow : {};
+}
+// Makes prints, some at a time, because asking the graphics card for every single one would hold it up. A picture can be
+// closed as soon as it was handed in; its print comes later. flush: now.
+function looker() {
+  const { w, h } = PRINT;
+  const AT_ONCE = 32;
+  const { gl, program, texture, board, draw, load, lost } = brushes(1, 1);
+  const small = program(SMALL);
+  const sheet = board(w, h * AT_ONCE, gl.RGBA8);
+  const sources = {}; // one for each kind, so none changes its size all the time
+  const bytes = new Uint8Array(w * h * AT_ONCE * 4);
+  let waiting = [];
+  const flush = () => {
+    if (!waiting.length) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
+    gl.readPixels(0, 0, w, h * waiting.length, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    lost();
+    const all = waiting;
+    waiting = [];
+    all.forEach((give, n) => give(Float32Array.from({ length: w * h }, (_, i) => bytes[(n * w * h + i) * 4] + bytes[(n * w * h + i) * 4 + 1] / 255)));
+  };
+  // part: what of the picture counts, as in a plan.
+  const look = (kind, image, part, give) => {
+    load((sources[kind] ??= texture()), image);
+    small.use();
+    gl.uniform4f(small.at("part"), ...part);
+    draw(sheet, 0, waiting.length * h, w, h);
+    if (waiting.push(give) === AT_ONCE) flush();
+  };
+  return { look, flush, end: () => gl.getExtension("WEBGL_lose_context")?.loseContext() };
+}
+
+// Goes along while a copy is made. The copy is opened again right behind the encoder, and each second of it is held against
+// what went in. It says "stuck" as soon as one doesn't follow, so nothing more is made of a copy that is thrown away.
+function follow(goal) {
+  const { look, flush, end } = looker();
+  const [left, top, pw, ph] = goal.place;
+  const mine = [left / goal.w, top / goal.h, pw / goal.w, ph / goal.h];
+  const theirs = []; // what the copy has to show: { time, print }
+  const parts = []; // of the copy, each from a picture that stands on its own: { from, chunks, shown }
+  const doubts = []; // moments of the clip to look at again: { at, print }
+  const back = echo();
+  let config;
+  let decoder;
+  let wrong;
+  let judging = Promise.resolve();
+  let judged = 0;
+  const partOf = (time) => parts.findLast((one) => one.from <= time + NEAR);
+
+  // A decoder that gives nothing for a long time counts as broken, so nobody waits for it for ever.
+  const SILENT = 15000;
+  const opened = (more, output) => {
+    let failed;
+    let heard = performance.now();
+    const one = new VideoDecoder({
+      output: (frame) => {
+        heard = performance.now();
+        try {
+          output(frame, frame.timestamp / 1e6);
+        } catch (error) {
+          wrong ??= error;
+        } finally {
+          frame.close();
+        }
+      },
+      error: (error) => (failed = error),
+    });
+    one.configure({ ...config, ...more });
+    const ok = () => !failed && one.state === "configured";
+    // Waits until `ready` says so. Gives whether the decoder is still fine.
+    const until = async (ready) => {
+      heard = performance.now();
+      while (ok() && !ready() && !wrong) {
+        await new Promise((resolve) => {
+          one.addEventListener("dequeue", resolve, { once: true });
+          setTimeout(resolve, 100);
+        });
+        if (ok() && performance.now() - heard > SILENT) one.close();
+      }
+      return ok();
+    };
+    const flush = async () => {
+      let all = false;
+      one.flush().then(() => (all = true), () => {});
+      return until(() => all);
+    };
+    return { one, ok, until, flush };
+  };
+  async function judge(part, to) {
+    const want = theirs.filter(({ time }) => time >= part.from - NEAR && time < to - NEAR);
+    const bad = strays(part.shown, want, theirs);
+    if (bad) {
+      // What was read of the copy can be wrong too, the copy being fine. So this second is opened once more, another way.
+      const more = await slowly(config);
+      if (!(await VideoDecoder.isConfigSupported({ ...config, ...more }).catch(() => ({}))).supported) return; // nobody can look here
+      const shown = [];
+      const again = opened(more, (frame, time) => look("again", frame, mine, (print) => shown.push({ time, print })));
+      for (const chunk of part.chunks) if (again.ok()) again.one.decode(chunk);
+      const all = again.ok() && (await again.flush());
+      flush();
+      if (again.one.state !== "closed") again.one.close();
+      if (!all || strays(shown, want, theirs)) throw stuck();
+      console.warn("the check misread a second of the copy, which is fine");
+    }
+    part.chunks = part.shown = undefined;
+    while (theirs[0]?.time < part.from - NEAR) theirs.shift(); // this second stays for the next one
+  }
+  const judgeUpTo = (end) => {
+    for (; judged < end; judged++) {
+      const [part, to] = [parts[judged], parts[judged + 1]?.from ?? Infinity];
+      judging = judging.then(() => wrong || judge(part, to)).catch((error) => void (wrong ??= error));
+    }
+  };
+
+  return {
+    // A picture of the clip that goes into the copy at `time`. at: its own time in the clip. alone: it can be read by itself.
+    clip: (image, time, at, alone) => look("clip", image, goal.part, (print) => {
+      theirs.push({ time, print });
+      if (back(print) || alone) doubts.push({ at, print });
+    }),
+    // What came out of the encoder.
+    packet(packet, about) {
+      config ??= about;
+      const chunk = packet.toEncodedVideoChunk();
+      if (packet.type === "key") parts.push({ from: packet.timestamp, chunks: [], shown: [] });
+      parts.at(-1)?.chunks.push(chunk);
+      decoder ??= opened({}, (frame, time) => look("copy", frame, mine, (print) => {
+        const part = partOf(time);
+        part?.shown?.push({ time, print });
+        judgeUpTo(parts.indexOf(part)); // the ones before it are complete
+      }));
+      if (decoder.ok()) decoder.one.decode(chunk);
+    },
+    // Waits while the check is far behind, and stops everything once the copy is stuck.
+    async room() {
+      if (decoder?.ok() && decoder.one.decodeQueueSize > 8) await decoder.until(() => decoder.one.decodeQueueSize <= 8);
+      if (wrong) throw wrong;
+    },
+    // Once all of it is there. The clip itself may have been read wrong: then the copy is a good copy of old pictures. So
+    // where that can show, its pictures are looked at again, opened another way.
+    async done(video, clip) {
+      if (decoder?.ok()) await decoder.flush();
+      flush();
+      judgeUpTo(parts.length);
+      await judging;
+      if (wrong) throw wrong;
+      if (decoder && decoder.one.state !== "closed") decoder.one.close();
+      const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+      const sink = new VideoSampleSink(video, await slowly(await video.getDecoderConfig()));
+      let off = 0;
+      let n = 0;
+      for await (const sample of sink.samplesAtTimestamps(doubts.map(({ at }) => at + NEAR))) {
+        const { at, print } = doubts[n++];
+        if (!sample || Math.abs(sample.timestamp - at) > 0.002) {
+          sample?.close();
+          continue;
+        }
+        if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
+        const image = turned ? null : sample.toVideoFrame();
+        look("clip", image ?? turned.canvas, goal.part, (real) => (off += apart(real, print) > 1.5));
+        image?.close();
+        sample.close();
+      }
+      flush();
+      if (off) throw stuck();
+    },
+    end() {
+      if (decoder && decoder.one.state !== "closed") decoder.one.close();
+      end();
+    },
+  };
+}
+// The pictures of a clip that can be read by themselves, at least a second apart.
+async function standAlone(video, from, to) {
+  const packets = new EncodedPacketSink(video);
+  const times = new Set();
+  let last = -Infinity;
+  let one = (await packets.getKeyPacket(Math.max(from, await video.getFirstTimestamp()))) ?? (await packets.getFirstPacket());
+  for (; one && one.timestamp < to; one = await packets.getNextKeyPacket(one, { metadataOnly: true })) {
+    if (one.timestamp - last < 1) continue;
+    last = one.timestamp;
+    times.add(Math.round(last * 1e4));
+  }
+  return (time) => times.has(Math.round(time * 1e4));
 }
 
 /* ---- the clip ---- */
@@ -254,7 +501,7 @@ async function choose(clip, app, how) {
   let mixed = false;
   for (const size of sizes) {
     goal = plan(clip, app, { ...how, size });
-    for (const hardwareAcceleration of ["prefer-hardware", "no-preference"]) {
+    for (const hardwareAcceleration of how?.way > 1 ? ["prefer-software"] : ["prefer-hardware", "no-preference"]) {
       const config = { codec: level(goal), width: goal.w, height: goal.h, bitrate: goal.bitrate, framerate: goal.rate, hardwareAcceleration, latencyMode: "quality", bitrateMode: "variable" };
       if (!(await VideoEncoder.isConfigSupported(config).catch(() => ({}))).supported) continue;
       const shown = FIREFOX ? await tryOut(config) : "ok";
@@ -265,6 +512,7 @@ async function choose(clip, app, how) {
     }
     if (encoding) break;
   }
+  if (!encoding && how?.way > 1) throw stuck(); // no other way here
   if (!encoding && FIREFOX) throw said(mixed ? "Firefox would change the colours of your clip here. Open this page in Chrome to make the copy." : "Firefox can't make this video on your PC. Open this page in Chrome for that.");
   if (!encoding) throw said("This browser can't make H.264 video. Try Chrome or Edge on a computer.");
   return { goal, encoding };
@@ -281,12 +529,15 @@ const picturesFor = ({ goal, encoding }, onPacket = () => {}) => new VideoSample
 const zeroOf = async (video, audio) => Math.max(0, Math.min(await video.getFirstTimestamp(), audio ? await audio.getFirstTimestamp() : Infinity));
 
 // Draws the clip's pictures from one time to another and gives them to the encoder. Gives how many it made, and from how many.
-async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime }) {
+async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime, way, check }) {
   const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
-  const paint = await painterFor(video, clip, goal, turned);
+  const paint = await painterFor(video, clip, goal, turned, way);
+  const alone = await standAlone(video, from, to);
   let frames = 0;
   let shown = 0;
-  const add = async (image, time, duration) => {
+  const add = async (image, time, duration, at) => {
+    await check.room();
+    check.clip(image, time, at, alone(at));
     const sample = new VideoSample(paint(image, time, duration));
     try {
       await picture.add(sample);
@@ -296,7 +547,7 @@ async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = I
     frames++;
     onTime(time);
   };
-  for await (const sample of new VideoSampleSink(video).samples(from)) {
+  for await (const sample of new VideoSampleSink(video, way ? await slowly(await video.getDecoderConfig()) : {}).samples(from)) {
     let image;
     try {
       if (sample.timestamp < from - NEAR) continue;
@@ -307,7 +558,7 @@ async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = I
       if (!times.length) continue;
       if (turned) sample.draw(turned, 0, 0, clip.w, clip.h);
       else image = sample.toVideoFrame();
-      for (const time of times) await add(image ?? turned.canvas, time, goal.fps ? 1 / goal.fps : sample.duration);
+      for (const time of times) await add(image ?? turned.canvas, time, goal.fps ? 1 / goal.fps : sample.duration, sample.timestamp);
     } finally {
       image?.close();
       sample.close();
@@ -405,12 +656,21 @@ async function fit(file, app, how) {
   const chosen = await choose(clip, app, how);
   const { goal } = chosen;
   const zero = await zeroOf(video, audio);
-  const picture = goal.same ? new EncodedVideoPacketSource(await video.getCodec()) : picturesFor(chosen);
+  const check = goal.same ? null : follow(goal);
+  const picture = goal.same ? new EncodedVideoPacketSource(await video.getCodec()) : picturesFor(chosen, check.packet);
   const began = performance.now();
   const onTime = teller(clip.seconds);
-  const pictures = goal.same ? () => handOver({ video, zero, picture, onTime }) : async () => (await draw({ video, clip, goal, zero, picture, onTime })).frames;
+  const pictures = goal.same ? () => handOver({ video, zero, picture, onTime }) : async () => (await draw({ video, clip, goal, zero, picture, onTime, way: how?.way, check })).frames;
   const whole = await (await start({ clip, app, goal, audio, picture, zero }))(pictures);
   const done = await checked({ ...whole, clip, goal, video, zero });
+  try {
+    await check?.done(video, clip);
+  } catch (error) {
+    await whole.drop();
+    throw error;
+  } finally {
+    check?.end();
+  }
   const took = performance.now() - began;
   const close = goal.same || !how?.compare ? null : await compare({ video, clip, goal, zero, copy: done.copy }).catch((error) => (console.error(error), null));
   input.dispose?.();
@@ -505,9 +765,9 @@ async function planPieces(file, app, how) {
   input.dispose?.();
   return { clip, app, chosen, zero, key, cuts, made };
 }
-const VERSION = 2; // of what a piece holds and how it is drawn
+const VERSION = 3; // of what a piece holds and how it is drawn
 
-async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
+async function makePiece(file, { clip, chosen, zero, key, cuts }, n, way) {
   const { video } = await read(file);
   const { from, to, count } = cuts[n];
   const folder = await folderOf();
@@ -516,6 +776,7 @@ async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
   let config;
   let at = 0;
   let frames;
+  const check = follow(chosen.goal);
   await putAway(folder, name, async (out) => {
     const picture = picturesFor(chosen, (packet, about) => {
       if (about) config ??= { ...about, description: about.description && [...new Uint8Array(about.description)] };
@@ -527,13 +788,22 @@ async function makePiece(file, { clip, chosen, zero, key, cuts }, n) {
     output.addVideoTrack(picture, { maximumPacketCount: count * 4 + 100 });
     await output.start();
     const tell = teller((to ?? clip.seconds + zero) - from);
-    const made = await draw({ video, clip, goal: chosen.goal, zero, picture, from, to: to ?? Infinity, onTime: (time) => tell(time + zero - from) });
+    const made = await draw({ video, clip, goal: chosen.goal, zero, picture, from, to: to ?? Infinity, onTime: (time) => tell(time + zero - from), way, check });
     if (made.shown !== count) throw new Error(`piece ${n} has ${made.shown} of ${count} pictures`);
     picture.close();
     await output.finalize();
     frames = made.frames;
   });
   if (packets.length !== frames || (frames && !packets[0][1])) throw new Error(`piece ${n} came out with ${packets.length} of ${frames}`);
+  // Only now is the piece looked at, as it was put away: a phone has no room for a second decoder beside the encoder.
+  const bytes = new Uint8Array(await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer());
+  let done = 0;
+  for (const [size, whole, time, duration] of packets) {
+    check.packet(new EncodedPacket(bytes.subarray(done, (done += size)), whole ? "key" : "delta", time, duration), { ...config, description: config.description && new Uint8Array(config.description) });
+    await check.room();
+  }
+  await check.done(video, clip);
+  check.end();
   await putAway(folder, pieceName(key, n), (out) => void out.write(new TextEncoder().encode(JSON.stringify({ name, size: at, frames, config, packets }))));
   return true;
 }
@@ -609,11 +879,11 @@ onmessage = async ({ data }) => {
       return postMessage({ stopped: true });
     }
     if (data.plan) return postMessage({ plan: await planPieces(data.file, data.app, data.how) });
-    if (data.piece !== undefined) return postMessage({ made: await makePiece(data.file, data.work, data.piece) });
+    if (data.piece !== undefined) return postMessage({ made: await makePiece(data.file, data.work, data.piece, data.way) });
     if (data.join) return postMessage({ done: await joinPieces(data.file, data.work) });
     postMessage({ done: await fit(data.file, data.app, data.how) });
   } catch (error) {
     if (!error?.plain) console.error(error);
-    postMessage({ plain: Boolean(error?.plain || error?.name === "QuotaExceededError"), failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
+    postMessage({ stuck: Boolean(error?.stuck), plain: Boolean(error?.plain || error?.name === "QuotaExceededError"), failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
   }
 };
