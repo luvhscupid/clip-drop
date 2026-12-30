@@ -379,9 +379,13 @@ export function makeDesk(page) {
     film.onloadedmetadata = () => !film.videoWidth && cannot();
     $("pcname").oninput = () => {
       const title = $("pcname").value.trim();
-      if (title) titles[clip.name] = title;
-      else delete titles[clip.name];
-      small("titles", titles);
+      const all = small("titles") ?? {}; // as they are now: another tab may have written some
+      if (title) all[clip.name] = titles[clip.name] = title;
+      else {
+        delete all[clip.name];
+        delete titles[clip.name];
+      }
+      small("titles", all);
       sheet.querySelector("h2").textContent = titleOf(clip);
       const under = place(clip)?.querySelector("strong");
       if (under) under.textContent = titleOf(clip);

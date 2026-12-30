@@ -279,7 +279,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     async begin(file, post, tubed) {
       const made = await (await call(`${FILES}?fields=id`, json("POST", { name: file.name, parents: [cfg.folderId], mimeType: file.type || "video/mp4", properties: { youtube: post, ...(tubed && { tubed }) } }))).json();
       mine.add(made.id);
-      await owner.open(made.id);
+      await owner.open(made.id).catch(console.error); // upload() looks again. Without its id the clip would get a second entry
       return made.id;
     },
     // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.

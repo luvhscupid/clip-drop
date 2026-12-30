@@ -188,6 +188,7 @@ export function makeTools(page) {
     try {
       const lines = await listen(atHand(one.file), "", (text) => tell(`${text}${text.endsWith(".") ? "" : "."}`), new AbortController().signal);
       if (!lines.length) return tell("No speech, so no subtitles.");
+      if (page.textOf({ id: one.id })) return tell("Subtitles added."); // the owner wrote some meanwhile
       await owner.saveSubtitles(subtitlesName(one.id), toVtt(lines));
       tell("Subtitles added.");
       await reload().catch(() => {});
@@ -289,7 +290,7 @@ export function makeTools(page) {
         if (opened) visitors.open(file.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
         closeSheet();
         toast("Moved to your Drive trash");
-        await reload();
+        await reload().catch(console.error);
       } catch (error) {
         console.error(error);
         if (!sheet.isConnected) return toast(inWords(error));
@@ -366,11 +367,12 @@ export function makeTools(page) {
     if (!owner.signedIn()) return signInSheet(() => makeLines(file, from));
     nowMaking.add(file.id);
     page.busy(file);
+    const had = page.textOf(file)?.id;
     try {
       const { signal } = new AbortController();
       const lines = await listen(from ?? inDrive(file, signal), "", toast, signal);
-      if (lines.length) {
-        await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), page.textOf(file)?.id);
+      if (lines.length && page.textOf(file)?.id === had) { // or the owner wrote some meanwhile
+        await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), had);
         await reload();
       }
       toast(lines.length ? "Subtitles added" : "Nobody speaks in this clip");
@@ -544,7 +546,13 @@ ${openHtml()}
       return steps;
     }
     // Gives whether everything is safe.
+    let busy = false; // a second press while it still loads would save everything twice
     async function save() {
+      if (busy) return;
+      busy = true;
+      return saved().finally(() => (busy = false));
+    }
+    async function saved() {
       await loading;
       const steps = changes();
       if (typeof steps === "string") return alert(steps);
@@ -554,7 +562,7 @@ ${openHtml()}
       try {
         for (const step of steps) await step();
         toast("Saved");
-        await reload();
+        await reload().catch(console.error); // it is safe, also when the list doesn't come
         return true;
       } catch (error) {
         console.error(error);

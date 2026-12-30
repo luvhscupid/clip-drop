@@ -189,7 +189,7 @@ export function makeFitter(page) {
   });
   async function copyOf(one, onPart, over) {
     const about = { file: one.file, app: one.app, how: { look: one.look, x: one.x } };
-    if (!PHONE) return (await ask({ ...about, how: { ...about.how, compare: true } }, onPart)).done;
+    if (!PHONE) return (await ask({ ...about, how: { ...about.how, compare: !one.direct } }, onPart)).done;
     try {
       const { plan: work } = await alone({ ...about, plan: true });
       if (work.same) return (await ask(about, onPart)).done;
@@ -250,7 +250,7 @@ export function makeFitter(page) {
           one.took = took;
           tick();
         }, () => one.turn !== turn);
-        if (one.turn !== turn) continue;
+        if (one.turn !== turn) return; // whoever ended that turn has begun a new round
         one.done = done;
         one.copy = new File([done.copy], copyName(one.file.name, one.app), { type: "video/mp4" });
         one.copyUrl = URL.createObjectURL(one.copy);
@@ -260,7 +260,7 @@ export function makeFitter(page) {
         else if (!open()) toast(`Your ${APPS[one.app].name} copy is ready`);
       } catch (error) {
         console.error(error.detail ?? error);
-        if (one.turn !== turn) continue;
+        if (one.turn !== turn) return;
         one.state = "failed";
         one.why = error.plain ? error.message : "The copy could not be made. Reload the page and try again.";
         if (one.direct) fill();
@@ -318,8 +318,11 @@ export function makeFitter(page) {
     // Clips that were cut off go on at once: the press on Upload was theirs already.
     const known = asksOne(job) ? fresh.filter((one) => left[keyOf(one.file)]) : [];
     if (known.length) {
-      if (await owner.signIn(true).then(() => true, (error) => void (whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) }))) send(known.map((one) => [one]));
-      else draw();
+      if (await owner.signIn(true).then(() => true, (error) => void (whyNot = { why: error.plain ? error.message : "The sign-in didn't work.", keys: owner.wantsKeys(error) }))) {
+        send(known.map((one) => [one]));
+        job = fresh.find((one) => jobs.includes(one) && !one.direct) ?? job; // the new ones still wait for their press
+      }
+      draw();
     }
     for (const one of fresh) if (!one.direct && jobs.includes(one) && !one.looks && one.state === "reading") await look(one);
   }
@@ -456,11 +459,19 @@ export function makeFitter(page) {
     draw();
     await look(one);
   }
+  // A copy that went to YouTube is no longer needed here, and it is some hundred MB.
+  function shed(one) {
+    if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
+    const name = one.done?.copy?.name;
+    one.copy = one.copyUrl = undefined;
+    if (name) navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(SHELF)).then((folder) => folder.removeEntry(name)).catch(() => {});
+  }
   function drop(one) {
     one.stop?.abort();
     one.drop?.();
     if (one.url) URL.revokeObjectURL(one.url);
-    if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
+    if (one.direct) shed(one);
+    else if (one.copyUrl) URL.revokeObjectURL(one.copyUrl);
     jobs.splice(jobs.indexOf(one), 1);
   }
   const titleOf = (one) => clipText(one.source ?? { name: one.file.name, createdTime: new Date(one.file.lastModified) }).title;
@@ -591,10 +602,19 @@ export function makeFitter(page) {
   const left = JSON.parse(kept("left", "{}"));
   const keyOf = (file) => `${file.name}|${file.size}`;
   const wentOn = (one, news) => {
-    if (news) Object.assign(left[one.key], news);
-    else delete left[one.key];
-    keep("left", JSON.stringify(left));
+    const all = JSON.parse(kept("left", "{}")); // as it is now: another tab may have written
+    if (news) all[one.key] = left[one.key] = { ...left[one.key], ...news };
+    else {
+      delete all[one.key];
+      delete left[one.key];
+    }
+    keep("left", JSON.stringify(all));
   };
+  addEventListener("storage", ({ key, newValue }) => { // and this one hears of it
+    if (key !== "clip-drop fit left") return;
+    for (const one of Object.keys(left)) delete left[one];
+    Object.assign(left, JSON.parse(newValue ?? "{}"));
+  });
   const jobOf = (file) => jobs.find((one) => one.direct && !one.finished && one.key === keyOf(file));
   // Whether another tab of this page is at work.
   const elsewhere = async () => !busy() && Boolean((await navigator.locks?.query().catch(() => null))?.held.some((lock) => lock.name === LOCK));
@@ -628,7 +648,16 @@ export function makeFitter(page) {
     send(some);
   }
   async function send(some) {
-    for (const [one, key] of some) Object.assign(one, { direct: true, key: key ?? keyOf(one.file), post: { state: "ready" } }); // seen as waiting at once
+    for (const [one, key = keyOf(one.file)] of some) {
+      const same = jobs.find((other) => other !== one && other.direct && !other.finished && other.key === key);
+      const over = same && saidOf(same).bad; // that one got stuck: its file may be gone, and this one goes on from there
+      if (over) drop(same);
+      if (over && job === same) job = one;
+      if (same && !over) { // it's on its way already, and a second one would be a second video
+        drop(one);
+        if (job === one) job = same;
+      } else Object.assign(one, { direct: true, key, post: { state: "ready" } }); // seen as waiting at once
+    }
     draw();
     for (const [one, key] of some) if (jobs.includes(one)) await straight(one, key);
     draw();
@@ -661,6 +690,7 @@ export function makeFitter(page) {
       console.error(error); // then it gets there with the original
     }
     one.landed = true;
+    shed(one);
     fill();
     draw();
   }
