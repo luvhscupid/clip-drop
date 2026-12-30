@@ -221,8 +221,9 @@ export function makeTools(page) {
   const addFiles = (files) => addSheet([...waiting(), ...files]);
   // Videos go on to the question of where they are going; anything else waits here for a yes.
   function addSheet(files = []) {
-    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
+    const sheet = openSheet("Add clips or files", `<div class="drop"><p class="wide"><strong>Drop your videos here</strong></p><button type="button" class="pill w press" id="choose">Choose files</button></div><p>${owner.known() ? "Each video is compressed on this device and goes to your YouTube. The original is kept in your Drive. " : ""}Anyone with your page can see what you put on it.</p><div id="waiting"></div><div id="sending"></div><div id="later"></div><input type="file" id="pick" multiple tabindex="-1" aria-hidden="true">${owner.signedIn() ? `<div class="ends">${owner.by === "google" ? "" : KEYS}<button type="button" class="out" id="out">${owner.by === "google" ? "Sign out on this device" : "Hide my buttons here"}</button></div>` : ""}`);
     drawRows();
+    page.showLater(sheet.querySelector("#later"));
     asking = { sheet, files };
     sheet.unsaved = () => files.length > 0;
     const ask = () => {
@@ -286,6 +287,7 @@ export function makeTools(page) {
         const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
         const opened = await page.isOpen(file).catch(() => false);
         await owner.trash(file.id);
+        page.gone(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
         if (opened) visitors.open(file.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
         closeSheet();

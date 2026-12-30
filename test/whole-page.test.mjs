@@ -122,7 +122,7 @@ const GSI = `window.google = { accounts: { oauth2: { initTokenClient: (o) => ({ 
 // One Drive, one comments server and one YouTube for every page that is opened on it.
 // asked: the requests for what is in a file: { id, range, sent }. world.answer can give another status for one, world.first what the browser runs first.
 async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
-  const world = { files: new Map(files.map((file) => [file.id, file])), asked: [], did: [], posted: [], said: {}, takes: 0, rate, answer: () => 0, picture: () => "#c84", hold: () => 0, drops: { facts: 0, permissions: 0 } };
+  const world = { files: new Map(files.map((file) => [file.id, file])), asked: [], did: [], posted: [], begun: [], sent: [], said: {}, takes: 0, rate, answer: () => 0, picture: () => "#c84", hold: () => 0, drops: { facts: 0, permissions: 0 } };
   let count = 0;
   const sessions = new Map();
   const lines = new Set(); // what is being sent
@@ -149,17 +149,24 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
       return json({ comment });
     }
     if (url.pathname.startsWith("/upload/youtube")) {
-      if (world.refuses) return json({ error: { errors: [{ reason: "uploadLimitExceeded" }] } }, 400);
+      const facts = JSON.parse(sent);
+      world.begun.push(facts.snippet.title);
+      if (world.refuses) return json({ error: { errors: [{ reason: world.refuses }] } }, 400);
       const session = `/up/${++count}`;
-      sessions.set(session, { title: JSON.parse(sent).snippet.title });
+      sessions.set(session, { title: facts.snippet.title, facts });
       return json({}, 200, { location: world.home + session.slice(1) });
     }
     if (ask.method === "PUT") {
-      const { title, into, file } = sessions.get(url.pathname);
+      const one = sessions.get(url.pathname);
+      const { title, into, file } = one;
       if (title) {
+        if (/^bytes \*/.test(ask.headers["content-range"])) return one.made ? json(one.made) : answer.writeHead(308, all).end();
         await world.tubeWaits;
+        if (world.refusesLate) return json({ error: { errors: [{ reason: world.refusesLate }] } }, 400);
         world.posted.push(title);
-        return json({ id: `video${String(world.posted.length).padStart(6, "0")}`, snippet: {} });
+        world.sent.push({ ...one.facts, body: String(sent) });
+        one.made = { id: `video${String(world.posted.length).padStart(6, "0")}`, snippet: {} };
+        return world.silent ? undefined : json(one.made);
       }
       if (world.driveStops) return;
       return json({ id: put({ ...world.files.get(into), id: into ?? `up${++count}`, ...file, mimeType: ask.headers["content-type"] ?? "video/mp4", size: String(sent.length), body: sent }) });
@@ -173,7 +180,9 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
     if (ask.method !== "GET") {
       const [head, body] = url.searchParams.get("uploadType") === "multipart" ? String(sent).split(/\r\n\r\n/).slice(1).map((one) => one.split("\r\n--")[0]) : [String(sent)];
       const old = world.files.get(id);
-      const next = { id: id ?? `made${++count}`, size: "0", ...old, ...JSON.parse(head), ...(body !== undefined && { size: String(body.length), body: Buffer.from(body) }), version: (old?.version ?? 0) + 1 };
+      const news = JSON.parse(head);
+      if (news.properties) news.properties = Object.fromEntries(Object.entries({ ...old?.properties, ...news.properties }).filter(([, value]) => value !== null)); // Drive keeps what isn't named
+      const next = { id: id ?? `made${++count}`, size: "0", ...old, ...news, ...(body !== undefined && { size: String(body.length), body: Buffer.from(body) }), version: (old?.version ?? 0) + 1 };
       world.did.push(`${next.trashed ? "trash" : "write"} ${next.name}`);
       put(next);
       return json({ id: next.id, version: next.version });
@@ -666,6 +675,7 @@ test("the lock screen's next button doesn't throw typed words away", { skip }, a
 /* ---- the owner's uploads ---- */
 // In place of the copy maker: every clip is 1440p, and its copy is there at once.
 const MAKER = () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const Real = Worker;
   window.Worker = class {
     constructor(address, how) {
@@ -682,6 +692,7 @@ const MAKER = () => {
       navigator.storage.getDirectory().then((root) => root.getDirectoryHandle("clip-drop-copies", { create: true })).then(async (folder) => {
         const handle = await folder.getFileHandle(`${crypto.randomUUID()}.mp4`, { create: true });
         const out = await handle.createWritable();
+        await sleep(window.makesFor ?? 0);
         await out.write("a copy");
         await out.close();
         say({ done: { copy: await handle.getFile(), w: 3840, h: 2160, took: 1 } });
@@ -746,13 +757,13 @@ test("a clip that is dropped again while it goes up goes up once", { skip }, asy
 
 test("a clip that got stuck goes up when it is dropped again", { skip }, async () => {
   const world = await uploads();
-  world.refuses = true;
+  world.refuses = "backendError";
   const page = await world.visit();
   await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
   await press(page);
   await soon(async () => assert.match(await page.textContent("#sheet"), /Try again/));
   await page.click("#sheet .x");
-  world.refuses = false;
+  world.refuses = "";
   await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
   await sleep(700);
   if (await page.locator("#start:enabled").count()) await page.click("#start");
@@ -869,6 +880,466 @@ test("subtitles that the owner wrote stay when the machine is done listening", {
   await sleep(1000);
   assert.equal(subs().length, 1);
   assert.match(subs()[0], /what I typed myself/);
+  await world.close();
+});
+
+/* ---- YouTube is full for the day ---- */
+const FULL = "uploadLimitExceeded";
+const inDrive = (world, name) => [...world.files.values()].filter((file) => file.name === name && !file.trashed);
+const kept = (page, name) => page.evaluate((name) => JSON.parse(localStorage[`clip-drop fit ${name}`] ?? "null"), name);
+const shelf = (page) => page.evaluate(async () => {
+  const names = [];
+  for await (const name of (await (await navigator.storage.getDirectory()).getDirectoryHandle("clip-drop-copies", { create: true })).keys()) names.push(name);
+  return names;
+});
+// Hours go by.
+const nextDay = (page) => page.evaluate(() => (localStorage["clip-drop fit full"] = JSON.stringify({ ...JSON.parse(localStorage["clip-drop fit full"]), until: 1 })));
+const wake = (page) => page.evaluate(() => dispatchEvent(new Event("online")));
+const enterOwner = async (page) => {
+  await enter(page);
+  await sleep(300);
+};
+// alpha was refused, is in Drive, and waits. Gives the page it was dropped on.
+async function waits(world, ...files) {
+  world.refuses = FULL;
+  const page = await world.visit();
+  const all = files.length ? files : [["alpha.mp4", "aaaaaaaaaa"]];
+  await drop(page, ...all);
+  await press(page);
+  await soon(async () => assert.equal(Object.values(await kept(page, "left")).filter((one) => one.waits && one.page).length, all.length));
+  return page;
+}
+
+test("full: the clip itself is in Drive and on the page right away, and that isn't called an error", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  const [file, ...more] = inDrive(world, "alpha.mp4");
+  assert.deepEqual([String(file.body), more.length, file.properties], ["aaaaaaaaaa", 0, undefined]);
+  assert.deepEqual([world.begun, world.posted], [["alpha"], []]);
+  const row = page.locator("#sheet [data-up]");
+  await soon(async () => assert.match(await row.textContent(), /On your page\. Goes to YouTube later.*Try now.*Skip YouTube/s));
+  assert.equal(await page.locator("#sheet .bad").count(), 0);
+  await page.click("#sheet .x");
+  await page.waitForSelector(`[data-id="${file.id}"]`);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("full: the others that were dropped with it aren't tried one by one", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"], ["gamma.mp4", "ggg"]);
+  assert.equal(world.begun.length, 1);
+  assert.deepEqual(["alpha.mp4", "beta.mp4", "gamma.mp4"].map((name) => inDrive(world, name).length), [1, 1, 1]);
+  await sleep(500);
+  assert.equal(await page.locator("#sheet .sending.bad").count(), 0);
+  // And what gets its press meanwhile goes the same way.
+  await page.click("#sheet .x");
+  await drop(page, ["delta.mp4", "dddd"]);
+  await press(page);
+  await soon(() => assert.equal(inDrive(world, "delta.mp4").length, 1));
+  await sleep(300);
+  assert.equal(world.begun.length, 1);
+  await world.close();
+});
+
+test("full in the middle: what is on YouTube stays, the rest waits", { skip }, async () => {
+  const world = await uploads();
+  let go;
+  world.tubeWaits = new Promise((resolve) => (go = resolve));
+  const page = await world.visit();
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"], ["gamma.mp4", "ggg"]);
+  await press(page);
+  await soon(() => assert.ok(world.begun.length)); // alpha was taken, and from now on nothing is
+  world.refuses = FULL;
+  go();
+  await soon(() => assert.deepEqual([...world.posted, ...["alpha.mp4", "beta.mp4", "gamma.mp4"].map((name) => inDrive(world, name)[0]?.size)].slice(-3), ["10", "12", "3"]));
+  await soon(async () => assert.equal(Object.values(await kept(page, "left")).every((one) => one.waits && one.page), true));
+  assert.ok(world.posted.includes("alpha"));
+  assert.ok(inDrive(world, "alpha.mp4")[0].properties.youtube);
+  assert.ok(world.begun.length <= world.posted.length + 2, "two at most were on their way when it closed");
+  await world.close();
+});
+
+test("full while the one before is getting its place on the page: that one gets one place", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit();
+  let asks = 0;
+  world.hold = (ask, url) => {
+    if (url.pathname === "/drive/v3/files" && ask.method === "POST") return 1500;
+    if (!url.pathname.startsWith("/upload/youtube") || ask.method !== "POST" || !asks++) return 0;
+    setTimeout(() => (world.refuses = FULL), 700);
+    return 800; // by then alpha is on YouTube, and not in the list yet
+  };
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  await press(page);
+  await sleep(2500);
+  await soon(async () => assert.deepEqual(await left(page), ["beta.mp4"]));
+  await soon(() => assert.deepEqual(["alpha.mp4", "beta.mp4"].map((name) => inDrive(world, name).map(({ size }) => size)), [["10"], ["12"]]));
+  assert.deepEqual(world.posted, ["alpha"]);
+  await world.close();
+});
+
+test("full only once all of it was sent: the same", { skip }, async () => {
+  const world = await uploads();
+  world.refusesLate = FULL;
+  const page = await world.visit();
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(page);
+  await soon(() => assert.equal(inDrive(world, "alpha.mp4").length, 1));
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Goes to YouTube later/));
+  await world.close();
+});
+
+test("closed and opened the next day, it goes up by itself with its title and its choices, and once", { skip }, async () => {
+  const world = await uploads();
+  world.refuses = FULL;
+  const first = await world.visit();
+  await drop(first, ["alpha.mp4", "aaaaaaaaaa"]);
+  await first.waitForSelector("#start:enabled");
+  await sleep(500);
+  await first.fill("#posttitle", "My best one");
+  await first.click('[data-how="public"]');
+  await first.check("#howkids");
+  await first.click("#start");
+  await soon(async () => assert.ok(Object.values(await kept(first, "left"))[0]?.page));
+  const [{ id }] = inDrive(world, "My best one.mp4");
+  await first.click("#sheet .x");
+  await nextDay(first);
+  await first.close({ runBeforeUnload: false });
+  world.refuses = "";
+  const page = await world.visit("?owner");
+  await sleep(700);
+  assert.deepEqual(world.posted, [], "nothing goes before the owner is in");
+  const looked = world.asked.filter((one) => one.id === id).length; // the player gets the newest clip ready, as ever
+  await enterOwner(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["My best one"], []]));
+  assert.deepEqual([world.sent[0].status.privacyStatus, world.sent[0].status.selfDeclaredMadeForKids, world.sent[0].body], ["public", true, "a copy"]);
+  assert.equal(await page.evaluate(() => window.wanted), undefined, "the copy from yesterday was used");
+  assert.deepEqual(await shelf(page), []);
+  assert.equal(world.asked.filter((one) => one.id === id).length, looked, "nothing came from Drive");
+  assert.equal(inDrive(world, "My best one.mp4").length, 1);
+  assert.equal(world.files.get(id).properties.youtube, "video000001");
+  assert.equal(String(world.files.get(id).body), "aaaaaaaaaa");
+  assert.equal(await kept(page, "full"), null);
+  await wake(page);
+  await sleep(500);
+  assert.equal(world.posted.length, 1);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("a page that stays open sends them on its own, one after the other", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  await wake(page);
+  await sleep(400);
+  assert.equal(world.begun.length, 1, "not before the time has come");
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha", "beta"], []]));
+  await soon(async () => assert.match(await page.textContent("#sheet"), /On your page and YouTube.*On your page and YouTube/s));
+  await world.close();
+});
+
+test("still full the next day: one try, and the wait goes on", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.equal(world.begun.length, 2));
+  await soon(async () => assert.ok((await kept(page, "full")).until > Date.now() + 3600e3));
+  await wake(page);
+  await sleep(500);
+  assert.deepEqual([world.begun.length, world.posted], [2, []]);
+  assert.deepEqual(await left(page), ["alpha.mp4", "beta.mp4"]);
+  assert.equal(await page.locator("#sheet .sending.bad").count(), 0);
+  assert.equal((await shelf(page)).length >= 1, true);
+  assert.equal(inDrive(world, "alpha.mp4")[0].properties?.posting, undefined, "and no other device is kept from it");
+  await world.close();
+});
+
+test("two tabs send it once", { skip }, async () => {
+  const world = await uploads();
+  const one = await waits(world);
+  const two = await world.visit("?owner");
+  await enterOwner(two);
+  world.refuses = "";
+  let go;
+  world.tubeWaits = new Promise((resolve) => (go = resolve));
+  await nextDay(one);
+  await Promise.all([wake(one), wake(two)]);
+  await soon(() => assert.equal(world.begun.length, 2)); // yesterday's and this one
+  await wake(two);
+  await sleep(2500);
+  go();
+  await soon(async () => assert.deepEqual([world.posted, await left(one), await left(two)], [["alpha"], [], []]));
+  await Promise.all([wake(one), wake(two)]);
+  await sleep(500);
+  assert.equal(world.begun.length, 2);
+  await world.close();
+});
+
+test("the copy is gone: it is made again, from the clip folder first", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  const [{ id }] = inDrive(world, "alpha.mp4");
+  await first.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    await root.removeEntry("clip-drop-copies", { recursive: true });
+    const folder = await root.getDirectoryHandle("obs", { create: true });
+    const out = await (await folder.getFileHandle("alpha.mp4", { create: true })).createWritable();
+    await out.write("aaaaaaaaaa");
+    await out.close();
+    await new Promise((resolve) => {
+      const ask = indexedDB.open("clip-drop desk", 1);
+      ask.onupgradeneeded = () => ask.result.createObjectStore("kept");
+      ask.onsuccess = () => (ask.result.transaction("kept", "readwrite").objectStore("kept").put(folder, "folder").onsuccess = resolve);
+    });
+  });
+  await nextDay(first);
+  await first.close({ runBeforeUnload: false });
+  world.refuses = "";
+  const page = await world.visit("?owner");
+  await sleep(700);
+  const looked = world.asked.filter((one) => one.id === id).length;
+  await enterOwner(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  assert.equal(await page.evaluate(() => wanted.length), 1);
+  assert.equal(world.asked.filter((one) => one.id === id).length, looked, "nothing came from Drive");
+  await world.close();
+});
+
+test("no copy and no folder: from Drive, once", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  const [{ id }] = inDrive(world, "alpha.mp4");
+  await first.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("clip-drop-copies", { recursive: true }));
+  await nextDay(first);
+  await first.close({ runBeforeUnload: false });
+  world.refuses = "";
+  const page = await world.visit("?owner");
+  await enterOwner(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  assert.ok(world.asked.filter((one) => one.id === id).length <= 2);
+  assert.equal(world.files.get(id).properties.youtube, "video000001");
+  await world.close();
+});
+
+test("on a phone nothing comes from Drive by itself, only after a tap", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  const [{ id }] = inDrive(world, "alpha.mp4");
+  await first.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("clip-drop-copies", { recursive: true }));
+  await nextDay(first);
+  await first.close({ runBeforeUnload: false });
+  world.refuses = "";
+  await world.context.addInitScript(() => {
+    const real = matchMedia;
+    window.matchMedia = (query) => (query === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(query));
+  });
+  const page = await world.visit("?owner");
+  await sleep(700);
+  const looked = world.asked.filter((one) => one.id === id).length;
+  await enterOwner(page);
+  await sleep(1500);
+  assert.deepEqual([world.posted, world.asked.filter((one) => one.id === id).length], [[], looked]);
+  await page.click("#add");
+  await sleep(500);
+  await page.click("#sheet [data-up] button >> text=Try now");
+  await soon(() => assert.deepEqual(world.posted, ["alpha"]), 100);
+  await world.close();
+});
+
+test("closed before YouTube's answer came: the video is found, not sent again", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  world.refuses = "";
+  world.silent = true;
+  await nextDay(first);
+  await wake(first);
+  await soon(() => assert.equal(world.posted.length, 1));
+  await first.close({ runBeforeUnload: false });
+  const page = await world.visit("?owner");
+  await enterOwner(page);
+  await soon(async () => assert.deepEqual(await left(page), []));
+  assert.equal(world.posted.length, 1);
+  assert.equal(inDrive(world, "alpha.mp4")[0].properties.youtube, "video000001");
+  await world.close();
+});
+
+test("the same without the copy", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  world.refuses = "";
+  world.silent = true;
+  await nextDay(first);
+  await wake(first);
+  await soon(() => assert.equal(world.posted.length, 1));
+  await first.close({ runBeforeUnload: false });
+  const other = await world.visit();
+  await other.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("clip-drop-copies", { recursive: true }));
+  await other.close({ runBeforeUnload: false });
+  const page = await world.visit("?owner");
+  await enterOwner(page);
+  await soon(async () => assert.deepEqual(await left(page), []));
+  assert.deepEqual([world.posted.length, world.begun.length], [1, 2]);
+  await world.close();
+});
+
+test("half a video from a copy that is gone isn't filled up with another copy", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  world.refuses = "";
+  let go;
+  world.tubeWaits = new Promise((resolve) => (go = resolve)); // its bytes never all arrive
+  await nextDay(first);
+  await wake(first);
+  await soon(async () => assert.ok(Object.values(await kept(first, "left"))[0].session));
+  const old = Object.values(await kept(first, "left"))[0].session;
+  await first.close({ runBeforeUnload: false });
+  const other = await world.visit();
+  await other.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("clip-drop-copies", { recursive: true }));
+  world.refuses = FULL;
+  await other.click("#add"); // Google's window comes with a press
+  await sleep(500);
+  await other.click("#sheet [data-up] button >> text=Try now");
+  await soon(async () => assert.ok((await kept(other, "full"))?.until > Date.now()), 100);
+  const now = Object.values(await kept(other, "left"))[0];
+  assert.ok(now.copy && now.session !== old, "the new copy has nothing to do with the old upload");
+  go();
+  await world.close();
+});
+
+test("another device got it there first, or is at it", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  inDrive(world, "alpha.mp4")[0].properties = { youtube: "fromphone01" };
+  inDrive(world, "beta.mp4")[0].properties = { posting: `phone ${Date.now()}` };
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(async () => assert.deepEqual(await left(page), ["beta.mp4"]));
+  await sleep(2500);
+  assert.deepEqual([world.posted, inDrive(world, "alpha.mp4")[0].properties.youtube], [[], "fromphone01"]);
+  assert.equal(await page.locator("#sheet .sending.bad").count(), 0);
+  await world.close();
+});
+
+test("Skip YouTube ends the wait and leaves the clip where it is", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  await page.click("#sheet [data-skip]");
+  await soon(async () => assert.deepEqual([await left(page), await shelf(page)], [[], []]));
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await sleep(500);
+  assert.deepEqual([world.posted, inDrive(world, "alpha.mp4").length, inDrive(world, "alpha.mp4")[0].properties], [[], 1, undefined]);
+  await world.close();
+});
+
+test("Try now asks YouTube at once, whatever the clock says", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  await page.click("#sheet [data-up] button >> text=Try now");
+  await soon(() => assert.equal(world.begun.length, 2));
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Goes to YouTube later/));
+  world.refuses = "";
+  await page.click("#sheet [data-up] button >> text=Try now");
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  await world.close();
+});
+
+test("Stop on one that is being made again puts it back in line, and Try now works after it", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  await page.evaluate(async () => {
+    window.makesFor = 3000;
+    await (await navigator.storage.getDirectory()).removeEntry("clip-drop-copies", { recursive: true });
+  });
+  world.refuses = "";
+  const press = (word) => page.click(`#sheet [data-up] button >> text=${word}`);
+  await press("Try now");
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Compressing/));
+  await press("Stop");
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Goes to YouTube later/));
+  await wake(page);
+  await sleep(500);
+  assert.deepEqual([world.posted, await left(page)], [[], ["alpha.mp4"]]);
+  await sleep(3000); // Drive's part of it is long done, and the copy that was stopped as well
+  assert.ok(await page.evaluate(() => dispatchEvent(new Event("beforeunload", { cancelable: true }))), "the page can be closed without a question");
+  await page.evaluate(() => (window.makesFor = 0));
+  await press("Try now");
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  await world.close();
+});
+
+test("a clip that was deleted meanwhile doesn't go up", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  inDrive(world, "alpha.mp4")[0].trashed = true; // by another device
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(async () => assert.deepEqual(await left(page), []));
+  assert.equal(world.begun.length, 1);
+  await world.close();
+});
+
+test("clips that are on the page without YouTube are left alone", { skip }, async () => {
+  const world = await uploads(); // "old" is one of them
+  const page = await world.visit("?owner");
+  await enterOwner(page);
+  await wake(page);
+  await sleep(800);
+  assert.deepEqual([world.begun, await kept(page, "left")], [[], null]);
+  await world.close();
+});
+
+test("the original didn't get to Drive before the page was closed: the next visit asks for it", { skip }, async () => {
+  const world = await uploads();
+  world.refuses = FULL;
+  world.driveStops = true;
+  const first = await world.visit();
+  await drop(first, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(first);
+  await soon(async () => assert.ok(Object.values(await kept(first, "left"))[0]?.waits));
+  await first.close({ runBeforeUnload: false });
+  world.driveStops = false;
+  const page = await world.visit();
+  await soon(async () => assert.match(await page.textContent("#sheet"), /alpha isn't on your page yet/));
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await soon(() => assert.equal(inDrive(world, "alpha.mp4").length, 1));
+  assert.equal(world.begun.length, 1);
+  await world.close();
+});
+
+test("a clip on the page that is sent from there waits too, and a new video still takes the old one's place", { skip }, async () => {
+  const world = await make([clip("old", 9, { properties: { youtube: "oldvideo001" } })], { owner: true });
+  await world.context.addInitScript(MAKER);
+  world.refuses = FULL;
+  const page = await world.visit("?owner");
+  await enter(page);
+  const send = async () => {
+    if (!/v=old/.test(page.url())) await page.click('[data-id="old"]');
+    await sleep(500);
+    await page.click("#edit");
+    await page.click("#send");
+  };
+  await send();
+  await page.click("#start:enabled");
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Goes to YouTube later/), 100);
+  await page.click("#sheet .x");
+  await send(); // pressed again: it shows the one that waits
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Goes to YouTube later/));
+  assert.equal(world.begun.length, 1);
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.equal(world.files.get("old").properties.youtube, "video000001"), 100);
+  assert.deepEqual([world.posted.length, await left(page)], [1, []]);
+  assert.equal([...world.files.values()].filter(({ name, trashed }) => /\.mp4$/.test(name) && !trashed).length, 1);
   await world.close();
 });
 

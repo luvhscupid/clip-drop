@@ -21,6 +21,15 @@ const store = {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const said = (text) => Object.assign(new Error(text), { plain: true }); // a message fit for the screen
 
+// YouTube's words for "no more videos now". The error carries the word as `full`: such a clip can go up later.
+const FULL = {
+  uploadLimitExceeded: "YouTube takes no more uploads from this account today.",
+  quotaExceeded: "YouTube takes no more uploads from this page today.",
+  rateLimitExceeded: "YouTube takes no more uploads from this page right now.",
+};
+const isFull = (why) => Object.assign(said(FULL[why]), { full: why });
+const CLAIM = 2 * 3600e3; // how long a device can take to send one clip, before another one may
+
 // The name to give a clip in Drive for a title. The date OBS wrote stays, because the page reads the time from it.
 export function nameFor(file, title) {
   const [ending = ""] = /\.\w{2,4}$/.exec(file.name) ?? [];
@@ -65,6 +74,8 @@ export async function sendAll(url, file, { onProgress = () => {}, signal, ask = 
         continue;
       }
     } else if (answer.status && answer.status < 500 && answer.status !== 429) {
+      const why = to === "YouTube" && Object.keys(FULL).find((one) => String(answer.text).includes(`"${one}"`)); // it can also say so at the end
+      if (why) throw isFull(why);
       throw said(answer.status === 403 && to === "Google Drive" ? "Google Drive refused the file. The Drive may be full." : `${to} refused the file (${answer.status}).`);
     }
     if (++broken >= tries) throw said("The connection keeps breaking.");
@@ -289,13 +300,14 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     },
     // Small facts kept with a clip, which anyone who can see it can read: { youtube: id }.
     note: (id, properties) => call(`${FILES}/${id}?fields=id`, json("PATCH", { properties })),
+    // begun: called with the address the upload goes to, so that a page that was closed can ask what became of it.
     // Gives { id, channel }. Who may see it is always said: YouTube takes silence for "public".
     // about.session is what a broken try left: it may have arrived after all, and a second one would be a second video.
     async post(file, about, onProgress, signal) {
       const { title, description = "", privacy, kids } = about;
       const sent = (made) => ({ id: made.id, channel: made.snippet?.channelTitle ?? "" });
       const had = about.session && (await sendAll(about.session, file, { onProgress, signal, ask: true, to: "YouTube" }).catch((error) => {
-        if (signal?.aborted || error.message === "The connection keeps breaking.") throw error;
+        if (signal?.aborted || error.full || error.message === "The connection keeps breaking.") throw error;
       }));
       if (had?.id) return sent(had);
       about.session = undefined;
@@ -312,18 +324,45 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       if (!begin.ok) {
         const why = (await begin.json().catch(() => null))?.error?.errors?.[0]?.reason;
         if (begin.status === 401 && why !== "youtubeSignupRequired") door.signOut();
-        throw said({
-          youtubeSignupRequired: "That Google account has no YouTube channel yet. Make one on YouTube, then try again.",
-          uploadLimitExceeded: "YouTube takes no more uploads from this account today.",
-          quotaExceeded: "YouTube takes no more uploads from this page today.",
-          rateLimitExceeded: "YouTube takes no more uploads from this page right now.",
-        }[why] ?? (begin.status === 401 ? "Your sign-in ran out. Sign in again." : `YouTube did not start the upload (${why ?? begin.status}).`));
+        if (FULL[why]) throw isFull(why);
+        throw said({ youtubeSignupRequired: "That Google account has no YouTube channel yet. Make one on YouTube, then try again." }[why] ?? (begin.status === 401 ? "Your sign-in ran out. Sign in again." : `YouTube did not start the upload (${why ?? begin.status}).`));
       }
       const session = begin.headers.get("Location");
       about.session = session;
+      about.begun?.(session);
       const made = session && (await sendAll(session, file, { onProgress, signal, to: "YouTube" }));
       if (!made?.id) throw said("YouTube lost the upload. Try again.");
       return sent(made);
+    },
+    // Whether an upload from an earlier visit got there after all. Gives { id, channel }, or null when it didn't.
+    async arrived(session, size) {
+      const answer = await put(session, null, `bytes */${size}`, () => {});
+      if (answer.status === 200 || answer.status === 201) {
+        const made = JSON.parse(answer.text);
+        return { id: made.id, channel: made.snippet?.channelTitle ?? "" };
+      }
+      if (!answer.status || answer.status >= 500) throw said("The connection keeps breaking."); // nobody knows, and a second one would be a second video
+      return null;
+    },
+    // A clip as Drive has it now: { trashed, properties }.
+    now: (id) => call(`${FILES}/${id}?fields=trashed,properties`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
+      if (error.status === 404) return { trashed: true };
+      throw error;
+    }),
+    // Before a clip that is in Drive goes to YouTube its entry says which device is at it, so that no other one sends it too.
+    // Drive has no lock: whoever still stands there a moment after writing has it. Gives the clip as now() does.
+    async claim(id, device, wait = pause) {
+      const look = async () => {
+        const file = await owner.now(id);
+        const [by, since] = String(file.properties?.posting ?? "").split(" ");
+        if (by && by !== device && Date.now() - since < CLAIM) throw Object.assign(said("Another device is sending this clip right now."), { taken: true });
+        return file;
+      };
+      const file = await look();
+      if (file.trashed) return file;
+      await owner.note(id, { posting: `${device} ${Date.now()}` });
+      await wait(1500);
+      return look();
     },
     rename: (id, name) => call(`${FILES}/${id}?fields=id`, json("PATCH", { name })),
     // Drive's trash, not gone: it can be put back for 30 days.
@@ -333,7 +372,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     // Which YouTube video is the same clip. link is the small file that says it for a clip the page may not write on.
     // tubed: when a 4K copy got there, see maybeRough.
     async tie(id, post, link, bars, tubed) {
-      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, tubed: tubed || null, ...(bars && { bars }) }));
+      if (mine.has(id)) return void (await owner.note(id, { youtube: post || null, tubed: tubed || null, posting: null, ...(bars && { bars }) }));
       if (link) await owner.trash(link.id);
       if (post) await owner.make(linkName(id, post), "text/plain", `https://youtu.be/${post}\n`, { ...(bars && { bars }), ...(tubed && { tubed }) });
     },

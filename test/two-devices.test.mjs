@@ -391,7 +391,7 @@ test("files that wait stay when a clip that went on is stopped", { skip }, async
   await pc.click("#add");
   await pc.route("**/fit-worker.js*", () => {}); // never gets to it
   await pc.setInputFiles("#pick", [PDF, CLIP]);
-  await pc.locator("#sheet [data-up] button").click();
+  await pc.locator("#sheet [data-up] button:visible").click();
   await soon(async () => assert.match(await pc.locator("#sheet").textContent(), /passport scan\.pdf/));
   assert.ok(await pc.locator("#put").isVisible());
   assert.deepEqual(names(drive), []);

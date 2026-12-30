@@ -813,6 +813,8 @@ const sheets = makeTools({
   },
   changed,
   take: (files) => fitter.take(files),
+  showLater: (place) => fitter.showLater(place),
+  gone: (id) => fitter.gone(id),
   pass: (file) => fitter.pass(file),
 });
 // Everybody reads the comments. The buttons are only there where the owner has signed in, and the one to comment also for
@@ -834,6 +836,7 @@ function changed() {
     mend();
     shareCovers();
   }
+  fitter.sendLater();
   looked = new Set(); // the clip folder may be open now
   learnOld();
   if (tab === "new" && !owner.known()) go("./");
@@ -849,6 +852,7 @@ const fitter = makeFitter({
   original: (file, ask) => desk.original(file, ask),
   moved: () => desk.moved(),
   link: (id) => shareUrl(cfg, id),
+  entry: (id) => clips.find((one) => one.id === id),
   rough: (id) => clips.some((one) => one.id === id && maybeRough(one)),
   twin: (file) => clips.find((one) => Number(one.size) === file.size),
   openSheet(...about) {
@@ -2449,6 +2453,7 @@ async function begin() {
   bringTunes();
   showNews();
   fitter.wasCut((id) => clips.find((file) => file.id === id)).catch(console.error);
+  fitter.sendLater();
   if (cfg.clientId && new URLSearchParams(location.search).has("owner")) sheets.signInSheet(); // the owner's way in: friends never see it
   if (cfg.clientId && desk.here && new URLSearchParams(location.search).has("new")) sheets.signedIn(show); // OBS opens this after a game. Google decides who gets further
   if (wantStats && !current) import("./stats.mjs").then(({ showPageStats }) => showPageStats($("home"), times, clips, probe));

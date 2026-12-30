@@ -3,7 +3,7 @@
 import { clipText, dayName, escapeHtml, postId, recordedAt, sameClip, sizeText } from "./clips.mjs";
 import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
-import { isVideo, putRow } from "./fitter.mjs";
+import { SKIP, isVideo, putRow } from "./fitter.mjs";
 
 const BREAK = 90 * 60e3; // this long without a clip, and the next one is from another game
 const AWAY = 30 * 60e3; // after this long, coming back is a new visit
@@ -256,7 +256,7 @@ export function makeDesk(page) {
     const other = shared(clip);
     const title = escapeHtml(titleOf(clip));
     const facts = [sizeText(clip.file), other && (postId(other) ? "on your page and YouTube" : "on your page")].filter(Boolean).join(", ");
-    return `<div class="clip" data-key="${escapeHtml(clip.key)}"><button type="button" class="watch" aria-label="Watch ${title}"><span class="still">${cover ? `<img class="seen" src="${cover.picture}" alt="">` : cover === null ? `<span class="cover">No preview here</span>` : ""}${clip.at > since.before && !other ? `<span class="new">New</span>` : ""}${cover ? `<span class="len">${clockText(cover.length)}</span>` : ""}</span><strong>${title}</strong><span class="under">${facts}</span></button>${job ? '<div class="sending"><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" class="does"></button></div></div>' : other ? '<button type="button" class="does">Copy link</button>' : ""}${job ? "" : `<button type="button" class="tick press" aria-pressed="${picked.has(clip.key)}" aria-label="Pick ${title}">${icon("tick")}</button>`}</div>`;
+    return `<div class="clip" data-key="${escapeHtml(clip.key)}"><button type="button" class="watch" aria-label="Watch ${title}"><span class="still">${cover ? `<img class="seen" src="${cover.picture}" alt="">` : cover === null ? `<span class="cover">No preview here</span>` : ""}${clip.at > since.before && !other ? `<span class="new">New</span>` : ""}${cover ? `<span class="len">${clockText(cover.length)}</span>` : ""}</span><strong>${title}</strong><span class="under">${facts}</span></button>${job ? `<div class="sending"><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" class="does"></button>${SKIP}</div></div>` : other ? '<button type="button" class="does">Copy link</button>' : ""}${job ? "" : `<button type="button" class="tick press" aria-pressed="${picked.has(clip.key)}" aria-label="Pick ${title}">${icon("tick")}</button>`}</div>`;
   };
   const picker = remembers ? "" : '<input type="file" id="pcfolder" webkitdirectory hidden>';
   const says = (title, text, id, press) => `<div class="notice"><h2>${title}</h2><p>${text}</p><button type="button" class="pill w press" id="${id}">${press}</button>${picker}</div>`;
@@ -426,6 +426,7 @@ export function makeDesk(page) {
     const clip = find(button?.closest("[data-key]")?.dataset.key);
     if (clip && button.matches(".does")) {
       const job = fitter.jobOf(clip.file);
+      if (job && "skip" in button.dataset) return fitter.skip(job);
       job ? fitter.act(job) : fitter.copyLink(shared(clip).id);
     } else if (clip) button.matches(".tick") ? pick(clip) : watch(clip);
     else if (button?.id === "goon") goOn();

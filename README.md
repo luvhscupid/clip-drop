@@ -160,6 +160,8 @@ Drop one or more videos anywhere on the page, or tap **+** and choose them, also
 2. It goes to your YouTube, and the clip is on your page from that moment.
 3. When all copies are up, the originals go to Drive, whole, for downloads and for when YouTube can't play.
 
+**When YouTube takes no more videos that day,** the originals go to Drive right away and play on your page from there. The videos wait: while your page is open and you're signed in, it asks again every four hours, and sends them one after the other once YouTube takes them. Closing the page is fine, they go on in the same browser when you open it again. **Try now** asks at once, and **Skip YouTube** keeps a clip on your page only. The copies are kept in that browser until then. One that is gone is made again, from your clip folder or else from Drive. A phone takes nothing from Drive for that until you press **Try now**.
+
 Keep the page open until it's done. Every video has its own line, with a link to copy at the end. If the page is closed halfway, the next visit names what is missing: choose the same files again and they go on, and nothing is sent to YouTube twice. An HDR clip, or one your browser can't open, goes to YouTube as it is. This needs **YouTube Data API v3** enabled in the same Google Cloud project (**APIs & Services > Library**).
 
 **Other apps** is the way to TikTok, Instagram, a private YouTube video, or just your page:
