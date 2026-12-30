@@ -7,6 +7,7 @@ import { findTunes, heldBy, inOrder, isSound, isTune, sameTunes, tuneAsked, tune
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
+import { makeCalm } from "./calm.mjs";
 import { makeOwner } from "./owner.mjs";
 import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
@@ -1614,7 +1615,7 @@ for (const area of [stage, player]) {
     if (event.button || !event.isPrimary) return;
     if (area === stage ? event.target.closest("button, a") : stage.contains(event.target) || event.target.closest("#wave, .seg, #gears, .slide, #sheet, #write") || player.classList.contains("tall")) return;
     // A thumb rolls a little on a button, and that is still a press.
-    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, slack: event.target.closest("button, a") ? 30 : 10 };
+    touch = { x: event.clientX, y: event.clientY, at: Date.now(), dy: 0, woke: calm.woke(), slack: event.target.closest("button, a") ? 30 : 10 };
     if (area !== stage) return;
     area.setPointerCapture(event.pointerId);
     holdTimer = setTimeout(() => {
@@ -1640,7 +1641,7 @@ for (const area of [stage, player]) {
   const end = (event) => {
     clearTimeout(holdTimer);
     if (!touch) return;
-    const { dy, at } = touch;
+    const { dy, at, woke } = touch;
     touch = null;
     if (held) {
       held = false;
@@ -1669,9 +1670,9 @@ for (const area of [stage, player]) {
       return skip(side * 5);
     }
     lastTap = Date.now();
-    const act = () => (player.classList.contains("idle") ? wake() : toggle());
-    if (side) tapTimer = setTimeout(act, 260);
-    else act();
+    if (woke) return; // it brought the buttons back, and that is all
+    if (side) tapTimer = setTimeout(toggle, 260);
+    else toggle();
   };
   area.addEventListener("pointerup", end);
   area.addEventListener("pointercancel", end);
@@ -1790,14 +1791,20 @@ new ResizeObserver(() => current && speak()).observe($("wave")); // a paused cli
 
 stage.addEventListener("contextmenu", (event) => event.preventDefault());
 
-/* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
-let idle;
+/* ---- the buttons go while the clip plays and nobody does anything ---- */
+const calm = makeCalm({
+  player,
+  goes: () => Boolean(current) && !video.paused,
+  // ownButtons: somebody is in YouTube's own menu.
+  busy: () => beside || stepping || ownButtons || Boolean(composing) || geared() || !$("slide").hidden || $("wave").classList.contains("grab") || Boolean($("sheet").firstChild || $("over").firstChild) || /\b(awaits|lost)\b/.test(player.className),
+  at: () => video.currentTime,
+  blind: () => video === deck,
+});
 function wake() {
-  player.classList.remove("idle");
-  clearTimeout(idle);
-  if (full && video !== deck) idle = setTimeout(() => full && !video.paused && !geared() && !$("wave").classList.contains("grab") && player.classList.add("idle"), 2200);
+  calm.wake();
 }
-player.addEventListener("pointermove", (event) => event.pointerType === "mouse" && wake());
+
+/* ---- full screen: ours on a computer, the phone's own on an iPhone, which shows a video best by itself ---- */
 function fullscreen() {
   if (beside) return; // the panel would lie over the picture
   if (document.fullscreenElement) document.exitFullscreen();
@@ -1869,6 +1876,7 @@ async function hidePlayer() {
   const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
+  wake();
   ring(null);
   $("over").innerHTML = "";
   video.classList.add("hide");

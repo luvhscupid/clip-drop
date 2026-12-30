@@ -4,6 +4,7 @@ import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoU
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
 import { everybody, marksHtml, some } from "./visitors.mjs";
+import { makeCalm } from "./calm.mjs";
 import { GROUPS, LARGE, ORDER, besideIn, factsOf, groupName, groupsFor, inGroup, inOrder, isLossless, isSound, joinTunes, keyName, leadOf, moveIn, orderText, readName, readOrder, readTune, soundType, tuneName, tuneText, tuneUrl, wholeOrder, wordOf } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
@@ -880,6 +881,14 @@ export function makeTunes(page) {
   $("twave").addEventListener("pointerleave", () => line.aim(null));
   const mug = makePicture($("mini").querySelector(".mug"));
   const front = makePicture(sleeve);
+  // While an open beat plays and nobody does anything, its buttons go. From one beat to the next they stay as they are.
+  const alone = makeCalm({
+    player,
+    goes: () => Boolean(current) && current === playing && (!sound.paused || (wants && sound.ended)),
+    busy: () => writing !== null || Boolean($("sheet").firstChild) || !$("tslide").hidden || $("twave").classList.contains("grab"),
+    at: nowAt,
+  });
+  let went = false;
   function state() {
     const goes = Boolean(playing) && !sound.paused;
     root.classList.toggle("plays", Boolean(playing) && !current);
@@ -896,6 +905,9 @@ export function makeTunes(page) {
     marks();
     tick();
     settle();
+    const now = current === playing && (goes || (wants && sound.ended));
+    if (now !== went) alone.wake();
+    went = now;
   }
   let comments = []; // the owner's, of the version that is open
   let theirs = null; // visitors' of the same, or null where they can't

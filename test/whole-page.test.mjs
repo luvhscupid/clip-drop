@@ -871,3 +871,121 @@ test("subtitles that the owner wrote stay when the machine is done listening", {
   assert.match(subs()[0], /what I typed myself/);
   await world.close();
 });
+
+/* ---- the buttons go while something plays and nobody does anything (calm.mjs) ---- */
+// YouTube's stand-in with a real frame, which keeps the mouse and the finger to itself as YouTube's does. frame.hits: presses that reached it.
+const FRAMED = TUBE.replace("Object.assign(this, { events,", 'const frame = document.createElement("iframe"); spot.replaceWith(frame); frame.srcdoc = "<body style=height:100vh;margin:0 onclick=parent.hits=(parent.hits||0)+1>"; Object.assign(this, { events,');
+const seenOf = (page, ...names) => page.evaluate((all) => all.map((name) => {
+  let seen = 1;
+  for (let one = document.querySelector(name); one; one = one.parentElement) seen *= getComputedStyle(one).opacity;
+  return Math.round(seen * 10) / 10;
+}), names);
+const placesOf = (page, ...names) => page.evaluate((all) => all.map((name) => {
+  const { x, y, width, height } = document.querySelector(name).getBoundingClientRect();
+  return [x, y, width, height].map(Math.round).join();
+}), names);
+const goesIdle = (page, name = "#player") => page.waitForSelector(`${name}.idle`, { timeout: 6000 });
+const isIdle = (page, name = "#player") => page.evaluate((one) => document.querySelector(one).classList.contains("idle"), name);
+const said = (id, at) => ({ ...open(id), description: JSON.stringify({ note: "", comments: [{ at, text: "right here" }] }) });
+
+test("on a computer a clip on YouTube is left alone, and a mouse in its picture brings the buttons back", { skip }, async () => {
+  const world = await make([posted("a", 0), said("a", 3.2), clip("b", 1)]);
+  await world.context.route(/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript", body: FRAMED }));
+  const page = await world.visit("?v=a");
+  await page.mouse.move(640, 250, { steps: 3 });
+  const all = ["#stage", "#tube", "#wave", "#play"];
+  await sleep(900); // it has opened
+  const before = await placesOf(page, ...all);
+  await goesIdle(page);
+  await sleep(700);
+  assert.deepEqual(await seenOf(page, "#back", "#share", "#title", "#wave", "#play", "#gear", "#tube"), [0, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(await placesOf(page, ...all), before);
+  await page.waitForSelector("#said:not([hidden])"); // a comment comes up at its moment all the same
+  await soon(async () => assert.deepEqual(await seenOf(page, "#said"), [1]), 10);
+  assert.equal(await isIdle(page), true);
+  await page.mouse.move(660, 260, { steps: 3 });
+  assert.equal(await isIdle(page), false);
+  await page.mouse.click(660, 260);
+  await sleep(100);
+  assert.equal(await page.evaluate(() => window.hits), 1); // and the press after it is YouTube's
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("on a phone the first touch only brings the buttons back, over YouTube's picture too", { skip }, async () => {
+  const world = await make([posted("a", 0), clip("b", 1)]);
+  const context = await browser.newContext({ viewport: { width: 390, height: 739 }, hasTouch: true, isMobile: true });
+  await context.route(/^https:\/\//, (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: FRAMED }) : route.abort()));
+  const page = await context.newPage();
+  await page.goto(`${world.home}?v=a`);
+  await page.waitForFunction(() => document.querySelector("#play").ariaLabel === "Pause");
+  const label = () => page.evaluate(() => document.querySelector("#play").ariaLabel);
+  const [x, y] = await page.evaluate(() => { const box = document.querySelector("#tube").getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
+  await goesIdle(page);
+  await page.touchscreen.tap(x, y);
+  await sleep(400);
+  assert.deepEqual([await isIdle(page), await page.evaluate(() => window.hits ?? 0), await label()], [false, 0, "Pause"]);
+  await page.touchscreen.tap(x, y);
+  await sleep(100);
+  assert.equal(await page.evaluate(() => window.hits), 1);
+  await goesIdle(page);
+  const pause = await page.evaluate(() => { const box = document.querySelector("#play").getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
+  await page.touchscreen.tap(...pause);
+  await sleep(400);
+  assert.deepEqual([await isIdle(page), await label()], [false, "Pause"]);
+  await page.touchscreen.tap(...pause);
+  await sleep(100);
+  assert.equal(await label(), "Play");
+  await context.close();
+  await world.close();
+});
+
+test("the gear, the volume and a sheet keep the buttons, a pause does, and closing leaves nothing behind", { skip }, async () => {
+  const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), clip("b", 1)]);
+  const page = await world.visit("?v=a");
+  await goesIdle(page);
+  await page.mouse.move(300, 300, { steps: 3 });
+  for (const button of ["#gear", "#loud"]) {
+    await page.click(button);
+    await sleep(3000);
+    assert.equal(await isIdle(page), false, button);
+    await page.mouse.click(640, 30); // beside it, which puts it away
+    await sleep(400);
+  }
+  await page.click("#play");
+  await sleep(3000);
+  assert.equal(await isIdle(page), false, "paused");
+  await page.click("#play");
+  await goesIdle(page);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector("#player").hidden);
+  assert.equal(await isIdle(page), false);
+  await world.close();
+});
+
+test("an open beat keeps its cover, meters, title, time and wave, also when the next one begins", { skip }, async () => {
+  const world = await make([...beat(0, ["x", wave(7)]), ...beat(1, ["y", wave(20)])]);
+  const page = await world.visit("?tunes");
+  await page.click(".tunerow .into");
+  await page.waitForFunction(() => document.querySelector("#tplay").ariaLabel === "Pause");
+  await sleep(700); // it has opened
+  const stays = ["#art", "#meters", "#ttitle", "#tfacts", ".clock", "#twave"];
+  const before = await placesOf(page, ...stays);
+  await goesIdle(page, "#tune");
+  await sleep(700);
+  assert.deepEqual(await seenOf(page, ...stays), stays.map(() => 1));
+  assert.deepEqual(await seenOf(page, "#tback", "#tshare", "#tprev", "#tplay", "#tnext", "#tloop", "#tsave"), [0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(await placesOf(page, ...stays), before);
+  const title = await page.textContent("#ttitle");
+  await page.evaluate(() => { // whether they show for a moment in between
+    window.shows = 0;
+    new MutationObserver(() => document.querySelector("#tune").classList.contains("idle") || shows++).observe(document.querySelector("#tune"), { attributes: true });
+  });
+  await page.waitForFunction((was) => document.querySelector("#ttitle").textContent !== was, title, { timeout: 12000 });
+  await sleep(500);
+  assert.deepEqual([await isIdle(page, "#tune"), await page.evaluate(() => shows)], [true, 0]);
+  await page.mouse.move(300, 300, { steps: 3 });
+  assert.equal(await isIdle(page, "#tune"), false);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
