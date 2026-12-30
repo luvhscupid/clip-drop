@@ -1,2526 +1,397 @@
-// Made by build.mjs from tunes.css and sleeve.mjs, fade.mjs, hand.mjs, card.mjs, meters.mjs, hear.mjs, tunes.mjs. Change those, not this.
-export default (in_clips, in_glass, in_notes, in_beats, in_visitors) => {
-document.head.append(Object.assign(document.createElement("style"), { textContent: "\n.playlist{max-width:1080px}\n.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}\n.tunerow{border:0}.tunerow::after{content:\"\";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}\n.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}\n.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}\n.tunerow .name{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;align-self:start;height:33px;overflow:hidden;padding:11px 44px 0 0;line-height:22px}\n.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.tunerow .under{display:contents;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}.tunerow .best{order:1}.tunerow .under .last{order:2}\n.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}\n.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}\n.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}\n.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}\n.tunerow:not(.on) .rowwave{pointer-events:none}\n.rowwave .done{pointer-events:none}\n.tunerow{isolation:isolate}.tunerow::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}\n.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}\n.tunerow.on .long{color:#fff}\n.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}\n.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}\n.on .dance{opacity:1}\n.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}\n@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}\n:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */\n@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}\n@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}\n@media(min-width:800px){\n.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}\n.tunerow .open{grid-area:1/1}\n.tunerow .name{display:block;align-self:center;height:auto;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;font-size:14px}.tunerow .under span+span::before{content:\", \"}\n.rowwave{grid-area:1/2;align-self:center;margin:0}\n.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}\n}\n\n#groups{margin:0 0 14px}\n#groups .seg{--tab:min(112px,(100vw - 40px)/var(--n));height:48px;-webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-y}\n#groups .run>span{font-size:clamp(10.5px,3.1vw,15px);letter-spacing:-.01em}#groups .run i{font-style:normal;opacity:.55}#groups .run .on i{opacity:1}\n.sheet .four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}\n.four button{min-height:48px;padding:0;font-size:clamp(12px,3.2vw,14px)}\n@media(max-width:350px){.sheet .four{grid-template-columns:1fr 1fr}}\n\n#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise .5s var(--sp);user-select:none;-webkit-user-select:none}\n#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}\n#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#mini .under{margin:0;white-space:nowrap}\n#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}\n#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}\n#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0)} /* no glide: it moves half a pixel at a time, and every step of a glide draws all the glass around it anew */\n.plays #home{padding-bottom:calc(200px + var(--sb))}\n@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}\n@media(max-width:799px){\n.plays #dock #search{margin-left:auto}\n.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}\n.plays:has(#dock.tiny #add) #mini{right:130px}\n.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}\n.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}\n.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}\n}\n.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}\n\n.tunes .glass{-webkit-backdrop-filter:saturate(1.8) brightness(1.08);backdrop-filter:saturate(1.8) brightness(1.08)}\n.tunes .more .two{gap:6px}\n.tunes.player{touch-action:pan-y;--strip:72px}\n.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}\n.tunes .foot{display:contents}\n.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}\n.meters canvas{display:block;width:100%;height:100%}\n.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}\n.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}\n.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}\n.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}\n.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}\n.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}\n.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}\n.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}\n.sleeve img,.hearing img{object-fit:cover}\n.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}\n#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}\n.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}\n.tunes .info{padding-top:14px}\n.tunes #tedit{margin-left:auto}\n#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}\n#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}\n.tunes #tsave{text-decoration:none}\n@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}\n@media(max-width:799px){\n.tunes.player{container:beat/size}\n.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}\n.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}\n.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}\n.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}\n.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}\n.tunes .time{min-height:18px;margin-top:4px;z-index:1}\n.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}\n.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}\n#takes .seg.small{height:44px}#takes select{min-height:44px}\n}\n@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}\n.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}\n@media(max-width:799px){@container beat (max-height:560px){\n.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}\n.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}\n.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}\n:is(.meters,.tunes .controls){grid-column:1/-1}\n.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}\n.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}\n.sleeve.plain .bare{display:block}\n}}\n@media(min-width:800px){.meters{margin-inline:24px}}\n@media(min-width:960px){\n.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}\n.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}\n.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}\n.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}\n.tunes :is(.info,.controls){width:auto;margin:0}\n.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}\n.tunes .info .facts{font-size:20px;margin-top:12px}\n.tunes .controls{grid-area:2/2}\n.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}\n.loudness .near{display:none}.loudness .far{display:inline}\n.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}\n}\n@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}\n@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}\n\n:root{--fade:.65s cubic-bezier(.4,0,.2,1)}\nhtml:has(.playlist){transition:background-color var(--fade)}\n.tunes.player{transition:background-color var(--fade)}\n:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}\n:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}\n.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}\n.tunes .info{position:relative}\n.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}\n@keyframes comes{from{opacity:0;transform:translateY(20px)}}\n.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}\n\n.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}\n.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}\n.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}\n.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}\n.sleeve::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}\n.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}\n\n.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}\n.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}\n.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}\n.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}\n@keyframes nods{from{transform:scaleY(.25)}}\n.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}\n.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}\n.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}\n.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}\n.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}\n.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}\n.sheet .hint2{font-size:13px;margin-top:6px}\n.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}\n.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}\n.sheet .stays label.tick{margin-top:4px}\n.where.pick{margin:16px 0 0}\n\n.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}\n.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}\n.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}\n.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}\n.inks button::before{content:\"\";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}\n.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}\n.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}\n\n.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}\n.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:\"/\";margin:0 5px;opacity:.6}\n.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}\n.tunerow .best{align-self:center}\n.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}\n.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}\n\n#going:not(:empty){margin-bottom:26px;max-width:620px}\n.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}\n.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}\n.plays #picked{bottom:calc(156px + var(--sb))}\n\n#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}\n.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}\n#ttalk{width:var(--talk);height:var(--talk)}\n#ttalk::after{content:\"\";position:absolute;inset:-4px}\n.time:has(#ttalk:not([hidden])) #tsaid{top:7px}\n@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}\n.tunes.writes .time>:not(#twrite){visibility:hidden}\n#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}\n#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}\n#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}\n#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}\n#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}\n#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}\n#tsaid::before{content:\"\";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}\n" }));
-// ---- sleeve.mjs
-const in_sleeve = (() => {
-const INKS = [["#c5301d", "#ffe3c4"], ["#db5a14", "#fff0cf"], ["#e8a317", "#3a1608"], ["#a3a11c", "#fffbd6"], ["#2b7a3d", "#f3f7c4"], ["#0b7566", "#ffe9c7"], ["#0c6c94", "#e2f7ff"], ["#1c50b8", "#ffe9d2"], ["#3a3cad", "#fff0d9"], ["#642b94", "#ffe3ee"], ["#97226d", "#ffe7d1"], ["#b01d47", "#ffe2dc"]];
-const COLOURS = INKS.length;
-const inksOf = (ink) => INKS[ink];
-const inkOfTitle = (title) => [...title.toLowerCase()].reduce((sum, sign) => (sum * 31 + sign.codePointAt(0)) % 9973, 7) % COLOURS;
-const inkOfKey = (key, title) => (key < 0 ? inkOfTitle(title) : ((key % 12) * 7 + (key >= 12 ? 9 : 0)) % 12);
-const FONT = 'Archivo, "Arial Black", sans-serif';
-function drawCover(pen, size, { title, ink, line }) {
-  const [ground, text] = INKS[ink];
-  pen.fillStyle = ground;
-  pen.fillRect(0, 0, size, size);
-  pen.fillStyle = text;
-  pen.textBaseline = "alphabetic";
-  const edge = size * 0.075;
-  const wide = size - edge * 2;
-  const words = title.trim().split(/\s+/);
-  const width = (what, tall) => { pen.font = `700 ${tall}px ${FONT}`; return pen.measureText(what).width; };
-  let best = { tall: 0 };
-  for (let many = 1; many <= Math.min(5, words.length); many++) {
-    const lines = Array(many).fill("");
-    let k = 0;
-    const share = title.length / many;
-    for (const word of words) { if (lines[k] && k < many - 1 && (lines[k].length + word.length / 2 > share || words.length <= many)) k++; lines[k] += (lines[k] ? " " : "") + word; }
-    const full = lines.filter(Boolean);
-    const tall = Math.min(wide / Math.max(...full.map((one) => width(one, 100) / 100)), (size * 0.74) / full.length / 0.92, size * 0.34);
-    if (tall > best.tall * 1.05) best = { tall, full };
-  }
-  pen.font = `700 ${best.tall}px ${FONT}`;
-  best.full.forEach((one, i) => pen.fillText(one, edge - best.tall * 0.04, edge + best.tall * (0.74 + i * 0.92)));
-  pen.font = `700 ${size * 0.05}px ${FONT}`;
-  pen.fillText(line, edge, size - edge);
-}
-async function movesAs(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const says = (at, word) => [...word].every((sign, i) => bytes[at + i] === sign.charCodeAt(0));
-  if (says(0, "RIFF") && says(8, "WEBP")) return says(12, "VP8X") && bytes[20] & 2 ? "webp" : "";
-  if (!says(0, "GIF8")) return "";
-  let frames = 0;
-  for (let i = 13; i < bytes.length - 3 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) frames++; // what stands before every frame
-  return frames > 1 ? "gif" : "";
+// Made by build.mjs, from 5d424ae4cb4c44b6. Change the files it reads, not this.
+var va=(ui,$n,pi,fi,hi)=>{document.head.append(Object.assign(document.createElement("style"),{textContent:`
+.playlist{max-width:1080px}
+.tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tunerow{border:0}.tunerow::after{content:"";position:absolute;left:80px;right:10px;bottom:0;height:1px;background:rgba(255,255,255,.12);transition:opacity .42s}.tunerow:is(.on,:last-child)::after{opacity:0}
+.tunerow .open{grid-area:1/1/3/3;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-self:stretch;min-height:0;padding:0;border-radius:18px}
+.tunerow .kind{position:relative;width:56px;height:56px;background:rgba(255,255,255,.08);align-self:center}
+.tunerow .name{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;align-self:start;height:33px;overflow:hidden;padding:11px 44px 0 0;line-height:22px}
+.tunerow strong{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tunerow .under{display:contents;white-space:nowrap;font-size:13px}.tunerow .under:empty{display:none}.tunerow .best{order:1}.tunerow .under .last{order:2}
+.tunerow .long{transition:color .42s;grid-area:1/2;align-self:start;padding-top:12px;pointer-events:none;color:var(--mut);font-size:14px;line-height:21px;font-variant-numeric:tabular-nums}
+.tunerow .into{grid-area:1/3/3/4;width:48px;height:64px;border-radius:18px;background:none;color:var(--mut)}.tunerow .into svg{width:22px;height:22px;transform:scaleX(-1)}
+.rowwave{position:relative;grid-area:2/1/3/3;z-index:1;align-self:start;margin-left:70px;height:var(--wave)}
+.rowwave>svg{display:block;width:100%;height:100%;opacity:.42}
+.tunerow:not(.on) .rowwave{pointer-events:none}
+.rowwave .done{pointer-events:none}
+.tunerow{isolation:isolate}.tunerow::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.12);opacity:0;transition:opacity .42s}
+.tunerow.on{--wave:56px}.tunerow.on::before{opacity:1}
+.tunerow.on .long{color:#fff}
+.rowwave .wave{height:56px;margin:0;touch-action:pan-y}.rowwave .wave svg{top:8px;height:40px}.rowwave .loupe{height:56px}.rowwave .loupe .mag{top:-22px}.rowwave .wave .loupe .mag svg{top:26px;height:48px}
+.dance{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .42s;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.5)}
+.on .dance{opacity:1}
+.dance i{width:4px;height:22px;border-radius:2px;background:#fff;transform:scaleY(.3)}.dance i:nth-child(2){transform:scaleY(.6)}
+@media(prefers-reduced-motion:no-preference){.on.goes .dance i{animation:dances .5s ease-in-out infinite alternate}.on.goes .dance i:nth-child(2){animation-duration:.38s}.on.goes .dance i:nth-child(3){animation-duration:.62s}}
+:root.lock .dance i{animation-play-state:paused!important} /* the list is out of sight */
+@keyframes dances{from{transform:scaleY(.25)}to{transform:none}}
+@media(hover:hover){.tunerow:not(.on):hover{background:rgba(255,255,255,.06)}.tunerow:hover .into{color:#fff}}
+@media(min-width:800px){
+.tunerow{--wave:44px;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 48px 52px;grid-template-rows:80px;gap:0 20px}
+.tunerow .open{grid-area:1/1}
+.tunerow .name{display:block;align-self:center;height:auto;padding:0}.tunerow strong{display:block}.tunerow .under{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;font-size:14px}.tunerow .under span+span::before{content:", "}
+.rowwave{grid-area:1/2;align-self:center;margin:0}
+.tunerow .long{grid-area:1/3;align-self:center;padding:0;text-align:right;font-size:15px}.tunerow .into{grid-area:1/4}
 }
 
-return { COLOURS, inksOf, inkOfKey, drawCover, movesAs };
-})();
+#groups{margin:0 0 14px}
+#groups .seg{--tab:min(112px,(100vw - 40px)/var(--n));height:48px;-webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-y}
+#groups .run>span{font-size:clamp(10.5px,3.1vw,15px);letter-spacing:-.01em}#groups .run i{font-style:normal;opacity:.55}#groups .run .on i{opacity:1}
+.sheet .four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
+.four button{min-height:48px;padding:0;font-size:clamp(12px,3.2vw,14px)}
+@media(max-width:350px){.sheet .four{grid-template-columns:1fr 1fr}}
 
-// ---- fade.mjs
-const in_fade = (() => {
-const { still } = in_glass;
-
-const FADE = 650; // milliseconds. The same as --fade in tunes.css
-const EASE = "cubic-bezier(.4,0,.2,1)";
-const quiet = () => still.matches || document.hidden;
-const fade = (one, frames, duration = FADE) => (quiet() ? undefined : one.animate(frames, { duration, easing: EASE }));
-const seen = (one) => { const now = parseFloat(getComputedStyle(one).opacity); return Number.isNaN(now) ? 1 : now; };
-function goes(one, from, duration = FADE) {
-  const run = from > 0.01 && fade(one, [{ opacity: from }, { opacity: 0 }], duration);
-  const gone = () => one.remove();
-  if (run) run.finished.then(gone, gone);
-  else gone();
+#mini{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + var(--sb));height:60px;border-radius:99px;display:flex;align-items:center;gap:2px;padding:0 6px;-webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(.55);backdrop-filter:blur(14px) saturate(1.8) brightness(.55);transition:bottom .42s var(--mo),left .42s var(--mo),right .42s var(--mo),height .42s var(--mo);animation:rise \
+.5s var(--sp);user-select:none;-webkit-user-select:none}
+#tothe{flex:1;display:flex;align-items:center;gap:12px;height:100%;overflow:hidden}
+#mini .says2{position:relative;min-width:0}#mini .mug{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;flex:none;margin-left:2px;transition:width .42s var(--mo),height .42s var(--mo)}.mug img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#mini strong{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .under{margin:0;white-space:nowrap}
+#mini .round{width:46px;height:46px}#mini .round svg{width:24px;height:24px}
+#mini .line{position:absolute;left:66px;right:104px;bottom:6px;height:2px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.22)}
+#mini .line i{position:absolute;inset:0;background:#fff;transform-origin:0 0;transform:scaleX(0)} /* no glide: it moves half a pixel at a time, and every step of a glide draws all the glass around it anew */
+.plays #home{padding-bottom:calc(200px + var(--sb))}
+@media(min-width:800px){#mini{left:50%;right:auto;width:470px;margin-left:-235px}}
+@media(max-width:799px){
+.plays #dock #search{margin-left:auto}
+.plays:has(#dock.tiny) #mini{left:72px;right:72px;bottom:calc(14px + var(--sb));height:48px;padding-left:2px}
+.plays:has(#dock.tiny #add) #mini{right:130px}
+.plays:has(#dock.tiny) #mini .mug{width:38px;height:38px}
+.plays:has(#dock.tiny) :is(#mnext,#mini .under,#mini .line){display:none}
+.plays:has(#dock.tiny) #mini .round{width:42px;height:42px}
 }
-function ghost(one) {
-  one.classList.add("gone");
-  one.setAttribute("aria-hidden", "true");
-  for (const name of ["id", "role", "tabindex", "aria-label"]) one.removeAttribute(name);
-  return one;
+.plays:has(.find) #mini{bottom:calc(84px + var(--sb))}
+
+.tunes .glass{-webkit-backdrop-filter:saturate(1.8) brightness(1.08);backdrop-filter:saturate(1.8) brightness(1.08)}
+.tunes .more .two{gap:6px}
+.tunes.player{touch-action:pan-y;--strip:72px}
+.tune{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);z-index:1}
+.tunes .foot{display:contents}
+.meters{position:relative;display:block;height:var(--strip);margin:12px 16px 0;padding:10px 12px;border-radius:20px;background:rgba(0,0,0,.36);touch-action:manipulation;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16)}
+.meters canvas{display:block;width:100%;height:100%}
+.loudness{position:absolute;display:flex;flex-direction:column;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.loudness b{font-size:16px;font-weight:700}.loudness i{font-style:normal;font-size:10px;color:rgba(255,255,255,.75)}.loudness small{font-size:10px;color:rgba(255,255,255,.75)}
+.loudness .far,.big .loudness .near{display:none}.big .loudness .far{display:inline}
+.tunes.big{--strip:min(calc(100vw - 32px),max(190px,calc(100dvh - 432px)))}.big .art{display:none}
+.big .loudness b{font-size:30px}.big .loudness :is(i,small){font-size:13px}
+.art{position:relative;flex:none;width:min(calc(100vw - 40px),max(150px,calc(100dvh - 516px)));aspect-ratio:1;margin:10px auto 0}
+.sleeve{position:absolute;inset:0;display:block;width:100%;height:100%;background:var(--ink);border-radius:22px;overflow:hidden}
+.sleeve img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.sleeve img,.hearing img{object-fit:cover}
+.tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}
+#look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}
+.tunes .info p{font-size:15px}.tunes .info .facts{color:#fff;font-weight:600;font-size:16px}
+.tunes .info{padding-top:14px}
+.tunes #tedit{margin-left:auto}
+#takes .seg.small{--tab:48px;height:48px}#takes select{min-height:48px;border:0;font-size:15px}#takes option{color:#000;background:#fff}
+#tloop[aria-pressed=true]{background:#fff;color:#1b0a10}
+.tunes #tsave{text-decoration:none}
+@media(max-width:799px){.tunes .when{display:none}.tunes .keys .round.big{width:78px;height:78px}.tunes .keys .round{width:56px;height:56px}.tunes .info{padding-top:12px}}
+@media(max-width:799px){
+.tunes.player{container:beat/size}
+.tune{flex:1 0 auto;margin:0;padding-top:8px;grid-template-rows:minmax(110px,1fr)}
+.tunes .art{width:auto;height:min(100%,100vw - 40px);aspect-ratio:1;margin:0;place-self:center}
+.tunes.big .tune{grid-template-rows:minmax(190px,1fr)}.tunes.big .meters{height:min(100% - 12px,100vw - 32px);align-self:center}
+.tunes .info h2{font-size:clamp(20px,(100vw - 90px)/(var(--signs,1)*.7),clamp(26px,7vw,34px));line-height:1.15}
+.tunes .clock{margin-top:2px}.tunes .wave{margin-top:0}
+.tunes .time{min-height:18px;margin-top:4px;z-index:1}
+.tunes .keys{gap:clamp(6px,5.6vw,22px);margin:-6px 0 0!important}
+.tunes .more{min-height:44px;margin-top:-4px}.tunes .more .round{width:44px;height:44px}
+#takes .seg.small{height:44px}#takes select{min-height:44px}
 }
-
-const parse = (colour) => (colour[0] === "#" ? colour.match(/\w\w/g).map((two) => parseInt(two, 16)) : colour.match(/[\d.]+/g).map(Number));
-const mix = (from, to, part) => from.map((one, i) => one + (to[i] - one) * part);
-function makeWash(place) {
-  place.innerHTML = "<i></i><i></i>";
-  const [under, over] = place.children;
-  const paint = (layer, colours) => ["--ground", "--ink"].forEach((name, i) => layer.style.setProperty(name, `rgb(${colours[i].map((one) => one.toFixed(1)).join(" ")})`));
-  let [below, above, run] = [null, null, null];
-  return function set(ground, ink, atOnce = false) {
-    const next = [parse(ground), parse(ink)];
-    if (above && !atOnce && String(next) === String(above)) return;
-    if (!above || atOnce || quiet()) {
-      run?.cancel();
-      run = null;
-      above = below = next;
-      paint(under, next);
-      return paint(over, next);
-    }
-    const part = seen(over);
-    below = below.map((colour, i) => mix(colour, above[i], part));
-    above = next;
-    paint(under, below);
-    paint(over, above);
-    run?.cancel();
-    run = fade(over, [{ opacity: 0 }, { opacity: 1 }]);
-  };
+@media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}
+.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}
+@media(max-width:799px){@container beat (max-height:560px){
+.tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}
+.tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}
+.tunes .info{align-self:center;padding:8px 20px 0 0}.tunes .info h2{font-size:clamp(18px,(62vw - 86px)/(var(--signs,1)*.7),24px)}
+:is(.meters,.tunes .controls){grid-column:1/-1}
+.meters{grid-row:2}.tunes .info{grid-row:1;grid-column:2}
+.tunes.big .tune{flex:1 0 auto;grid-template-rows:auto minmax(190px,1fr)}.tunes.big .info{grid-column:1/-1;padding:0 20px}
+.sleeve.plain .bare{display:block}
+}}
+@media(min-width:800px){.meters{margin-inline:24px}}
+@media(min-width:960px){
+.tunes.player{--strip:124px}.tunes.big{--strip:min(300px,34dvh)}
+.tunes .tune{grid-template-columns:min(440px,38vw,calc(100dvh - 176px - var(--strip))) minmax(0,1fr);grid-template-rows:1fr auto auto;column-gap:clamp(28px,4.4vw,64px);width:min(1180px,calc(100vw - 48px));margin:auto}
+.tunes .art,.tunes.big .art{display:block;width:100%;margin:0;grid-area:1/1/3/2}.sleeve{border-radius:28px}
+.tunes .glows i{background:radial-gradient(48vw 48vw at 28% 46%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}
+.tunes :is(.info,.controls){width:auto;margin:0}
+.tunes .info{padding:0 0 10px;grid-area:1/2;align-self:end}.tunes .info h2{font-size:clamp(34px,4.2vw,60px);line-height:1}
+.tunes .info .facts{font-size:20px;margin-top:12px}
+.tunes .controls{grid-area:2/2}
+.meters{grid-area:3/1/4/-1;margin:26px 0 0;padding:14px 18px;border-radius:26px}
+.loudness .near{display:none}.loudness .far{display:inline}
+.loudness b{font-size:26px}.loudness :is(i,small){font-size:13px}.big .loudness b{font-size:44px}
 }
+@media(min-width:800px){.clock{grid-column:1/-1}.tunes .keys{grid-area:4/2}.tunes .more .two{grid-area:4/3}.tunes #takes{grid-area:4/1;justify-self:start}}
+@media(min-width:960px) and (max-width:1120px){.tunes .controls{grid-template-columns:auto 1fr auto;column-gap:10px}.tunes .keys{gap:12px;justify-content:center}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:68px;height:68px}}
 
-function makePicture(place) {
-  let wanted = place.querySelector("img").getAttribute("src");
-  return function show(src, atOnce = false) {
-    if (src === wanted) return;
-    const first = !wanted;
-    wanted = src;
-    const all = [...place.querySelectorAll("img")];
-    if (first || atOnce || quiet()) {
-      all.slice(0, -1).forEach((one) => one.remove());
-      return void (all.at(-1).src = src);
-    }
-    const next = all.at(-1).cloneNode();
-    next.src = src;
-    const put = () => {
-      if (wanted !== src) return;
-      const old = [...place.querySelectorAll("img")];
-      old.at(-1).after(next);
-      const clear = () => old.forEach((one) => one.remove());
-      const run = fade(next, [{ opacity: 0 }, { opacity: 1 }]);
-      if (run) run.finished.then(clear, clear);
-      else clear();
-    };
-    if (next.decode) next.decode().then(put, put);
-    else put();
-  };
-}
+:root{--fade:.65s cubic-bezier(.4,0,.2,1)}
+html:has(.playlist){transition:background-color var(--fade)}
+.tunes.player{transition:background-color var(--fade)}
+:is(.tunes,.rowwave) .loupe{transition:scale .5s var(--sp),background-color var(--fade)}
+:is(.tunes,.rowwave) .wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),background-color var(--fade)}
+:is(.tunes,.rowwave) .wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),background-color var(--fade)}
+.gone{position:absolute!important;margin:0!important;pointer-events:none}.rowwave>.gone{left:0;right:0;top:0}
+.tunes .info{position:relative}
+.tunes :is(.rise,.info,.controls,.meters){animation:comes .5s cubic-bezier(.2,.8,.2,1) backwards}.tunes .meters{animation-delay:.05s}.tunes .info{animation-delay:.08s}.tunes .controls{animation-delay:.11s}
+@keyframes comes{from{opacity:0;transform:translateY(20px)}}
+.tunes.player[hidden]{opacity:0;pointer-events:none;transition:opacity .28s,display .28s allow-discrete}
 
-function showText(one, text, atOnce = false) {
-  if (one.textContent === text) return;
-  if (!atOnce && !quiet() && one.offsetWidth) {
-    const old = ghost(one.cloneNode(true));
-    Object.assign(old.style, { left: `${one.offsetLeft}px`, top: `${one.offsetTop}px`, width: `${one.offsetWidth + 1}px` });
-    one.parentNode.append(old);
-    goes(old, seen(one), 240);
-    fade(one, [{ opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1 }], 480);
-  }
-  one.textContent = text;
-}
+.art{perspective:900px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.art:active{cursor:grabbing}
+.leans{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.shade{position:absolute;inset:6% 5% 0;border-radius:28px;background:rgba(0,0,0,.5);filter:blur(18px);transform:translate(0,10px)}
+.shine{position:absolute;inset:-60%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,transparent 72%)}
+.sleeve::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}
+.leans>#look{transform:translateZ(26px)}.leans>#look:is(:active,.down){transform:translateZ(26px) scale(1.1)}
 
-function crossWave(bar, change) {
-  if (!quiet()) for (const one of bar.querySelectorAll(":scope>:is(.dim,.done):not(.gone)")) {
-    const old = ghost(one.cloneNode(true));
-    const from = seen(one);
-    one.before(old);
-    goes(old, from);
-  }
-  change();
-  for (const one of bar.querySelectorAll(":scope>:is(.dim,.done,.marks):not(.gone),.mag")) fade(one, [{ opacity: 0 }, {}]);
-}
+.hearing{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-bottom:6px}
+.hearing img,.hearing .blank{width:104px;height:104px;border-radius:18px;display:block}
+.hearing .blank{background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px}
+.blank i{width:6px;height:44px;border-radius:3px;background:#fff;animation:nods .7s ease-in-out infinite alternate}.blank i:nth-child(2){animation-delay:-.35s}.blank i:nth-child(3){animation-delay:-.6s}
+@keyframes nods{from{transform:scaleY(.25)}}
+.hearing b{display:block;font-size:17px;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.count{display:flex;border-radius:14px;background:rgba(0,0,0,.36);align-items:center}
+.sheet .count input{background:none;text-align:center;padding:13px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;width:100%;border:0;color:#fff;font-size:16px}
+.count input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}
+.count button{flex:none;width:44px;height:48px;text-align:center;font-weight:600}
+.sheet .hint2{font-size:13px;margin-top:6px}
+.stays{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.28)}
+.stays b{display:block;font-size:15px;overflow-wrap:anywhere}.stays p{font-size:14px}
+.sheet .stays label.tick{margin-top:4px}
+.where.pick{margin:16px 0 0}
 
-function crossInside(place, html) {
-  for (const one of quiet() ? [] : place.querySelectorAll(":scope>:not(.gone)")) {
-    const from = seen(one);
-    one.style.height = `${one.getBoundingClientRect().height}px`;
-    goes(ghost(one), from, 320);
-  }
-  if (quiet()) place.innerHTML = "";
-  place.insertAdjacentHTML("beforeend", html);
-  fade(place.lastElementChild, [{ opacity: 0 }, {}], 420);
-  return place.lastElementChild;
-}
+.shown{position:relative;width:min(220px,30dvh);aspect-ratio:1;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:var(--ink)}
+.shown img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}
+.inks button{width:44px;height:44px;border-radius:50%;padding:5px;background:linear-gradient(var(--a),var(--a)) content-box;overflow:hidden;position:relative}
+.inks button::before{content:"";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(115deg,var(--a) 62%,var(--b) 62%)}
+.inks [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px #fff}
+.sheet .same{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.recover{margin-top:14px}.recover summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:520px){.inks{grid-template-columns:repeat(12,minmax(0,1fr));gap:0}.inks button{width:34px;height:44px;padding:0;background:none}.inks button::before{inset:7px 2px}}
 
-function crossPlate(plate) {
-  if (quiet() || !plate.width || !plate.clientWidth) return;
-  const old = ghost(document.createElement("canvas"));
-  [old.width, old.height] = [plate.width, plate.height];
-  old.getContext("2d").drawImage(plate, 0, 0);
-  Object.assign(old.style, { left: `${plate.offsetLeft}px`, top: `${plate.offsetTop}px`, width: `${plate.clientWidth}px`, height: `${plate.clientHeight}px` });
-  const from = seen(plate);
-  plate.after(old);
-  goes(old, from);
-  fade(plate, [{ opacity: 0 }, { opacity: 1 }]);
-}
+.clock{display:flex;align-items:center;min-height:20px;font-size:14px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}
+.clock #tnow{margin-left:auto}.clock #tlength:not(:empty)::before{content:"/";margin:0 5px;opacity:.6}
+.best{flex:none;padding:0 7px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.01em}
+.tunerow .best{align-self:center}
+.offer{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}
+.meters.bare :is(canvas,.loudness){opacity:.25}.meters.bare .loudness{visibility:hidden}
 
-const slides = new WeakMap();
-function slideRows(rows, change) {
-  if (quiet()) return change();
-  const top = (row) => row.getBoundingClientRect().top;
-  const was = rows.map(top);
-  change();
-  for (const row of rows) slides.get(row)?.cancel();
-  const now = rows.map(top);
-  rows.forEach((row, i) => {
-    const by = was[i] - now[i];
-    if (Math.abs(by) < 0.5 || Math.min(was[i], now[i]) > innerHeight || Math.max(was[i], now[i]) < -200) return;
-    slides.set(row, row.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }));
-  });
-}
+#going:not(:empty){margin-bottom:26px;max-width:620px}
+.up1{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}.up1 img{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}
+.up1 .tail button{margin-left:auto}.up1 .tail button+button{margin-left:0}
+.plays #picked{bottom:calc(156px + var(--sb))}
 
-return { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows };
-})();
-
-// ---- hand.mjs
-const in_hand = (() => {
-const OUT = 260; // milliseconds
-const IN = 45; // short, or the first beat of a bar would lose its kick
-const LATEST = 1500; // the next one may be a while coming: no longer than this does the old one play on
-
-function makeHands(ears) {
-  const make = () => {
-    const one = new Audio();
-    one.preload = "metadata";
-    for (const [name, hear] of Object.entries(ears)) one[`on${name}`] = () => one === hands.now && hear();
-    return one;
-  };
-  const idle = [];
-  const leaving = new Set();
-  const ramps = new Map();
-  let loud = 1; // as the owner of these ears wants it
-  const parts = new WeakMap(); // how much of that each one has: less than all of it only while they fade
-  const partOf = (one) => parts.get(one) ?? 1;
-  const give = (one, part) => {
-    parts.set(one, part);
-    one.volume = Math.max(0, Math.min(1, part * loud));
-  };
-  function ramp(one, to, time, then) {
-    clearInterval(ramps.get(one));
-    const [from, since] = [partOf(one), performance.now()];
-    const go = () => {
-      const part = Math.min(1, (performance.now() - since) / time);
-      give(one, to > from ? from + (to - from) * Math.sin((part * Math.PI) / 2) : to + (from - to) * Math.cos((part * Math.PI) / 2));
-      if (part < 1) return;
-      clearInterval(ramps.get(one));
-      ramps.delete(one);
-      then?.();
-    };
-    ramps.set(one, setInterval(go, 15));
-    go();
-  }
-  const still = (one) => {
-    clearInterval(ramps.get(one));
-    ramps.delete(one);
-  };
-  let waits = null; // calls off the hand-over that waits for its next sound
-  const end = (one) => {
-    leaving.delete(one);
-    still(one);
-    one.pause();
-    one.removeAttribute("src");
-    one.load();
-    idle.push(one);
-  };
-  const hands = {
-    now: null,
-    fades: false, // whether this browser lets a page set the loudness
-    next(softly, at) {
-      const old = hands.now;
-      if (!softly || !hands.fades || old.paused || document.hidden) {
-        hands.alone();
-        return old;
-      }
-      const silent = Boolean(waits); // it was only on its way itself
-      waits?.();
-      if (silent) end(old);
-      else {
-        still(old);
-        leaving.add(old);
-      }
-      const one = idle.pop() ?? make();
-      hands.now = one;
-      give(one, 0);
-      const pass = () => {
-        waits();
-        ramp(one, 1, at > 0.05 ? OUT / 2 : IN);
-        for (const each of leaving) ramp(each, 0, OUT, () => end(each));
-      };
-      const late = setTimeout(pass, LATEST);
-      one.addEventListener("playing", pass);
-      waits = () => {
-        waits = null;
-        clearTimeout(late);
-        one.removeEventListener("playing", pass);
-      };
-      return one;
-    },
-    alone() {
-      waits?.();
-      for (const one of leaving) end(one);
-      still(hands.now);
-      give(hands.now, 1);
-    },
-    volume(to) {
-      loud = to * to;
-      for (const one of [hands.now, ...leaving]) give(one, partOf(one));
-    },
-    uses: (url) => [hands.now, ...leaving].some((one) => one.src === url),
-  };
-  hands.now = make();
-  const probe = new Audio();
-  probe.volume = 0.4;
-  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
-  hands.settled = new Promise((resolve) => setTimeout(() => resolve((hands.fades = Math.abs(probe.volume - 0.4) < 0.01 && !apple)), 60));
-  return hands;
-}
-
-return { makeHands };
-})();
-
-// ---- card.mjs
-const in_card = (() => {
-const { still } = in_glass;
-
-const MOST = 15; // degrees
-const between = (low, value, high) => Math.max(low, Math.min(high, value));
-
-function makeLean(place, not) {
-  const [card, shine, shade] = [".leans", ".shine", ".shade"].map((one) => place.querySelector(one));
-  const at = { x: 0, y: 0 }; // from -1 to 1, how far it leans to each side
-  const speed = { x: 0, y: 0 };
-  const goal = { x: 0, y: 0 };
-  let held = null; // the finger that is on it
-  let running = 0;
-  let last = 0;
-
-  function draw() {
-    const calm = !at.x && !at.y;
-    card.style.transform = calm ? "" : `rotateX(${(-at.y * MOST).toFixed(2)}deg) rotateY(${(at.x * MOST).toFixed(2)}deg)`;
-    shine.style.transform = `translate(${(-at.x * 24).toFixed(1)}%, ${(-at.y * 24).toFixed(1)}%)`;
-    shine.style.opacity = between(0, Math.hypot(at.x, at.y) * 1.1, 1).toFixed(3);
-    shade.style.transform = `translate(${(-at.x * 14).toFixed(1)}px, ${(10 - at.y * 12).toFixed(1)}px)`;
-  }
-  function run(now) {
-    const past = Math.min(0.032, (now - last) / 1000 || 0.016);
-    last = now;
-    let busy = false;
-    for (const axis of ["x", "y"]) {
-      speed[axis] += ((goal[axis] - at[axis]) * (held === null ? 110 : 260) - speed[axis] * (held === null ? 13 : 26)) * past;
-      at[axis] += speed[axis] * past;
-      if (Math.abs(goal[axis] - at[axis]) > 0.002 || Math.abs(speed[axis]) > 0.02) busy = true;
-    }
-    if (!busy) Object.assign(at, goal);
-    draw();
-    running = busy ? requestAnimationFrame(run) : 0;
-  }
-  function to(x, y) {
-    if (still.matches) return; // no moves for those who asked for none
-    Object.assign(goal, { x, y });
-    if (running) return;
-    last = performance.now();
-    running = requestAnimationFrame(run);
-  }
-  const follow = (event) => {
-    const box = place.getBoundingClientRect(); // of the place, which doesn't lean itself
-    to(between(-1, ((event.clientX - box.left) / box.width) * 2 - 1, 1), between(-1, ((event.clientY - box.top) / box.height) * 2 - 1, 1));
-  };
-  place.onpointerdown = (event) => {
-    if (event.button || held !== null || event.target.closest(not)) return;
-    held = event.pointerId;
-    place.setPointerCapture(held);
-    follow(event);
-  };
-  place.onpointermove = (event) => {
-    if (held === null ? event.pointerType === "mouse" : event.pointerId === held) follow(event);
-  };
-  place.onpointerup = place.onpointercancel = (event) => {
-    if (event.pointerId !== held) return;
-    held = null;
-    if (event.pointerType !== "mouse" || event.type === "pointercancel") to(0, 0);
-  };
-  place.onpointerleave = () => held === null && to(0, 0);
-}
-
-return { makeLean };
-})();
-
-// ---- meters.mjs
-const in_meters = (() => {
-const RATE = 48000;
-const TENTH = RATE / 10;
-const PEAK = 480; // samples in a peak: 10 ms
-const COL = 240; // samples in a column of the waveform: 5 ms
-
-const PIECE = 24000; // samples between two looks at the clock
-const WORK = 8; // milliseconds before the page gets its turn, or a phone drops pictures
-async function study(left, right, rest = async () => {}) {
-  const long = left.length;
-  let since = performance.now();
-  const breathe = async () => {
-    if (performance.now() - since < WORK) return;
-    await rest();
-    since = performance.now();
-  };
-  const tenths = new Float64Array(Math.floor(long / TENTH));
-  const peaks = [left, right].map(() => new Float32Array(Math.ceil(long / PEAK)));
-  for (const [side, sound] of [left, right].entries()) {
-    let [x1, x2, y1, y2, z1, z2] = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < long; i++) {
-      const x = sound[i];
-      const y = 1.53512485958697 * x - 2.69169618940638 * x1 + 1.19839281085285 * x2 + 1.69065929318241 * y1 - 0.73248077421585 * y2;
-      const z = y - 2 * y1 + y2 + 1.99004745483398 * z1 - 0.99007225036621 * z2;
-      x2 = x1; x1 = x; y2 = y1; y1 = y; z2 = z1; z1 = z;
-      const t = (i / TENTH) | 0;
-      if (t < tenths.length) tenths[t] += z * z;
-      const p = (i / PEAK) | 0;
-      const tall = x < 0 ? -x : x;
-      if (tall > peaks[side][p]) peaks[side][p] = tall;
-      if (i % PIECE === PIECE - 1) await breathe();
-    }
-  }
-  for (let i = 0; i < tenths.length; i++) tenths[i] /= TENTH;
-  const count = Math.ceil(long / COL);
-  const wave = { up: new Float32Array(count), down: new Float32Array(count), low: new Float32Array(count), high: new Float32Array(count) };
-  const a = 1 - Math.exp((-2 * Math.PI * 180) / RATE);
-  const b = 1 - Math.exp((-2 * Math.PI * 3500) / RATE);
-  let [l1, l2, h1] = [0, 0, 0];
-  for (let c = 0; c < count; c++) {
-    let [up, down, low, high, all] = [0, 0, 0, 0, 1e-9];
-    for (let i = c * COL; i < Math.min(long, (c + 1) * COL); i++) {
-      const x = (left[i] + right[i]) / 2;
-      if (x > up) up = x;
-      if (x < down) down = x;
-      l1 += a * (x - l1); l2 += a * (l1 - l2); h1 += b * (x - h1);
-      low += l2 * l2; high += (x - h1) * (x - h1); all += x * x;
-    }
-    wave.up[c] = up; wave.down[c] = down; wave.low[c] = Math.min(1, low / all); wave.high[c] = Math.min(1, high / all);
-    if (c % 100 === 99) await breathe();
-  }
-  let top = 0;
-  for (const side of peaks) for (const one of side) if (one > top) top = one;
-  const unit = top / 32767 || 1;
-  const times = 1 / unit;
-  const kept = [];
-  for (const sound of [left, right]) {
-    const half = new Int16Array(long);
-    for (let from = 0; from < long; from += PIECE) {
-      for (let i = from, to = Math.min(long, from + PIECE); i < to; i++) half[i] = sound[i] * times;
-      await breathe();
-    }
-    kept.push(half);
-  }
-  return { left: kept[0], right: kept[1], unit, long, tenths, peaks, wave, whole: wholeOf(tenths) };
-}
-const lufs = (power) => (power > 0 ? -0.691 + 10 * Math.log10(power) : -Infinity);
-const between = (tenths, from, to) => { let sum = 0; for (let i = from; i < to; i++) sum += tenths[i]; return sum / (to - from); };
-function wholeOf(tenths) {
-  const pieces = [];
-  for (let i = 0; i + 4 <= tenths.length; i++) pieces.push(between(tenths, i, i + 4));
-  const mean = (list) => list.reduce((sum, one) => sum + one, 0) / (list.length || 1);
-  const heard = pieces.filter((one) => lufs(one) > -70);
-  const gate = lufs(mean(heard)) - 10;
-  return lufs(mean(heard.filter((one) => lufs(one) > gate)));
-}
-function loudAt({ tenths }, time) {
-  const to = Math.min(tenths.length, Math.floor(time * 10 + 1e-6));
-  return to >= 30 ? lufs(between(tenths, to - 30, to)) : null;
-}
-const db = (tall) => 20 * Math.log10(Math.max(tall, 1e-6));
-const FALL = 10 ** (-0.24 / 20); // in the 10 ms between two peaks
-function peakAt({ peaks }, side, time) {
-  const now = Math.min(peaks[side].length - 1, Math.floor((time * RATE) / PEAK));
-  let best = 0;
-  let much = 1;
-  for (let back = 0; back < 200 && now - back >= 0; back++, much *= FALL) if (peaks[side][now - back] * much > best) best = peaks[side][now - back] * much;
-  return db(best);
-}
-function togetherAt({ left, right, long }, time, count = 4800) {
-  const to = Math.min(long, Math.round(time * RATE));
-  let [lr, ll, rr] = [0, 0, 0];
-  for (let i = Math.max(0, to - count); i < to; i++) { lr += left[i] * right[i]; ll += left[i] * left[i]; rr += right[i] * right[i]; }
-  return ll && rr ? lr / Math.sqrt(ll * rr) : 1;
-}
-
-const SIZE = 4096;
-const HALF = SIZE / 2;
-const [re, im] = [new Float32Array(HALF), new Float32Array(HALF)];
-const BELL = Float32Array.from({ length: SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE));
-const TURN = [Float64Array.from({ length: HALF }, (_, i) => Math.cos((-2 * Math.PI * i) / SIZE)), Float64Array.from({ length: HALF }, (_, i) => Math.sin((-2 * Math.PI * i) / SIZE))];
-function fft() {
-  for (let i = 1, j = 0; i < HALF; i++) {
-    let bit = HALF >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { const [x, y] = [re[i], im[i]]; re[i] = re[j]; im[i] = im[j]; re[j] = x; im[j] = y; }
-  }
-  for (let size = 2; size <= HALF; size <<= 1) {
-    const jump = SIZE / size;
-    for (let k = 0; k < size / 2; k++) {
-      const c = TURN[0][k * jump];
-      const s = TURN[1][k * jump];
-      for (let i = k; i < HALF; i += size) {
-        const j = i + size / 2;
-        const x = re[j] * c - im[j] * s;
-        const y = re[j] * s + im[j] * c;
-        re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y;
-      }
-    }
-  }
-}
-function powerOf(k) {
-  const [a, b, c, d] = [re[k], im[k], re[(HALF - k) % HALF], im[(HALF - k) % HALF]];
-  const [er, ei, or, oi] = [(a + c) / 2, (b - d) / 2, (b + d) / 2, (c - a) / 2];
-  const x = er + or * TURN[0][k] - oi * TURN[1][k];
-  const y = ei + or * TURN[1][k] + oi * TURN[0][k];
-  return x * x + y * y;
-}
-const FROM = 30; // Hz
-const TO = 18000;
-const POINTS = 120;
-const pitchOf = (i) => FROM * (TO / FROM) ** (i / (POINTS - 1));
-const FULL = (4 / SIZE) ** 2;
-const loud = (power) => 10 * Math.log10(Math.max(power * FULL, 1e-12));
-const BINS = Array.from({ length: POINTS }, (_, i) => {
-  const middle = (pitchOf(i) * SIZE) / RATE;
-  const under = Math.floor(middle);
-  const part = middle - under;
-  return { under, soft: part * part * (3 - 2 * part), low: Math.ceil((pitchOf(i - 0.5) * SIZE) / RATE), high: Math.floor((pitchOf(i + 0.5) * SIZE) / RATE) };
-});
-function spectrumAt({ left, right, unit, long }, time, out = new Float32Array(POINTS)) {
-  const from = Math.round(time * RATE) - SIZE;
-  const at = (i) => { const k = from + i; return k >= 0 && k < long ? ((left[k] + right[k]) / 2) * unit * BELL[i] : 0; };
-  for (let i = 0; i < HALF; i++) { re[i] = at(2 * i); im[i] = at(2 * i + 1); }
-  fft();
-  for (let i = 0; i < POINTS; i++) {
-    const { under, soft, low, high } = BINS[i];
-    let top = 0;
-    for (let k = low; k <= high; k++) top = Math.max(top, powerOf(k));
-    out[i] = Math.max(loud(powerOf(under)) * (1 - soft) + loud(powerOf(under + 1)) * soft, loud(top)); // the lows have several points between two of the bins
-  }
-  return out;
-}
-
-/* ---- drawing ---- */
-const rgbOf = (hex) => hex.match(/\w\w/g).map((one) => parseInt(one, 16));
-const mix = (hex, much) => { const rgb = rgbOf(hex); const top = Math.max(...rgb, 1); return rgb.map((one) => Math.round((one / top) * 255 * (1 - much) + 255 * much)); };
-const ink = (rgb, much = 1) => `rgba(${rgb.join(",")},${much})`;
-const coloursOf = (ground) => ({ low: mix(ground, 0.14), mid: mix(ground, 0.6), high: [255, 255, 255], hot: [255, 98, 66] });
-const SECONDS = 3; // of the waveform
-const now = new Float32Array(POINTS);
-const LIFT = Array.from({ length: POINTS }, (_, i) => 4.5 * Math.log2(pitchOf(i) / 1000));
-
-function placesOf(wide, tall, gap) {
-  if (tall > wide * 0.5) {
-    const [w, h] = [(wide - gap) / 2, (tall - gap) / 2];
-    return { wave: [0, 0, w, h], spectrum: [w + gap, 0, w, h], stereo: [0, h + gap, w, h], loud: [w + gap, h + gap, w, h] };
-  }
-  const square = Math.min(tall, wide * 0.22);
-  const loud = Math.max(tall * 1.25, wide * 0.15);
-  const rest = wide - square - loud - gap * 3;
-  const first = rest * 0.55;
-  return { wave: [0, 0, first, tall], spectrum: [first + gap, 0, rest - first, tall], stereo: [rest + gap * 2, 0, square, tall], loud: [wide - loud, 0, loud, tall] };
-}
-const barsWide = (tall, dot) => Math.max(5 * dot, Math.min(11 * dot, tall * 0.07)) * 2 + 3 * dot;
-const pill = (pen, x, y, w, h, r) => { pen.beginPath(); pen.roundRect(x, y, w, Math.max(h, 0.01), Math.min(r, w / 2, Math.max(h, 0) / 2)); pen.fill(); };
-const hair = (pen, x, y, w, h) => { pen.fillStyle = "rgba(255,255,255,.09)"; pen.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
-const word = (pen, text, x, y, dot, align = "left") => { pen.font = `600 ${9.5 * dot}px -apple-system, "Segoe UI", Roboto, sans-serif`; pen.textAlign = align; pen.textBaseline = "alphabetic"; pen.fillStyle = "rgba(255,255,255,.5)"; pen.fillText(text, x, y); };
-
-const SHAPES = 3;
-const CHUNK = 16; // columns. An even number, so that pieces meet on a whole pixel
-function drawWave(pen, [x, y, w, h], wave, time, colours, memory, dot) {
-  hair(pen, x, y + h / 2, w, dot / 2);
-  const step = Math.round(3 * dot) / 2; // pixels a column
-  const per = (SECONDS * RATE) / COL / (w / step);
-  const end = (time * RATE) / COL / per - 1; // the column at the right edge
-  const [left, wide, top, tall] = [Math.round(x), Math.round(w), Math.floor(y), Math.ceil(h) + 1];
-  const name = [w, h, y - top, dot, colours.low, colours.mid].join();
-  let tape = memory.tape;
-  if (tape?.name !== name || tape.wave !== wave) {
-    const [plate, sight] = [tape?.plate, tape?.sight].map((one) => one ?? document.createElement("canvas"));
-    plate.width = wide * 3;
-    sight.width = wide;
-    plate.height = sight.height = tall * SHAPES;
-    const show = sight.getContext("2d");
-    const fade = show.createLinearGradient(0, 0, wide, 0);
-    for (const [at, much] of [[0, 0], [0.22, 0.75], [1, 1]]) fade.addColorStop(at, `rgba(0,0,0,${much})`);
-    tape = memory.tape = { name, wave, plate, sight, pen: plate.getContext("2d"), show, fade, from: 0, to: 0 };
-  }
-  const first = Math.floor((end - w / step) / CHUNK) * CHUNK - CHUNK;
-  const last = Math.ceil(end) + 1;
-  const room = Math.floor((wide * 3) / step);
-  if (first < tape.from || first > tape.to || tape.to === tape.from) { // a jump: from the start
-    tape.pen.clearRect(0, 0, tape.plate.width, tape.plate.height);
-    tape.from = tape.to = first;
-  } else if (last + CHUNK - tape.from > room) { // the end of the tape: what still shows goes to its start
-    const gone = (first - tape.from) * step;
-    tape.pen.globalCompositeOperation = "copy";
-    tape.pen.drawImage(tape.plate, -gone, 0);
-    tape.pen.globalCompositeOperation = "source-over";
-    tape.from = first;
-  }
-  for (; tape.to < last; tape.to += CHUNK) paintTape(tape, wave, per, step, tall, y - top + h / 2, h / 2 - dot, colours, dot);
-  tape.show.globalCompositeOperation = "copy";
-  tape.show.drawImage(tape.plate, wide - Math.round((end - tape.from) * step), 0);
-  tape.show.globalCompositeOperation = "destination-in";
-  tape.show.fillStyle = tape.fade;
-  tape.show.fillRect(0, 0, wide, tall * SHAPES);
-  for (let shape = 0; shape < SHAPES; shape++) {
-    pen.globalAlpha = shape === 2 ? 0.95 : 1;
-    pen.drawImage(tape.sight, 0, shape * tall, wide, tall, left, top, wide, tall);
-  }
-  pen.globalAlpha = 1;
-}
-function paintTape({ pen, from, to }, { up, down, low, high }, per, step, tall, middle, half, colours, dot) {
-  const many = Math.max(1, Math.round(per));
-  const some = [];
-  for (let c = 0; c <= CHUNK; c++) {
-    const start = Math.floor((to + c) * per);
-    let [u, d, l, t] = [0, 0, 0, 0];
-    for (let k = Math.max(0, start); k < Math.min(up.length, start + many); k++) { u = Math.max(u, up[k]); d = Math.min(d, down[k]); l += low[k]; t += high[k]; }
-    some.push([(to + c - from) * step, u, d, Math.sqrt(Math.max(0, 1 - l / many)) * 0.86, Math.sqrt(Math.min(1, t / many)) * 0.8]);
-  }
-  for (const [shape, colour] of [colours.low, colours.mid, colours.high].entries()) {
-    const much = (one) => (shape ? one[2 + shape] : 1);
-    const line = shape * tall + middle;
-    pen.fillStyle = ink(colour);
-    pen.beginPath();
-    pen.moveTo(some[0][0], line);
-    for (const one of some) pen.lineTo(one[0], line - Math.max(dot * 0.4, one[1] * much(one) * half));
-    pen.lineTo(some[CHUNK][0], line);
-    for (let i = CHUNK; i >= 0; i--) pen.lineTo(some[i][0], line - Math.min(-dot * 0.4, some[i][2] * much(some[i]) * half));
-    pen.closePath();
-    pen.fill();
-  }
-}
-
-function drawSpectrum(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
-  const large = h > 120 * dot;
-  const floor = large ? h - 15 * dot : h;
-  for (const [pitch, name] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
-    const at = x + (Math.log(pitch / FROM) / Math.log(TO / FROM)) * w;
-    hair(pen, at, y, dot / 2, floor);
-    if (large) word(pen, name, at, y + h - 2 * dot, dot, "center");
-  }
-  spectrumAt(one, time, now);
-  const curve = (memory.spectrum ??= new Float32Array(POINTS).fill(-120));
-  const most = (memory.most ??= new Float32Array(POINTS).fill(-120));
-  const since = (memory.since ??= new Float32Array(POINTS));
-  const heights = [];
-  for (let i = 0; i < POINTS; i++) {
-    const level = (now[Math.max(0, i - 1)] + now[i] * 2 + now[Math.min(POINTS - 1, i + 1)]) / 4;
-    curve[i] = past === null ? level : level > curve[i] ? curve[i] + (level - curve[i]) * Math.min(1, past * 38) : Math.max(level, curve[i] - past * 46);
-    if (past === null || curve[i] >= most[i]) { most[i] = curve[i]; since[i] = 0; } else if ((since[i] += past) > 0.7) most[i] = Math.max(curve[i], most[i] - past * 20);
-    heights.push([curve[i] + LIFT[i], most[i] + LIFT[i]]);
-  }
-  const place = (level, i) => [x + (i / (POINTS - 1)) * w, y + floor - Math.max(0, Math.min(1, (level + 66) / 62)) * (floor - dot)];
-  const trace = (which) => {
-    const at = heights.map((pair, i) => place(pair[which], i));
-    pen.beginPath();
-    pen.moveTo(...at[0]);
-    for (let i = 1; i < POINTS - 1; i++) pen.quadraticCurveTo(...at[i], (at[i][0] + at[i + 1][0]) / 2, (at[i][1] + at[i + 1][1]) / 2);
-    pen.lineTo(...at[POINTS - 1]);
-  };
-  pen.lineJoin = pen.lineCap = "round";
-  trace(1);
-  pen.strokeStyle = "rgba(255,255,255,.34)";
-  pen.lineWidth = dot;
-  pen.stroke();
-  trace(0);
-  pen.strokeStyle = ink(mix3(colours.mid, 0.55));
-  pen.lineWidth = 1.6 * dot;
-  pen.stroke();
-  pen.lineTo(x + w, y + floor);
-  pen.lineTo(x, y + floor);
-  pen.closePath();
-  const deep = pen.createLinearGradient(0, y, 0, y + floor);
-  deep.addColorStop(0, ink(colours.mid, 0.85));
-  deep.addColorStop(0.45, ink(colours.low, 0.6));
-  deep.addColorStop(1, ink(colours.low, 0.06));
-  pen.fillStyle = deep;
-  pen.fill();
-}
-const mix3 = (rgb, much) => rgb.map((one) => Math.round(one * (1 - much) + 255 * much));
-
-function drawStereo(pen, [x, y, w, h], one, time, colours, memory, past, dot) {
-  const large = h > 120 * dot;
-  const side = Math.min(w, h - 11 * dot);
-  const [cx, cy, reach] = [x + w / 2, y + side / 2, side / 2 - dot];
-  pen.lineWidth = dot;
-  pen.lineJoin = "round";
-  pen.strokeStyle = "rgba(255,255,255,.2)";
-  pen.fillStyle = "rgba(255,255,255,.035)";
-  pen.beginPath();
-  pen.moveTo(cx, cy - reach); pen.lineTo(cx + reach, cy); pen.lineTo(cx, cy + reach); pen.lineTo(cx - reach, cy); pen.closePath();
-  pen.fill();
-  pen.stroke();
-  pen.strokeStyle = "rgba(255,255,255,.09)";
-  pen.beginPath();
-  pen.moveTo(cx - reach, cy); pen.lineTo(cx + reach, cy); pen.moveTo(cx, cy - reach); pen.lineTo(cx, cy + reach);
-  pen.stroke();
-  if (large) { word(pen, "L", cx - reach * 0.62, cy - reach * 0.56, dot, "center"); word(pen, "R", cx + reach * 0.62, cy - reach * 0.56, dot, "center"); }
-  const to = Math.min(one.long, Math.round(time * RATE));
-  pen.globalCompositeOperation = "lighter";
-  pen.lineWidth = (large ? 1.1 : 0.8) * dot;
-  pen.lineJoin = "bevel"; // at this width nobody sees a corner, and round ones take most of the time
-  const half = (reach * one.unit) / 2;
-  for (const [from, until, colour, much] of [[2880, 1920, colours.low, 0.2], [1920, 960, colours.low, 0.36], [960, 0, colours.mid, 0.5]]) {
-    pen.strokeStyle = ink(colour, much);
-    pen.beginPath();
-    let [px, py] = [NaN, NaN];
-    for (let i = Math.max(0, to - from); i < to - until; i += 2) {
-      const x2 = cx + (one.right[i] - one.left[i]) * half;
-      const y2 = cy - (one.left[i] + one.right[i]) * half;
-      if (Math.abs(x2 - px) + Math.abs(y2 - py) < 0.5 * dot) continue; // too near to see
-      if (px === px) pen.lineTo(x2, y2); else pen.moveTo(x2, y2);
-      px = x2; py = y2;
-    }
-    pen.stroke();
-  }
-  pen.globalCompositeOperation = "source-over";
-  const line = y + h - 2.5 * dot;
-  pen.fillStyle = "rgba(255,255,255,.16)";
-  pill(pen, cx - reach, line - dot, reach * 2, 2 * dot, dot);
-  const same = togetherAt(one, time);
-  memory.same = past === null ? same : memory.same + (same - memory.same) * Math.min(1, past * 14);
-  pen.fillStyle = ink(memory.same < 0 ? colours.hot : colours.high);
-  pill(pen, cx + memory.same * (reach - 3.5 * dot) - 3.5 * dot, line - 2.5 * dot, 7 * dot, 5 * dot, 2.5 * dot);
-}
-
-function drawPeaks(pen, [x, y, , h], one, time, colours, memory, past, dot) {
-  const bar = (barsWide(h, dot) - 3 * dot) / 2;
-  const most = (memory.peaks ??= [-120, -120]);
-  const since = (memory.held ??= [0, 0]);
-  const share = (level) => Math.max(0, Math.min(1, (level + 48) / 48));
-  for (const side of [0, 1]) {
-    const level = peakAt(one, side, time);
-    if (past === null || level >= most[side]) { most[side] = level; since[side] = 0; } else if ((since[side] += past) > 1) most[side] = Math.max(level, most[side] - past * 18);
-    const left = x + side * (bar + 3 * dot);
-    pen.fillStyle = "rgba(255,255,255,.1)";
-    pill(pen, left, y, bar, h, 3 * dot);
-    const full = pen.createLinearGradient(0, y + h, 0, y);
-    full.addColorStop(0, ink(colours.low, 0.75));
-    full.addColorStop(0.7, ink(colours.mid));
-    full.addColorStop(47 / 48, ink(colours.high));
-    full.addColorStop(47 / 48 + 0.001, ink(colours.hot));
-    full.addColorStop(1, ink(colours.hot));
-    pen.fillStyle = full;
-    pill(pen, left, y + h * (1 - share(level)), bar, h * share(level), 3 * dot);
-    pen.fillStyle = ink(most[side] > -1 ? colours.hot : colours.high, 0.9);
-    pill(pen, left, Math.min(y + h - 2 * dot, y + h * (1 - share(most[side]))), bar, 1.6 * dot, dot);
-  }
-}
-
-function drawMeters(pen, wide, tall, one, time, colours, memory, fresh = false, dot = 1) {
-  pen.clearRect(0, 0, wide, tall);
-  const gap = 14 * dot;
-  const places = placesOf(wide, tall, gap);
-  if (tall > wide * 0.5) { hair(pen, wide / 2, 0, dot / 2, tall); hair(pen, 0, tall / 2, wide, dot / 2); }
-  else for (const name of ["spectrum", "stereo", "loud"]) hair(pen, places[name][0] - gap / 2, tall * 0.08, dot / 2, tall * 0.84);
-  if (!one) return places;
-  const past = fresh || memory.time === undefined || time < memory.time ? null : Math.min(0.1, time - memory.time); // seconds
-  memory.time = time;
-  drawWave(pen, places.wave, one.wave, time, colours, memory, dot);
-  drawSpectrum(pen, places.spectrum, one, time, colours, memory, past, dot);
-  drawStereo(pen, places.stereo, one, time, colours, memory, past, dot);
-  drawPeaks(pen, places.loud, one, time, colours, memory, past, dot);
-  return places;
-}
-
-return { RATE, study, loudAt, peakAt, togetherAt, FROM, TO, POINTS, pitchOf, spectrumAt, coloursOf, placesOf, barsWide, drawMeters };
-})();
-
-// ---- hear.mjs
-const in_hear = (() => {
-const BARS = 110;
-async function measure(left, right, rate, rest = async () => {}) {
-  const long = left.length;
-  const a = 1 - Math.exp((-2 * Math.PI * 130) / rate);
-  const b = 1 - Math.exp((-2 * Math.PI * 5000) / rate);
-  let [l1, l2, h1, h2] = [0, 0, 0, 0];
-  const tall = [];
-  for (let bar = 0; bar < BARS; bar++) {
-    const [from, to] = [Math.floor((bar * long) / BARS), Math.floor(((bar + 1) * long) / BARS)];
-    let [low, mid, high] = [0, 0, 0];
-    for (let i = from; i < to; i++) {
-      const x = (left[i] + right[i]) / 2;
-      l1 += a * (x - l1);
-      l2 += a * (l1 - l2);
-      h1 += b * (x - h1);
-      h2 += b * (h1 - h2);
-      const top = x - h1;
-      const middle = h2 - l1;
-      low += l2 * l2;
-      mid += middle * middle;
-      high += top * top;
-    }
-    const count = Math.max(1, to - from);
-    tall.push(Math.sqrt(low / count) + Math.sqrt(mid / count) + Math.sqrt(high / count) * 1.5);
-    if (bar % 10 === 9) await rest();
-  }
-  const most = Math.max(...tall) || 1;
-  return { long: long / rate, wave: tall.map((one) => Math.round((one / most) ** 1.5 * 35).toString(36)).join("") };
-}
-async function waveFile(flac) {
-  const head = new DataView(await flac.slice(0, 22).arrayBuffer());
-  if (head.getUint32(0) !== 0x664c6143) throw new Error("not a FLAC"); // "fLaC"
-  const rate = head.getUint32(18) >>> 12;
-  const both = await new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(2, 1, rate).decodeAudioData(await flac.arrayBuffer());
-  const sides = [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
-  const bytes = both.length * 6;
-  const top = new DataView(new ArrayBuffer(44));
-  for (const [at, word] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]]) for (let i = 0; i < word.length; i++) top.setUint8(at + i, word.charCodeAt(i));
-  for (const [at, value] of [[4, 36 + bytes], [16, 16], [24, rate], [28, rate * 6], [40, bytes]]) top.setUint32(at, value, true);
-  for (const [at, value] of [[20, 1], [22, 2], [32, 6], [34, 24]]) top.setUint16(at, value, true);
-  const body = new Uint8Array(bytes);
-  for (let i = 0, at = 0; i < both.length; i++) for (const side of sides) {
-    const value = Math.max(-8388608, Math.min(8388607, Math.round(side[i] * 8388608)));
-    body[at++] = value;
-    body[at++] = value >> 8;
-    body[at++] = value >> 16;
-  }
-  return new Blob([top, body], { type: "audio/wav" });
-}
-
-return { measure, waveFile };
-})();
-
-// ---- tunes.mjs
-const in_tunes = (() => {
-const { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUrl } = in_clips;
-const { askFiles, choices, scrubber, icon, clockText, still } = in_glass;
-const { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } = in_notes;
-const { everybody, marksHtml, some } = in_visitors;
-const { GROUPS, LARGE, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, leadOf, readName, readTune, soundType, tuneName, tuneText, tuneUrl } = in_beats;
-const { makeLean } = in_card;
-const { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } = in_fade;
-const { makeHands } = in_hand;
-const { COLOURS, drawCover, inkOfKey, inksOf, movesAs } = in_sleeve;
-const { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } = in_meters;
-const { measure, waveFile } = in_hear;
-
-const $ = (id) => document.getElementById(id);
-const MORE = {
-  prev: '<path class="f" d="M20 5.2v13.6a.8.8 0 01-1.2.7L9 12.7a.8.8 0 010-1.4l9.8-6.8a.8.8 0 011.2.7z"/><path d="M5 5v14"/>',
-  loop: '<path d="M17 2.5l3.5 3.5L17 9.5M20 6H8a4.5 4.5 0 00-4.5 4.5v1M7 21.5L3.5 18 7 14.5M4 18h12a4.5 4.5 0 004.5-4.5v-1"/>',
-  next: '<path class="f" d="M4 5.2v13.6a.8.8 0 001.2.7L15 12.7a.8.8 0 000-1.4L5.2 4.5A.8.8 0 004 5.2z"/><path d="M19 5v14"/>',
-  project: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle class="f" cx="15" cy="6" r="2.2"/><circle class="f" cx="9" cy="12" r="2.2"/><circle class="f" cx="17" cy="18" r="2.2"/>',
-};
-const draw = (name) => (MORE[name] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${MORE[name]}</svg>` : icon(name));
-const put = (button, name, label) => {
-  if (button.dataset.icon !== name) button.innerHTML = draw(name);
-  button.dataset.icon = name;
-  if (label && button.ariaLabel !== label) button.ariaLabel = button.title = label;
-};
-const breathe = () => new Promise((resolve) => setTimeout(resolve));
-const round = (id, label, more = "") => `<button type="button" class="round glass press" id="${id}" aria-label="${label}" title="${label}"${more}></button>`;
-const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now" hidden>
+#tedit{width:44px;height:44px;margin-block:-5px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:.8}#tedit svg{width:20px;height:20px}
+.time:has(#ttalk:not([hidden])){align-items:center;height:var(--talk);margin-top:6px}
+#ttalk{width:var(--talk);height:var(--talk)}
+#ttalk::after{content:"";position:absolute;inset:-4px}
+.time:has(#ttalk:not([hidden])) #tsaid{top:7px}
+@media(max-width:799px) and (max-height:690px){.time:has(#ttalk:not([hidden])){--talk:38px;margin-top:4px}.time:has(#ttalk:not([hidden]))+.keys{margin:0 0 6px}}
+.tunes.writes .time>:not(#twrite){visibility:hidden}
+#twrite{position:absolute;inset:0;display:flex;align-items:center;gap:8px;animation:opens .4s var(--sp);transform-origin:0 50%}
+#twrite button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+#twrite #tland{background:#fff;color:#1b0a10}#twrite svg{width:20px;height:20px}
+#twrite input{flex:1;height:40px;border:0;border-radius:99px;padding:0 15px;background:rgba(0,0,0,.42);color:#fff;font-size:16px;user-select:text;-webkit-user-select:text}
+#twrite input::placeholder{color:rgba(255,255,255,.72)}#twrite input:focus{outline:2px solid rgba(255,255,255,.75);outline-offset:0}
+#tsaid{position:absolute;z-index:3;left:0;top:-2px;max-width:min(100%,460px);margin:0;padding:6px 12px;border-radius:12px;background:#0d0a0b;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;overflow-wrap:anywhere;transform-origin:var(--tip,18px) 0}
+#tsaid::before{content:"";position:absolute;left:var(--tip,18px);top:-4px;width:10px;height:10px;margin-left:-5px;rotate:45deg;border-radius:2px;background:inherit}
+`}));const mi=(()=>{const Bt=[["#c5301d","#ffe3c4"],["#db5a14","#fff0cf"],["#e8a317","#3a1608"],["#a3a11c","#fffbd6"],["#2b7a3d","#f3f7c4"],["#0b7566","#ffe9c7"],["#0c6c94","#e2f7ff"],["#1c50b8","#ffe9d2"],["#3a3cad","#fff0d9"],["#642b94","#ffe3ee"],["#97226d","#ffe7d1"],["#b01d47","#ffe2dc"]],Ot=Bt.length,It=H=>Bt[H],ht=H=>[...H.toLowerCase()].reduce((I,Q)=>(I*31+Q.codePointAt(0))%9973,7)%Ot,J=(H,I)=>H<
+0?ht(I):(H%12*7+(H>=12?9:0))%12,dt='Archivo, "Arial Black", sans-serif';function rt(H,I,{title:Q,ink:N,line:q}){const[lt,pt]=Bt[N];H.fillStyle=lt,H.fillRect(0,0,I,I),H.fillStyle=pt,H.textBaseline="alphabetic";const ot=I*.075,tt=I-ot*2,Y=Q.trim().split(/\s+/),h=(d,y)=>(H.font=`700 ${y}px ${dt}`,H.measureText(d).width);let m={tall:0};for(let d=1;d<=Math.min(5,Y.length);d++){const y=Array(d).fill("");
+let E=0;const et=Q.length/d;for(const ut of Y)y[E]&&E<d-1&&(y[E].length+ut.length/2>et||Y.length<=d)&&E++,y[E]+=(y[E]?" ":"")+ut;const D=y.filter(Boolean),U=Math.min(tt/Math.max(...D.map(ut=>h(ut,100)/100)),I*.74/D.length/.92,I*.34);U>m.tall*1.05&&(m={tall:U,full:D})}H.font=`700 ${m.tall}px ${dt}`,m.full.forEach((d,y)=>H.fillText(d,ot-m.tall*.04,ot+m.tall*(.74+y*.92))),H.font=`700 ${I*.05}px ${dt}`,
+H.fillText(q,ot,I-ot)}async function it(H){const I=new Uint8Array(await H.arrayBuffer()),Q=(q,lt)=>[...lt].every((pt,ot)=>I[q+ot]===pt.charCodeAt(0));if(Q(0,"RIFF")&&Q(8,"WEBP"))return Q(12,"VP8X")&&I[20]&2?"webp":"";if(!Q(0,"GIF8"))return"";let N=0;for(let q=13;q<I.length-3&&N<2;q++)I[q]===33&&I[q+1]===249&&I[q+2]===4&&N++;return N>1?"gif":""}return{COLOURS:Ot,inksOf:It,inkOfKey:J,drawCover:rt,movesAs:it}})(),
+gi=(()=>{const{still:Bt}=$n,Ot=650,It="cubic-bezier(.4,0,.2,1)",ht=()=>Bt.matches||document.hidden,J=(h,m,d=Ot)=>ht()?void 0:h.animate(m,{duration:d,easing:It}),dt=h=>{const m=parseFloat(getComputedStyle(h).opacity);return Number.isNaN(m)?1:m};function rt(h,m,d=Ot){const y=m>.01&&J(h,[{opacity:m},{opacity:0}],d),E=()=>h.remove();y?y.finished.then(E,E):E()}function it(h){h.classList.add("gone"),h.setAttribute(
+"aria-hidden","true");for(const m of["id","role","tabindex","aria-label"])h.removeAttribute(m);return h}const H=h=>h[0]==="#"?h.match(/\w\w/g).map(m=>parseInt(m,16)):h.match(/[\d.]+/g).map(Number),I=(h,m,d)=>h.map((y,E)=>y+(m[E]-y)*d);function Q(h){h.innerHTML="<i></i><i></i>";const[m,d]=h.children,y=(U,ut)=>["--ground","--ink"].forEach((yt,Tt)=>U.style.setProperty(yt,`rgb(${ut[Tt].map(Lt=>Lt.toFixed(
+1)).join(" ")})`));let[E,et,D]=[null,null,null];return function(ut,yt,Tt=!1){const Lt=[H(ut),H(yt)];if(et&&!Tt&&String(Lt)===String(et))return;if(!et||Tt||ht())return D?.cancel(),D=null,et=E=Lt,y(m,Lt),y(d,Lt);const ce=dt(d);E=E.map(($e,Se)=>I($e,et[Se],ce)),et=Lt,y(m,E),y(d,et),D?.cancel(),D=J(d,[{opacity:0},{opacity:1}])}}function N(h){let m=h.querySelector("img").getAttribute("src");return function(y,E=!1){
+if(y===m)return;const et=!m;m=y;const D=[...h.querySelectorAll("img")];if(et||E||ht())return D.slice(0,-1).forEach(yt=>yt.remove()),void(D.at(-1).src=y);const U=D.at(-1).cloneNode();U.src=y;const ut=()=>{if(m!==y)return;const yt=[...h.querySelectorAll("img")];yt.at(-1).after(U);const Tt=()=>yt.forEach(ce=>ce.remove()),Lt=J(U,[{opacity:0},{opacity:1}]);Lt?Lt.finished.then(Tt,Tt):Tt()};U.decode?U.decode().
+then(ut,ut):ut()}}function q(h,m,d=!1){if(h.textContent!==m){if(!d&&!ht()&&h.offsetWidth){const y=it(h.cloneNode(!0));Object.assign(y.style,{left:`${h.offsetLeft}px`,top:`${h.offsetTop}px`,width:`${h.offsetWidth+1}px`}),h.parentNode.append(y),rt(y,dt(h),240),J(h,[{opacity:0},{opacity:0,offset:.12},{opacity:1}],480)}h.textContent=m}}function lt(h,m){if(!ht())for(const d of h.querySelectorAll(":scop\
+e>:is(.dim,.done):not(.gone)")){const y=it(d.cloneNode(!0)),E=dt(d);d.before(y),rt(y,E)}m();for(const d of h.querySelectorAll(":scope>:is(.dim,.done,.marks):not(.gone),.mag"))J(d,[{opacity:0},{}])}function pt(h,m){for(const d of ht()?[]:h.querySelectorAll(":scope>:not(.gone)")){const y=dt(d);d.style.height=`${d.getBoundingClientRect().height}px`,rt(it(d),y,320)}return ht()&&(h.innerHTML=""),h.insertAdjacentHTML(
+"beforeend",m),J(h.lastElementChild,[{opacity:0},{}],420),h.lastElementChild}function ot(h){if(ht()||!h.width||!h.clientWidth)return;const m=it(document.createElement("canvas"));[m.width,m.height]=[h.width,h.height],m.getContext("2d").drawImage(h,0,0),Object.assign(m.style,{left:`${h.offsetLeft}px`,top:`${h.offsetTop}px`,width:`${h.clientWidth}px`,height:`${h.clientHeight}px`});const d=dt(h);h.after(
+m),rt(m,d),J(h,[{opacity:0},{opacity:1}])}const tt=new WeakMap;function Y(h,m){if(ht())return m();const d=et=>et.getBoundingClientRect().top,y=h.map(d);m();for(const et of h)tt.get(et)?.cancel();const E=h.map(d);h.forEach((et,D)=>{const U=y[D]-E[D];Math.abs(U)<.5||Math.min(y[D],E[D])>innerHeight||Math.max(y[D],E[D])<-200||tt.set(et,et.animate([{transform:`translateY(${U}px)`},{transform:"none"}],{
+duration:420,easing:"cubic-bezier(.2,.8,.2,1)"}))})}return{FADE:Ot,makeWash:Q,makePicture:N,showText:q,crossWave:lt,crossInside:pt,crossPlate:ot,slideRows:Y}})(),wi=(()=>{function ht(J){const dt=()=>{const d=new Audio;d.preload="metadata";for(const[y,E]of Object.entries(J))d[`on${y}`]=()=>d===Y.now&&E();return d},rt=[],it=new Set,H=new Map;let I=1;const Q=new WeakMap,N=d=>Q.get(d)??1,q=(d,y)=>{Q.set(
+d,y),d.volume=Math.max(0,Math.min(1,y*I))};function lt(d,y,E,et){clearInterval(H.get(d));const[D,U]=[N(d),performance.now()],ut=()=>{const yt=Math.min(1,(performance.now()-U)/E);q(d,y>D?D+(y-D)*Math.sin(yt*Math.PI/2):y+(D-y)*Math.cos(yt*Math.PI/2)),!(yt<1)&&(clearInterval(H.get(d)),H.delete(d),et?.())};H.set(d,setInterval(ut,15)),ut()}const pt=d=>{clearInterval(H.get(d)),H.delete(d)};let ot=null;const tt=d=>{
+it.delete(d),pt(d),d.pause(),d.removeAttribute("src"),d.load(),rt.push(d)},Y={now:null,fades:!1,next(d,y){const E=Y.now;if(!d||!Y.fades||E.paused||document.hidden)return Y.alone(),E;const et=!!ot;ot?.(),et?tt(E):(pt(E),it.add(E));const D=rt.pop()??dt();Y.now=D,q(D,0);const U=()=>{ot(),lt(D,1,y>.05?260/2:45);for(const yt of it)lt(yt,0,260,()=>tt(yt))},ut=setTimeout(U,1500);return D.addEventListener(
+"playing",U),ot=()=>{ot=null,clearTimeout(ut),D.removeEventListener("playing",U)},D},alone(){ot?.();for(const d of it)tt(d);pt(Y.now),q(Y.now,1)},volume(d){I=d*d;for(const y of[Y.now,...it])q(y,N(y))},uses:d=>[Y.now,...it].some(y=>y.src===d)};Y.now=dt();const h=new Audio;h.volume=.4;const m=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;return Y.
+settled=new Promise(d=>setTimeout(()=>d(Y.fades=Math.abs(h.volume-.4)<.01&&!m),60)),Y}return{makeHands:ht}})(),bi=(()=>{const{still:Bt}=$n,Ot=15,It=(J,dt,rt)=>Math.max(J,Math.min(rt,dt));function ht(J,dt){const[rt,it,H]=[".leans",".shine",".shade"].map(m=>J.querySelector(m)),I={x:0,y:0},Q={x:0,y:0},N={x:0,y:0};let q=null,lt=0,pt=0;function ot(){const m=!I.x&&!I.y;rt.style.transform=m?"":`rotateX(${(-I.
+y*Ot).toFixed(2)}deg) rotateY(${(I.x*Ot).toFixed(2)}deg)`,it.style.transform=`translate(${(-I.x*24).toFixed(1)}%, ${(-I.y*24).toFixed(1)}%)`,it.style.opacity=It(0,Math.hypot(I.x,I.y)*1.1,1).toFixed(3),H.style.transform=`translate(${(-I.x*14).toFixed(1)}px, ${(10-I.y*12).toFixed(1)}px)`}function tt(m){const d=Math.min(.032,(m-pt)/1e3||.016);pt=m;let y=!1;for(const E of["x","y"])Q[E]+=((N[E]-I[E])*(q===
+null?110:260)-Q[E]*(q===null?13:26))*d,I[E]+=Q[E]*d,(Math.abs(N[E]-I[E])>.002||Math.abs(Q[E])>.02)&&(y=!0);y||Object.assign(I,N),ot(),lt=y?requestAnimationFrame(tt):0}function Y(m,d){Bt.matches||(Object.assign(N,{x:m,y:d}),!lt&&(pt=performance.now(),lt=requestAnimationFrame(tt)))}const h=m=>{const d=J.getBoundingClientRect();Y(It(-1,(m.clientX-d.left)/d.width*2-1,1),It(-1,(m.clientY-d.top)/d.height*
+2-1,1))};J.onpointerdown=m=>{m.button||q!==null||m.target.closest(dt)||(q=m.pointerId,J.setPointerCapture(q),h(m))},J.onpointermove=m=>{(q===null?m.pointerType==="mouse":m.pointerId===q)&&h(m)},J.onpointerup=J.onpointercancel=m=>{m.pointerId===q&&(q=null,(m.pointerType!=="mouse"||m.type==="pointercancel")&&Y(0,0))},J.onpointerleave=()=>q===null&&Y(0,0)}return{makeLean:ht}})(),yi=(()=>{async function rt(i,u,p=async()=>{}){
+const g=i.length;let b=performance.now();const v=async()=>{performance.now()-b<8||(await p(),b=performance.now())},$=new Float64Array(Math.floor(g/4800)),R=[i,u].map(()=>new Float32Array(Math.ceil(g/480)));for(const[B,k]of[i,u].entries()){let[V,r,Z,L,ft,F]=[0,0,0,0,0,0];for(let kt=0;kt<g;kt++){const Mt=k[kt],bt=1.53512485958697*Mt-2.69169618940638*V+1.19839281085285*r+1.69065929318241*Z-.73248077421585*
+L,Rt=bt-2*Z+L+1.99004745483398*ft-.99007225036621*F;r=V,V=Mt,L=Z,Z=bt,F=ft,ft=Rt;const Ae=kt/4800|0;Ae<$.length&&($[Ae]+=Rt*Rt);const qt=kt/480|0,Wt=Mt<0?-Mt:Mt;Wt>R[B][qt]&&(R[B][qt]=Wt),kt%24e3===23999&&await v()}}for(let B=0;B<$.length;B++)$[B]/=4800;const x=Math.ceil(g/240),A={up:new Float32Array(x),down:new Float32Array(x),low:new Float32Array(x),high:new Float32Array(x)},S=1-Math.exp(-2*Math.
+PI*180/48e3),o=1-Math.exp(-2*Math.PI*3500/48e3);let[at,G,C]=[0,0,0];for(let B=0;B<x;B++){let[k,V,r,Z,L]=[0,0,0,0,1e-9];for(let ft=B*240;ft<Math.min(g,(B+1)*240);ft++){const F=(i[ft]+u[ft])/2;F>k&&(k=F),F<V&&(V=F),at+=S*(F-at),G+=S*(at-G),C+=o*(F-C),r+=G*G,Z+=(F-C)*(F-C),L+=F*F}A.up[B]=k,A.down[B]=V,A.low[B]=Math.min(1,r/L),A.high[B]=Math.min(1,Z/L),B%100===99&&await v()}let j=0;for(const B of R)for(const k of B)
+k>j&&(j=k);const X=j/32767||1,wt=1/X,P=[];for(const B of[i,u]){const k=new Int16Array(g);for(let V=0;V<g;V+=24e3){for(let r=V,Z=Math.min(g,V+24e3);r<Z;r++)k[r]=B[r]*wt;await v()}P.push(k)}return{left:P[0],right:P[1],unit:X,long:g,tenths:$,peaks:R,wave:A,whole:I($)}}const it=i=>i>0?-.691+10*Math.log10(i):-1/0,H=(i,u,p)=>{let g=0;for(let b=u;b<p;b++)g+=i[b];return g/(p-u)};function I(i){const u=[];for(let v=0;v+
+4<=i.length;v++)u.push(H(i,v,v+4));const p=v=>v.reduce(($,R)=>$+R,0)/(v.length||1),g=u.filter(v=>it(v)>-70),b=it(p(g))-10;return it(p(g.filter(v=>it(v)>b)))}function Q({tenths:i},u){const p=Math.min(i.length,Math.floor(u*10+1e-6));return p>=30?it(H(i,p-30,p)):null}const N=i=>20*Math.log10(Math.max(i,1e-6)),q=10**(-.24/20);function lt({peaks:i},u,p){const g=Math.min(i[u].length-1,Math.floor(p*48e3/
+480));let b=0,v=1;for(let $=0;$<200&&g-$>=0;$++,v*=q)i[u][g-$]*v>b&&(b=i[u][g-$]*v);return N(b)}function pt({left:i,right:u,long:p},g,b=4800){const v=Math.min(p,Math.round(g*48e3));let[$,R,x]=[0,0,0];for(let A=Math.max(0,v-b);A<v;A++)$+=i[A]*u[A],R+=i[A]*i[A],x+=u[A]*u[A];return R&&x?$/Math.sqrt(R*x):1}const ot=4096,tt=ot/2,[Y,h]=[new Float32Array(tt),new Float32Array(tt)],m=Float32Array.from({length:ot},
+(i,u)=>.5-.5*Math.cos(2*Math.PI*u/ot)),d=[Float64Array.from({length:tt},(i,u)=>Math.cos(-2*Math.PI*u/ot)),Float64Array.from({length:tt},(i,u)=>Math.sin(-2*Math.PI*u/ot))];function y(){for(let i=1,u=0;i<tt;i++){let p=tt>>1;for(;u&p;p>>=1)u^=p;if(u^=p,i<u){const[g,b]=[Y[i],h[i]];Y[i]=Y[u],h[i]=h[u],Y[u]=g,h[u]=b}}for(let i=2;i<=tt;i<<=1){const u=ot/i;for(let p=0;p<i/2;p++){const g=d[0][p*u],b=d[1][p*
+u];for(let v=p;v<tt;v+=i){const $=v+i/2,R=Y[$]*g-h[$]*b,x=Y[$]*b+h[$]*g;Y[$]=Y[v]-R,h[$]=h[v]-x,Y[v]+=R,h[v]+=x}}}}function E(i){const[u,p,g,b]=[Y[i],h[i],Y[(tt-i)%tt],h[(tt-i)%tt]],[v,$,R,x]=[(u+g)/2,(p-b)/2,(p+b)/2,(g-u)/2],A=v+R*d[0][i]-x*d[1][i],S=$+R*d[1][i]+x*d[0][i];return A*A+S*S}const et=30,D=18e3,U=120,ut=i=>et*(D/et)**(i/(U-1)),yt=(4/ot)**2,Tt=i=>10*Math.log10(Math.max(i*yt,1e-12)),Lt=Array.
+from({length:U},(i,u)=>{const p=ut(u)*ot/48e3,g=Math.floor(p),b=p-g;return{under:g,soft:b*b*(3-2*b),low:Math.ceil(ut(u-.5)*ot/48e3),high:Math.floor(ut(u+.5)*ot/48e3)}});function ce({left:i,right:u,unit:p,long:g},b,v=new Float32Array(U)){const $=Math.round(b*48e3)-ot,R=x=>{const A=$+x;return A>=0&&A<g?(i[A]+u[A])/2*p*m[x]:0};for(let x=0;x<tt;x++)Y[x]=R(2*x),h[x]=R(2*x+1);y();for(let x=0;x<U;x++){const{
+under:A,soft:S,low:o,high:at}=Lt[x];let G=0;for(let C=o;C<=at;C++)G=Math.max(G,E(C));v[x]=Math.max(Tt(E(A))*(1-S)+Tt(E(A+1))*S,Tt(G))}return v}const $e=i=>i.match(/\w\w/g).map(u=>parseInt(u,16)),Se=(i,u)=>{const p=$e(i),g=Math.max(...p,1);return p.map(b=>Math.round(b/g*255*(1-u)+255*u))},Et=(i,u=1)=>`rgba(${i.join(",")},${u})`,Sn=i=>({low:Se(i,.14),mid:Se(i,.6),high:[255,255,255],hot:[255,98,66]}),
+Tn=3,de=new Float32Array(U),rn=Array.from({length:U},(i,u)=>4.5*Math.log2(ut(u)/1e3));function ln(i,u,p){if(u>i*.5){const[R,x]=[(i-p)/2,(u-p)/2];return{wave:[0,0,R,x],spectrum:[R+p,0,R,x],stereo:[0,x+p,R,x],loud:[R+p,x+p,R,x]}}const g=Math.min(u,i*.22),b=Math.max(u*1.25,i*.15),v=i-g-b-p*3,$=v*.55;return{wave:[0,0,$,u],spectrum:[$+p,0,v-$,u],stereo:[v+p*2,0,g,u],loud:[i-b,0,b,u]}}const cn=(i,u)=>Math.
+max(5*u,Math.min(11*u,i*.07))*2+3*u,ue=(i,u,p,g,b,v)=>{i.beginPath(),i.roundRect(u,p,g,Math.max(b,.01),Math.min(v,g/2,Math.max(b,0)/2)),i.fill()},ge=(i,u,p,g,b)=>{i.fillStyle="rgba(255,255,255,.09)",i.fillRect(Math.round(u),Math.round(p),Math.max(1,Math.round(g)),Math.max(1,Math.round(b)))},Te=(i,u,p,g,b,v="left")=>{i.font=`600 ${9.5*b}px -apple-system, "Segoe UI", Roboto, sans-serif`,i.textAlign=
+v,i.textBaseline="alphabetic",i.fillStyle="rgba(255,255,255,.5)",i.fillText(u,p,g)},te=3,Jt=16;function We(i,[u,p,g,b],v,$,R,x,A){ge(i,u,p+b/2,g,A/2);const S=Math.round(3*A)/2,o=Tn*48e3/240/(g/S),at=$*48e3/240/o-1,[G,C,j,X]=[Math.round(u),Math.round(g),Math.floor(p),Math.ceil(b)+1],wt=[g,b,p-j,A,R.low,R.mid].join();let P=x.tape;if(P?.name!==wt||P.wave!==v){const[r,Z]=[P?.plate,P?.sight].map(F=>F??
+document.createElement("canvas"));r.width=C*3,Z.width=C,r.height=Z.height=X*te;const L=Z.getContext("2d"),ft=L.createLinearGradient(0,0,C,0);for(const[F,kt]of[[0,0],[.22,.75],[1,1]])ft.addColorStop(F,`rgba(0,0,0,${kt})`);P=x.tape={name:wt,wave:v,plate:r,sight:Z,pen:r.getContext("2d"),show:L,fade:ft,from:0,to:0}}const B=Math.floor((at-g/S)/Jt)*Jt-Jt,k=Math.ceil(at)+1,V=Math.floor(C*3/S);if(B<P.from||
+B>P.to||P.to===P.from)P.pen.clearRect(0,0,P.plate.width,P.plate.height),P.from=P.to=B;else if(k+Jt-P.from>V){const r=(B-P.from)*S;P.pen.globalCompositeOperation="copy",P.pen.drawImage(P.plate,-r,0),P.pen.globalCompositeOperation="source-over",P.from=B}for(;P.to<k;P.to+=Jt)dn(P,v,o,S,X,p-j+b/2,b/2-A,R,A);P.show.globalCompositeOperation="copy",P.show.drawImage(P.plate,C-Math.round((at-P.from)*S),0),
+P.show.globalCompositeOperation="destination-in",P.show.fillStyle=P.fade,P.show.fillRect(0,0,C,X*te);for(let r=0;r<te;r++)i.globalAlpha=r===2?.95:1,i.drawImage(P.sight,0,r*X,C,X,G,j,C,X);i.globalAlpha=1}function dn({pen:i,from:u,to:p},{up:g,down:b,low:v,high:$},R,x,A,S,o,at,G){const C=Math.max(1,Math.round(R)),j=[];for(let X=0;X<=Jt;X++){const wt=Math.floor((p+X)*R);let[P,B,k,V]=[0,0,0,0];for(let r=Math.
+max(0,wt);r<Math.min(g.length,wt+C);r++)P=Math.max(P,g[r]),B=Math.min(B,b[r]),k+=v[r],V+=$[r];j.push([(p+X-u)*x,P,B,Math.sqrt(Math.max(0,1-k/C))*.86,Math.sqrt(Math.min(1,V/C))*.8])}for(const[X,wt]of[at.low,at.mid,at.high].entries()){const P=k=>X?k[2+X]:1,B=X*A+S;i.fillStyle=Et(wt),i.beginPath(),i.moveTo(j[0][0],B);for(const k of j)i.lineTo(k[0],B-Math.max(G*.4,k[1]*P(k)*o));i.lineTo(j[Jt][0],B);for(let k=Jt;k>=
+0;k--)i.lineTo(j[k][0],B-Math.min(-G*.4,j[k][2]*P(j[k])*o));i.closePath(),i.fill()}}function An(i,[u,p,g,b],v,$,R,x,A,S){const o=b>120*S,at=o?b-15*S:b;for(const[k,V]of[[100,"100"],[1e3,"1k"],[1e4,"10k"]]){const r=u+Math.log(k/et)/Math.log(D/et)*g;ge(i,r,p,S/2,at),o&&Te(i,V,r,p+b-2*S,S,"center")}ce(v,$,de);const G=x.spectrum??=new Float32Array(U).fill(-120),C=x.most??=new Float32Array(U).fill(-120),
+j=x.since??=new Float32Array(U),X=[];for(let k=0;k<U;k++){const V=(de[Math.max(0,k-1)]+de[k]*2+de[Math.min(U-1,k+1)])/4;G[k]=A===null?V:V>G[k]?G[k]+(V-G[k])*Math.min(1,A*38):Math.max(V,G[k]-A*46),A===null||G[k]>=C[k]?(C[k]=G[k],j[k]=0):(j[k]+=A)>.7&&(C[k]=Math.max(G[k],C[k]-A*20)),X.push([G[k]+rn[k],C[k]+rn[k]])}const wt=(k,V)=>[u+V/(U-1)*g,p+at-Math.max(0,Math.min(1,(k+66)/62))*(at-S)],P=k=>{const V=X.
+map((r,Z)=>wt(r[k],Z));i.beginPath(),i.moveTo(...V[0]);for(let r=1;r<U-1;r++)i.quadraticCurveTo(...V[r],(V[r][0]+V[r+1][0])/2,(V[r][1]+V[r+1][1])/2);i.lineTo(...V[U-1])};i.lineJoin=i.lineCap="round",P(1),i.strokeStyle="rgba(255,255,255,.34)",i.lineWidth=S,i.stroke(),P(0),i.strokeStyle=Et(Cn(R.mid,.55)),i.lineWidth=1.6*S,i.stroke(),i.lineTo(u+g,p+at),i.lineTo(u,p+at),i.closePath();const B=i.createLinearGradient(
+0,p,0,p+at);B.addColorStop(0,Et(R.mid,.85)),B.addColorStop(.45,Et(R.low,.6)),B.addColorStop(1,Et(R.low,.06)),i.fillStyle=B,i.fill()}const Cn=(i,u)=>i.map(p=>Math.round(p*(1-u)+255*u));function Ln(i,[u,p,g,b],v,$,R,x,A,S){const o=b>120*S,at=Math.min(g,b-11*S),[G,C,j]=[u+g/2,p+at/2,at/2-S];i.lineWidth=S,i.lineJoin="round",i.strokeStyle="rgba(255,255,255,.2)",i.fillStyle="rgba(255,255,255,.035)",i.beginPath(),
+i.moveTo(G,C-j),i.lineTo(G+j,C),i.lineTo(G,C+j),i.lineTo(G-j,C),i.closePath(),i.fill(),i.stroke(),i.strokeStyle="rgba(255,255,255,.09)",i.beginPath(),i.moveTo(G-j,C),i.lineTo(G+j,C),i.moveTo(G,C-j),i.lineTo(G,C+j),i.stroke(),o&&(Te(i,"L",G-j*.62,C-j*.56,S,"center"),Te(i,"R",G+j*.62,C-j*.56,S,"center"));const X=Math.min(v.long,Math.round($*48e3));i.globalCompositeOperation="lighter",i.lineWidth=(o?
+1.1:.8)*S,i.lineJoin="bevel";const wt=j*v.unit/2;for(const[k,V,r,Z]of[[2880,1920,R.low,.2],[1920,960,R.low,.36],[960,0,R.mid,.5]]){i.strokeStyle=Et(r,Z),i.beginPath();let[L,ft]=[NaN,NaN];for(let F=Math.max(0,X-k);F<X-V;F+=2){const kt=G+(v.right[F]-v.left[F])*wt,Mt=C-(v.left[F]+v.right[F])*wt;Math.abs(kt-L)+Math.abs(Mt-ft)<.5*S||(L===L?i.lineTo(kt,Mt):i.moveTo(kt,Mt),L=kt,ft=Mt)}i.stroke()}i.globalCompositeOperation=
+"source-over";const P=p+b-2.5*S;i.fillStyle="rgba(255,255,255,.16)",ue(i,G-j,P-S,j*2,2*S,S);const B=pt(v,$);x.same=A===null?B:x.same+(B-x.same)*Math.min(1,A*14),i.fillStyle=Et(x.same<0?R.hot:R.high),ue(i,G+x.same*(j-3.5*S)-3.5*S,P-2.5*S,7*S,5*S,2.5*S)}function On(i,[u,p,,g],b,v,$,R,x,A){const S=(cn(g,A)-3*A)/2,o=R.peaks??=[-120,-120],at=R.held??=[0,0],G=C=>Math.max(0,Math.min(1,(C+48)/48));for(const C of[
+0,1]){const j=lt(b,C,v);x===null||j>=o[C]?(o[C]=j,at[C]=0):(at[C]+=x)>1&&(o[C]=Math.max(j,o[C]-x*18));const X=u+C*(S+3*A);i.fillStyle="rgba(255,255,255,.1)",ue(i,X,p,S,g,3*A);const wt=i.createLinearGradient(0,p+g,0,p);wt.addColorStop(0,Et($.low,.75)),wt.addColorStop(.7,Et($.mid)),wt.addColorStop(47/48,Et($.high)),wt.addColorStop(47/48+.001,Et($.hot)),wt.addColorStop(1,Et($.hot)),i.fillStyle=wt,ue(
+i,X,p+g*(1-G(j)),S,g*G(j),3*A),i.fillStyle=Et(o[C]>-1?$.hot:$.high,.9),ue(i,X,Math.min(p+g-2*A,p+g*(1-G(o[C]))),S,1.6*A,A)}}function En(i,u,p,g,b,v,$,R=!1,x=1){i.clearRect(0,0,u,p);const A=14*x,S=ln(u,p,A);if(p>u*.5)ge(i,u/2,0,x/2,p),ge(i,0,p/2,u,x/2);else for(const at of["spectrum","stereo","loud"])ge(i,S[at][0]-A/2,p*.08,x/2,p*.84);if(!g)return S;const o=R||$.time===void 0||b<$.time?null:Math.min(
+.1,b-$.time);return $.time=b,We(i,S.wave,g.wave,b,v,$,x),An(i,S.spectrum,g,b,v,$,o,x),Ln(i,S.stereo,g,b,v,$,o,x),On(i,S.loud,g,b,v,$,o,x),S}return{RATE:48e3,study:rt,loudAt:Q,peakAt:lt,togetherAt:pt,FROM:et,TO:D,POINTS:U,pitchOf:ut,spectrumAt:ce,coloursOf:Sn,placesOf:ln,barsWide:cn,drawMeters:En}})(),vi=(()=>{async function Ot(ht,J,dt,rt=async()=>{}){const it=ht.length,H=1-Math.exp(-2*Math.PI*130/
+dt),I=1-Math.exp(-2*Math.PI*5e3/dt);let[Q,N,q,lt]=[0,0,0,0];const pt=[];for(let tt=0;tt<110;tt++){const[Y,h]=[Math.floor(tt*it/110),Math.floor((tt+1)*it/110)];let[m,d,y]=[0,0,0];for(let et=Y;et<h;et++){const D=(ht[et]+J[et])/2;Q+=H*(D-Q),N+=H*(Q-N),q+=I*(D-q),lt+=I*(q-lt);const U=D-q,ut=lt-Q;m+=N*N,d+=ut*ut,y+=U*U}const E=Math.max(1,h-Y);pt.push(Math.sqrt(m/E)+Math.sqrt(d/E)+Math.sqrt(y/E)*1.5),tt%
+10===9&&await rt()}const ot=Math.max(...pt)||1;return{long:it/dt,wave:pt.map(tt=>Math.round((tt/ot)**1.5*35).toString(36)).join("")}}async function It(ht){const J=new DataView(await ht.slice(0,22).arrayBuffer());if(J.getUint32(0)!==1716281667)throw new Error("not a FLAC");const dt=J.getUint32(18)>>>12,rt=await new(window.OfflineAudioContext??window.webkitOfflineAudioContext)(2,1,dt).decodeAudioData(
+await ht.arrayBuffer()),it=[rt.getChannelData(0),rt.getChannelData(rt.numberOfChannels>1?1:0)],H=rt.length*6,I=new DataView(new ArrayBuffer(44));for(const[N,q]of[[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])for(let lt=0;lt<q.length;lt++)I.setUint8(N+lt,q.charCodeAt(lt));for(const[N,q]of[[4,36+H],[16,16],[24,dt],[28,dt*6],[40,H]])I.setUint32(N,q,!0);for(const[N,q]of[[20,1],[22,2],[32,6],[34,24]])I.setUint16(
+N,q,!0);const Q=new Uint8Array(H);for(let N=0,q=0;N<rt.length;N++)for(const lt of it){const pt=Math.max(-8388608,Math.min(8388607,Math.round(lt[N]*8388608)));Q[q++]=pt,Q[q++]=pt>>8,Q[q++]=pt>>16}return new Blob([I,Q],{type:"audio/wav"})}return{measure:Ot,waveFile:It}})();return(()=>{const{coverName:Bt,dayName:Ot,downloadUrl:It,escapeHtml:ht,sizeText:J,stillUrl:dt,videoUrl:rt}=ui,{askFiles:it,choices:H,
+scrubber:I,icon:Q,clockText:N,still:q}=$n,{COMMENT:lt,changeNotes:pt,commentAt:ot,secondsOf:tt,tidyNotes:Y}=pi,{everybody:h,marksHtml:m,some:d}=hi,{GROUPS:y,LARGE:E,besideIn:et,factsOf:D,groupName:U,groupsFor:ut,inGroup:yt,isLossless:Tt,isSound:Lt,joinTunes:ce,keyName:$e,leadOf:Se,readName:Et,readTune:Sn,soundType:Tn,tuneName:de,tuneText:rn,tuneUrl:ln}=fi,{makeLean:cn}=bi,{FADE:ue,makeWash:ge,makePicture:Te,
+showText:te,crossWave:Jt,crossInside:We,crossPlate:dn,slideRows:An}=gi,{makeHands:Cn}=wi,{COLOURS:Ln,drawCover:On,inkOfKey:En,inksOf:i,movesAs:u}=mi,{RATE:p,barsWide:g,coloursOf:b,drawMeters:v,loudAt:$,placesOf:R,study:x}=yi,{measure:A,waveFile:S}=vi,o=r=>document.getElementById(r),at={prev:'<path class="f" d="M20 5.2v13.6a.8.8 0 01-1.2.7L9 12.7a.8.8 0 010-1.4l9.8-6.8a.8.8 0 011.2.7z"/><path d="M5\
+ 5v14"/>',loop:'<path d="M17 2.5l3.5 3.5L17 9.5M20 6H8a4.5 4.5 0 00-4.5 4.5v1M7 21.5L3.5 18 7 14.5M4 18h12a4.5 4.5 0 004.5-4.5v-1"/>',next:'<path class="f" d="M4 5.2v13.6a.8.8 0 001.2.7L15 12.7a.8.8 0 000-1.4L5.2 4.5A.8.8 0 004 5.2z"/><path d="M19 5v14"/>',project:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle class="f" cx="15" cy="6" r="2.2"/><circle class="f" cx="9" cy="12" r="\
+2.2"/><circle class="f" cx="17" cy="18" r="2.2"/>'},G=r=>at[r]?`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${at[r]}</svg>`:Q(r),C=(r,Z,L)=>{r.dataset.icon!==Z&&(r.innerHTML=G(Z)),r.dataset.icon=Z,L&&r.ariaLabel!==L&&(r.ariaLabel=r.title=L)},j=()=>new Promise(r=>setTimeout(r)),X=(r,Z,L="")=>`<button type="button" class="round glass press" id="${r}" aria-label="${Z}" title="${Z}"${L}></bu\
+tton>`,wt=`<div id="mini" class="glass" role="group" aria-label="Playing now" hidden>
 <button type="button" id="tothe"><span class="mug"><img alt="" referrerpolicy="no-referrer"></span><span class="says2"><strong></strong><span class="under"></span></span></button>
 <button type="button" class="round press" id="mplay" aria-label="Pause"></button><button type="button" class="round press" id="mnext" aria-label="Next beat"></button>
 <i class="line" aria-hidden="true"><i></i></i></div>
 <section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
-<div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
-<div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
+<div class="bar rise">${X("tback","Back to tunes")}${X("tshare","Share")}</div>
+<div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button\
+></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>
 <div class="foot rise"><div class="info"><div class="named"><h2 id="ttitle"></h2><button type="button" class="press" id="tedit" aria-label="Edit this beat"></button></div><p class="facts" id="tfacts"></p><div class="since"><p class="when" id="twhen"></p><button type="button" id="ttalks" hidden></button></div></div>
 <div class="controls"><div class="clock"><span class="best" id="tbest" hidden>Lossless</span><span id="tnow">0:00</span><span id="tlength"></span></div><div class="wave" id="twave" role="slider" tabindex="0" aria-label="Position in the beat" aria-valuemin="0"></div>
-<div class="time">${round("ttalk", "Comment")}<p id="tsaid" hidden></p>
-<form id="twrite" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${COMMENT}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button></form></div>
-<div class="keys">${round("tprev", "Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${round("tnext", "Next beat")}</div>
-<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${round("tvol", "Volume", ' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="Volume"></span></span>${round("tloop", "Repeat this beat", ' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
-</div></div></div></section>`;
-const barsPath = (heights = Array(110).fill(0.12)) => `<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${heights.map((one, i) => { const tall = 10 + one * 90; return `M${(i * 2 + 0.35).toFixed(2)} ${(50 - tall / 2).toFixed(1)}h1.3v${tall.toFixed(1)}h-1.3z`; }).join("")}"/></svg>`;
-const SOUNDS = "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff";
-const typed = (file) => (file.type ? file : new File([file], file.name, { type: soundType(file), lastModified: file.lastModified }));
-
-function makeTunes(page) {
-  const { cfg, owner, visitors, sheets, openSheet, closeSheet, toast, move } = page;
-  const root = document.documentElement;
-  $("sheet").insertAdjacentHTML("beforebegin", BODY);
-  const player = $("tune");
-  const sleeve = $("sleeve");
-  const PHONE = matchMedia("(pointer: coarse)").matches;
-  const all = () => page.beats();
-  const beatOf = (id) => all().find((beat) => beat.id === id);
-  const chosen = new Map(); // id of a beat: the id of the version that was picked, when it isn't the newest
-  const takeOf = (beat) => beat.takes.find(({ id }) => id === chosen.get(beat.id)) ?? beat.takes.at(-1);
-  const newest = (beat) => beat.takes.at(-1);
-  let current = null; // the open beat
-  let playing = null; // the beat in the sound element: it plays on when its page is closed
-
-  /* ---- covers and colours ---- */
-  const fresh = new Map(); // id of a beat: a picture that was chosen here just now. Google needs a while to have it ready
-  const pictureOf = (beat, size = 800) => (beat.plain ? "" : beat.picture ?? fresh.get(beat.id) ?? (beat.cover ? stillUrl(beat.cover, size) || videoUrl(cfg, beat.cover.id) : ""));
-  const freshMoves = new Map(); // id of a beat: the address of one that was chosen here just now, "" when the new cover doesn't move
-  const movingOf = (beat) => (beat.plain || still.matches || page.thrifty() ? "" : beat.moving ?? (beat.picture ? "" : freshMoves.get(beat.id) ?? (beat.moves ? videoUrl(cfg, beat.moves.id) : "")));
-  const inkOf = (beat) => (beat.ink >= 0 ? beat.ink : inkOfKey(beat.key, beat.title));
-  const drawn = new Map(); // plain covers, each drawn once
-  function plainOf(beat, size) {
-    const line = [beat.bpm || "", keyName(beat.key).replace("♯", " sharp").replace("♭", " flat")].filter(Boolean).join("  ");
-    const name = [size, beat.title, line, inkOf(beat)].join("|");
-    if (!drawn.has(name)) {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = size;
-      drawCover(canvas.getContext("2d"), size, { title: beat.title, ink: inkOf(beat), line });
-      if (drawn.size > 200) drawn.clear(); // every letter of a title that is being typed makes one
-      drawn.set(name, canvas.toDataURL("image/png"));
-    }
-    return drawn.get(name);
-  }
-  const largeOf = (beat) => movingOf(beat) || coverOf(beat);
-  const coverOf = (beat) => pictureOf(beat) || plainOf(beat, 640);
-  const smallOf = (beat) => pictureOf(beat, 216) || plainOf(beat, 216);
-  const averages = new Map();
-  const nameOf = (beat) => (beat.picture || fresh.has(beat.id) || !beat.cover ? pictureOf(beat) : beat.cover.id);
-  const plainColour = (beat) => inksOf(inkOf(beat))[0].match(/\w\w/g).map((one) => parseInt(one, 16));
-  function colourOf(beat) {
-    if (!pictureOf(beat)) return plainColour(beat);
-    const name = nameOf(beat);
-    if (!averages.has(name)) {
-      const [which, colour] = (page.kept(`look ${beat.id}`) ?? "").split("|");
-      if (which === name && /^\d+,\d+,\d+$/.test(colour)) averages.set(name, colour.split(",").map(Number));
-    }
-    return averages.get(name) ?? plainColour(beat);
-  }
-  async function average(beat) {
-    const picture = pictureOf(beat);
-    const name = nameOf(beat);
-    if (!picture || (colourOf(beat), averages.has(name))) return;
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.referrerPolicy = "no-referrer";
-    await new Promise((resolve) => {
-      image.onload = image.onerror = resolve;
-      setTimeout(resolve, 8000);
-      image.src = name === beat.cover?.id ? stillUrl(beat.cover, 32) || picture : picture;
-    });
-    if (!image.naturalWidth) return;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 1;
-      const pen = canvas.getContext("2d");
-      pen.imageSmoothingQuality = "high";
-      pen.drawImage(image, 0, 0, 1, 1);
-      averages.set(name, [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3));
-      if (name === beat.cover?.id) page.keep(`look ${beat.id}`, `${name}|${averages.get(name).join(",")}`);
-    } catch { /* the colour of its plain cover will do */ }
-  }
-  const groundOf = (rgb) => `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / Math.max(...rgb, 1)) ** 1.6))).join(" ")})`;
-  const strongOf = (rgb) => `#${rgb.map((one) => Math.round((one / Math.max(...rgb, 1)) * 190).toString(16).padStart(2, "0")).join("")}`; // the same, at full strength
-  function tint() {
-    const beat = current ?? playing ?? all()[0];
-    page.ground(beat && groundOf(colourOf(beat)));
-    if (beat && pictureOf(beat) && !averages.has(nameOf(beat))) average(beat).then(() => {
-      if (!averages.has(nameOf(beat)) || beat !== (current ?? playing ?? all()[0]) || !page.shown()) return;
-      page.ground(groundOf(colourOf(beat)));
-      if (beat === current) ink();
-    });
-  }
-  const wash = makeWash(player.querySelector(".glows"));
-  function ink(atOnce = false) {
-    const colour = colourOf(current);
-    player.style.setProperty("--ink", strongOf(colour));
-    wash(groundOf(colour), strongOf(colour), atOnce);
-  }
-
-  /* ---- the list ---- */
-  const heights = (take) => (take.wave ? [...take.wave].map((sign) => parseInt(sign, 36) / 35) : undefined);
-  const safe = escapeHtml;
-  const saysAll = (beat) => [groupName(beat), factsOf(beat)].filter(Boolean).join(", ");
-  const rowHtml = (beat, soon, named) => `<div class="file tunerow" data-beat="${beat.id}"><button type="button" class="open" data-hear="${beat.id}"><span class="kind"><img${soon ? ` src="${safe(smallOf(beat))}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${safe(beat.title)}</strong><span class="under">${named && beat.group ? `<span>${groupName(beat)}</span>` : ""}${factsOf(beat) ? `<span class="last">${factsOf(beat)}</span>` : ""}</span>${isLossless(newest(beat)) ? '<span class="best">Lossless</span>' : ""}</span></button><span class="long">${newest(beat).long ? clockText(newest(beat).long) : ""}</span><div class="rowwave">${barsPath(heights(newest(beat)))}</div><a class="round into" href="?tune=${beat.id}" data-tune="${beat.id}" aria-label="Open ${safe(beat.title)}">${icon("back")}</a></div>`;
-  const SOON = 12;
-  const rowsHtml = (some, named = true) => `<div class="files playlist">${some.map((beat, i) => rowHtml(beat, i < SOON, named)).join("")}</div>`;
-  let painting = 0;
-  async function paintRest() {
-    const mine = ++painting;
-    for (let one, since = performance.now(); (one = document.querySelector(".tunerow img:not([src])")); ) {
-      const beat = beatOf(one.closest("[data-beat]").dataset.beat);
-      if (beat) one.src = smallOf(beat);
-      else one.src = "data:,";
-      if (performance.now() - since < 6) continue;
-      await breathe();
-      if (mine !== painting) return;
-      since = performance.now();
-    }
-  }
-  let group = ""; // the one that is looked at, or "" for all beats. It stays while beats are opened and closed
-  let queue = ""; // the one the playing beat was started from: previous and next stay in it, whatever is looked at meanwhile
-  function list(view) {
-    const some = all();
-    const groups = groupsFor(some, owner.known());
-    if (!groups.includes(group)) group = "";
-    view.innerHTML = `<div id="going"></div>${groups.length ? '<div id="groups"></div>' : ""}<div id="beats"></div>`;
-    if (groups.length) {
-      const items = [["", "All"], ...groups.map((one) => [one, GROUPS[one]])].map(([value, name]) => {
-        const many = inGroup(some, value).length;
-        return { value, label: `${name}, ${many} ${many === 1 ? "beat" : "beats"}`, html: many ? name : `<i>${name}</i>` };
-      });
-      choices($("groups"), items, group, (one) => {
-        if (one === group) return;
-        group = one;
-        listBeats();
-        move($("beats").firstChild, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 240, "ease-out");
-      }, true);
-    }
-    drawGoing();
-    listBeats();
-    tint();
-    lookAtShelves();
-  }
-  function listBeats() {
-    const some = inGroup(all(), group);
-    const [head, text] = group ? [`Nothing in ${GROUPS[group]} yet`, "Open a beat, press the pencil beside its title, and choose it there."]
-      : ["No beats yet", owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."];
-    $("beats").innerHTML = some.length ? rowsHtml(some, !group) : `<div class="notice"><h2>${head}</h2><p>${text}</p></div>`;
-    marks(true);
-    paintRest();
-  }
-  function found(place, some) {
-    place.innerHTML = rowsHtml(some);
-    marks(true);
-    paintRest();
-  }
-  let lit = null; // the beat whose row is marked as the one that plays
-  function marks(atOnce = false) {
-    const rows = [...document.querySelectorAll(".tunerow")];
-    if (atOnce || current || lit === playing?.id) light();
-    else slideRows(rows, light); // on a phone the row that plays is taller
-    lit = playing?.id;
-  }
-  function light() {
-    for (const button of document.querySelectorAll("[data-hear]")) {
-      const goes = playing?.id === button.dataset.hear && !sound.paused;
-      button.ariaLabel = `${goes ? "Pause" : "Play"} ${beatOf(button.dataset.hear)?.title ?? "this beat"}`;
-      const row = button.closest("[data-beat]");
-      row.classList.toggle("on", playing?.id === button.dataset.hear);
-      row.classList.toggle("goes", goes);
-    }
-    liveRow();
-  }
-  let rowLine = null; // { id, take, place, line, held }
-  function liveRow() {
-    if (current) return; // the list is out of sight
-    const place = playing && document.querySelector(`.tunerow[data-beat="${playing.id}"] .rowwave`);
-    const mine = rowLine;
-    if (place && mine?.place === place && mine.take === takeOf(playing).id) return void mine.bar.classList.toggle("run", !sound.paused);
-    const old = mine?.place.isConnected && beatOf(mine.id);
-    if (old) crossInside(mine.place, barsPath(heights(newest(old))));
-    rowLine = null;
-    if (!place) return;
-    const bar = crossInside(place, `<div class="wave" role="slider" tabindex="0" aria-label="Position in ${safe(playing.title)}" aria-valuemin="0" aria-valuemax="${Math.round(long())}"></div>`);
-    const one = (rowLine = { id: playing.id, take: takeOf(playing).id, place, bar, held: false });
-    one.line = scrubber(one.bar, (part, step) => {
-      if (step === "start") one.line.leap();
-      one.held = step !== "end";
-      if (part === null) return tick();
-      one.line.tell(clockText(part * long()));
-      one.line.draw(part);
-      if (step === "end") seek(part * long());
-    });
-    one.line.bars(heights(takeOf(playing)));
-    one.bar.classList.toggle("run", !sound.paused);
-    tick();
-  }
-  let tapped = false; // a beat that is opened with a tap starts. One that came with a link waits for the first press
-  let first = null; // the last press on a row: { id, at, x, y }
-  let twice = ""; // the id of the beat whose row is being pressed for the second time
-  $("view").addEventListener("pointerdown", (event) => {
-    twice = first && !event.button && event.timeStamp - first.at < 400 && Math.hypot(event.clientX - first.x, event.clientY - first.y) < 32 ? first.id : "";
-    first = null;
-    if (twice && event.target.closest(".rowwave")) event.stopPropagation();
-  }, true);
-  $("view").addEventListener("click", (event) => {
-    if (twice && event.detail) {
-      event.preventDefault();
-      if (playing?.id === twice && sound.paused && !lost) start();
-      return openTapped(twice);
-    }
-    const button = event.target.closest("[data-hear]");
-    if (button) return hearHere(beatOf(button.dataset.hear), event);
-    const card = event.target.closest("a[data-tune]");
-    const row = !card && !event.target.closest(".wave") && event.target.closest(".tunerow");
-    if (row) return hearHere(beatOf(row.dataset.beat), event);
-    if (!card || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    queue = lineOf(card);
-    openTapped(card.dataset.tune);
-  });
-  const lineOf = (place) => (place.closest("#beats") ? group : "");
-  function hearHere(beat, { target, detail, timeStamp: at, clientX: x, clientY: y }) {
-    if (detail) first = { id: beat.id, at, x, y }; // the keyboard's presses don't count
-    if (playing !== beat || sound.paused) queue = lineOf(target);
-    hear(beat);
-  }
-  let fromList = false; // then the way back is the browser's own
-  function openTapped(id) {
-    tapped = fromList = true;
-    page.go(`?tune=${id}`);
-  }
-
-  /* ---- the sound: it belongs to the whole page, so it never stops for a new screen ----
-     It comes from Drive as it plays. The meters need all of it, so for an open beat it is also fetched whole, once: what
-     has come stays in this browser as clips do (player.mjs lets go of it), and from then on nothing comes from Drive. */
-  const hands = makeHands({ loadedmetadata: arrived, error: missing, play: () => state(), pause: () => state(), timeupdate: () => tick(), ended: () => over(), seeked: () => landedAt() });
-  let sound = hands.now; // the element that plays, or will
-  const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
-  const here = new Map(); // id of a version: { blob, url }, the last few
-  const coming = new Map(); // the same, while it is on its way
-  const spent = new Set(); // addresses of copies that gave way to others. Their bytes stay as long as the page if nobody lets go of them
-  const letGoOf = (id) => here.has(id) && spent.add(here.get(id).url);
-  function hold(id, blob, type = all().flatMap((beat) => beat.takes).find((take) => take.id === id)?.mimeType || blob.type) {
-    if (blob.type !== type) blob = new Blob([blob], { type });
-    letGoOf(id);
-    here.set(id, { blob, url: URL.createObjectURL(blob) });
-    let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
-    for (const [old, { url, blob: { size } }] of here) {
-      if (here.size <= 6 && heavy <= HELD) break;
-      if (old === id || hands.uses(url)) continue;
-      heavy -= size;
-      URL.revokeObjectURL(url);
-      here.delete(old);
-      lookAtShelves();
-    }
-    return blob;
-  }
-  const SILENCE = 15000;
-  async function pull(url, init = {}, take = (answer) => answer.blob()) {
-    const stop = new AbortController();
-    let late;
-    const again = () => {
-      clearTimeout(late);
-      late = setTimeout(() => stop.abort(new Error("Drive went silent")), SILENCE);
-    };
-    again();
-    try {
-      const answer = await fetch(url, { ...init, signal: stop.signal });
-      if (!answer.ok) return { status: answer.status };
-      const heard = new TransformStream({ transform: (chunk, on) => (again(), on.enqueue(chunk)) });
-      return { ok: true, status: answer.status, blob: await take(new Response(answer.body.pipeThrough(heard))) };
-    } finally {
-      clearTimeout(late);
-    }
-  }
-  async function fetchWhole({ id, size, mimeType: type }) {
-    const old = await page.whole({ id, size, mimeType: type });
-    if (old) return old;
-    let why;
-    let answer = null;
-    if (oneWay({ id, size })) {
-      const { ok: came } = await pull(page.address({ id, size, mimeType: type }), { priority: "low" }, (answer) => answer.body.pipeTo(new WritableStream())).catch(() => ({}));
-      for (let i = 0; came && i < 20; i++) { // the last piece is put away just after it was given
-        const there = await page.whole({ id, size, mimeType: type });
-        if (there) return there;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      why = came ? undefined : said.get(id);
-    }
-    if (why === undefined) answer = await pull(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
-    else if (why !== "network" && why !== "silent") answer = { status: 403 }; // the worker was told so, and nobody asks twice
-    if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
-      const headers = await owner.pass(id).catch(() => ({}));
-      if (headers.Authorization) answer = await pull(videoUrl(cfg, id), { headers }).catch(() => null);
-    }
-    if (!answer?.ok) {
-      if (!answer && (await page.blocks(id))) heldAt = Date.now();
-      throw new Error(`Drive answered ${answer?.status}`);
-    }
-    const { blob } = answer;
-    const shelf = await globalThis.caches?.open(`clip-drop media ${id} ${size}`).catch(() => null);
-    return (await shelf?.put("whole", new Response(blob)).then(() => shelf.match("whole")).then((one) => one.blob()).catch(() => null)) ?? blob;
-  }
-  const straight = new Set(); // versions that didn't come that way
-  const said = new Map(); // id of a version: why the worker didn't get it. Nothing here means that the worker itself failed
-  navigator.serviceWorker?.addEventListener("message", ({ data }) => {
-    const id = data?.refused?.split(" ")[2];
-    if (id) said.set(id, data.why);
-  });
-  let heldAt = 0;
-  const held = (minutes) => Date.now() - heldAt < minutes * 60000;
-  const HELD_BACK = "Google is holding downloads back for your network. Try again later";
-  const flac = (take) => take.mimeType === "audio/flac";
-  const oneWay = (take) => !straight.has(take.id) && (!page.apple || flac(take)) && page.address(take).startsWith("media/");
-  const shelved = new Map(); // id of a version: all of it
-  let looked = false;
-  async function lookAtShelves() {
-    await page.settled();
-    const names = new Set((await globalThis.caches?.keys().catch(() => null)) ?? []);
-    for (const take of all().flatMap((beat) => beat.takes)) {
-      if (here.has(take.id) || shelved.has(take.id) || !names.has(`clip-drop media ${take.id} ${take.size}`)) continue;
-      const blob = await page.whole(take);
-      if (blob) shelved.set(take.id, blob);
-    }
-    looked = true;
-    if (playing && !lost && !sound.getAttribute("src")) load(playing, nowAt()); // the link's beat, which waited for this
-  }
-  const readyUrl = ({ id }) => {
-    if (!here.has(id) && shelved.has(id)) hold(id, shelved.get(id));
-    return here.get(id)?.url;
-  };
-  function wholeOf(take) {
-    readyUrl(take);
-    if (here.has(take.id)) return Promise.resolve(here.get(take.id).blob);
-    if (!coming.has(take.id)) coming.set(take.id, fetchWhole(take).then((blob) => hold(take.id, blob)).finally(() => coming.delete(take.id)));
-    return coming.get(take.id);
-  }
-  const long = () => (playing ? takeOf(playing).long || sound.duration || 0 : 0);
-  let wantAt = null; // where to go as soon as the sound can
-  let wants = false; // it should be playing
-  let looping = false;
-  let later = null; // where to go once the jump before it has landed
-  const landedAt = () => {
-    if (later !== null) [sound.currentTime, later] = [later, null];
-  };
-  let lost = null; // { id, why }: the version that didn't come. Play asks for it anew
-  let along = null; // the version that plays until this one does: it goes on from where that one is by then
-  function load(beat, at = 0, softly = false, asked = false) {
-    along = playing === beat && wantAt === null ? sound : null;
-    if (along && later !== null) along.currentTime = later;
-    later = null;
-    playing = beat;
-    sound = hands.next(softly, at);
-    if (sound === along) along = null;
-    const { id } = takeOf(beat);
-    chosen.set(beat.id, id); // a newer version that comes in later doesn't take its place while it plays
-    sound.dataset.take = id;
-    const kept = readyUrl(takeOf(beat));
-    said.delete(id);
-    lost = kept || asked || !held(1) ? null : { id, why: HELD_BACK };
-    if (lost || (!kept && !looked && !softly && !asked)) {
-      sound.removeAttribute("src");
-      sound.load();
-    } else sound.src = kept ?? (oneWay(takeOf(beat)) ? page.address(takeOf(beat)) : videoUrl(cfg, id));
-    for (const url of spent) if (!hands.uses(url)) spent.delete(url), URL.revokeObjectURL(url);
-    wantAt = at > 0.05 ? at : null;
-    sound.loop = looping;
-    tellPhone(beat);
-    if (page.shown()) tint();
-  }
-  function arrived() {
-    if (wantAt !== null && along && !along.paused) wantAt = along.currentTime + 0.03;
-    along = null;
-    if (wantAt !== null) sound.currentTime = Math.max(0, Math.min(wantAt, long() - 0.1));
-    wantAt = null;
-    if (current && current === playing) $("tlength").textContent = clockText(long());
-  }
-  async function missing() {
-    if (!playing || !sound.getAttribute("src") || lost) return;
-    const [beat, take, at] = [playing, takeOf(playing), nowAt()];
-    const again = () => {
-      load(beat, at, false, true);
-      if (wants) start();
-    };
-    if (sound.src.startsWith("blob:")) {
-      const blob = here.get(take.id)?.blob;
-      const dud = spoiled.has(take.id);
-      spoiled.add(take.id);
-      if (blob && flac(take) && blob.type === "audio/flac") { // the same samples as a WAV, which every browser plays
-        const plain = await waveFile(blob).catch(() => null);
-        if (playing !== beat || takeOf(beat) !== take) return;
-        if (plain) return hold(take.id, plain, "audio/wav"), again();
-      }
-      if (dud) return giveUp("This browser can't play this sound");
-      letGoOf(take.id);
-      here.delete(take.id); // the copy may be gone from the disk
-      shelved.delete(take.id);
-      return again();
-    }
-    if (oneWay(take) && !said.has(take.id)) await new Promise((resolve) => setTimeout(resolve, 200)); // the worker's word can come after the error
-    if (playing !== beat || takeOf(beat) !== take || lost) return;
-    const why = said.get(take.id);
-    if (oneWay(take) && (why === undefined || why === "silent")) { // not through the worker, then
-      straight.add(take.id);
-      if (!(page.apple && flac(take))) return again(); // that one would come from Drive with its other name
-    }
-    const may = (flac(take) && page.apple && why === undefined) || (await owner.pass(take.id).catch(() => ({}))).Authorization;
-    if (may && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
-    const there = await page.blocks(take.id);
-    if (playing !== beat || takeOf(beat) !== take || lost) return;
-    if (!there) return giveUp("No connection to Google Drive. Press play to try again");
-    if (!sound.canPlayType(take.mimeType ?? "audio/mpeg")) return giveUp("This browser can't play this sound");
-    const one = why !== undefined && why !== "network"; // this file only, because it was loaded too often
-    if (!one) heldAt = Date.now();
-    giveUp(one ? "Google is holding this sound back for a while. Try again later" : HELD_BACK);
-  }
-  const spoiled = new Set(); // versions whose copy here didn't play
-  function giveUp(why) {
-    lost = { id: takeOf(playing).id, why };
-    stop(); // the button says Play again
-    toast(why);
-    state();
-  }
-  const [TELL, OTHER, ENOUGH] = [3, 12, 30]; // seconds
-  let stood = { since: 0 };
-  let waiting = false; // the page says so
-  let minding = 0;
-  function mind() {
-    const id = playing && takeOf(playing).id;
-    const at = sound.currentTime;
-    if (!wants || sound.paused || sound.readyState > 2 || stood.id !== id || (at !== stood.at && at)) stood = { id, at, since: 0, begun: at > 0 };
-    else stood.since++;
-    const { since, begun } = stood;
-    if (since === OTHER && !begun && oneWay(takeOf(playing)) && !sound.src.startsWith("blob:")) { // the worker hangs
-      straight.add(id);
-      load(playing, nowAt(), false, true);
-      start();
-    }
-    if (since === ENOUGH && !begun) giveUp("Google Drive didn't answer. Press play to try again");
-    const says = wants && since >= TELL;
-    if (says !== waiting) {
-      waiting = says;
-      offers();
-    }
-    if (!wants) minding = void clearInterval(minding);
-  }
-  function ahead() {
-    const take = takeOf(playing);
-    if (take.size <= LARGE || oneWay(take) || here.has(take.id) || nowAt() > 12) return true;
-    for (let i = 0; i < sound.buffered.length; i++) if (sound.buffered.start(i) <= nowAt() + 0.5 && sound.buffered.end(i) >= Math.min(nowAt() + 15, long() - 1)) return true;
-    return false;
-  }
-  const nowAt = () => wantAt ?? later ?? sound.currentTime;
-  function start() {
-    if (lost) return giveUp(lost.why);
-    if (!sound.getAttribute("src")) load(playing, nowAt(), true);
-    wants = true;
-    page.hush(); // one sound at a time: the clip waits
-    minding ||= setInterval(mind, 1000);
-    if (!told) tellPhone(playing);
-    sound.play().catch((error) => {
-      if (error.name === "NotAllowedError") toast("Press play once more");
-    });
-  }
-  function stop() {
-    wants = false;
-    hands.alone();
-    sound.pause();
-  }
-  function hush() {
-    if (!sound.paused) stop();
-    if (!current) letGo(); // a clip needs the room
-    if (told) tellPhone(null);
-  }
-  function hear(beat) {
-    if (!beat) return;
-    if (playing === beat && !sound.paused) return stop();
-    if (playing !== beat) load(beat, 0, true);
-    else if (lost) load(beat, nowAt(), false, true);
-    start();
-  }
-  const beside = (by) => besideIn(all(), playing?.id, by, queue);
-  function step(by, byHand = true) {
-    const next = beside(by);
-    if (!next) return;
-    if (next === playing) return void (again(), start());
-    const open = current && current === playing;
-    load(next, 0, byHand);
-    start();
-    if (open) page.swap(`?tune=${next.id}`); // the way back still leads to the list
-    else state();
-  }
-  function over() {
-    const busy = current && current === playing && (writing !== null || $("sheet").firstChild);
-    if (!busy && beside(1) !== playing) return step(1, false);
-    wants = false;
-    state();
-  }
-  function again() {
-    if (current && current === playing) line.leap();
-    seek(0);
-  }
-  const previous = () => (nowAt() > 3 ? again() : step(-1));
-  const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
-  const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
-  function ready() {
-    const next = !looping && beside(1);
-    const take = next && next !== playing && takeOf(next);
-    if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
-    if (long() - nowAt() > leadOf(long(), take.size)) return;
-    wholeOf(take).catch(() => absent.add(take.id));
-  }
-  const has = (at) => Array.from(sound.buffered, (_, i) => i).some((i) => sound.buffered.start(i) <= at && sound.buffered.end(i) > at + 0.2);
-  function seek(at) {
-    at = Math.max(0, Math.min(long() - 0.05, at));
-    if (!sound.readyState) wantAt = at;
-    else if (sound.seeking && !has(at)) later = at; // one jump at a time, or each would be a request of its own
-    else [sound.currentTime, later] = [at, null];
-    tick();
-  }
-  function skipBars(by) {
-    if (!playing.bpm) return seek(nowAt() + Math.sign(by) * 5);
-    const bar = 240 / playing.bpm;
-    const place = nowAt() / bar;
-    seek((by > 0 ? Math.floor(place + 0.02) + by : Math.ceil(place - 0.3) + by) * bar);
-  }
-  const asking = (then) => (current && current === playing && $("sheet").firstChild ? page.leave(then) : then());
-  let told = false;
-  function tellPhone(beat) {
-    if (!navigator.mediaSession || !window.MediaMetadata) return;
-    told = Boolean(beat);
-    navigator.mediaSession.metadata = beat && new MediaMetadata({ title: beat.title, artist: "Cupid", album: factsOf(beat), artwork: [{ src: coverOf(beat), sizes: "640x640" }] });
-    for (const [name, act] of Object.entries({ play: () => sound.paused && hear(playing), pause: stop, nexttrack: () => asking(() => step(1)), previoustrack: () => (nowAt() > 3 ? again() : asking(previous)) })) {
-      try {
-        navigator.mediaSession.setActionHandler(name, beat ? act : null);
-      } catch { /* not in this browser */ }
-    }
-  }
-
-  /* ---- the meters: read from the sound itself, for the open beat only ----
-     A studied sound is large (12 MB a minute), so just the last one stays, and none once a clip plays or
-     nobody has looked at it for a while. A phone closes pages that hold much while its screen is locked. */
-  const plate = $("meters").querySelector("canvas");
-  const pen = plate.getContext("2d");
-  const [loudNow, loudWhole] = $("meters").querySelectorAll("b, small");
-  const offer = $("meters").querySelector(".offer");
-  let studied = null; // { id, one }
-  let learning = null;
-  let failed = null; // the version whose sound didn't come
-  const memory = {};
-  let calmAt = 0; // until then colours fade or a beat opens, and heavier work waits
-  const calm = () => new Promise((resolve) => setTimeout(resolve, document.hidden || still.matches ? 0 : Math.max(0, calmAt - performance.now())));
-  let big = false;
-  async function decode(blob) {
-    const both = await new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(2, 1, RATE).decodeAudioData(await blob.arrayBuffer());
-    return [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
-  }
-  async function learn(take, asked = false) {
-    if (studied?.id === take.id || learning === take.id || document.hidden) return;
-    if (!asked && (failed === take.id || (take.size > MOST && !here.has(take.id)))) return;
-    learning = take.id;
-    failed = null;
-    offers();
-    try {
-      const blob = await wholeOf(take);
-      await calm();
-      if (learning !== take.id) return;
-      const sides = await decode(blob);
-      if (learning !== take.id) return;
-      const one = await study(...sides, async () => {
-        await breathe();
-        if (learning !== take.id) throw new Error("another beat is open by now");
-      });
-      studied = { id: take.id, one };
-      if (reading()) crossPlate(plate);
-    } catch (error) { // the strip stays empty, and the beat plays on
-      if (learning !== take.id) return;
-      console.error(error);
-      failed = take.id;
-    } finally {
-      if (learning === take.id) learning = null;
-      settle();
-    }
-  }
-  const reading = () => current && current === playing && studied?.id === takeOf(playing).id;
-  let resting;
-  function letGo() {
-    studied = null;
-    memory.tape = null;
-  }
-  function rest() {
-    clearTimeout(resting);
-    if (!current) learning = null;
-    if (!current || document.hidden) resting = setTimeout(letGo, 20000);
-    else if (current === playing && sound.readyState > 2 && sound.currentTime) learn(takeOf(playing));
-  }
-  function offers() {
-    const take = current && takeOf(current);
-    const mine = current === playing && take;
-    const text = !take || reading() ? "" : mine && lost ? lost.why : mine && waiting ? "Waiting for Google Drive" : learning === take.id ? "Reading the sound" : failed === take.id ? "The meters didn't load. Press to try again" : take.size > MOST ? `Press for the meters (${sizeText(take)})` : "";
-    offer.hidden = !text;
-    if (offer.textContent !== text) offer.textContent = text;
-    $("meters").classList.toggle("bare", Boolean(text));
-  }
-  let dot = 1;
-  function settle() {
-    if (!current) return;
-    offers();
-    $("art").style.touchAction = player.scrollHeight > player.clientHeight + 1 ? "pan-y" : "none"; // a finger on the cover scrolls first, where there is something to scroll
-    dot = Math.min(2, window.devicePixelRatio || 1);
-    const [wide, tall] = [Math.round(plate.clientWidth * dot), Math.round(plate.clientHeight * dot)];
-    if (wide && tall && (plate.width !== wide || plate.height !== tall)) {
-      plate.width = wide;
-      plate.height = tall;
-    }
-    const [x, y, w, h] = placesOf(plate.width, plate.height, 14 * dot).loud;
-    const numbers = $("meters").querySelector(".loudness");
-    numbers.style.left = `${plate.offsetLeft + (x + barsWide(h, dot) + 7 * dot) / dot}px`;
-    numbers.style.top = `${plate.offsetTop + y / dot}px`;
-    numbers.style.width = `${(w - barsWide(h, dot) - 7 * dot) / dot}px`;
-    numbers.style.height = `${h / dot}px`;
-    loudWhole.innerHTML = reading() ? `<span class="far">whole beat</span><span class="near">all</span> ${Number.isFinite(studied.one.whole) ? studied.one.whole.toFixed(1).replace("-", "−") : "–"}` : "";
-    frame(true);
-    watch();
-  }
-  let drawnAt = 0; // the moment in the beat that shows
-  function frame(anew = false) {
-    const time = current === playing ? nowAt() : 0;
-    if (Math.abs(time - drawnAt) > 0.3) anew = true;
-    drawnAt = time;
-    const mine = reading();
-    drawMeters(pen, plate.width, plate.height, mine ? studied.one : null, time, coloursOf(strongOf(colourOf(current))), memory, anew, dot);
-    const loud = mine ? loudAt(studied.one, time) : null;
-    const text = loud === null || loud < -70 ? "–" : loud.toFixed(1).replace("-", "−");
-    if (loudNow.textContent !== text) loudNow.textContent = text;
-  }
-  let looks = 0;
-  let lastLook = 0;
-  const every = still.matches ? 250 : PHONE ? 32 : 15; // a phone gets 30 a second
-  function watch() {
-    cancelAnimationFrame(looks);
-    if (!reading() || sound.paused || document.hidden) return;
-    looks = requestAnimationFrame(watch);
-    const at = performance.now();
-    if (at - lastLook < every) return;
-    lastLook = at;
-    frame();
-  }
-  document.addEventListener("visibilitychange", () => (watch(), rest()));
-  addEventListener("resize", settle);
-  $("meters").onclick = () => {
-    const take = takeOf(current);
-    if (current === playing && !reading() && (failed === take.id || take.size > MOST)) return void learn(take, true);
-    big = !big;
-    player.classList.toggle("big", big);
-    $("meters").setAttribute("aria-pressed", big);
-    settle();
-  };
-
-  /* ---- the open beat, and the small player for when none is ---- */
-  const line = scrubber($("twave"), (part, step) => {
-    if (part === null) return;
-    if (step === "start") line.leap();
-    line.tell(clockText(part * long()));
-    seek(part * long());
-  });
-  $("twave").addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    const box = $("twave").getBoundingClientRect();
-    const part = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-    line.aim(part, clockText(part * long()));
-  });
-  $("twave").addEventListener("pointerleave", () => line.aim(null));
-  const mug = makePicture($("mini").querySelector(".mug"));
-  const front = makePicture(sleeve);
-  function state() {
-    const goes = Boolean(playing) && !sound.paused;
-    root.classList.toggle("plays", Boolean(playing) && !current);
-    const unseen = $("mini").hidden;
-    $("mini").hidden = !playing || Boolean(current);
-    if (playing) {
-      mug(smallOf(playing), unseen);
-      showText($("mini").querySelector("strong"), playing.title, unseen);
-      showText($("mini").querySelector(".under"), factsOf(playing), unseen);
-      put($("mplay"), goes ? "pause" : "play", goes ? "Pause" : "Play");
-    }
-    put($("tplay"), goes && current === playing ? "pause" : "play", goes && current === playing ? "Pause" : "Play");
-    $("twave").classList.toggle("run", goes && current === playing);
-    marks();
-    tick();
-    settle();
-  }
-  let comments = []; // the owner's, of the version that is open
-  let theirs = null; // visitors' of the same, or null where they can't
-  let everyone = []; // both, in their order
-  let opened = false; // whether the owner has opened it for them
-  let spoke;
-  let landed = null; // the comment that has just come down on the bar
-  function tick() {
-    if (!playing) return;
-    const at = nowAt();
-    if (at > 4 && !sound.paused) ready();
-    const part = Math.min(1, at / (long() || 1));
-    if (current !== playing) {
-      $("mini").querySelector(".line i").style.transform = `scaleX(${part})`;
-      if (rowLine?.id !== playing.id || rowLine.held) return;
-      rowLine.line?.draw(part);
-      rowLine.bar.setAttribute("aria-valuenow", Math.round(at));
-      return void rowLine.bar.setAttribute("aria-valuetext", `${clockText(at)} of ${clockText(long())}`);
-    }
-    if (!sound.paused && sound.readyState > 2 && ahead()) learn(takeOf(playing)); // once it sounds: its start goes first on a slow line
-    line.draw(part);
-    const time = clockText(at);
-    if ($("tnow").textContent !== time) $("tnow").textContent = time;
-    $("twave").setAttribute("aria-valuenow", Math.round(at));
-    $("twave").setAttribute("aria-valuetext", `${time} of ${clockText(long())}`);
-    if (sound.paused) frame();
-    const one = commentAt(everyone, at);
-    if (one === spoke) return;
-    spoke = one;
-    const said = $("tsaid");
-    said.hidden = !one;
-    [...$("twave").querySelectorAll(".marks i")].forEach((mark, i) => mark.classList.toggle("on", everyone[i] === one));
-    if (!one) return;
-    said.textContent = one.text; // only ever as text: a visitor may have written it
-    const wide = $("twave").clientWidth;
-    const x = (one.at / (long() || 1)) * wide;
-    const first = $("ttalk").offsetWidth && $("ttalk").offsetWidth + 8; // beside the owner's button
-    const left = Math.max(first, Math.min(x - 18, wide - said.offsetWidth));
-    said.style.left = `${left}px`;
-    said.style.setProperty("--tip", `${Math.max(14, Math.min(said.offsetWidth - 14, x - left))}px`);
-    move(said, [{ transform: "scale(.7)", opacity: 0 }, { transform: "none", opacity: 1 }], 260);
-  }
-  function showMarks() {
-    const length = takeOf(current).long || long();
-    everyone = everybody(comments, theirs ?? []);
-    $("ttalks").hidden = !theirs || !everyone.length;
-    $("ttalks").textContent = some(everyone.length, "comment");
-    $("ttalk").hidden = !owner.known() && !theirs;
-    $("twave").querySelector(".marks").innerHTML = length ? marksHtml(everyone, length, landed) : "";
-    spoke = undefined;
-    $("tsaid").hidden = true;
-    tick();
-  }
-  async function showNotes(anew = true) {
-    const take = takeOf(current);
-    if (anew) {
-      comments = [];
-      theirs = null;
-      opened = false;
-      landed = null;
-      showMarks();
-    }
-    const notes = await page.notesFor(take).catch((error) => (console.error(error), null));
-    if (!current || takeOf(current).id !== take.id || sending) return;
-    if (!notes) return toast("The comments didn't load. Google is holding them back in this browser");
-    opened = Boolean(notes.open);
-    showTheirs(take);
-    if (!anew && JSON.stringify(notes.comments) === JSON.stringify(comments)) return;
-    comments = notes.comments;
-    showMarks();
-  }
-  async function showTheirs(take) {
-    const got = opened && visitors.on ? await visitors.of(take.id).catch((error) => (console.error(error), null)) : null;
-    if (!current || takeOf(current).id !== take.id || (sent && theirs) || JSON.stringify(got) === JSON.stringify(theirs)) return;
-    theirs = got;
-    if (!got && !owner.known()) compose(false);
-    showMarks();
-  }
-  let drawnTake = null; // the version whose wave the bar shows
-  function showTake(atOnce = false) { // what differs between two versions
-    const take = takeOf(current);
-    $("tlength").textContent = take.long ? clockText(take.long) : "";
-    showText($("twhen"), dayName(new Date(take.made)), atOnce);
-    $("twave").setAttribute("aria-valuemax", Math.round(take.long));
-    $("tsave").href = downloadUrl(cfg, take.id);
-    $("tbest").hidden = !isLossless(take);
-    const anew = !atOnce && drawnTake !== take.id;
-    drawnTake = take.id;
-    if (!anew) return line.bars(heights(take));
-    line.leap(); // the glass glides to where the next one is
-    crossWave($("twave"), () => line.bars(heights(take)));
-    crossPlate(plate);
-  }
-  function fill(atOnce = false) { // everything about the open beat
-    showText($("ttitle"), current.title, atOnce);
-    showText($("tfacts"), saysAll(current), atOnce);
-    document.title = `${current.title} - Cupid's tunes`;
-    $("tedit").hidden = $("look").hidden = !owner.known();
-    $("ttalk").hidden = !owner.known() && !theirs;
-    $("tflp").hidden = !current.project;
-    if (current.project) $("tflp").href = downloadUrl(cfg, current.project.id);
-    sleeve.style.background = `var(--ink) url("${smallOf(current)}") center/cover`; // from the list, until the large one is here
-    keepCover(coverOf(current));
-    front(loadedMoves.has(movingOf(current)) ? movingOf(current) : coverOf(current), atOnce);
-    startMoving(current);
-    $("ttitle").style.setProperty("--signs", current.title.length);
-    bare();
-    ink(atOnce);
-    const { takes } = current;
-    if (takes.length > MANY) {
-      $("takes").innerHTML = `<select class="pill glass" aria-label="Version">${[...takes].reverse().map((one) => `<option value="${one.id}">v${one.v}</option>`).join("")}</select>`;
-      $("takes").firstChild.value = takeOf(current).id;
-      $("takes").firstChild.onchange = (event) => change(event.target.value);
-    } else if (takes.length > 1) choices($("takes"), takes.map((one) => ({ value: one.id, label: `Version ${one.v}`, html: `v${one.v}` })), takeOf(current).id, change, true);
-    else $("takes").innerHTML = "";
-    showTake(atOnce);
-  }
-  const covers = new Map();
-  function keepCover(address) {
-    const image = covers.get(address) ?? Object.assign(new Image(), { referrerPolicy: "no-referrer", src: address });
-    covers.delete(address);
-    covers.set(address, image);
-    if (covers.size > 6) covers.delete(covers.keys().next().value);
-  }
-  const loadedMoves = new Set(); // addresses of moving covers that are here
-  function startMoving(beat) {
-    const address = movingOf(beat);
-    if (!address || loadedMoves.has(address)) return;
-    const image = new Image();
-    image.referrerPolicy = "no-referrer";
-    image.onload = () => {
-      loadedMoves.add(address);
-      if (current?.id === beat.id && movingOf(current) === address) front(address);
-    };
-    image.src = address; // should it not come, the still picture stays
-  }
-  let bared = "";
-  function bare() {
-    const [ground, ink] = inksOf(inkOf(current));
-    const wave = heights(takeOf(current));
-    const name = [ground, wave].join();
-    sleeve.classList.toggle("plain", !pictureOf(current));
-    if (name === bared) return;
-    bared = name;
-    crossInside(sleeve.querySelector(".bare"), `<span style="background:${ground}">${barsPath(wave).replace("#fff", ink)}</span>`);
-  }
-  const MANY = innerWidth < 800 ? 3 : 6; // versions that fit side by side
-  function change(id) {
-    if (id === takeOf(current).id) return;
-    const [at, goes] = [nowAt(), !sound.paused];
-    calmAt = performance.now() + FADE;
-    compose(false);
-    chosen.set(current.id, id);
-    if (playing === current) {
-      load(current, Math.min(at, (takeOf(current).long || Infinity) - 0.2), goes);
-      if (goes) start();
-    }
-    showTake();
-    showNotes();
-    move(sleeve, [{ transform: "scale(.965)" }, { transform: "none" }], 420);
-    state();
-  }
-  let from = null; // the card it was opened from
-  function open(asked, at = 0) {
-    const beat = beatOf(asked.id);
-    if (!beat) return false;
-    if (current === beat) return true;
-    const first = !current;
-    const box = document.querySelector(`[data-beat="${beat.id}"] .kind`)?.getBoundingClientRect();
-    compose(false);
-    current = beat;
-    if (asked.take && playing !== beat) chosen.set(beat.id, beat.takes.find(({ v }) => v === asked.take)?.id);
-    if (playing !== beat) {
-      if (beat.group !== queue) queue = ""; // it came by a link
-      load(beat, at, tapped);
-      if (tapped) start();
-      lookAtShelves();
-    }
-    tapped = false;
-    calmAt = performance.now() + FADE;
-    rest();
-    player.hidden = false;
-    root.classList.add("lock");
-    $("home").inert = $("dock").inert = true;
-    fill(first);
-    showNotes();
-    tint();
-    state();
-    if (!first) return true;
-    from = beat.id;
-    move(player, [{ backgroundColor: "transparent" }, {}], 320, "ease-out");
-    move(player.querySelector(".glows"), [{ opacity: 0 }, { opacity: 1 }], 320, "ease-out");
-    if (box?.width && box.bottom > 0 && box.top < innerHeight) {
-      const to = sleeve.getBoundingClientRect();
-      move(sleeve, [{ transform: `translate(${box.left + box.width / 2 - to.left - to.width / 2}px, ${box.top + box.height / 2 - to.top - to.height / 2}px) scale(${box.width / to.width})` }, { transform: "none" }], 520, "cubic-bezier(.22,1,.36,1)");
-    }
-    $("tback").focus({ preventScroll: true });
-    return true;
-  }
-  function close(stays = false) {
-    if (!current) return;
-    compose(false);
-    openVolume(false);
-    current = null;
-    rest();
-    fromList = false;
-    cancelAnimationFrame(looks);
-    const box = sleeve.getBoundingClientRect();
-    player.hidden = true; // it fades out by itself (tunes.css)
-    state();
-    if (stays) return;
-    root.classList.remove("lock");
-    $("home").inert = $("dock").inert = false;
-    document.title = "Cupid's clips";
-    tint();
-    const to = document.querySelector(`[data-beat="${from}"] .kind`)?.getBoundingClientRect();
-    if (box.width && to?.width && to.bottom > 0 && to.top < innerHeight) move(sleeve, [{ transform: "none" }, { transform: `translate(${to.left + to.width / 2 - box.left - box.width / 2}px, ${to.top + to.height / 2 - box.top - box.height / 2}px) scale(${to.width / box.width})` }], 300, "cubic-bezier(.4,0,.2,1)");
-    move($("home"), [{ opacity: 0.4 }, { opacity: 1 }], 300, "ease-out");
-    document.querySelector(`[data-beat="${from}"] .into`)?.focus({ preventScroll: true });
-  }
-  const back = () => (fromList ? history.back() : page.go("?tunes"));
-
-  makeLean($("art"), "#look");
-
-  /* ---- how loud: this browser remembers it. An iPhone has only its own buttons for that, so nothing shows there ---- */
-  function loudness(to, keeps = true) {
-    hands.volume(to / 100);
-    $("tloud").value = to;
-    $("tloud").style.setProperty("--to", `${to}%`);
-    $("tloud").setAttribute("aria-valuetext", `${to}%`);
-    put($("tvol"), to ? "on" : "off");
-    if (keeps) page.keep("volume", to);
-  }
-  hands.settled.then((can) => {
-    if (!can) return;
-    $("vol").hidden = false;
-    const was = Number(page.kept("volume") ?? 100);
-    loudness(was >= 0 && was <= 100 ? Math.round(was) : 100, false);
-  });
-  function openVolume(on) {
-    if ($("tslide").hidden === !on) return;
-    $("tslide").hidden = !on;
-    $("tvol").setAttribute("aria-expanded", on);
-    if (on) $("tloud").focus({ preventScroll: true });
-  }
-  $("tvol").onclick = () => openVolume($("tslide").hidden);
-  $("tloud").oninput = (event) => loudness(Number(event.target.value));
-  $("vol").onkeydown = (event) => {
-    if (event.key !== "Escape" || $("tslide").hidden) return;
-    event.stopPropagation();
-    openVolume(false);
-    $("tvol").focus({ preventScroll: true });
-  };
-  document.addEventListener("pointerdown", (event) => event.target.closest?.("#vol") || openVolume(false));
-
-  /* ---- comments ---- */
-  let writing = null; // the moment that one is being written for
-  let sending = 0; // on their way to Drive
-  let sent = 0; // visitors' ones, on their way to their server
-  const drafts = new Map(); // id of a version: a comment that was written there and not sent
-  function compose(on, done = false) {
-    if (!on && writing === null) return;
-    const { id } = takeOf(current);
-    $("twrite").hidden = !on;
-    player.classList.toggle("writes", on);
-    $("twave").querySelector(".ghost")?.remove();
-    if (!on) {
-      const text = $("tsaying").value;
-      if (done || !text.trim()) drafts.delete(id);
-      else drafts.set(id, text);
-      writing = null;
-      $("tsaying").value = "";
-      return void $("tsaying").blur();
-    }
-    writing = Math.round(nowAt() * 10) / 10;
-    $("tsaying").value = drafts.get(id) ?? "";
-    $("tsaying").placeholder = `Comment at ${clockText(writing)}`;
-    $("twave").insertAdjacentHTML("beforeend", `<i class="ghost" style="left:${(writing / (long() || 1)) * 100}%">C</i>`);
-    $("tsaying").focus({ preventScroll: true }); // inside the tap, or an iPhone keeps its keyboard down
-  }
-  function sendComment() {
-    const text = $("tsaying").value.replace(/\s+/g, " ").trim();
-    if (!text) return compose(false);
-    if (!owner.known()) return sendTheirs(text);
-    sheets.signedIn(() => {
-      if (writing === null) return;
-      const take = takeOf(current);
-      const one = { at: writing, text };
-      compose(false, true);
-      landed = one;
-      comments = [...comments, one].sort((a, b) => a.at - b.at); // on the bar at once, in Drive a moment later
-      showMarks();
-      sending++;
-      sheets.addComment(take, one).finally(() => sending--).then(() => current && takeOf(current).id === take.id && !sending && showNotes(false), (error) => {
-        console.error(error);
-        toast(sheets.inWords(error));
-        if (!current || takeOf(current).id !== take.id) return void drafts.set(take.id, text); // the words aren't lost
-        comments = comments.filter((other) => other !== one);
-        showMarks();
-        if (writing !== null) return void ($("tsaying").value = [text, $("tsaying").value].filter((some) => some.trim()).join(" "));
-        seek(one.at);
-        compose(true);
-        $("tsaying").value = text;
-      });
-    });
-  }
-
-  function sendTheirs(text) {
-    const take = takeOf(current);
-    const mine = { at: writing, text, guest: true };
-    const fax = $("twrite").elements.fax.value;
-    compose(false, true);
-    landed = mine;
-    theirs = [...(theirs ?? []), mine]; // on the bar at once
-    showMarks();
-    sent++;
-    const here = () => current && takeOf(current).id === take.id;
-    visitors.say(take.id, { at: mine.at, text, fax }).finally(() => sent--).then((made) => {
-      if (!here()) return;
-      if (!theirs?.includes(mine)) return void showNotes(false); // they were elsewhere in between
-      theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
-      if (landed === mine) landed = made;
-      showMarks();
-    }, (error) => {
-      console.error(error);
-      toast(visitors.inWords(error));
-      if (!here() || !theirs?.includes(mine)) return void drafts.set(take.id, text); // the words aren't lost
-      theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
-      showMarks();
-      if (!theirs) return;
-      if (writing !== null) return void ($("tsaying").value ||= text);
-      seek(mine.at);
-      compose(true);
-      $("tsaying").value = text;
-    });
-  }
-
-  /* ---- sheets ---- */
-  function shareSheet() {
-    const take = takeOf(current);
-    const url = tuneUrl(cfg, current.id, take === newest(current) ? 0 : take.v);
-    openSheet("Share this beat", `<div class="url">${safe(url)}</div>${take === newest(current) ? "" : `<p>This opens v${take.v}.</p>`}<div class="act"><button type="button" class="pill w press" id="tcopy">Copy link</button></div>`);
-    $("tcopy").onclick = () => Promise.resolve(navigator.clipboard.writeText(url)).then(() => {
-      closeSheet();
-      toast("Link copied");
-    }, () => toast("Press and hold the link to copy it"));
-  }
-
-  const KEYS = Array.from({ length: 24 }, (_, i) => (i + 12) % 24); // minor ones first
-  const groupField = (group) => `<label id="sorted">Category</label><div class="pick four" role="group" aria-labelledby="sorted">${Object.entries(GROUPS).map(([one, name]) => `<button type="button" data-group="${one}" aria-pressed="${one === group}">${name}</button>`).join("")}</div>`;
-  const fields = ({ title, bpm, key, group }) => `<label for="tcalled">Title</label><input type="text" id="tcalled" maxlength="60" autocomplete="off" enterkeyhint="done" value="${safe(title)}">${groupField(group)}<div class="pair"><div><label for="bpm">Tempo</label><div class="count"><button type="button" data-by="0.5" aria-label="Half the tempo">½×</button><input type="number" id="bpm" min="20" max="400" step="any" inputmode="decimal" placeholder="Empty" value="${bpm || ""}"><button type="button" data-by="2" aria-label="Twice the tempo">2×</button></div></div><div><label for="key">Key</label><select id="key"><option value="-1">Empty</option>${KEYS.map((one) => `<option value="${one}"${one === key ? " selected" : ""}>${keyName(one)}</option>`).join("")}</select></div></div>`;
-  const tempo = () => {
-    const bpm = Number($("bpm").value);
-    return bpm ? Math.round(Math.max(20, Math.min(400, bpm)) * 100) / 100 : 0;
-  };
-  function watchFields(told) {
-    const tell = () => told({ title: $("tcalled").value.trim() || "New beat", bpm: tempo(), key: Number($("key").value), group: $("sheet").querySelector("[data-group][aria-pressed=true]")?.dataset.group });
-    for (const button of $("sheet").querySelectorAll("[data-group]")) button.onclick = () => { // the chosen one again: none
-      const on = button.getAttribute("aria-pressed") !== "true";
-      for (const one of button.parentNode.children) one.setAttribute("aria-pressed", on && one === button);
-      tell();
-    };
-    for (const button of $("sheet").querySelectorAll("[data-by]")) button.onclick = () => {
-      const next = tempo() * Number(button.dataset.by);
-      if (next < 20 || next > 400) return;
-      $("bpm").value = Math.round(next * 100) / 100;
-      tell();
-    };
-    $("bpm").onchange = () => {
-      $("bpm").value = tempo() || "";
-      tell();
-    };
-    $("tcalled").oninput = $("key").onchange = tell;
-  }
-  const inTime = (work, ms) => Promise.race([work, new Promise((_, reject) => setTimeout(() => reject(new Error("took too long")), ms))]);
-  const noPicture = (error, file) => (error.plain ? error.message : /hei[cf]/i.test(`${file.type} ${file.name}`) ? "This browser can't open an iPhone's HEIC photos. Pick it from Photos on the iPhone, or save it as a JPG first."
-    : "This browser can't read that picture. Try a JPG or PNG, or a screenshot of it.");
-  const MOVES = 12 * 1024 * 1024; // a phone unpacks every frame, and whoever opens the beat loads all of it
-  async function readPicture(file) {
-    const kind = file.size < 200 * 1024 * 1024 ? await movesAs(file) : "";
-    if (kind && file.size > MOVES) throw Object.assign(new Error(`That moving picture is over ${sizeText({ size: MOVES })}. Make it shorter or smaller.`), { plain: true });
-    const image = new Image();
-    const address = URL.createObjectURL(file);
-    try {
-      await inTime(new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = () => reject(new Error("no picture"));
-        image.src = address;
-      }), 25000);
-      const side = Math.min(image.naturalWidth, image.naturalHeight);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = Math.min(1200, side);
-      canvas.getContext("2d").drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.width);
-      const data = canvas.toDataURL("image/jpeg", 0.9);
-      if (!data.startsWith("data:image/")) throw new Error("nothing was drawn"); // what a phone gives when it is out of memory
-      return { picture: data, moving: kind ? URL.createObjectURL(new Blob([file], { type: `image/${kind}` })) : "" };
-    } finally {
-      URL.revokeObjectURL(address);
-    }
-  }
-  function picker(place, draft, changed) {
-    const again = () => {
-      if (!place.isConnected) return;
-      average(draft); // for the page's colour, later
-      picker(place, draft, changed);
-      changed();
-    };
-    const own = Boolean(pictureOf(draft));
-    const had = Boolean(pictureOf({ ...draft, plain: false }));
-    const inks = Array.from({ length: COLOURS }, (_, i) => `<button type="button" data-ink="${i}" aria-label="Colour ${i + 1}" aria-pressed="${inkOf(draft) === i}" style="--a:${inksOf(i)[0]};--b:${inksOf(i)[1]}"></button>`).join("");
-    place.innerHTML = `<div class="pick"><button type="button" data-own aria-pressed="${own}">My picture</button><button type="button" data-plain aria-pressed="${!own}">Plain</button></div>${own ? '<button type="button" class="same" data-other>Choose another picture</button>' : `<div class="inks">${inks}</div>${draft.ink >= 0 ? '<button type="button" class="same" data-key>Let the page pick the colour</button>' : ""}`}<p class="hint2" role="status"></p>`;
-    const says = place.querySelector("[role=status]");
-    const choose = () => askFiles({ accept: "image/*" }, async ([file]) => {
-      says.textContent = "Reading the picture";
-      try {
-        Object.assign(draft, await readPicture(file), { plain: false });
-      } catch (error) {
-        console.error(error);
-        return void (says.textContent = noPicture(error, file));
-      }
-      again();
-    });
-    place.querySelector("[data-own]").onclick = () => {
-      if (!had) return choose();
-      draft.plain = false;
-      again();
-    };
-    place.querySelector("[data-plain]").onclick = () => {
-      draft.plain = true;
-      again();
-    };
-    for (const button of place.querySelectorAll("[data-ink]")) button.onclick = () => {
-      draft.ink = Number(button.dataset.ink);
-      again();
-    };
-    const other = place.querySelector("[data-other]");
-    if (other) other.onclick = choose;
-    const byKey = place.querySelector("[data-key]");
-    if (byKey) byKey.onclick = () => {
-      draft.ink = -1;
-      again();
-    };
-  }
-  const draftOf = (beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, ink: beat.ink, plain: beat.plain, group: beat.group, cover: beat.cover, moves: beat.moves });
-  const factsIn = ({ title, bpm, key, ink, plain, group }) => ({ title, bpm, key, ink, plain, group });
-  const changesIn = (draft, beat) => Object.fromEntries(Object.entries(factsIn(draft)).filter(([name, value]) => value !== beat[name]));
-
-  /* ---- what is written to Drive ---- */
-  let last = Promise.resolve();
-  function changeTune(id, change) {
-    const mine = last.then(async () => {
-      const there = await owner.beside(tuneName(id), beatOf(id)?.files);
-      const now = joinTunes(there.map((one) => readTune(one.text)));
-      const text = tuneText(change(now));
-      const after = there.findLastIndex((one) => !owner.can(one.id)) + 1; // only one that is newer than those has the last word
-      const [keeper] = there.slice(after);
-      const put = (into) => owner.saveSubtitles(tuneName(id), text, into, "application/json");
-      const file = await put(keeper?.id).catch((error) => {
-        if (!keeper || !error.status) throw error;
-        return put(); // it can't be changed after all
-      });
-      page.wrote(tuneName(id), file, text);
-      for (const one of there) if (one.id !== file && owner.can(one.id)) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the new one
-    });
-    last = mine.catch(() => {});
-    return mine;
-  }
-  async function putCover(id, { picture, moving }) {
-    const { cover, moves } = beatOf(id) ?? {};
-    await owner.picture(coverName(id), await (await fetch(picture)).blob());
-    if (moving) {
-      const blob = await (await fetch(moving)).blob();
-      await owner.upload(new File([blob], `${id}.cover.${blob.type.split("/")[1]}`, { type: blob.type }));
-    }
-    fresh.set(id, picture);
-    freshMoves.set(id, moving || "");
-    for (const old of [cover, moves]) if (old && owner.can(old.id)) await owner.trash(old.id).then(() => page.dropped([old.id]), console.error);
-  }
-
-  /* ---- beats on their way up ---- */
-  const going = []; // { facts, take, file, row, project, projectRow, beat, picture, state, why }
-  addEventListener("beforeunload", (event) => going.some((job) => job.state === "ends") && event.preventDefault());
-  const rowsOf = (job) => [job.row, job.projectRow].filter(Boolean);
-  const saysOf = (job) => {
-    const stuck = rowsOf(job).find((row) => row.state === "failed");
-    if (stuck || job.state === "failed") return stuck?.why ?? job.why;
-    if (job.state === "ends" || !job.row) return "Nearly there";
-    const row = rowsOf(job).find((one) => one.state !== "done") ?? job.row;
-    return row.state === "waits" ? "Waiting for its turn" : row.part < 1 ? `${Math.floor(row.part * 100)}% of ${sizeText(row.file)}` : "Nearly there";
-  };
-  function drawGoing() {
-    const place = $("going");
-    if (!place) return;
-    if (place.children.length !== going.length) place.innerHTML = going.map((job, i) => `<div class="sending up1"><img src="${safe(smallOf(job.shown))}" alt=""><div><strong>${safe(job.facts.title)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" data-again="${i}">Try again</button><button type="button" data-drop="${i}">Leave it</button></div></div></div>`).join("");
-    [...place.children].forEach((one, i) => {
-      const job = going[i];
-      const stuck = job.state === "failed" || rowsOf(job).some((row) => row.state === "failed");
-      one.querySelector(".line i").style.transform = `scaleX(${job.row ? job.row.part : 1})`;
-      one.querySelector("span").textContent = saysOf(job);
-      for (const button of one.querySelectorAll("button")) button.hidden = !stuck;
-      one.querySelector("[data-again]").onclick = () => sheets.signedIn(() => {
-        const rows = rowsOf(job).filter((row) => row.state === "failed");
-        if (rows.length) return rows.forEach(sheets.again);
-        finish(job);
-      });
-      one.querySelector("[data-drop]").onclick = () => {
-        going.splice(going.indexOf(job), 1);
-        drawGoing();
-      };
-    });
-  }
-  function send(job) {
-    going.unshift(job);
-    if (job.id) return finish(job); // the sound is in Drive already
-    const files = [typed(job.file), job.project].filter(Boolean);
-    [job.row, job.projectRow] = sheets.putFiles(files, () => moved(job));
-    moved(job);
-  }
-  function moved(job) {
-    if (!going.includes(job)) return;
-    drawGoing();
-    if (!job.state && job.row && rowsOf(job).every((row) => row.state === "done")) finish(job);
-  }
-  async function finish(job) {
-    job.state = "ends";
-    drawGoing();
-    const sounds = job.id ?? job.row.id;
-    const id = job.beat ?? sounds;
-    try {
-      await changeTune(id, (now) => {
-        const takes = now?.takes ?? [];
-        return { ...now, ...(now && job.changes ? job.changes : job.facts), takes: takes.some((one) => one.id === sounds) ? takes : [...takes, { id: sounds, v: (takes.at(-1)?.v ?? 0) + 1, ...job.take }], ...(job.projectRow && { flp: job.projectRow.id }), gone: now?.gone?.filter((one) => one !== sounds) };
-      });
-      if (job.file) hold(sounds, job.file); // so that nothing comes back from Drive to be heard here
-      if (job.picture) await putCover(id, job);
-      const older = visitors.on && beatOf(id)?.takes.filter((one) => one.id !== sounds).at(-1);
-      if (older && (await page.notesFor(older).catch(() => ({}))).open) await sheets.setOpen({ id: sounds }, true).catch(console.error);
-    } catch (error) {
-      console.error(error);
-      Object.assign(job, { state: "failed", why: sheets.inWords(error) });
-      return drawGoing();
-    }
-    going.splice(going.indexOf(job), 1);
-    if (playing?.id !== id || sound.paused) chosen.delete(id);
-    await page.reload().catch(console.error);
-    const beat = beatOf(id);
-    if (beat && playing?.id === id && sound.paused && sound.dataset.take !== takeOf(beat).id) load(beat);
-    state();
-    toast(beat && beat.takes.length > 1 ? `v${newest(beat).v} of ${beat.title} is in Tunes` : beat && group && beat.group !== group ? `It's in Tunes, under ${groupName(beat) || "All"}` : "It's in Tunes");
-    if (page.shown() && !current) {
-      scrollTo(0, 0);
-      move(document.querySelector(`[data-beat="${id}"] .kind`), [{ transform: "scale(.6) rotate(-4deg)", opacity: 0 }, { transform: "none", opacity: 1 }], 620);
-    }
-  }
-
-  /* ---- adding a beat ---- */
-  async function hearFile(blob) {
-    const [left, right] = await decode(blob);
-    await breathe();
-    return measure(left, right, RATE, breathe);
-  }
-  let taking = null; // the open sheet: what to do with files that come in
-  const flpHtml = (name, on = false) => `<div class="stays"><b>${name ? safe(name) : "FL Studio project"}</b><p>${name ? "Stays on your PC. Everything on this page is open to anyone, so it only goes up if you say so." : "Drop the .flp in with the sound if friends should be able to open the project."}</p>${name ? `<label class="tick"><input type="checkbox" id="shares"${on ? " checked" : ""}> Let friends download the project</label>` : ""}</div>`;
-  function addSheet(files = [], there = null) {
-    let one = null; // { wave, long }
-    let file = null;
-    let photo; // a picture that came in with the sound
-    let project = null;
-    let over = false; // closed meanwhile
-    let redraw = () => {};
-    const sheet = openSheet(there ? "Move to Tunes" : "Add a beat", there ? '<div id="in"></div>' : '<div id="in"><div class="drop"><p class="wide"><strong>Drop your export here</strong></p><button type="button" class="pill w press" id="tchoose">Choose a sound</button><p>WAV, MP3 or FLAC. It keeps the quality you give it.</p></div><p>Anyone with your page can play and download what you put here.</p></div>');
-    const box = sheet.querySelector("#in");
-    page.onLeave(() => {
-      over = true;
-      taking = null;
-    });
-    sheet.unsaved = () => Boolean(one);
-    if (!there) $("tchoose").onclick = () => askFiles({ accept: `${SOUNDS},image/*,.flp`, multiple: true }, (some) => taking?.(some));
-    const waits = (name, text) => (box.innerHTML = `<div class="hearing"><div class="blank"><i></i><i></i><i></i></div><div><b>${safe(name)}</b><p role="status">${text}</p></div></div>`);
-    async function hearIt(name, get) {
-      one = null;
-      waits(name, there ? `Getting the sound from Drive${sizeText(there) ? `, ${sizeText(there)}` : ""}` : "Reading the sound");
-      let blob;
-      try {
-        blob = await get();
-      } catch (error) {
-        console.error(error);
-        if (over) return;
-        closeSheet();
-        return toast("The sound didn't come. Google may be holding it back for a while");
-      }
-      if (over) return;
-      if (there) waits(name, "Reading the sound");
-      let heard;
-      try {
-        heard = await hearFile(blob);
-      } catch (error) {
-        console.error(error);
-        if (over) return;
-        closeSheet();
-        return toast("This browser can't read that sound");
-      }
-      if (over) return;
-      one = heard;
-      ready(readName(name));
-    }
-    function ready(said) {
-      const older = all().find((beat) => beat.title.toLowerCase() === said.title.toLowerCase());
-      let to = older ?? null;
-      const inside = () => {
-        const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false, group: (page.shown() && group) || undefined };
-        if (photo) Object.assign(draft, photo, { plain: false });
-        const bars = () => `${clockText(one.long)}${draft.bpm ? `, about ${Math.round((one.long * draft.bpm) / 240)} bars` : ""}`;
-        box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
-        const cover = () => {
-          box.querySelector(".hearing img").src = largeOf(draft);
-          box.querySelector(".hearing b").textContent = pictureOf(draft) ? "Your picture" : "A plain cover, until you pick a picture";
-          box.querySelector(".hearing p").textContent = bars();
-        };
-        const projects = () => {
-          if (!there) $("projects").innerHTML = flpHtml(project?.name, $("shares")?.checked);
-        };
-        cover();
-        projects();
-        picker($("picker"), draft, cover);
-        redraw = () => {
-          projects();
-          if (photo && draft.picture !== photo.picture) {
-            Object.assign(draft, photo, { plain: false });
-            average(draft).then(() => $("picker") && picker($("picker"), draft, cover));
-            cover();
-          }
-        };
-        for (const button of box.querySelectorAll("[data-to]")) {
-          button.setAttribute("aria-pressed", (button.dataset.to === "old") === Boolean(to));
-          button.onclick = () => {
-            to = button.dataset.to === "old" ? older : null;
-            inside();
-          };
-        }
-        watchFields((now) => {
-          const other = now.key !== draft.key;
-          Object.assign(draft, now);
-          if (other) picker($("picker"), draft, cover);
-          cover();
-        });
-        $("puts").onclick = () => {
-          const twin = file && all().find((beat) => beat.takes.some((take) => take.name === file.name && take.size === file.size));
-          if (twin) return toast(`That sound is in ${twin.title} already`);
-          const job = { beat: to?.id, facts: factsIn(draft), changes: to && changesIn(draft, to), take: { long: one.long, wave: one.wave }, file, id: there?.id, project: $("shares")?.checked ? project : null, picture: draft.picture, moving: draft.moving, shown: { ...draft } };
-          one = null;
-          sheets.signedIn(() => {
-            closeSheet();
-            if (!page.shown() || current) page.go("?tunes");
-            send(job);
-          });
-        };
-      };
-      inside();
-    }
-    taking = async (some) => {
-      const flp = some.find((each) => /\.flp$/i.test(each.name));
-      const image = some.find((each) => each.type.startsWith("image/"));
-      const sounds = some.filter(isSound);
-      if (sounds.length > 1) toast("One at a time. This is the first one");
-      if (flp) project = flp;
-      if (image) await readPicture(image).then((data) => (photo = data), (error) => (console.error(error), toast(noPicture(error, image))));
-      if (over) return;
-      if (sounds.length && !there) {
-        file = sounds[0];
-        return hearIt(file.name, async () => file);
-      }
-      redraw();
-      if (!file && !there && (flp || image)) toast("Now the sound that goes with it");
-      else if (!flp && !image) toast("That isn't a sound this page knows");
-    };
-    if (there) hearIt(there.name, () => wholeOf({ id: there.id, size: Number(there.size) }));
-    else if (files.length) taking(files);
-  }
-  function takes(files) {
-    if (!owner.known() || files.some((file) => file.type.startsWith("video/"))) return false;
-    if (taking && $("in")) {
-      taking(files);
-      return true;
-    }
-    if (!page.shown() || !files.some((file) => isSound(file) || /\.flp$/i.test(file.name))) return false;
-    page.leave(() => sheets.signedIn(() => addSheet(files))); // what was typed in another sheet is asked about first
-    return true;
-  }
-
-  /* ---- changing one ---- */
-  function coverSheet() {
-    const beat = current;
-    const draft = draftOf(beat);
-    const sheet = openSheet("Cover", '<div class="shown"><img alt="The cover"></div><div id="picker"></div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tdone">Save</button></div>');
-    const same = () => !draft.picture && draft.ink === beat.ink && draft.plain === beat.plain;
-    sheet.unsaved = () => !same();
-    const show = () => (sheet.querySelector(".shown img").src = largeOf(draft));
-    picker($("picker"), draft, show);
-    show();
-    $("tdone").onclick = () => (same() ? closeSheet() : save(sheet, $("tdone"), beat, draft));
-  }
-  async function save(sheet, button, beat, draft, steps = [], then = () => {}) {
-    const { id } = beat;
-    button.disabled = sheet.saving = true;
-    button.textContent = "Saving";
-    sheet.querySelector("[role=alert]").textContent = "";
-    try {
-      const changes = changesIn(draft, beat);
-      if (Object.keys(changes).length) await changeTune(id, (now) => ({ ...now, ...(now ? changes : factsIn(draft)) }));
-      if (draft.picture) await putCover(id, draft);
-      for (const step of steps) await step();
-      sheet.saving = false;
-      await page.reload();
-      then();
-      if (sheet.isConnected) closeSheet();
-      toast("Saved");
-    } catch (error) {
-      console.error(error);
-      sheet.saving = false;
-      if (!sheet.isConnected) return toast(sheets.inWords(error));
-      sheet.querySelector("[role=alert]").textContent = sheets.inWords(error);
-      button.textContent = "Save";
-      button.disabled = false;
-    }
-  }
-  /* ---- another sound in the place of one ----
-     The version keeps its number, its day and its comments, and the beat its link. The old sound goes last. */
-  async function putSwap(beat, take, swap, says) {
-    const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
-    try {
-      swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
-      says("Nearly there");
-      const old = await sheets.saveNotes(take, (now) => now);
-      if (old.open) await visitors.move(take.id, swap.id).catch(console.error); // the sound doesn't wait for that server
-      if (old.note || old.comments.length || old.open) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, old));
-      await changeTune(beat.id, (now) => {
-        if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
-        return {
-          ...now,
-          takes: now.takes.map((one) => (one.id === take.id ? { id: swap.id, v: one.v, long: swap.long, wave: swap.wave, made: take.made } : one)),
-          ...(!owner.can(take.id) && { gone: [...(now.gone ?? []), take.id] }), // or it would turn up under Files
-        };
-      });
-    } finally {
-      awake?.release().catch(() => {});
-    }
-    swap.done = true;
-    hold(swap.id, swap.file);
-    const mine = [take.id, ...page.notesOf(take).map(({ id }) => id)].filter(owner.can);
-    for (const id of mine) await owner.trash(id).then(() => page.dropped([id]), console.error); // the new one is in, so this can't spoil it
-  }
-  function goOn(beat, take, swap) {
-    if (chosen.get(beat.id) === take.id) chosen.set(beat.id, swap.id);
-    if (playing?.id === beat.id && sound.dataset.take === take.id) {
-      const goes = !sound.paused;
-      load(playing, Math.min(nowAt(), Math.max(0, swap.long - 0.2)));
-      if (goes) start();
-    }
-    if (current?.id !== beat.id) return;
-    fill();
-    showNotes();
-    state();
-  }
-  function editSheet() {
-    const beat = current;
-    const take = takeOf(beat);
-    const draft = draftOf(beat);
-    const before = tidyNotes({ comments });
-    const wasOpen = opened;
-    let project = null; // one that was chosen here
-    const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
-    const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}${sheets.openHtml(opened, true)}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
-    const cover = () => {
-      sheet.querySelector(".hearing img").src = largeOf(draft);
-      sheet.querySelector(".hearing p").textContent = pictureOf(draft) ? "Your own picture." : "Plain, with the title on it.";
-    };
-    const says = () => {
-      $("flpname").textContent = project?.name ?? beat.project?.name ?? "FL Studio project";
-      sheet.querySelector("#flps p").textContent = project ? "It goes up when you save, and anyone can download it." : beat.project ? "It's on your page, and anyone can download it." : "It isn't on your page. Everything here is open to anyone, so it only goes up if you say so.";
-    };
-    cover();
-    says();
-    picker($("picker"), draft, cover);
-    let swap = null;
-    let hearing = 0;
-    const soundSays = (text) => {
-      const [name, about] = $("swaps").children;
-      name.textContent = swap?.file.name ?? (take.name || "The sound");
-      about.textContent = text ?? (swap ? `${clockText(swap.long)}, ${sizeText(swap.file)}${isLossless(swap.file) ? ", lossless" : ""}. It takes the place of ${beat.takes.length > 1 ? `v${take.v}` : "the sound"} when you save, and the comments stay.` : [take.long && clockText(take.long), sizeText(take), isLossless(take) && "lossless"].filter(Boolean).join(", "));
-      $("swap").textContent = swap ? "Choose another sound" : "Swap the audio";
-    };
-    soundSays();
-    page.onLeave(() => {
-      hearing = -1;
-      if (swap?.id && !swap.done && !sheet.saving) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
-    });
-    $("swap").onclick = () => askFiles({ accept: SOUNDS }, async ([file]) => {
-      if (!isSound(file)) return soundSays("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");
-      if (file.name === take.name && file.size === take.size) return soundSays("That is the sound it has already.");
-      const mine = ++hearing;
-      $("keeps").disabled = true;
-      soundSays(`Reading ${file.name}`);
-      const heard = await hearFile(file).catch((error) => (console.error(error), null));
-      if (mine !== hearing) return;
-      $("keeps").disabled = false;
-      if (!heard) return soundSays("This browser can't read that sound.");
-      swap = { file, ...heard };
-      soundSays();
-    });
-    let changed = false;
-    sheet.addEventListener("input", () => (changed = true));
-    sheet.unsaved = () => changed || Boolean(swap || project || draft.picture) || draft.ink !== beat.ink || draft.plain !== beat.plain || draft.bpm !== beat.bpm || draft.group !== beat.group;
-    watchFields((now) => {
-      const other = now.key !== draft.key;
-      Object.assign(draft, now);
-      if (other) picker($("picker"), draft, cover);
-      cover();
-    });
-    const talks = sheet.querySelector(".talks");
-    if (talks) talks.onclick = (event) => {
-      if (!event.target.closest("button")) return;
-      event.target.closest(".talks>div").remove();
-      changed = true;
-    };
-    if ($("flpadd")) $("flpadd").onclick = () => askFiles({ accept: ".flp" }, ([file]) => {
-      if (!/\.flp$/i.test(file.name)) return toast("That isn't an FL Studio project");
-      project = file;
-      says();
-    });
-    $("tgone").onclick = () => page.leave(() => deleteSheet(beat, take));
-    $("keeps").onclick = () => {
-      const now = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
-      if (now.some((one) => !(one.at >= 0))) return void (sheet.querySelector("[role=alert]").textContent = "Write the time of a comment like 0:07.");
-      const next = tidyNotes({ comments: now });
-      const steps = [];
-      if (JSON.stringify(next) !== JSON.stringify(before)) steps.push(() => sheets.saveNotes(take, (there) => changeNotes(there, { ...before, note: there.note }, { ...next, note: there.note })));
-      if (project) steps.push(async () => {
-        const id = await owner.upload(project);
-        await changeTune(beat.id, (there) => ({ ...there, flp: id }));
-      });
-      if (beat.project && !$("shares").checked) steps.push(async () => {
-        await changeTune(beat.id, (there) => ({ ...there, flp: undefined }));
-        if (owner.can(beat.project.id)) await owner.trash(beat.project.id);
-        page.dropped([beat.project.id]);
-      });
-      if (swap) steps.push(() => {
-        $("swap").hidden = true;
-        return putSwap(beat, take, swap, soundSays).catch((error) => {
-          if ($("swap")) $("swap").hidden = false;
-          if (sheet.isConnected) soundSays();
-          throw error;
-        });
-      });
-      const wanted = $("public")?.checked ?? wasOpen; // for all versions of the beat
-      if (wanted !== wasOpen) steps.push(async () => {
-        for (const { id } of beat.takes) await sheets.setOpen({ id: swap && id === take.id ? swap.id : id }, wanted);
-      });
-      save(sheet, $("keeps"), beat, draft, steps, () => swap && goOn(beat, take, swap));
-    };
-  }
-  function deleteSheet(beat, take) {
-    const many = beat.takes.length > 1;
-    const byHand = beat.takes.some(({ id }) => !owner.can(id));
-    const sheet = openSheet(`Delete "${beat.title}"?`, `<p>${many ? `That is ${beat.takes.length} versions. ` : ""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${byHand ? '<p class="note bad">A sound that came into your Drive another way can\'t be deleted from here. It leaves this beat, and stays in your Drive until you delete it there.</p>' : ""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${many ? `<button type="button" class="pill press" id="tone">Delete only v${take.v}</button>` : ""}<button type="button" class="pill press" id="tall">${many ? "Delete all" : "Delete"}</button></div>`);
-    $("tkeep").onclick = closeSheet;
-    const go = (work) => async () => {
-      for (const button of sheet.querySelectorAll(".act button")) button.disabled = true;
-      sheet.saving = true;
-      try {
-        await work();
-        sheet.saving = false;
-        if (sheet.isConnected) closeSheet();
-        toast(byHand ? "It's out of Tunes" : "Moved to your Drive trash");
-      } catch (error) {
-        console.error(error);
-        sheet.saving = false;
-        if (!sheet.isConnected) return toast(sheets.inWords(error));
-        sheet.querySelector("[role=alert]").textContent = sheets.inWords(error);
-        for (const button of sheet.querySelectorAll(".act button")) button.disabled = false;
-      }
-      await page.reload().catch(console.error);
-    };
-    const closing = async (takes) => {
-      if (!visitors.on) return;
-      for (const one of takes) if ((await page.notesFor(one).catch(() => ({}))).open) visitors.open(one.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
-    };
-    const trash = async (ids) => {
-      const mine = ids.filter((id) => id && owner.can(id));
-      for (const id of mine) await owner.trash(id);
-      page.dropped(mine);
-    };
-    const silence = () => {
-      if (playing?.id !== beat.id) return;
-      stop();
-      sound.removeAttribute("src");
-      playing = null;
-    };
-    const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
-    if (many) $("tone").onclick = go(async () => {
-      await changeTune(beat.id, leave([take.id]));
-      await closing([take]);
-      await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
-      const played = playing?.id === beat.id && takeOf(playing).id === take.id;
-      if (played) silence();
-      chosen.delete(beat.id);
-      if (current) page.go("?tunes");
-    });
-    $("tall").onclick = go(async () => {
-      await closing(beat.takes);
-      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
-      if (beat.files.every(owner.can)) await trash(beat.files);
-      else await changeTune(beat.id, leave(beat.takes.map(({ id }) => id))); // its own file stays too, so a newer one says that it's over
-      silence();
-      chosen.delete(beat.id);
-      if (current) page.go("?tunes");
-    });
-  }
-
-  /* ---- buttons and keys ---- */
-  for (const [id, name] of Object.entries({ tback: "back", tshare: "share", tedit: "edit", ttalk: "talk", tunsaid: "x", tland: "send", tloop: "loop", tsave: "down", tflp: "project", tprev: "prev", tnext: "next", mnext: "next", look: "picture", tplay: "play", tvol: "on" })) put($(id), name);
-  $("tback").onclick = back;
-  $("tshare").onclick = shareSheet;
-  $("tedit").onclick = () => sheets.signedIn(editSheet);
-  $("look").onclick = () => sheets.signedIn(coverSheet);
-  $("tplay").onclick = () => hear(current);
-  $("tprev").onclick = previous;
-  $("tnext").onclick = () => step(1);
-  const repeat = () => {
-    looping = sound.loop = !looping;
-    $("tloop").setAttribute("aria-pressed", looping);
-  };
-  $("tloop").onclick = repeat;
-  $("ttalk").onclick = () => compose(true);
-  $("ttalks").onclick = () => visitors.talkSheet({
-    own: comments, theirs: theirs ?? [], jump: seek,
-    gone(ids) {
-      theirs = theirs?.filter(({ id }) => !ids.includes(id)) ?? null;
-      showMarks();
-    },
-  });
-  $("tunsaid").onclick = () => compose(false, true);
-  $("twrite").onsubmit = (event) => {
-    event.preventDefault();
-    sendComment();
-  };
-  $("twrite").onkeydown = (event) => {
-    event.stopPropagation(); // letters are words here, not the player's keys
-    if (event.key === "Escape") compose(false);
-  };
-  $("mplay").onclick = () => hear(playing);
-  $("mnext").onclick = () => step(1);
-  $("tothe").onclick = () => {
-    fromList = true;
-    page.go(`?tune=${playing.id}`);
-  };
-  function key(event) {
-    const name = event.key.toLowerCase();
-    if (event.target.matches?.("input, textarea, select")) return false;
-    if ((name === " " || name === "enter") && event.target.closest?.("button, a, summary")) return Boolean(current);
-    if (!current && event.target.closest?.(".rowwave .wave") && /^arrow(left|right)$/.test(name)) {
-      event.preventDefault();
-      skipBars(name === "arrowright" ? 4 : -4);
-      return true;
-    }
-    const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => !$("ttalk").hidden && compose(true), escape: back }
-      : { " ": playing && page.shown() && (() => hear(playing)) })[name];
-    if (!act) return Boolean(current);
-    event.preventDefault();
-    if (event.repeat && !/^arrow(left|right)$/.test(name)) return true; // held down it's still one press
-    act();
-    return true;
-  }
-  function renewed() {
-    if (playing) playing = beatOf(playing.id) ?? playing;
-    if (current) {
-      const beat = beatOf(current.id);
-      if (!beat) return page.go("?tunes");
-      current = beat;
-      fill();
-      if (writing === null) showNotes(false);
-    }
-    state();
-  }
-  return { list, found, open, close, tint, key, renewed, add: () => sheets.signedIn(() => addSheet()), move: (file) => sheets.signedIn(() => addSheet([], file)), takes, holds: (id) => going.some((job) => rowsOf(job).some((row) => row.id === id)), hush, changed: () => current && fill() };
-}
-
-return { makeTunes };
-})();
-
-return in_tunes;
-};
+<div class="time">${X("ttalk","Comment")}<p id="tsaid" hidden></p>
+<form id="twrite" hidden><input type="text" class="fax" name="fax" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="button" class="press" id="tunsaid" aria-label="Don't comment"></button><input type="text" id="tsaying" aria-label="Comment" maxlength="${lt}" autocomplete="off" enterkeyhint="send"><button type="submit" class="press" id="tland" aria-label="Put it on the bar"></button\
+></form></div>
+<div class="keys">${X("tprev","Previous beat")}<button type="button" class="round big glass press" id="tplay" aria-label="Play"></button>${X("tnext","Next beat")}</div>
+<div class="more"><div id="takes"></div><span class="two"><a class="round glass press" id="tflp" aria-label="Download the FL Studio project" title="Download the FL Studio project" hidden></a><span class="vol" id="vol" hidden>${X("tvol","Volume",' aria-expanded="false" aria-controls="tslide"')}<span class="slide glass" id="tslide" hidden><input type="range" id="tloud" min="0" max="100" aria-label="\
+Volume"></span></span>${X("tloop","Repeat this beat",' aria-pressed="false"')}<a class="round glass press" id="tsave" aria-label="Download" title="Download"></a></span></div>
+</div></div></div></section>`,P=(r=Array(110).fill(.12))=>`<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${r.map((Z,L)=>{const ft=10+Z*90;return`M${(L*2+.35).toFixed(2)} ${(50-ft/2).toFixed(1)}h1.3v${ft.toFixed(1)}h-1.3z`}).join("")}"/></svg>`,B="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff",k=r=>r.type?r:new File([r],r.name,{type:Tn(r),lastModified:r.
+lastModified});function V(r){const{cfg:Z,owner:L,visitors:ft,sheets:F,openSheet:kt,closeSheet:Mt,toast:bt,move:Rt}=r,Ae=document.documentElement;o("sheet").insertAdjacentHTML("beforebegin",wt);const qt=o("tune"),Wt=o("sleeve"),Pn=matchMedia("(pointer: coarse)").matches,Xt=()=>r.beats(),Ht=t=>Xt().find(e=>e.id===t),ee=new Map,K=t=>t.takes.find(({id:e})=>e===ee.get(t.id))??t.takes.at(-1),ne=t=>t.takes.
+at(-1);let c=null,f=null;const In=new Map,Kt=(t,e=800)=>t.plain?"":t.picture??In.get(t.id)??(t.cover?dt(t.cover,e)||rt(Z,t.cover.id):""),go=new Map,He=t=>t.plain||q.matches||r.thrifty()?"":t.moving??(t.picture?"":go.get(t.id)??(t.moves?rt(Z,t.moves.id):"")),De=t=>t.ink>=0?t.ink:En(t.key,t.title),Ue=new Map;function wo(t,e){const n=[t.bpm||"",$e(t.key).replace("♯"," sharp").replace("♭"," flat")].
+filter(Boolean).join("  "),a=[e,t.title,n,De(t)].join("|");if(!Ue.has(a)){const s=document.createElement("canvas");s.width=s.height=e,On(s.getContext("2d"),e,{title:t.title,ink:De(t),line:n}),Ue.size>200&&Ue.clear(),Ue.set(a,s.toDataURL("image/png"))}return Ue.get(a)}const Rn=t=>He(t)||un(t),un=t=>Kt(t)||wo(t,640),Ge=t=>Kt(t,216)||wo(t,216),pe=new Map,pn=t=>t.picture||In.has(t.id)||!t.cover?Kt(t):
+t.cover.id,bo=t=>i(De(t))[0].match(/\w\w/g).map(e=>parseInt(e,16));function Ke(t){if(!Kt(t))return bo(t);const e=pn(t);if(!pe.has(e)){const[n,a]=(r.kept(`look ${t.id}`)??"").split("|");n===e&&/^\d+,\d+,\d+$/.test(a)&&pe.set(e,a.split(",").map(Number))}return pe.get(e)??bo(t)}async function qn(t){const e=Kt(t),n=pn(t);if(!e||(Ke(t),pe.has(n)))return;const a=new Image;if(a.crossOrigin="anonymous",a.
+referrerPolicy="no-referrer",await new Promise(s=>{a.onload=a.onerror=s,setTimeout(s,8e3),a.src=n===t.cover?.id&&dt(t.cover,32)||e}),!!a.naturalWidth)try{const s=document.createElement("canvas");s.width=s.height=1;const l=s.getContext("2d");l.imageSmoothingQuality="high",l.drawImage(a,0,0,1,1),pe.set(n,[...l.getImageData(0,0,1,1).data].slice(0,3)),n===t.cover?.id&&r.keep(`look ${t.id}`,`${n}|${pe.
+get(n).join(",")}`)}catch{}}const Nn=t=>`rgb(${t.map(e=>Math.round(Math.max(8,44*(e/Math.max(...t,1))**1.6))).join(" ")})`,Fn=t=>`#${t.map(e=>Math.round(e/Math.max(...t,1)*190).toString(16).padStart(2,"0")).join("")}`;function Ye(){const t=c??f??Xt()[0];r.ground(t&&Nn(Ke(t))),t&&Kt(t)&&!pe.has(pn(t))&&qn(t).then(()=>{!pe.has(pn(t))||t!==(c??f??Xt()[0])||!r.shown()||(r.ground(Nn(Ke(t))),t===c&&yo())})}
+const xi=ge(qt.querySelector(".glows"));function yo(t=!1){const e=Ke(c);qt.style.setProperty("--ink",Fn(e)),xi(Nn(e),Fn(e),t)}const Ce=t=>t.wave?[...t.wave].map(e=>parseInt(e,36)/35):void 0,Dt=ht,ki=t=>[U(t),D(t)].filter(Boolean).join(", "),Mi=(t,e,n)=>`<div class="file tunerow" data-beat="${t.id}"><button type="button" class="open" data-hear="${t.id}"><span class="kind"><img${e?` src="${Dt(Ge(t))}\
+"`:""} alt="" loading="lazy" referrerpolicy="no-referrer"><span class="dance" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="name"><strong>${Dt(t.title)}</strong><span class="under">${n&&t.group?`<span>${U(t)}</span>`:""}${D(t)?`<span class="last">${D(t)}</span>`:""}</span>${Tt(ne(t))?'<span class="best">Lossless</span>':""}</span></button><span class="long">${ne(t).long?N(ne(t).
+long):""}</span><div class="rowwave">${P(Ce(ne(t)))}</div><a class="round into" href="?tune=${t.id}" data-tune="${t.id}" aria-label="Open ${Dt(t.title)}">${Q("back")}</a></div>`,$i=12,vo=(t,e=!0)=>`<div class="files playlist">${t.map((n,a)=>Mi(n,a<$i,e)).join("")}</div>`;let xo=0;async function ko(){const t=++xo;for(let e,n=performance.now();e=document.querySelector(".tunerow img:not([src])");){const a=Ht(
+e.closest("[data-beat]").dataset.beat);if(a?e.src=Ge(a):e.src="data:,",!(performance.now()-n<6)){if(await j(),t!==xo)return;n=performance.now()}}}let Nt="",_e="";function Si(t){const e=Xt(),n=ut(e,L.known());if(n.includes(Nt)||(Nt=""),t.innerHTML=`<div id="going"></div>${n.length?'<div id="groups"></div>':""}<div id="beats"></div>`,n.length){const a=[["","All"],...n.map(s=>[s,y[s]])].map(([s,l])=>{
+const w=yt(e,s).length;return{value:s,label:`${l}, ${w} ${w===1?"beat":"beats"}`,html:w?l:`<i>${l}</i>`}});H(o("groups"),a,Nt,s=>{s!==Nt&&(Nt=s,Mo(),Rt(o("beats").firstChild,[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],240,"ease-out"))},!0)}sn(),Mo(),Ye(),Dn()}function Mo(){const t=yt(Xt(),Nt),[e,n]=Nt?[`Nothing in ${y[Nt]} yet`,"Open a beat, press the pencil beside its t\
+itle, and choose it there."]:["No beats yet",L.known()?"Press + and choose a sound you exported from FL Studio.":"They show up here once they're shared."];o("beats").innerHTML=t.length?vo(t,!Nt):`<div class="notice"><h2>${e}</h2><p>${n}</p></div>`,zn(!0),ko()}function Ti(t,e){t.innerHTML=vo(e),zn(!0),ko()}let $o=null;function zn(t=!1){const e=[...document.querySelectorAll(".tunerow")];t||c||$o===f?.
+id?So():An(e,So),$o=f?.id}function So(){for(const t of document.querySelectorAll("[data-hear]")){const e=f?.id===t.dataset.hear&&!O.paused;t.ariaLabel=`${e?"Pause":"Play"} ${Ht(t.dataset.hear)?.title??"this beat"}`;const n=t.closest("[data-beat]");n.classList.toggle("on",f?.id===t.dataset.hear),n.classList.toggle("goes",e)}Ai()}let fe=null;function Ai(){if(c)return;const t=f&&document.querySelector(
+`.tunerow[data-beat="${f.id}"] .rowwave`),e=fe;if(t&&e?.place===t&&e.take===K(f).id)return void e.bar.classList.toggle("run",!O.paused);const n=e?.place.isConnected&&Ht(e.id);if(n&&We(e.place,P(Ce(ne(n)))),fe=null,!t)return;const a=We(t,`<div class="wave" role="slider" tabindex="0" aria-label="Position in ${Dt(f.title)}" aria-valuemin="0" aria-valuemax="${Math.round($t())}"></div>`),s=fe={id:f.id,
+take:K(f).id,place:t,bar:a,held:!1};s.line=I(s.bar,(l,w)=>{if(w==="start"&&s.line.leap(),s.held=w!=="end",l===null)return qe();s.line.tell(N(l*$t())),s.line.draw(l),w==="end"&&he(l*$t())}),s.line.bars(Ce(K(f))),s.bar.classList.toggle("run",!O.paused),qe()}let fn=!1,we=null,Ve="";o("view").addEventListener("pointerdown",t=>{Ve=we&&!t.button&&t.timeStamp-we.at<400&&Math.hypot(t.clientX-we.x,t.clientY-
+we.y)<32?we.id:"",we=null,Ve&&t.target.closest(".rowwave")&&t.stopPropagation()},!0),o("view").addEventListener("click",t=>{if(Ve&&t.detail)return t.preventDefault(),f?.id===Ve&&O.paused&&!Ft&&se(),Co(Ve);const e=t.target.closest("[data-hear]");if(e)return Ao(Ht(e.dataset.hear),t);const n=t.target.closest("a[data-tune]"),a=!n&&!t.target.closest(".wave")&&t.target.closest(".tunerow");if(a)return Ao(
+Ht(a.dataset.beat),t);!n||t.button||t.metaKey||t.ctrlKey||t.shiftKey||t.altKey||(t.preventDefault(),_e=To(n),Co(n.dataset.tune))});const To=t=>t.closest("#beats")?Nt:"";function Ao(t,{target:e,detail:n,timeStamp:a,clientX:s,clientY:l}){n&&(we={id:t.id,at:a,x:s,y:l}),(f!==t||O.paused)&&(_e=To(e)),ve(t)}let hn=!1;function Co(t){fn=hn=!0,r.go(`?tune=${t}`)}const be=Cn({loadedmetadata:Pi,error:Ii,play:()=>_t(),
+pause:()=>_t(),timeupdate:()=>qe(),ended:()=>Bi(),seeked:()=>Ei()});let O=be.now;const Ci=(Pn?120:500)*1024*1024,At=new Map,Je=new Map,jn=new Set,Lo=t=>At.has(t)&&jn.add(At.get(t).url);function Xe(t,e,n=Xt().flatMap(a=>a.takes).find(a=>a.id===t)?.mimeType||e.type){e.type!==n&&(e=new Blob([e],{type:n})),Lo(t),At.set(t,{blob:e,url:URL.createObjectURL(e)});let a=[...At.values()].reduce((s,l)=>s+l.blob.
+size,0);for(const[s,{url:l,blob:{size:w}}]of At){if(At.size<=6&&a<=Ci)break;s===t||be.uses(l)||(a-=w,URL.revokeObjectURL(l),At.delete(s),Dn())}return e}const Li=15e3;async function Bn(t,e={},n=a=>a.blob()){const a=new AbortController;let s;const l=()=>{clearTimeout(s),s=setTimeout(()=>a.abort(new Error("Drive went silent")),Li)};l();try{const w=await fetch(t,{...e,signal:a.signal});if(!w.ok)return{
+status:w.status};const T=new TransformStream({transform:(z,ct)=>(l(),ct.enqueue(z))});return{ok:!0,status:w.status,blob:await n(new Response(w.body.pipeThrough(T)))}}finally{clearTimeout(s)}}async function Oi({id:t,size:e,mimeType:n}){const a=await r.whole({id:t,size:e,mimeType:n});if(a)return a;let s,l=null;if(Le({id:t,size:e})){const{ok:z}=await Bn(r.address({id:t,size:e,mimeType:n}),{priority:"\
+low"},ct=>ct.body.pipeTo(new WritableStream)).catch(()=>({}));for(let ct=0;z&&ct<20;ct++){const M=await r.whole({id:t,size:e,mimeType:n});if(M)return M;await new Promise(nt=>setTimeout(nt,50))}s=z?void 0:Ze.get(t)}if(s===void 0?l=await Bn(rt(Z,t),{priority:"low"}).catch(()=>null):s!=="network"&&s!=="silent"&&(l={status:403}),!l?.ok){const z=await L.pass(t).catch(()=>({}));z.Authorization&&(l=await Bn(
+rt(Z,t),{headers:z}).catch(()=>null))}if(!l?.ok)throw!l&&await r.blocks(t)&&(Hn=Date.now()),new Error(`Drive answered ${l?.status}`);const{blob:w}=l,T=await globalThis.caches?.open(`clip-drop media ${t} ${e}`).catch(()=>null);return await T?.put("whole",new Response(w)).then(()=>T.match("whole")).then(z=>z.blob()).catch(()=>null)??w}const Wn=new Set,Ze=new Map;navigator.serviceWorker?.addEventListener(
+"message",({data:t})=>{const e=t?.refused?.split(" ")[2];e&&Ze.set(e,t.why)});let Hn=0;const Oo=t=>Date.now()-Hn<t*6e4,Eo="Google is holding downloads back for your network. Try again later",mn=t=>t.mimeType==="audio/flac",Le=t=>!Wn.has(t.id)&&(!r.apple||mn(t))&&r.address(t).startsWith("media/"),Oe=new Map;let Po=!1;async function Dn(){await r.settled();const t=new Set(await globalThis.caches?.keys().
+catch(()=>null)??[]);for(const e of Xt().flatMap(n=>n.takes)){if(At.has(e.id)||Oe.has(e.id)||!t.has(`clip-drop media ${e.id} ${e.size}`))continue;const n=await r.whole(e);n&&Oe.set(e.id,n)}Po=!0,f&&!Ft&&!O.getAttribute("src")&&Yt(f,St())}const Io=({id:t})=>(!At.has(t)&&Oe.has(t)&&Xe(t,Oe.get(t)),At.get(t)?.url);function gn(t){return Io(t),At.has(t.id)?Promise.resolve(At.get(t.id).blob):(Je.has(t.id)||
+Je.set(t.id,Oi(t).then(e=>Xe(t.id,e)).finally(()=>Je.delete(t.id))),Je.get(t.id))}const $t=()=>f&&(K(f).long||O.duration)||0;let oe=null,ye=!1,Qe=!1,ie=null;const Ei=()=>{ie!==null&&([O.currentTime,ie]=[ie,null])};let Ft=null,ae=null;function Yt(t,e=0,n=!1,a=!1){ae=f===t&&oe===null?O:null,ae&&ie!==null&&(ae.currentTime=ie),ie=null,f=t,O=be.next(n,e),O===ae&&(ae=null);const{id:s}=K(t);ee.set(t.id,s),
+O.dataset.take=s;const l=Io(K(t));Ze.delete(s),Ft=l||a||!Oo(1)?null:{id:s,why:Eo},Ft||!l&&!Po&&!n&&!a?(O.removeAttribute("src"),O.load()):O.src=l??(Le(K(t))?r.address(K(t)):rt(Z,s));for(const w of jn)be.uses(w)||(jn.delete(w),URL.revokeObjectURL(w));oe=e>.05?e:null,O.loop=Qe,Jn(t),r.shown()&&Ye()}function Pi(){oe!==null&&ae&&!ae.paused&&(oe=ae.currentTime+.03),ae=null,oe!==null&&(O.currentTime=Math.
+max(0,Math.min(oe,$t()-.1))),oe=null,c&&c===f&&(o("tlength").textContent=N($t()))}async function Ii(){if(!f||!O.getAttribute("src")||Ft)return;const[t,e,n]=[f,K(f),St()],a=()=>{Yt(t,n,!1,!0),ye&&se()};if(O.src.startsWith("blob:")){const z=At.get(e.id)?.blob,ct=Ro.has(e.id);if(Ro.add(e.id),z&&mn(e)&&z.type==="audio/flac"){const M=await S(z).catch(()=>null);if(f!==t||K(t)!==e)return;if(M)return Xe(e.
+id,M,"audio/wav"),a()}return ct?Ee("This browser can't play this sound"):(Lo(e.id),At.delete(e.id),Oe.delete(e.id),a())}if(Le(e)&&!Ze.has(e.id)&&await new Promise(z=>setTimeout(z,200)),f!==t||K(t)!==e||Ft)return;const s=Ze.get(e.id);if(Le(e)&&(s===void 0||s==="silent")&&(Wn.add(e.id),!(r.apple&&mn(e))))return a();if((mn(e)&&r.apple&&s===void 0||(await L.pass(e.id).catch(()=>({}))).Authorization)&&
+await gn(e).catch(()=>null))return f===t&&K(t)===e&&a();const w=await r.blocks(e.id);if(f!==t||K(t)!==e||Ft)return;if(!w)return Ee("No connection to Google Drive. Press play to try again");if(!O.canPlayType(e.mimeType??"audio/mpeg"))return Ee("This browser can't play this sound");const T=s!==void 0&&s!=="network";T||(Hn=Date.now()),Ee(T?"Google is holding this sound back for a while. Try again lat\
+er":Eo)}const Ro=new Set;function Ee(t){Ft={id:K(f).id,why:t},en(),bt(t),_t()}const[Ri,qi,Ni]=[3,12,30];let tn={since:0},Un=!1,Gn=0;function Fi(){const t=f&&K(f).id,e=O.currentTime;!ye||O.paused||O.readyState>2||tn.id!==t||e!==tn.at&&e?tn={id:t,at:e,since:0,begun:e>0}:tn.since++;const{since:n,begun:a}=tn;n===qi&&!a&&Le(K(f))&&!O.src.startsWith("blob:")&&(Wn.add(t),Yt(f,St(),!1,!0),se()),n===Ni&&!a&&
+Ee("Google Drive didn't answer. Press play to try again");const s=ye&&n>=Ri;s!==Un&&(Un=s,eo()),ye||(Gn=void clearInterval(Gn))}function zi(){const t=K(f);if(t.size<=E||Le(t)||At.has(t.id)||St()>12)return!0;for(let e=0;e<O.buffered.length;e++)if(O.buffered.start(e)<=St()+.5&&O.buffered.end(e)>=Math.min(St()+15,$t()-1))return!0;return!1}const St=()=>oe??ie??O.currentTime;function se(){if(Ft)return Ee(
+Ft.why);O.getAttribute("src")||Yt(f,St(),!0),ye=!0,r.hush(),Gn||=setInterval(Fi,1e3),Vn||Jn(f),O.play().catch(t=>{t.name==="NotAllowedError"&&bt("Press play once more")})}function en(){ye=!1,be.alone(),O.pause()}function ji(){O.paused||en(),c||Ho(),Vn&&Jn(null)}function ve(t){if(t){if(f===t&&!O.paused)return en();f!==t?Yt(t,0,!0):Ft&&Yt(t,St(),!1,!0),se()}}const Kn=t=>et(Xt(),f?.id,t,_e);function xe(t,e=!0){
+const n=Kn(t);if(!n)return;if(n===f)return Yn(),void se();const a=c&&c===f;Yt(n,0,e),se(),a?r.swap(`?tune=${n.id}`):_t()}function Bi(){if(!(c&&c===f&&(Gt!==null||o("sheet").firstChild))&&Kn(1)!==f)return xe(1,!1);ye=!1,_t()}function Yn(){c&&c===f&&re.leap(),he(0)}const qo=()=>St()>3?Yn():xe(-1),No=new Set,wn=(r.thrifty()?16:Pn?64:160)*1024*1024;function Wi(){const t=!Qe&&Kn(1),e=t&&t!==f&&K(t);!e||
+No.has(e.id)||At.has(e.id)||Je.has(e.id)||!e.size||e.size>wn||r.thrifty()||Oo(10)&&!Oe.has(e.id)||$t()-St()>Se($t(),e.size)||gn(e).catch(()=>No.add(e.id))}const Hi=t=>Array.from(O.buffered,(e,n)=>n).some(e=>O.buffered.start(e)<=t&&O.buffered.end(e)>t+.2);function he(t){t=Math.max(0,Math.min($t()-.05,t)),O.readyState?O.seeking&&!Hi(t)?ie=t:[O.currentTime,ie]=[t,null]:oe=t,qe()}function _n(t){if(!f.
+bpm)return he(St()+Math.sign(t)*5);const e=240/f.bpm,n=St()/e;he((t>0?Math.floor(n+.02)+t:Math.ceil(n-.3)+t)*e)}const Fo=t=>c&&c===f&&o("sheet").firstChild?r.leave(t):t();let Vn=!1;function Jn(t){if(!(!navigator.mediaSession||!window.MediaMetadata)){Vn=!!t,navigator.mediaSession.metadata=t&&new MediaMetadata({title:t.title,artist:"Cupid",album:D(t),artwork:[{src:un(t),sizes:"640x640"}]});for(const[
+e,n]of Object.entries({play:()=>O.paused&&ve(f),pause:en,nexttrack:()=>Fo(()=>xe(1)),previoustrack:()=>St()>3?Yn():Fo(qo)}))try{navigator.mediaSession.setActionHandler(e,t?n:null)}catch{}}}const Pt=o("meters").querySelector("canvas"),Di=Pt.getContext("2d"),[zo,Ui]=o("meters").querySelectorAll("b, small"),Xn=o("meters").querySelector(".offer");let me=null,Zt=null,nn=null;const jo={};let Zn=0;const Gi=()=>new Promise(
+t=>setTimeout(t,document.hidden||q.matches?0:Math.max(0,Zn-performance.now())));let bn=!1;async function Bo(t){const e=await new(window.OfflineAudioContext??window.webkitOfflineAudioContext)(2,1,p).decodeAudioData(await t.arrayBuffer());return[e.getChannelData(0),e.getChannelData(e.numberOfChannels>1?1:0)]}async function Qn(t,e=!1){if(!(me?.id===t.id||Zt===t.id||document.hidden)&&!(!e&&(nn===t.id||
+t.size>wn&&!At.has(t.id)))){Zt=t.id,nn=null,eo();try{const n=await gn(t);if(await Gi(),Zt!==t.id)return;const a=await Bo(n);if(Zt!==t.id)return;const s=await x(...a,async()=>{if(await j(),Zt!==t.id)throw new Error("another beat is open by now")});me={id:t.id,one:s},Pe()&&dn(Pt)}catch(n){if(Zt!==t.id)return;console.error(n),nn=t.id}finally{Zt===t.id&&(Zt=null),yn()}}}const Pe=()=>c&&c===f&&me?.id===
+K(f).id;let Wo;function Ho(){me=null,jo.tape=null}function to(){clearTimeout(Wo),c||(Zt=null),!c||document.hidden?Wo=setTimeout(Ho,2e4):c===f&&O.readyState>2&&O.currentTime&&Qn(K(f))}function eo(){const t=c&&K(c),e=c===f&&t,n=!t||Pe()?"":e&&Ft?Ft.why:e&&Un?"Waiting for Google Drive":Zt===t.id?"Reading the sound":nn===t.id?"The meters didn't load. Press to try again":t.size>wn?`Press for the meters\
+ (${J(t)})`:"";Xn.hidden=!n,Xn.textContent!==n&&(Xn.textContent=n),o("meters").classList.toggle("bare",!!n)}let zt=1;function yn(){if(!c)return;eo(),o("art").style.touchAction=qt.scrollHeight>qt.clientHeight+1?"pan-y":"none",zt=Math.min(2,window.devicePixelRatio||1);const[t,e]=[Math.round(Pt.clientWidth*zt),Math.round(Pt.clientHeight*zt)];t&&e&&(Pt.width!==t||Pt.height!==e)&&(Pt.width=t,Pt.height=
+e);const[n,a,s,l]=R(Pt.width,Pt.height,14*zt).loud,w=o("meters").querySelector(".loudness");w.style.left=`${Pt.offsetLeft+(n+g(l,zt)+7*zt)/zt}px`,w.style.top=`${Pt.offsetTop+a/zt}px`,w.style.width=`${(s-g(l,zt)-7*zt)/zt}px`,w.style.height=`${l/zt}px`,Ui.innerHTML=Pe()?`<span class="far">whole beat</span><span class="near">all</span> ${Number.isFinite(me.one.whole)?me.one.whole.toFixed(1).replace("\
+-","−"):"–"}`:"",no(!0),io()}let Do=0;function no(t=!1){const e=c===f?St():0;Math.abs(e-Do)>.3&&(t=!0),Do=e;const n=Pe();v(Di,Pt.width,Pt.height,n?me.one:null,e,b(Fn(Ke(c))),jo,t,zt);const a=n?$(me.one,e):null,s=a===null||a<-70?"–":a.toFixed(1).replace("-","−");zo.textContent!==s&&(zo.textContent=s)}let oo=0,Uo=0;const Ki=q.matches?250:Pn?32:15;function io(){if(cancelAnimationFrame(oo),!Pe()||
+O.paused||document.hidden)return;oo=requestAnimationFrame(io);const t=performance.now();t-Uo<Ki||(Uo=t,no())}document.addEventListener("visibilitychange",()=>(io(),to())),addEventListener("resize",yn),o("meters").onclick=()=>{const t=K(c);if(c===f&&!Pe()&&(nn===t.id||t.size>wn))return void Qn(t,!0);bn=!bn,qt.classList.toggle("big",bn),o("meters").setAttribute("aria-pressed",bn),yn()};const re=I(o(
+"twave"),(t,e)=>{t!==null&&(e==="start"&&re.leap(),re.tell(N(t*$t())),he(t*$t()))});o("twave").addEventListener("pointermove",t=>{if(t.pointerType!=="mouse")return;const e=o("twave").getBoundingClientRect(),n=Math.max(0,Math.min(1,(t.clientX-e.left)/e.width));re.aim(n,N(n*$t()))}),o("twave").addEventListener("pointerleave",()=>re.aim(null));const Yi=Te(o("mini").querySelector(".mug")),Go=Te(Wt);function _t(){
+const t=!!f&&!O.paused;Ae.classList.toggle("plays",!!f&&!c);const e=o("mini").hidden;o("mini").hidden=!f||!!c,f&&(Yi(Ge(f),e),te(o("mini").querySelector("strong"),f.title,e),te(o("mini").querySelector(".under"),D(f),e),C(o("mplay"),t?"pause":"play",t?"Pause":"Play")),C(o("tplay"),t&&c===f?"pause":"play",t&&c===f?"Pause":"Play"),o("twave").classList.toggle("run",t&&c===f),zn(),qe(),yn()}let Ut=[],vt=null,
+Ie=[],on=!1,ao,Re=null;function qe(){if(!f)return;const t=St();t>4&&!O.paused&&Wi();const e=Math.min(1,t/($t()||1));if(c!==f)return o("mini").querySelector(".line i").style.transform=`scaleX(${e})`,fe?.id!==f.id||fe.held?void 0:(fe.line?.draw(e),fe.bar.setAttribute("aria-valuenow",Math.round(t)),void fe.bar.setAttribute("aria-valuetext",`${N(t)} of ${N($t())}`));!O.paused&&O.readyState>2&&zi()&&Qn(
+K(f)),re.draw(e);const n=N(t);o("tnow").textContent!==n&&(o("tnow").textContent=n),o("twave").setAttribute("aria-valuenow",Math.round(t)),o("twave").setAttribute("aria-valuetext",`${n} of ${N($t())}`),O.paused&&no();const a=ot(Ie,t);if(a===ao)return;ao=a;const s=o("tsaid");if(s.hidden=!a,[...o("twave").querySelectorAll(".marks i")].forEach((ct,M)=>ct.classList.toggle("on",Ie[M]===a)),!a)return;s.textContent=
+a.text;const l=o("twave").clientWidth,w=a.at/($t()||1)*l,T=o("ttalk").offsetWidth&&o("ttalk").offsetWidth+8,z=Math.max(T,Math.min(w-18,l-s.offsetWidth));s.style.left=`${z}px`,s.style.setProperty("--tip",`${Math.max(14,Math.min(s.offsetWidth-14,w-z))}px`),Rt(s,[{transform:"scale(.7)",opacity:0},{transform:"none",opacity:1}],260)}function le(){const t=K(c).long||$t();Ie=h(Ut,vt??[]),o("ttalks").hidden=
+!vt||!Ie.length,o("ttalks").textContent=d(Ie.length,"comment"),o("ttalk").hidden=!L.known()&&!vt,o("twave").querySelector(".marks").innerHTML=t?m(Ie,t,Re):"",ao=void 0,o("tsaid").hidden=!0,qe()}async function Ne(t=!0){const e=K(c);t&&(Ut=[],vt=null,on=!1,Re=null,le());const n=await r.notesFor(e).catch(a=>(console.error(a),null));if(!(!c||K(c).id!==e.id||kn)){if(!n)return bt("The comments didn't lo\
+ad. Google is holding them back in this browser");on=!!n.open,_i(e),!(!t&&JSON.stringify(n.comments)===JSON.stringify(Ut))&&(Ut=n.comments,le())}}async function _i(t){const e=on&&ft.on?await ft.of(t.id).catch(n=>(console.error(n),null)):null;!c||K(c).id!==t.id||lo&&vt||JSON.stringify(e)===JSON.stringify(vt)||(vt=e,!e&&!L.known()&&jt(!1),le())}let Ko=null;function Yo(t=!1){const e=K(c);o("tlength").
+textContent=e.long?N(e.long):"",te(o("twhen"),Ot(new Date(e.made)),t),o("twave").setAttribute("aria-valuemax",Math.round(e.long)),o("tsave").href=It(Z,e.id),o("tbest").hidden=!Tt(e);const n=!t&&Ko!==e.id;if(Ko=e.id,!n)return re.bars(Ce(e));re.leap(),Jt(o("twave"),()=>re.bars(Ce(e))),dn(Pt)}function vn(t=!1){te(o("ttitle"),c.title,t),te(o("tfacts"),ki(c),t),document.title=`${c.title} - Cupid's tune\
+s`,o("tedit").hidden=o("look").hidden=!L.known(),o("ttalk").hidden=!L.known()&&!vt,o("tflp").hidden=!c.project,c.project&&(o("tflp").href=It(Z,c.project.id)),Wt.style.background=`var(--ink) url("${Ge(c)}") center/cover`,Vi(un(c)),Go(so.has(He(c))?He(c):un(c),t),Ji(c),o("ttitle").style.setProperty("--signs",c.title.length),Xi(),yo(t);const{takes:e}=c;e.length>Zi?(o("takes").innerHTML=`<select class\
+="pill glass" aria-label="Version">${[...e].reverse().map(n=>`<option value="${n.id}">v${n.v}</option>`).join("")}</select>`,o("takes").firstChild.value=K(c).id,o("takes").firstChild.onchange=n=>Vo(n.target.value)):e.length>1?H(o("takes"),e.map(n=>({value:n.id,label:`Version ${n.v}`,html:`v${n.v}`})),K(c).id,Vo,!0):o("takes").innerHTML="",Yo(t)}const Fe=new Map;function Vi(t){const e=Fe.get(t)??Object.
+assign(new Image,{referrerPolicy:"no-referrer",src:t});Fe.delete(t),Fe.set(t,e),Fe.size>6&&Fe.delete(Fe.keys().next().value)}const so=new Set;function Ji(t){const e=He(t);if(!e||so.has(e))return;const n=new Image;n.referrerPolicy="no-referrer",n.onload=()=>{so.add(e),c?.id===t.id&&He(c)===e&&Go(e)},n.src=e}let _o="";function Xi(){const[t,e]=i(De(c)),n=Ce(K(c)),a=[t,n].join();Wt.classList.toggle("p\
+lain",!Kt(c)),a!==_o&&(_o=a,We(Wt.querySelector(".bare"),`<span style="background:${t}">${P(n).replace("#fff",e)}</span>`))}const Zi=innerWidth<800?3:6;function Vo(t){if(t===K(c).id)return;const[e,n]=[St(),!O.paused];Zn=performance.now()+ue,jt(!1),ee.set(c.id,t),f===c&&(Yt(c,Math.min(e,(K(c).long||1/0)-.2),n),n&&se()),Yo(),Ne(),Rt(Wt,[{transform:"scale(.965)"},{transform:"none"}],420),_t()}let ro=null;
+function Qi(t,e=0){const n=Ht(t.id);if(!n)return!1;if(c===n)return!0;const a=!c,s=document.querySelector(`[data-beat="${n.id}"] .kind`)?.getBoundingClientRect();if(jt(!1),c=n,t.take&&f!==n&&ee.set(n.id,n.takes.find(({v:l})=>l===t.take)?.id),f!==n&&(n.group!==_e&&(_e=""),Yt(n,e,fn),fn&&se(),Dn()),fn=!1,Zn=performance.now()+ue,to(),qt.hidden=!1,Ae.classList.add("lock"),o("home").inert=o("dock").inert=
+!0,vn(a),Ne(),Ye(),_t(),!a)return!0;if(ro=n.id,Rt(qt,[{backgroundColor:"transparent"},{}],320,"ease-out"),Rt(qt.querySelector(".glows"),[{opacity:0},{opacity:1}],320,"ease-out"),s?.width&&s.bottom>0&&s.top<innerHeight){const l=Wt.getBoundingClientRect();Rt(Wt,[{transform:`translate(${s.left+s.width/2-l.left-l.width/2}px, ${s.top+s.height/2-l.top-l.height/2}px) scale(${s.width/l.width})`},{transform:"\
+none"}],520,"cubic-bezier(.22,1,.36,1)")}return o("tback").focus({preventScroll:!0}),!0}function ta(t=!1){if(!c)return;jt(!1),xn(!1),c=null,to(),hn=!1,cancelAnimationFrame(oo);const e=Wt.getBoundingClientRect();if(qt.hidden=!0,_t(),t)return;Ae.classList.remove("lock"),o("home").inert=o("dock").inert=!1,document.title="Cupid's clips",Ye();const n=document.querySelector(`[data-beat="${ro}"] .kind`)?.
+getBoundingClientRect();e.width&&n?.width&&n.bottom>0&&n.top<innerHeight&&Rt(Wt,[{transform:"none"},{transform:`translate(${n.left+n.width/2-e.left-e.width/2}px, ${n.top+n.height/2-e.top-e.height/2}px) scale(${n.width/e.width})`}],300,"cubic-bezier(.4,0,.2,1)"),Rt(o("home"),[{opacity:.4},{opacity:1}],300,"ease-out"),document.querySelector(`[data-beat="${ro}"] .into`)?.focus({preventScroll:!0})}const Jo=()=>hn?
+history.back():r.go("?tunes");cn(o("art"),"#look");function Xo(t,e=!0){be.volume(t/100),o("tloud").value=t,o("tloud").style.setProperty("--to",`${t}%`),o("tloud").setAttribute("aria-valuetext",`${t}%`),C(o("tvol"),t?"on":"off"),e&&r.keep("volume",t)}be.settled.then(t=>{if(!t)return;o("vol").hidden=!1;const e=Number(r.kept("volume")??100);Xo(e>=0&&e<=100?Math.round(e):100,!1)});function xn(t){o("ts\
+lide").hidden!==!t&&(o("tslide").hidden=!t,o("tvol").setAttribute("aria-expanded",t),t&&o("tloud").focus({preventScroll:!0}))}o("tvol").onclick=()=>xn(o("tslide").hidden),o("tloud").oninput=t=>Xo(Number(t.target.value)),o("vol").onkeydown=t=>{t.key!=="Escape"||o("tslide").hidden||(t.stopPropagation(),xn(!1),o("tvol").focus({preventScroll:!0}))},document.addEventListener("pointerdown",t=>t.target.closest?.(
+"#vol")||xn(!1));let Gt=null,kn=0,lo=0;const an=new Map;function jt(t,e=!1){if(!t&&Gt===null)return;const{id:n}=K(c);if(o("twrite").hidden=!t,qt.classList.toggle("writes",t),o("twave").querySelector(".ghost")?.remove(),!t){const a=o("tsaying").value;return e||!a.trim()?an.delete(n):an.set(n,a),Gt=null,o("tsaying").value="",void o("tsaying").blur()}Gt=Math.round(St()*10)/10,o("tsaying").value=an.get(
+n)??"",o("tsaying").placeholder=`Comment at ${N(Gt)}`,o("twave").insertAdjacentHTML("beforeend",`<i class="ghost" style="left:${Gt/($t()||1)*100}%">C</i>`),o("tsaying").focus({preventScroll:!0})}function ea(){const t=o("tsaying").value.replace(/\s+/g," ").trim();if(!t)return jt(!1);if(!L.known())return na(t);F.signedIn(()=>{if(Gt===null)return;const e=K(c),n={at:Gt,text:t};jt(!1,!0),Re=n,Ut=[...Ut,
+n].sort((a,s)=>a.at-s.at),le(),kn++,F.addComment(e,n).finally(()=>kn--).then(()=>c&&K(c).id===e.id&&!kn&&Ne(!1),a=>{if(console.error(a),bt(F.inWords(a)),!c||K(c).id!==e.id)return void an.set(e.id,t);if(Ut=Ut.filter(s=>s!==n),le(),Gt!==null)return void(o("tsaying").value=[t,o("tsaying").value].filter(s=>s.trim()).join(" "));he(n.at),jt(!0),o("tsaying").value=t})})}function na(t){const e=K(c),n={at:Gt,
+text:t,guest:!0},a=o("twrite").elements.fax.value;jt(!1,!0),Re=n,vt=[...vt??[],n],le(),lo++;const s=()=>c&&K(c).id===e.id;ft.say(e.id,{at:n.at,text:t,fax:a}).finally(()=>lo--).then(l=>{if(s()){if(!vt?.includes(n))return void Ne(!1);vt=vt.map(w=>w===n?l:w),Re===n&&(Re=l),le()}},l=>{if(console.error(l),bt(ft.inWords(l)),!s()||!vt?.includes(n))return void an.set(e.id,t);if(vt=l.code==="closed"?null:vt.
+filter(w=>w!==n),le(),!!vt){if(Gt!==null)return void(o("tsaying").value||=t);he(n.at),jt(!0),o("tsaying").value=t}})}function oa(){const t=K(c),e=ln(Z,c.id,t===ne(c)?0:t.v);kt("Share this beat",`<div class="url">${Dt(e)}</div>${t===ne(c)?"":`<p>This opens v${t.v}.</p>`}<div class="act"><button type="button" class="pill w press" id="tcopy">Copy link</button></div>`),o("tcopy").onclick=()=>Promise.resolve(
+navigator.clipboard.writeText(e)).then(()=>{Mt(),bt("Link copied")},()=>bt("Press and hold the link to copy it"))}const ia=Array.from({length:24},(t,e)=>(e+12)%24),aa=t=>`<label id="sorted">Category</label><div class="pick four" role="group" aria-labelledby="sorted">${Object.entries(y).map(([e,n])=>`<button type="button" data-group="${e}" aria-pressed="${e===t}">${n}</button>`).join("")}</div>`,Zo=({
+title:t,bpm:e,key:n,group:a})=>`<label for="tcalled">Title</label><input type="text" id="tcalled" maxlength="60" autocomplete="off" enterkeyhint="done" value="${Dt(t)}">${aa(a)}<div class="pair"><div><label for="bpm">Tempo</label><div class="count"><button type="button" data-by="0.5" aria-label="Half the tempo">½×</button><input type="number" id="bpm" min="20" max="400" step="any" inputmode="decim\
+al" placeholder="Empty" value="${e||""}"><button type="button" data-by="2" aria-label="Twice the tempo">2×</button></div></div><div><label for="key">Key</label><select id="key"><option value="-1">Empty</option>${ia.map(s=>`<option value="${s}"${s===n?" selected":""}>${$e(s)}</option>`).join("")}</select></div></div>`,co=()=>{const t=Number(o("bpm").value);return t?Math.round(Math.max(20,Math.min(
+400,t))*100)/100:0};function Qo(t){const e=()=>t({title:o("tcalled").value.trim()||"New beat",bpm:co(),key:Number(o("key").value),group:o("sheet").querySelector("[data-group][aria-pressed=true]")?.dataset.group});for(const n of o("sheet").querySelectorAll("[data-group]"))n.onclick=()=>{const a=n.getAttribute("aria-pressed")!=="true";for(const s of n.parentNode.children)s.setAttribute("aria-pressed",
+a&&s===n);e()};for(const n of o("sheet").querySelectorAll("[data-by]"))n.onclick=()=>{const a=co()*Number(n.dataset.by);a<20||a>400||(o("bpm").value=Math.round(a*100)/100,e())};o("bpm").onchange=()=>{o("bpm").value=co()||"",e()},o("tcalled").oninput=o("key").onchange=e}const sa=(t,e)=>Promise.race([t,new Promise((n,a)=>setTimeout(()=>a(new Error("took too long")),e))]),ti=(t,e)=>t.plain?t.message:
+/hei[cf]/i.test(`${e.type} ${e.name}`)?"This browser can't open an iPhone's HEIC photos. Pick it from Photos on the iPhone, or save it as a JPG first.":"This browser can't read that picture. Try a JPG or PNG, or a screenshot of it.",ei=12*1024*1024;async function ni(t){const e=t.size<209715200?await u(t):"";if(e&&t.size>ei)throw Object.assign(new Error(`That moving picture is over ${J({size:ei})}.\
+ Make it shorter or smaller.`),{plain:!0});const n=new Image,a=URL.createObjectURL(t);try{await sa(new Promise((T,z)=>{n.onload=T,n.onerror=()=>z(new Error("no picture")),n.src=a}),25e3);const s=Math.min(n.naturalWidth,n.naturalHeight),l=document.createElement("canvas");l.width=l.height=Math.min(1200,s),l.getContext("2d").drawImage(n,(n.naturalWidth-s)/2,(n.naturalHeight-s)/2,s,s,0,0,l.width,l.width);
+const w=l.toDataURL("image/jpeg",.9);if(!w.startsWith("data:image/"))throw new Error("nothing was drawn");return{picture:w,moving:e?URL.createObjectURL(new Blob([t],{type:`image/${e}`})):""}}finally{URL.revokeObjectURL(a)}}function ke(t,e,n){const a=()=>{t.isConnected&&(qn(e),ke(t,e,n),n())},s=!!Kt(e),l=!!Kt({...e,plain:!1}),w=Array.from({length:Ln},(nt,st)=>`<button type="button" data-ink="${st}"\
+ aria-label="Colour ${st+1}" aria-pressed="${De(e)===st}" style="--a:${i(st)[0]};--b:${i(st)[1]}"></button>`).join("");t.innerHTML=`<div class="pick"><button type="button" data-own aria-pressed="${s}">My picture</button><button type="button" data-plain aria-pressed="${!s}">Plain</button></div>${s?'<button type="button" class="same" data-other>Choose another picture</button>':`<div class="inks">${w}\
+</div>${e.ink>=0?'<button type="button" class="same" data-key>Let the page pick the colour</button>':""}`}<p class="hint2" role="status"></p>`;const T=t.querySelector("[role=status]"),z=()=>it({accept:"image/*"},async([nt])=>{T.textContent="Reading the picture";try{Object.assign(e,await ni(nt),{plain:!1})}catch(st){return console.error(st),void(T.textContent=ti(st,nt))}a()});t.querySelector("[data\
+-own]").onclick=()=>{if(!l)return z();e.plain=!1,a()},t.querySelector("[data-plain]").onclick=()=>{e.plain=!0,a()};for(const nt of t.querySelectorAll("[data-ink]"))nt.onclick=()=>{e.ink=Number(nt.dataset.ink),a()};const ct=t.querySelector("[data-other]");ct&&(ct.onclick=z);const M=t.querySelector("[data-key]");M&&(M.onclick=()=>{e.ink=-1,a()})}const uo=t=>({id:t.id,title:t.title,bpm:t.bpm,key:t.key,
+ink:t.ink,plain:t.plain,group:t.group,cover:t.cover,moves:t.moves}),po=({title:t,bpm:e,key:n,ink:a,plain:s,group:l})=>({title:t,bpm:e,key:n,ink:a,plain:s,group:l}),oi=(t,e)=>Object.fromEntries(Object.entries(po(t)).filter(([n,a])=>a!==e[n]));let ii=Promise.resolve();function Me(t,e){const n=ii.then(async()=>{const a=await L.beside(de(t),Ht(t)?.files),s=ce(a.map(M=>Sn(M.text))),l=rn(e(s)),w=a.findLastIndex(
+M=>!L.can(M.id))+1,[T]=a.slice(w),z=M=>L.saveSubtitles(de(t),l,M,"application/json"),ct=await z(T?.id).catch(M=>{if(!T||!M.status)throw M;return z()});r.wrote(de(t),ct,l);for(const M of a)M.id!==ct&&L.can(M.id)&&await L.trash(M.id).then(()=>r.dropped([M.id]),console.error)});return ii=n.catch(()=>{}),n}async function ai(t,{picture:e,moving:n}){const{cover:a,moves:s}=Ht(t)??{};if(await L.picture(Bt(
+t),await(await fetch(e)).blob()),n){const l=await(await fetch(n)).blob();await L.upload(new File([l],`${t}.cover.${l.type.split("/")[1]}`,{type:l.type}))}In.set(t,e),go.set(t,n||"");for(const l of[a,s])l&&L.can(l.id)&&await L.trash(l.id).then(()=>r.dropped([l.id]),console.error)}const Vt=[];addEventListener("beforeunload",t=>Vt.some(e=>e.state==="ends")&&t.preventDefault());const ze=t=>[t.row,t.projectRow].
+filter(Boolean),ra=t=>{const e=ze(t).find(a=>a.state==="failed");if(e||t.state==="failed")return e?.why??t.why;if(t.state==="ends"||!t.row)return"Nearly there";const n=ze(t).find(a=>a.state!=="done")??t.row;return n.state==="waits"?"Waiting for its turn":n.part<1?`${Math.floor(n.part*100)}% of ${J(n.file)}`:"Nearly there"};function sn(){const t=o("going");t&&(t.children.length!==Vt.length&&(t.innerHTML=
+Vt.map((e,n)=>`<div class="sending up1"><img src="${Dt(Ge(e.shown))}" alt=""><div><strong>${Dt(e.facts.title)}</strong><div class="line"><i></i></div><div class="tail"><span role="status"></span><button type="button" data-again="${n}">Try again</button><button type="button" data-drop="${n}">Leave it</button></div></div></div>`).join("")),[...t.children].forEach((e,n)=>{const a=Vt[n],s=a.state==="f\
+ailed"||ze(a).some(l=>l.state==="failed");e.querySelector(".line i").style.transform=`scaleX(${a.row?a.row.part:1})`,e.querySelector("span").textContent=ra(a);for(const l of e.querySelectorAll("button"))l.hidden=!s;e.querySelector("[data-again]").onclick=()=>F.signedIn(()=>{const l=ze(a).filter(w=>w.state==="failed");if(l.length)return l.forEach(F.again);fo(a)}),e.querySelector("[data-drop]").onclick=
+()=>{Vt.splice(Vt.indexOf(a),1),sn()}}))}function la(t){if(Vt.unshift(t),t.id)return fo(t);const e=[k(t.file),t.project].filter(Boolean);[t.row,t.projectRow]=F.putFiles(e,()=>si(t)),si(t)}function si(t){Vt.includes(t)&&(sn(),!t.state&&t.row&&ze(t).every(e=>e.state==="done")&&fo(t))}async function fo(t){t.state="ends",sn();const e=t.id??t.row.id,n=t.beat??e;try{await Me(n,l=>{const w=l?.takes??[];return{
+...l,...l&&t.changes?t.changes:t.facts,takes:w.some(T=>T.id===e)?w:[...w,{id:e,v:(w.at(-1)?.v??0)+1,...t.take}],...t.projectRow&&{flp:t.projectRow.id},gone:l?.gone?.filter(T=>T!==e)}}),t.file&&Xe(e,t.file),t.picture&&await ai(n,t);const s=ft.on&&Ht(n)?.takes.filter(l=>l.id!==e).at(-1);s&&(await r.notesFor(s).catch(()=>({}))).open&&await F.setOpen({id:e},!0).catch(console.error)}catch(s){return console.
+error(s),Object.assign(t,{state:"failed",why:F.inWords(s)}),sn()}Vt.splice(Vt.indexOf(t),1),(f?.id!==n||O.paused)&&ee.delete(n),await r.reload().catch(console.error);const a=Ht(n);a&&f?.id===n&&O.paused&&O.dataset.take!==K(a).id&&Yt(a),_t(),bt(a&&a.takes.length>1?`v${ne(a).v} of ${a.title} is in Tunes`:a&&Nt&&a.group!==Nt?`It's in Tunes, under ${U(a)||"All"}`:"It's in Tunes"),r.shown()&&!c&&(scrollTo(
+0,0),Rt(document.querySelector(`[data-beat="${n}"] .kind`),[{transform:"scale(.6) rotate(-4deg)",opacity:0},{transform:"none",opacity:1}],620))}async function ri(t){const[e,n]=await Bo(t);return await j(),A(e,n,p,j)}let je=null;const ca=(t,e=!1)=>`<div class="stays"><b>${t?Dt(t):"FL Studio project"}</b><p>${t?"Stays on your PC. Everything on this page is open to anyone, so it only goes up if you s\
+ay so.":"Drop the .flp in with the sound if friends should be able to open the project."}</p>${t?`<label class="tick"><input type="checkbox" id="shares"${e?" checked":""}> Let friends download the project</label>`:""}</div>`;function ho(t=[],e=null){let n=null,a=null,s,l=null,w=!1,T=()=>{};const z=kt(e?"Move to Tunes":"Add a beat",e?'<div id="in"></div>':'<div id="in"><div class="drop"><p class="w\
+ide"><strong>Drop your export here</strong></p><button type="button" class="pill w press" id="tchoose">Choose a sound</button><p>WAV, MP3 or FLAC. It keeps the quality you give it.</p></div><p>Anyone with your page can play and download what you put here.</p></div>'),ct=z.querySelector("#in");r.onLeave(()=>{w=!0,je=null}),z.unsaved=()=>!!n,e||(o("tchoose").onclick=()=>it({accept:`${B},image/*,.flp`,
+multiple:!0},mt=>je?.(mt)));const M=(mt,Ct)=>ct.innerHTML=`<div class="hearing"><div class="blank"><i></i><i></i><i></i></div><div><b>${Dt(mt)}</b><p role="status">${Ct}</p></div></div>`;async function nt(mt,Ct){n=null,M(mt,e?`Getting the sound from Drive${J(e)?`, ${J(e)}`:""}`:"Reading the sound");let _;try{_=await Ct()}catch(W){return console.error(W),w?void 0:(Mt(),bt("The sound didn't come. Go\
+ogle may be holding it back for a while"))}if(w)return;e&&M(mt,"Reading the sound");let xt;try{xt=await ri(_)}catch(W){return console.error(W),w?void 0:(Mt(),bt("This browser can't read that sound"))}w||(n=xt,st(Et(mt)))}function st(mt){const Ct=Xt().find(W=>W.title.toLowerCase()===mt.title.toLowerCase());let _=Ct??null;const xt=()=>{const W=_?{...uo(_),...mt.bpm&&{bpm:mt.bpm},...mt.key>=0&&{key:mt.
+key}}:{title:mt.title,bpm:mt.bpm,key:mt.key,ink:-1,plain:!1,group:r.shown()&&Nt||void 0};s&&Object.assign(W,s,{plain:!1});const Be=()=>`${N(n.long)}${W.bpm?`, about ${Math.round(n.long*W.bpm/240)} bars`:""}`;ct.innerHTML=`<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${Ct?`<div c\
+lass="pick where"><button type="button" data-to="old">v${ne(Ct).v+1} of ${Dt(Ct.title)}</button><button type="button" data-to="new">A new beat</button></div>`:""}${Zo(W)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></d\
+iv>`;const gt=()=>{ct.querySelector(".hearing img").src=Rn(W),ct.querySelector(".hearing b").textContent=Kt(W)?"Your picture":"A plain cover, until you pick a picture",ct.querySelector(".hearing p").textContent=Be()},Mn=()=>{e||(o("projects").innerHTML=ca(l?.name,o("shares")?.checked))};gt(),Mn(),ke(o("picker"),W,gt),T=()=>{Mn(),s&&W.picture!==s.picture&&(Object.assign(W,s,{plain:!1}),qn(W).then(()=>o(
+"picker")&&ke(o("picker"),W,gt)),gt())};for(const Qt of ct.querySelectorAll("[data-to]"))Qt.setAttribute("aria-pressed",Qt.dataset.to==="old"==!!_),Qt.onclick=()=>{_=Qt.dataset.to==="old"?Ct:null,xt()};Qo(Qt=>{const mo=Qt.key!==W.key;Object.assign(W,Qt),mo&&ke(o("picker"),W,gt),gt()}),o("puts").onclick=()=>{const Qt=a&&Xt().find(ba=>ba.takes.some(di=>di.name===a.name&&di.size===a.size));if(Qt)return bt(
+`That sound is in ${Qt.title} already`);const mo={beat:_?.id,facts:po(W),changes:_&&oi(W,_),take:{long:n.long,wave:n.wave},file:a,id:e?.id,project:o("shares")?.checked?l:null,picture:W.picture,moving:W.moving,shown:{...W}};n=null,F.signedIn(()=>{Mt(),(!r.shown()||c)&&r.go("?tunes"),la(mo)})}};xt()}je=async mt=>{const Ct=mt.find(W=>/\.flp$/i.test(W.name)),_=mt.find(W=>W.type.startsWith("image/")),xt=mt.
+filter(Lt);if(xt.length>1&&bt("One at a time. This is the first one"),Ct&&(l=Ct),_&&await ni(_).then(W=>s=W,W=>(console.error(W),bt(ti(W,_)))),!w){if(xt.length&&!e)return a=xt[0],nt(a.name,async()=>a);T(),!a&&!e&&(Ct||_)?bt("Now the sound that goes with it"):!Ct&&!_&&bt("That isn't a sound this page knows")}},e?nt(e.name,()=>gn({id:e.id,size:Number(e.size)})):t.length&&je(t)}function da(t){return!L.
+known()||t.some(e=>e.type.startsWith("video/"))?!1:je&&o("in")?(je(t),!0):!r.shown()||!t.some(e=>Lt(e)||/\.flp$/i.test(e.name))?!1:(r.leave(()=>F.signedIn(()=>ho(t))),!0)}function ua(){const t=c,e=uo(t),n=kt("Cover",'<div class="shown"><img alt="The cover"></div><div id="picker"></div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tdone">Save</\
+button></div>'),a=()=>!e.picture&&e.ink===t.ink&&e.plain===t.plain;n.unsaved=()=>!a();const s=()=>n.querySelector(".shown img").src=Rn(e);ke(o("picker"),e,s),s(),o("tdone").onclick=()=>a()?Mt():li(n,o("tdone"),t,e)}async function li(t,e,n,a,s=[],l=()=>{}){const{id:w}=n;e.disabled=t.saving=!0,e.textContent="Saving",t.querySelector("[role=alert]").textContent="";try{const T=oi(a,n);Object.keys(T).length&&
+await Me(w,z=>({...z,...z?T:po(a)})),a.picture&&await ai(w,a);for(const z of s)await z();t.saving=!1,await r.reload(),l(),t.isConnected&&Mt(),bt("Saved")}catch(T){if(console.error(T),t.saving=!1,!t.isConnected)return bt(F.inWords(T));t.querySelector("[role=alert]").textContent=F.inWords(T),e.textContent="Save",e.disabled=!1}}async function pa(t,e,n,a){const s=await navigator.wakeLock?.request("scr\
+een").catch(()=>{});try{n.id??=await L.upload(k(n.file),T=>a(`${Math.floor(T*100)}% of ${J(n.file)}`)),a("Nearly there");const w=await F.saveNotes(e,T=>T);w.open&&await ft.move(e.id,n.id).catch(console.error),(w.note||w.comments.length||w.open)&&await F.saveNotes({id:n.id},T=>pt(T,{comments:[]},w)),await Me(t.id,T=>{if(!T.takes.some(({id:z})=>z===e.id))throw Object.assign(new Error("This version w\
+as deleted on another device."),{plain:!0});return{...T,takes:T.takes.map(z=>z.id===e.id?{id:n.id,v:z.v,long:n.long,wave:n.wave,made:e.made}:z),...!L.can(e.id)&&{gone:[...T.gone??[],e.id]}}})}finally{s?.release().catch(()=>{})}n.done=!0,Xe(n.id,n.file);const l=[e.id,...r.notesOf(e).map(({id:w})=>w)].filter(L.can);for(const w of l)await L.trash(w).then(()=>r.dropped([w]),console.error)}function fa(t,e,n){
+if(ee.get(t.id)===e.id&&ee.set(t.id,n.id),f?.id===t.id&&O.dataset.take===e.id){const a=!O.paused;Yt(f,Math.min(St(),Math.max(0,n.long-.2))),a&&se()}c?.id===t.id&&(vn(),Ne(),_t())}function ha(){const t=c,e=K(t),n=uo(t),a=Y({comments:Ut}),s=on;let l=null;const w=({at:_,text:xt})=>`<div><input type="text" aria-label="Time" value="${N(_)}${_%1?`.${Math.round(_%1*10)}`:""}"><input type="text" aria-labe\
+l="Comment" value="${Dt(xt)}" maxlength="${lt}"><button type="button" class="press" aria-label="Remove">${Q("x")}</button></div>`,T=kt("Edit this beat",`<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${Zo(t)}${Ut.length?`<label>Comments${t.takes.length>1?` on v${e.v}`:""}</label>\
+<div class="talks">${Ut.map(w).join("")}</div>`:""}${F.openHtml(on,!0)}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${t.project?'<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>':'<button type="button" \
+class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`),z=()=>{T.querySelector(".hearing img").src=Rn(n),T.querySelector(".hearing p").textContent=Kt(n)?"Your own picture.":"Plain, with the tit\
+le on it."},ct=()=>{o("flpname").textContent=l?.name??t.project?.name??"FL Studio project",T.querySelector("#flps p").textContent=l?"It goes up when you save, and anyone can download it.":t.project?"It's on your page, and anyone can download it.":"It isn't on your page. Everything here is open to anyone, so it only goes up if you say so."};z(),ct(),ke(o("picker"),n,z);let M=null,nt=0;const st=_=>{
+const[xt,W]=o("swaps").children;xt.textContent=M?.file.name??(e.name||"The sound"),W.textContent=_??(M?`${N(M.long)}, ${J(M.file)}${Tt(M.file)?", lossless":""}. It takes the place of ${t.takes.length>1?`v${e.v}`:"the sound"} when you save, and the comments stay.`:[e.long&&N(e.long),J(e),Tt(e)&&"lossless"].filter(Boolean).join(", ")),o("swap").textContent=M?"Choose another sound":"Swap the audio"};
+st(),r.onLeave(()=>{nt=-1,M?.id&&!M.done&&!T.saving&&L.trash(M.id).then(()=>r.dropped([M.id]),console.error)}),o("swap").onclick=()=>it({accept:B},async([_])=>{if(!Lt(_))return st("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");if(_.name===e.name&&_.size===e.size)return st("That is the sound it has already.");const xt=++nt;o("keeps").disabled=!0,st(`Reading ${_.name}`);const W=await ri(
+_).catch(Be=>(console.error(Be),null));if(xt===nt){if(o("keeps").disabled=!1,!W)return st("This browser can't read that sound.");M={file:_,...W},st()}});let mt=!1;T.addEventListener("input",()=>mt=!0),T.unsaved=()=>mt||!!(M||l||n.picture)||n.ink!==t.ink||n.plain!==t.plain||n.bpm!==t.bpm||n.group!==t.group,Qo(_=>{const xt=_.key!==n.key;Object.assign(n,_),xt&&ke(o("picker"),n,z),z()});const Ct=T.querySelector(
+".talks");Ct&&(Ct.onclick=_=>{_.target.closest("button")&&(_.target.closest(".talks>div").remove(),mt=!0)}),o("flpadd")&&(o("flpadd").onclick=()=>it({accept:".flp"},([_])=>{if(!/\.flp$/i.test(_.name))return bt("That isn't an FL Studio project");l=_,ct()})),o("tgone").onclick=()=>r.leave(()=>ma(t,e)),o("keeps").onclick=()=>{const _=[...T.querySelectorAll(".talks>div")].map(gt=>({at:tt(gt.children[0].
+value),text:gt.children[1].value}));if(_.some(gt=>!(gt.at>=0)))return void(T.querySelector("[role=alert]").textContent="Write the time of a comment like 0:07.");const xt=Y({comments:_}),W=[];JSON.stringify(xt)!==JSON.stringify(a)&&W.push(()=>F.saveNotes(e,gt=>pt(gt,{...a,note:gt.note},{...xt,note:gt.note}))),l&&W.push(async()=>{const gt=await L.upload(l);await Me(t.id,Mn=>({...Mn,flp:gt}))}),t.project&&
+!o("shares").checked&&W.push(async()=>{await Me(t.id,gt=>({...gt,flp:void 0})),L.can(t.project.id)&&await L.trash(t.project.id),r.dropped([t.project.id])}),M&&W.push(()=>(o("swap").hidden=!0,pa(t,e,M,st).catch(gt=>{throw o("swap")&&(o("swap").hidden=!1),T.isConnected&&st(),gt})));const Be=o("public")?.checked??s;Be!==s&&W.push(async()=>{for(const{id:gt}of t.takes)await F.setOpen({id:M&&gt===e.id?M.
+id:gt},Be)}),li(T,o("keeps"),t,n,W,()=>M&&fa(t,e,M))}}function ma(t,e){const n=t.takes.length>1,a=t.takes.some(({id:M})=>!L.can(M)),s=kt(`Delete "${t.title}"?`,`<p>${n?`That is ${t.takes.length} versions. `:""}It leaves your page now, and links to it stop working. It stays in your Google Drive trash for 30 days, so you can still get it back.</p>${a?`<p class="note bad">A sound that came into your \
+Drive another way can't be deleted from here. It leaves this beat, and stays in your Drive until you delete it there.</p>`:""}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="tkeep">Keep it</button>${n?`<button type="button" class="pill press" id="tone">Delete only v${e.v}</button>`:""}<button type="button" class="pill press" id="tall">${n?"Delet\
+e all":"Delete"}</button></div>`);o("tkeep").onclick=Mt;const l=M=>async()=>{for(const nt of s.querySelectorAll(".act button"))nt.disabled=!0;s.saving=!0;try{await M(),s.saving=!1,s.isConnected&&Mt(),bt(a?"It's out of Tunes":"Moved to your Drive trash")}catch(nt){if(console.error(nt),s.saving=!1,!s.isConnected)return bt(F.inWords(nt));s.querySelector("[role=alert]").textContent=F.inWords(nt);for(const st of s.
+querySelectorAll(".act button"))st.disabled=!1}await r.reload().catch(console.error)},w=async M=>{if(ft.on)for(const nt of M)(await r.notesFor(nt).catch(()=>({}))).open&&ft.open(nt.id,!1,!0).catch(console.error)},T=async M=>{const nt=M.filter(st=>st&&L.can(st));for(const st of nt)await L.trash(st);r.dropped(nt)},z=()=>{f?.id===t.id&&(en(),O.removeAttribute("src"),f=null)},ct=M=>nt=>({...nt,takes:nt.
+takes.filter(st=>!M.includes(st.id)),gone:[...nt.gone??[],...M.filter(st=>!L.can(st))]});n&&(o("tone").onclick=l(async()=>{await Me(t.id,ct([e.id])),await w([e]),await T([e.id,...r.notesOf(e).map(({id:nt})=>nt)]),f?.id===t.id&&K(f).id===e.id&&z(),ee.delete(t.id),c&&r.go("?tunes")})),o("tall").onclick=l(async()=>{await w(t.takes),await T([...t.takes.flatMap(M=>[M.id,...r.notesOf(M).map(({id:nt})=>nt)]),
+t.cover?.id,t.moves?.id,t.project?.id]),t.files.every(L.can)?await T(t.files):await Me(t.id,ct(t.takes.map(({id:M})=>M))),z(),ee.delete(t.id),c&&r.go("?tunes")})}for(const[t,e]of Object.entries({tback:"back",tshare:"share",tedit:"edit",ttalk:"talk",tunsaid:"x",tland:"send",tloop:"loop",tsave:"down",tflp:"project",tprev:"prev",tnext:"next",mnext:"next",look:"picture",tplay:"play",tvol:"on"}))C(o(t),
+e);o("tback").onclick=Jo,o("tshare").onclick=oa,o("tedit").onclick=()=>F.signedIn(ha),o("look").onclick=()=>F.signedIn(ua),o("tplay").onclick=()=>ve(c),o("tprev").onclick=qo,o("tnext").onclick=()=>xe(1);const ci=()=>{Qe=O.loop=!Qe,o("tloop").setAttribute("aria-pressed",Qe)};o("tloop").onclick=ci,o("ttalk").onclick=()=>jt(!0),o("ttalks").onclick=()=>ft.talkSheet({own:Ut,theirs:vt??[],jump:he,gone(t){
+vt=vt?.filter(({id:e})=>!t.includes(e))??null,le()}}),o("tunsaid").onclick=()=>jt(!1,!0),o("twrite").onsubmit=t=>{t.preventDefault(),ea()},o("twrite").onkeydown=t=>{t.stopPropagation(),t.key==="Escape"&&jt(!1)},o("mplay").onclick=()=>ve(f),o("mnext").onclick=()=>xe(1),o("tothe").onclick=()=>{hn=!0,r.go(`?tune=${f.id}`)};function ga(t){const e=t.key.toLowerCase();if(t.target.matches?.("input, texta\
+rea, select"))return!1;if((e===" "||e==="enter")&&t.target.closest?.("button, a, summary"))return!!c;if(!c&&t.target.closest?.(".rowwave .wave")&&/^arrow(left|right)$/.test(e))return t.preventDefault(),_n(e==="arrowright"?4:-4),!0;const n=(c?{" ":()=>ve(c),k:()=>ve(c),arrowleft:()=>_n(-4),arrowright:()=>_n(4),arrowdown:()=>xe(1),arrowup:()=>xe(-1),l:ci,c:()=>!o("ttalk").hidden&&jt(!0),escape:Jo}:{
+" ":f&&r.shown()&&(()=>ve(f))})[e];return n?(t.preventDefault(),t.repeat&&!/^arrow(left|right)$/.test(e)||n(),!0):!!c}function wa(){if(f&&(f=Ht(f.id)??f),c){const t=Ht(c.id);if(!t)return r.go("?tunes");c=t,vn(),Gt===null&&Ne(!1)}_t()}return{list:Si,found:Ti,open:Qi,close:ta,tint:Ye,key:ga,renewed:wa,add:()=>F.signedIn(()=>ho()),move:t=>F.signedIn(()=>ho([],t)),takes:da,holds:t=>Vt.some(e=>ze(e).some(
+n=>n.id===t)),hush:ji,changed:()=>c&&vn()}}return{makeTunes:V}})()};export{va as default};

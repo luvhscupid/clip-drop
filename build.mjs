@@ -1,5 +1,7 @@
 // Makes docs/index.html, the one file a visitor gets: docs/page.html with the styles and scripts inside it.
-// One file can't be half old and half new in someone's cache. Run `node build.mjs` after a change in docs/, then commit both.
+// One file can't be half old and half new in someone's cache. After a change in docs/, run this and commit both:
+//   npm install --no-save esbuild@0.28.2   (once; it takes out the spaces and long names that only people need, a fifth of what is sent)
+//   node build.mjs
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -54,6 +56,21 @@ export function build() {
   return page.replace("<!doctype html>", "<!doctype html>\n<!-- Made by build.mjs from page.html, style.css and the .mjs files. Change those, not this. -->");
 }
 
+/* ---- what visitors get is the same, pressed ----
+   Its first line names the text above it was made from, so the tests can tell without the press whether it is up to date. */
+export const markOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
+// In styles only the spaces go: a browser reads them exactly as they were written.
+const HOW = { js: { minify: true, format: "esm" }, css: { minifyWhitespace: true, loader: "css" } };
+export function pressed(text, transformSync) {
+  const press = (kind, code) => transformSync(code, { ...HOW[kind], target: "esnext", charset: "utf8", legalComments: "none", lineLimit: 400 }).code;
+  const mark = `Made by build.mjs, from ${markOf(text)}. Change the files it reads, not this.`;
+  if (!text.startsWith("<!doctype")) return `// ${mark}\n${press("js", text)}`;
+  return text
+    .replace(/<!-- Made by .*? -->/, `<!-- ${mark} -->`)
+    .replace(/(<style>)\n([\s\S]*?)(<\/style>)/, (_, open, code, close) => open + press("css", code) + close)
+    .replace(/(<script type="module">)\n([\s\S]*?)(<\/script>)/, (_, open, code, close) => open + press("js", code) + close);
+}
+
 // The Chrome helper as one file to download: a zip with its files as they are, not pressed. Its dates never change, so
 // the same files always give the same zip.
 export function zip() {
@@ -86,7 +103,11 @@ export function zip() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  fs.writeFileSync(new URL("docs/tunes.js", import.meta.url), tunes());
-  fs.writeFileSync(new URL("docs/index.html", import.meta.url), build());
+  const { transformSync } = await import("esbuild").catch(() => {
+    console.error("This needs esbuild. Run: npm install --no-save esbuild@0.28.2");
+    process.exit(1);
+  });
+  fs.writeFileSync(new URL("docs/tunes.js", import.meta.url), pressed(tunes(), transformSync));
+  fs.writeFileSync(new URL("docs/index.html", import.meta.url), pressed(build(), transformSync));
   fs.writeFileSync(new URL("docs/helper/clip-drop-tiktok.zip", import.meta.url), zip());
 }

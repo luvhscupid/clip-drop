@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { tunes } from "../build.mjs";
+import { build, markOf, tunes } from "../build.mjs";
 import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, leadOf, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, soundType } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
@@ -17,13 +17,13 @@ const tune = (id, of, about, more) => file(id, tuneName(of), { mimeType: "applic
 
 test("tunes.js is made from the files as they are now, and index.html asks for that one, only when it's wanted", async () => {
   const built = read("tunes.js");
-  assert.ok(built === tunes(), "run `node build.mjs` and commit docs/tunes.js");
+  assert.ok(built.includes(`from ${markOf(tunes())}.`), "run `node build.mjs` and commit docs/tunes.js");
   assert.equal(typeof (await import("../docs/tunes.js")).default, "function"); // it is a script that browsers can read
-  const page = read("index.html");
-  const hash = createHash("sha256").update(built).digest("hex").slice(0, 8);
+  const page = build();
+  const hash = createHash("sha256").update(tunes()).digest("hex").slice(0, 8);
   assert.ok(page.includes(`import(new URL("./tunes.js?${hash}", import.meta.url))`));
   // Beside that it is only fetched ahead: by a link to a beat, and once the page has come to rest. Always the same file.
-  assert.deepEqual(page.match(/tunes\.js\?\w+/g), Array(3).fill(`tunes.js?${hash}`));
+  for (const one of [page, read("index.html")]) assert.deepEqual(one.match(/tunes\.js\?\w+/g), Array(3).fill(`tunes.js?${hash}`));
   for (const heavy of ["BS.1770", "drawMeters", "#meters", "LUFS"]) assert.ok(!page.includes(heavy), heavy);
 });
 
@@ -326,6 +326,6 @@ test("a short beat doesn't bring the next one before its middle, however large t
   const [small, large] = [7e6, 33e6];
   assert.deepEqual([leadOf(28, large), leadOf(28, small), leadOf(13, small)], [14, 14, 6.5]);
   assert.deepEqual([leadOf(135, large), leadOf(135, small)], [60, 20]); // a long one as before
-  const code = fs.readFileSync(new URL("../docs/tunes.js", import.meta.url), "utf8");
+  const code = fs.readFileSync(new URL("../docs/tunes.mjs", import.meta.url), "utf8");
   assert.match(code, /long\(\) - nowAt\(\) > leadOf\(long\(\), take\.size\)/); // and the page goes by it
 });

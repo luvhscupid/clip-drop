@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { build } from "../build.mjs";
+import { build, markOf } from "../build.mjs";
 import vm from "node:vm";
 import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
 import { GROUPS } from "../docs/beats.mjs";
@@ -49,8 +49,9 @@ test("the page checks the folder listing before it plays a shared clip", () => {
 test("index.html is one file, made from the files as they are now", () => {
   const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 
-  assert.ok(page === build(), "run `node build.mjs` and commit docs/index.html");
-  const loads = [...page.matchAll(/(?:from |import\(|<script[^>]*src=|<link rel="stylesheet" href=)"([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(page.includes(`from ${markOf(build())}.`), "run `node build.mjs` and commit docs/index.html");
+  assert.ok(page.length < build().length * 0.75, "it is pressed");
+  const loads = [...build().matchAll(/(?:from |import\(|<script[^>]*src=|<link rel="stylesheet" href=)"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(loads, ["./config.js"]);
 });
 

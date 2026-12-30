@@ -228,7 +228,7 @@ Drive holds a clip back for a while when it was loaded too often, so nothing of 
 
 ## Changing the page
 
-`docs/index.html` is made from other files, so don't edit it by hand. Change `docs/page.html`, `docs/style.css` or the `.mjs` files, then run `node build.mjs` and commit `docs/index.html` along with them. A new `.mjs` file also goes on the `MODULES` list in `build.mjs`.
+`docs/index.html` is made from other files, so don't edit it by hand. Change `docs/page.html`, `docs/style.css` or the `.mjs` files, then run `npm install --no-save esbuild@0.28.2` (once) and `node build.mjs`, and commit `docs/index.html` along with them. What visitors get is pressed: the same code without the spaces and long names that only people need, a fifth less to send. A new `.mjs` file also goes on the `MODULES` list in `build.mjs`.
 
 The page behind "made with cupid.js", `docs/about/index.html`, is made too: from `about/` (React, Tailwind, GSAP and Lenis, and three.js for the 3D film in `docs/about/film.js`). Change the files there, then run `pnpm install` and `pnpm run build` in that folder.
 

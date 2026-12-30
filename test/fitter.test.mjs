@@ -8,7 +8,7 @@ const clip = { w: 2560, h: 1440, fps: 60, seconds: 29, bytes: 474e6, hdr: false 
 
 test("the page's one script can be read by a browser", () => {
   const page = fs.readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
-  const script = /<script type="module">\n([\s\S]*?)<\/script>/.exec(page)[1];
+  const script = /<script type="module">([\s\S]*?)<\/script>/.exec(page)[1];
   const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--check"], { input: script, encoding: "utf8" });
   assert.equal(stderr, "");
 });
