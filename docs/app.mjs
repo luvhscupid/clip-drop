@@ -1240,7 +1240,6 @@ function scrub(part, step) {
 }
 function skip(seconds) {
   wave.leap();
-  move($(seconds > 0 ? "fwd" : "rew").firstChild, [{ transform: `rotate(${seconds > 0 ? 70 : -70}deg)` }, { transform: "none" }], 420);
   seekTo((wanted ?? video.currentTime) + seconds);
   say(seconds > 0 ? "5 s ahead" : "5 s back", seconds > 0 ? "right" : "left");
   wake();
@@ -2234,8 +2233,8 @@ put($("land"), "send");
 put($("loud"), "off");
 $("tap").insertAdjacentHTML("beforebegin", icon("play"));
 put($("cc"), "cc");
-put($("rew"), "rew");
-put($("fwd"), "fwd");
+put($("prev"), "prev");
+put($("next"), "next");
 put($("save"), "down");
 $("save").dataset.word = "Download";
 buttons();
@@ -2250,10 +2249,15 @@ const setSpeed = choices($("speed"), [
 const away = (then) => (beside ? leave(then) : then()); // typed words are asked about first
 $("back").onclick = () => (full ? fullscreen() : away(back));
 $("share").onclick = () => away(shareSheet);
-$("prev").onclick = () => step(-1);
+// As under Tunes: a clip that is past its first seconds begins again, and the next press goes to the one before.
+$("prev").onclick = () => {
+  if (video.currentTime <= 3) return void step(-1);
+  wave.leap();
+  seekTo(0);
+  video.play().catch(() => {});
+  wake();
+};
 $("next").onclick = () => step(1);
-$("rew").onclick = () => skip(-5);
-$("fwd").onclick = () => skip(5);
 $("play").onclick = toggle;
 $("mute").onclick = () => (video.muted = !video.muted);
 /* ---- how loud, on a computer: this browser remembers it. A phone has its own buttons, and an iPhone lets no page do it ---- */

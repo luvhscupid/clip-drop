@@ -990,3 +990,26 @@ test("an open beat keeps its cover, meters, title, time and wave, also when the 
   assert.deepEqual(world.wrong, []);
   await world.close();
 });
+
+test("the buttons beside play go to the next and the previous clip, and a clip that is on its way begins again first", { skip }, async () => {
+  const world = await make([clip("a", 0), clip("b", 1), clip("c", 2)]);
+  const page = await world.visit("?v=a");
+  const at = () => page.evaluate(() => [new URL(location).searchParams.get("v"), document.querySelector("#player video:not(#spare)").currentTime < 2]);
+  const press = async (button) => {
+    await page.mouse.move(300 + Math.random() * 9, 300);
+    await page.click(button);
+    await sleep(900);
+  };
+  await sleep(500);
+  await press("#next");
+  assert.deepEqual(await at(), ["b", true]);
+  await press("#prev");
+  assert.deepEqual(await at(), ["a", true]);
+  await page.waitForFunction(() => document.querySelector("#video").currentTime > 3.1 || document.querySelector("#spare").currentTime > 3.1, null, { timeout: 9000 });
+  await press("#prev");
+  assert.deepEqual(await at(), ["a", true]);
+  await press("#prev");
+  assert.deepEqual(await at(), ["c", true]); // the list goes round
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});

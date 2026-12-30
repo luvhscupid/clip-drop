@@ -464,7 +464,7 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 :root{--panel:clamp(320px,31vw,460px);--seen:100dvh;--pushed:0px;--under:50dvh}
 .player.beside{--ph:var(--seen);padding-top:calc(10px + var(--st) + var(--pushed))}
 .player.aside{--pw:calc(100vw - var(--panel) - 12px - var(--sr));padding-right:calc(var(--panel) + 12px + var(--sr))}
-.beside :is(#edit,#full),body:has(.player.beside) #chip{display:none}
+.beside :is(#edit,#full,#prev,#next),body:has(.player.beside) #chip{display:none}
 .sheet.beside{display:block;padding:0;pointer-events:none}.sheet.beside::before{display:none}
 .sheet.beside>div{position:fixed;pointer-events:auto;outline:0;overscroll-behavior:contain;width:auto;max-height:none;left:0;right:0;top:var(--under);height:calc(var(--pushed) + var(--seen) - var(--under));padding-bottom:calc(22px + var(--sb));border-radius:28px 28px 0 0}
 .beside #draft{height:150px;min-height:0;max-height:calc(var(--pushed) + var(--seen) - var(--under) - 24px)}
@@ -475,7 +475,7 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 }
 /* on a small screen: the picture, and one row under it */
 .lean.player{padding-top:calc(var(--st) + var(--pushed));padding-bottom:0}
-.lean :is(.bar,.info,#fwd,#sides,#gear,#talk,#write){display:none}
+.lean :is(.bar,.info,#sides,#gear,#talk,#write){display:none}
 .lean .stage{margin:0 auto;border-radius:0;width:min(100%,max(356px,calc(var(--ph)*.5*16/9)))}
 .lean.aside .stage{width:min(100%,max(280px,calc((var(--ph) - var(--rest))*16/9)))}
 .lean.beside #lines{height:40px;font-size:14px}.low.beside #lines,.lowest .foot{display:none!important}

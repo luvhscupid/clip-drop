@@ -18,9 +18,7 @@ const $ = (id) => document.getElementById(id);
 const MORE = {
   sort: '<path d="M8 19.5v-15M4 8.5l4-4 4 4M16 4.5v15M12 15.5l4 4 4-4"/>',
   grip: '<path d="M5 8h14M5 12.5h14M5 17h14"/>',
-  prev: '<path class="f" d="M20 5.2v13.6a.8.8 0 01-1.2.7L9 12.7a.8.8 0 010-1.4l9.8-6.8a.8.8 0 011.2.7z"/><path d="M5 5v14"/>',
   loop: '<path d="M17 2.5l3.5 3.5L17 9.5M20 6H8a4.5 4.5 0 00-4.5 4.5v1M7 21.5L3.5 18 7 14.5M4 18h12a4.5 4.5 0 004.5-4.5v-1"/>',
-  next: '<path class="f" d="M4 5.2v13.6a.8.8 0 001.2.7L15 12.7a.8.8 0 000-1.4L5.2 4.5A.8.8 0 004 5.2z"/><path d="M19 5v14"/>',
   project: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle class="f" cx="15" cy="6" r="2.2"/><circle class="f" cx="9" cy="12" r="2.2"/><circle class="f" cx="17" cy="18" r="2.2"/>',
 };
 const draw = (name) => (MORE[name] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${MORE[name]}</svg>` : icon(name));
