@@ -41,6 +41,7 @@ export function tubeDeck(place) {
   let rate = 1;
   let from = 0;
   let asked = false; // to play, before it could
+  let held = 0; // when it was ready but had been paused by then: YouTube may begin by itself all the same
   let aim = null; // where it was sent, until it gets there: it tells the old place for a moment
   let sent = 0;
   let later;
@@ -69,6 +70,10 @@ export function tubeDeck(place) {
       player.pauseVideo();
       player.seekTo(from, true);
       return rested();
+    }
+    if (state === 1 && Date.now() - held < 1500) {
+      held = 0;
+      return player.pauseVideo();
     }
     const was = [playing, over].join();
     playing = state === 1;
@@ -105,6 +110,7 @@ export function tubeDeck(place) {
     },
     duration: { get: () => player?.getDuration() || NaN },
     paused: { get: () => !playing },
+    starting: { get: () => asked && !player && !resting }, // it will play once it answers
     ended: { get: () => over },
     readyState: { get: () => (player ? 4 : 0) },
     muted: {
@@ -146,10 +152,14 @@ export function tubeDeck(place) {
     getAttribute: () => "youtube",
     async play() {
       rested();
+      held = 0;
       if (player) player.playVideo();
       else asked = true;
     },
-    pause: () => player?.pauseVideo(),
+    pause() {
+      asked = false;
+      player?.pauseVideo();
+    },
     sharpThere: () => hasSharp(player?.getAvailableQualityLevels?.()),
     // own: with YouTube's own buttons in the picture. wide: its full screen button is needed as well. rest: it only gets there, and waits. fail: it can't play. blocked: the browser wants a tap first.
     open(id, { at = 0, captions = false, own = false, wide = false, rest = false, fail, blocked, sharp }) {
@@ -180,6 +190,9 @@ export function tubeDeck(place) {
               clock = setInterval(tick, 125);
               tell("loadedmetadata");
               seek();
+              if (asked || resting) return;
+              held = Date.now(); // that was pressed before it answered
+              player.pauseVideo();
             }),
             onStateChange: mineOnly(({ data }) => turned(data)),
             onPlaybackQualityChange: mineOnly(({ data }) => sharp(sharpness(data))),
@@ -199,7 +212,8 @@ export function tubeDeck(place) {
         deck.made?.destroy();
       } catch { /* it never got ready */ }
       deck.made = player = undefined;
-      playing = over = resting = false;
+      playing = over = resting = asked = false;
+      held = 0;
       aim = null;
       place.replaceChildren();
     },

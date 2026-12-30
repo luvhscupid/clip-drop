@@ -103,6 +103,15 @@ let broken = false;
 document.addEventListener("error", (event) => {
   const image = event.target;
   if (!image.matches?.("#view img")) return;
+  // One further down only loads when it comes into sight, maybe long after the new list came: it gets that list's link.
+  const id = image.closest("[data-id], [data-file]")?.dataset;
+  const link = stillUrl(files?.find((file) => file.id === (id?.id ?? id?.file)) ?? {}, 640).slice(0, -5);
+  if (link && image.src.startsWith("https:") && !image.src.startsWith(link)) {
+    const swap = (text) => text.replace(/https:\/\/[^\s,]+(?==s\d)/g, link);
+    if (image.srcset) image.srcset = swap(image.srcset);
+    image.src = swap(image.src);
+    return;
+  }
   image.remove();
   broken = true;
 }, true);
@@ -127,7 +136,7 @@ function forgetDeleted() {
   tidyKept([...clips, ...beats.flatMap((beat) => beat.takes)].map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
-      const id = /^clip-drop (?:still|shape|glow|look) (.+)$/.exec(key)?.[1];
+      const id = /^clip-drop (?:still|shape|glow|look|tried) (.+)$/.exec(key)?.[1];
       if (id && ![...clips, ...beats].some((one) => one.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
@@ -314,26 +323,35 @@ async function fixDarkStills() {
   for (const file of clips) if (!made.has(file.id) && (await lookOf(file)).dark) dark.push(file);
   dark.length = Math.min(dark.length, 24);
   // Every clip's shape first: it is one small read, and a frame can take a while. The open clip comes before both.
+  // What Drive didn't hand over a moment ago it won't now, and asking counts.
+  const lately = (file) => Date.now() - Number(kept(`tried ${file.id}`) ?? 0) < 3600e3;
+  const tried = (file) => keep(`tried ${file.id}`, Date.now());
   for (const file of dark) {
-    if (barsOf(file)) continue; // known, and drawn already
+    if (barsOf(file) || shapeOf(file) || lately(file)) continue; // known, and drawn already
     await closed();
     const read = async (start, end) => {
       const answer = await fetch(videoUrl(cfg, file.id), { headers: { Range: `bytes=${start}-${end - 1}` } });
       if (answer.status !== 206) throw new Error(`Drive answered ${answer.status}`);
       return new Uint8Array(await answer.arrayBuffer());
     };
-    setShape(file, await readIndex(read, Number(file.size) || 0).catch(() => null));
+    setShape(file, await readIndex(read, Number(file.size) || 0).catch(() => (tried(file), null)));
     cover(file);
   }
   mark("shapes");
   for (const file of dark) {
     if (kept(`still ${file.id}`) === BLACK) continue;
     let picture;
+    let here;
     do {
       await closed();
-      picture = await brightFrame(file, owner.known() ? (await desk.original(file).catch(() => ({}))).file : null);
+      here = owner.known() ? (await desk.original(file).catch(() => ({}))).file : null;
+      if (!here && lately(file)) break;
+      picture = await brightFrame(file, here);
     } while (!picture && current); // a clip was opened meanwhile
-    if (!picture) continue;
+    if (!picture) {
+      if (!here && !lately(file)) tried(file);
+      continue;
+    }
     keep(`still ${file.id}`, picture);
     if (picture === BLACK) continue;
     made.set(file.id, picture);
@@ -850,7 +868,7 @@ const desk = makeDesk({
   },
 });
 $("edit").onclick = () => {
-  const played = !video.paused;
+  const played = plays();
   if (!owner.signedIn()) video.pause(); // the sign-in lies over it
   sheets.clipSheet(current, () => played && video.paused && video.play().catch(() => {}));
 };
@@ -872,7 +890,7 @@ function mix() {
 // Only an open clip asks the comments server. Without an answer the clip and the owner's comments are there all the same.
 async function showTheirs(file, open) {
   const got = open && visitors.on ? await visitors.of(file.id).catch((error) => (console.error(error), null)) : null;
-  if (file !== current || JSON.stringify(got) === JSON.stringify(theirs) || sent) return;
+  if (file !== current || JSON.stringify(got) === JSON.stringify(theirs) || (sent && theirs)) return;
   theirs = got;
   if (!got && composing && !owner.known()) compose(false);
   mix();
@@ -963,7 +981,7 @@ const drafts = new Map(); // id of a clip: a comment that was written there and 
 function compose(on, done) {
   if (Boolean(composing) === on) return;
   const before = composing;
-  composing = on ? { file: current, at: 0, was: !video.paused } : null;
+  composing = on ? { file: current, at: 0, was: plays() } : null;
   $("write").hidden = !on;
   player.classList.toggle("writes", on);
   if (on) {
@@ -1028,13 +1046,14 @@ function sendTheirs(text) {
   sent++;
   visitors.say(file.id, { at, text, fax }).finally(() => sent--).then((made) => {
     if (file !== current) return;
+    if (!theirs?.includes(mine)) return void showNotes(file, false); // they were elsewhere in between
     theirs = theirs.map((one) => (one === mine ? made : one)); // as everybody gets it
     if (landed === mine) landed = made;
     mix();
   }, (error) => {
     console.error(error);
     toast(visitors.inWords(error));
-    if (file !== current) return void drafts.set(file.id, text);
+    if (file !== current || !theirs?.includes(mine)) return void drafts.set(file.id, text); // the words aren't lost
     theirs = error.code === "closed" ? null : theirs.filter((one) => one !== mine);
     mix();
     if (!theirs) return;
@@ -1158,6 +1177,7 @@ function ready(file, asked = false) {
   if (!asked && thrifty()) return;
   if (PHONE && bitrate(file) >= HEAVY) return; // it asks first
   if (shapeOf(file)?.label > 0) return; // H.265 takes another way: see player.mjs
+  if (spare.getAttribute("src")) return; // it holds one already, which stays ready
   spare.dataset.clip = file.id;
   spare.preload = asked ? "auto" : "metadata";
   settled().then(() => {
@@ -1188,6 +1208,7 @@ for (const type of ["pointercancel", "pointerleave", "pointermove"]) $("view").a
 
 let playedBefore = false;
 let caught = null; // a tap on a comment's mark goes to its moment; a finger that moves on is free again
+const plays = () => !video.paused || Boolean(video.starting); // YouTube's player takes a moment to begin
 function scrub(part, step) {
   if (step === "start") {
     const one = commentNear(everyone, part, length(), $("wave").clientWidth);
@@ -1196,7 +1217,7 @@ function scrub(part, step) {
   if (caught && part !== null && Math.abs(part - caught.part) * $("wave").clientWidth < 8) part = caught.to;
   else caught = null;
   if (step === "start") {
-    playedBefore = !video.paused;
+    playedBefore = plays();
     video.pause();
   }
   if (part !== null) {
@@ -1559,12 +1580,16 @@ async function step(by, from = 0) {
   learnt();
   const slides = still.matches ? [] : moving().map((one) => one.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-by * 104}%)` }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }));
   const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
+  const was = current;
   await slides[0]?.finished.catch(() => {});
-  history.replaceState(null, "", url);
-  openClip(file);
+  const here = current === was; // or the player was closed meanwhile
+  if (here) {
+    history.replaceState(null, "", url);
+    openClip(file);
+  }
   for (const slide of slides) slide.cancel();
   for (const one of moving()) one.style.transform = "";
-  move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 360);
+  if (here) move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 360);
   stepping = false;
   wake();
 }
@@ -1755,6 +1780,7 @@ for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener
 ASIDE.addEventListener("change", () => beside && fit());
 const watcher = new ResizeObserver(fit);
 for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
+new ResizeObserver(() => current && speak()).observe($("wave")); // a paused clip's bubble stays at its dot when the bar gets narrower
 
 stage.addEventListener("contextmenu", (event) => event.preventDefault());
 
@@ -1812,6 +1838,7 @@ async function fly(card, opening, top) {
 function showPlayer(file, from) {
   const first = !current;
   if (first) {
+    if (!player.hidden) endMoves(); // it was still on its way out
     player.hidden = false;
     page.classList.add("lock");
     if (!spare.dataset.clip) spare.load(); // inside the tap, so an iPhone lets it play with sound later
@@ -1824,6 +1851,7 @@ function showPlayer(file, from) {
     teach();
   }
 }
+const endMoves = () => [player, ...player.querySelectorAll(".glow, .lit, .bar, .foot, .stage")].forEach((part) => part.getAnimations().forEach((one) => one.cancel()));
 async function hidePlayer() {
   if (!current) return;
   showGears(false);
@@ -1849,7 +1877,7 @@ async function hidePlayer() {
   player.hidden = true;
   light.stop();
   learnOld();
-  for (const part of [player, ...player.querySelectorAll(".glow, .lit, .bar, .foot, .stage")]) for (const move of part.getAnimations()) move.cancel();
+  endMoves();
   cameFromList = false;
   if ($("tune")?.hidden === false) return; // a beat was opened meanwhile
   page.classList.remove("lock");
@@ -2434,7 +2462,7 @@ function renew(fresh) {
   files = old;
   const same = facts(files) === facts(shown) && alike;
   const before = new Map(files.map((file) => [file.id, file]));
-  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, file)); // the open clip stays the same object
+  files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, { properties: undefined, thumbnailLink: undefined }, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
   if (!alike) tunes?.renewed();

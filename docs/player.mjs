@@ -115,7 +115,7 @@ export async function download(get, size, onProgress) {
    media-worker.js keeps them, piece by piece, one cache for each clip. A visit lasts as long as its tab, also one that
    an iPhone reloads by itself. A closed page can't run anything, so the next visit clears them if nobody has been here
    for half an hour. The browser may clear them sooner. */
-const WORKER = "media-worker.js?9"; // raise the number with every change to it
+const WORKER = "media-worker.js?10"; // raise the number with every change to it
 const SHELF = "clip-drop media ";
 const AWAY = 30 * 60 * 1000;
 export const isStale = (last, sameTab, now = Date.now()) => !sameTab && !(now - Number(last) < AWAY);
@@ -359,7 +359,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
     return false;
   };
   const top = setInterval(async () => {
-    if (!through || direct || facts.path !== "native" || document.hidden || facts.kept === 1 || thrifty() || !plenty()) return;
+    if (refused || !through || direct || facts.path !== "native" || document.hidden || facts.kept === 1 || thrifty() || !plenty()) return;
     await count();
     if (facts.kept < 1 && !signal.aborted) tellWorker(mediaUrl(cfg, file));
   }, 2000);

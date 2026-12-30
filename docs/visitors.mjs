@@ -39,7 +39,7 @@ export const tidyTheirs = (list) => (Array.isArray(list) ? list : [])
   .map(({ id, item, at, text, made }) => ({ id, item, at, text: [...text].slice(0, COMMENT).join(""), made: Number(made) || 0, guest: true }));
 
 // page: { cfg, owner, openSheet, closeSheet, toast, signedIn, about }. about(id) gives { title, address } of a clip or beat, or null.
-export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), now = Date.now, wait = (ms) => new Promise((done) => setTimeout(done, ms)), store = globalThis.localStorage } = {}) {
+export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), now = Date.now, wait = (ms) => new Promise((done) => setTimeout(done, ms)), store } = {}) {
   const { cfg, owner, openSheet, closeSheet, toast } = page;
   const on = Boolean(cfg.comments);
   const tickets = new Map(); // id of a clip: { ticket, at }. Whoever writes must have read first: it keeps out most robots
@@ -97,7 +97,7 @@ export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), 
       const all = tidyTheirs((await answerOf(`${cfg.comments}?latest${past()}`)).comments);
       let since = 0;
       try {
-        since = Number(store[SEEN]) || 0;
+        since = Number((store ?? localStorage)[SEEN]) || 0;
       } catch { /* a private window: then all are new */ }
       return { all, fresh: all.filter(({ made }) => made > since).length };
     },
@@ -183,7 +183,7 @@ export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), 
     // The newest at every open clip, for the owner.
     newsSheet({ all, fresh }, gone) {
       try {
-        if (all.length) store[SEEN] = String(all[0].made);
+        if (all.length) (store ?? localStorage)[SEEN] = String(all[0].made);
       } catch { /* they stay new, then */ }
       visitors.list("From visitors", all, { where: true, first: fresh, gone, retitle: () => "From visitors" });
     },

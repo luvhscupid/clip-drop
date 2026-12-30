@@ -134,7 +134,7 @@ function connect(clip, until) {
       return all;
     },
   };
-  if (clip.sound) lines.add(mine);
+  lines.add(mine);
   const hangUp = () => {
     request?.abort();
     reader = rest = undefined;
