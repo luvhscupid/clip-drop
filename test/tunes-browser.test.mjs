@@ -2,6 +2,7 @@
 // project doesn't bring along, so without them these tests are skipped:
 //   PLAYWRIGHT=/path/to/node_modules/playwright CHROMIUM=/path/to/chromium node --test test/tunes-browser.test.mjs
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -15,26 +16,28 @@ const DOCS = process.env.DOCS ?? fileURLToPath(new URL("../docs", import.meta.ur
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
 // 40 seconds of a tone, as a WAV: 48,000 a second, two sides, 16 bits.
 const LONG = 40;
-const wav = Buffer.alloc(44 + LONG * 48000 * 4);
-wav.write("RIFF");
-wav.writeUInt32LE(wav.length - 8, 4);
-wav.write("WAVEfmt ", 8);
-[[16, 16, 4], [20, 1, 2], [22, 2, 2], [24, 48000, 4], [28, 192000, 4], [32, 4, 2], [34, 16, 2], [40, wav.length - 44, 4]].forEach(([at, value, bytes]) => wav.writeUIntLE(value, at, bytes));
-wav.write("data", 36);
-for (let i = 0; i < LONG * 48000; i++) for (const side of [0, 2]) wav.writeInt16LE(Math.round(9000 * Math.sin(i * 0.03)), 44 + i * 4 + side);
+const tone = Buffer.alloc(44 + LONG * 48000 * 4);
+tone.write("RIFF");
+tone.writeUInt32LE(tone.length - 8, 4);
+tone.write("WAVEfmt ", 8);
+[[16, 16, 4], [20, 1, 2], [22, 2, 2], [24, 48000, 4], [28, 192000, 4], [32, 4, 2], [34, 16, 2], [40, tone.length - 44, 4]].forEach(([at, value, bytes]) => tone.writeUIntLE(value, at, bytes));
+tone.write("data", 36);
+for (let i = 0; i < LONG * 48000; i++) for (const side of [0, 2]) tone.writeInt16LE(Math.round(9000 * Math.sin(i * 0.03)), 44 + i * 4 + side);
 
 let browser;
 before(async () => skip || (browser = await createRequire(import.meta.url)(PLAYWRIGHT).chromium.launch({ executablePath: CHROMIUM, args: ["--no-sandbox", "--headless=shell", "--autoplay-policy=no-user-gesture-required"] })));
 after(() => browser?.close());
 
 // beats: how many, or the group of each.
-async function open(beats, address = "?tunes", more = {}) {
+// more.sound: { body, type, ext } in place of the WAV. more.before: runs in the page first.
+async function open(beats, address = "?tunes", { sound = {}, before: first, ...more } = {}) {
+  const { body: wav = tone, type = "audio/wav", ext = "wav", long = LONG } = sound;
   const drive = { sent: 0, asked: 0, silent: 0, blocked: false }; // silent: how many requests for a sound get no answer
   const made = "2026-12-28T10:00:00Z";
   const groups = Array.isArray(beats) ? beats : Array(beats).fill();
   const files = groups.map((group, i) => [
-    { id: `s${i}`, name: `beat ${i}.wav`, mimeType: "audio/wav", size: String(wav.length), createdTime: made },
-    { id: `t${i}`, name: `s${i}.tune.json`, mimeType: "application/json", size: "1", createdTime: made, description: JSON.stringify({ title: `Beat ${i}`, group, takes: [{ id: `s${i}`, v: 1, long: LONG, wave: "a".repeat(110) }] }) },
+    { id: `s${i}`, name: `beat ${i}.${ext}`, mimeType: type, size: String(wav.length), createdTime: made },
+    { id: `t${i}`, name: `s${i}.tune.json`, mimeType: "application/json", size: "1", createdTime: made, description: JSON.stringify({ title: `Beat ${i}`, group, takes: [{ id: `s${i}`, v: 1, long, wave: "a".repeat(110) }] }) },
   ]).flat();
   const server = http.createServer(async (ask, answer) => {
     const { pathname } = new URL(ask.url, "http://x");
@@ -46,7 +49,7 @@ async function open(beats, address = "?tunes", more = {}) {
       if (drive.silent-- > 0) return;
       const [, from, to] = /bytes=(\d+)-(\d*)/.exec(ask.headers.range ?? "") ?? [];
       const last = to ? Number(to) : wav.length - 1;
-      answer.writeHead(from ? 206 : 200, { "content-type": "audio/wav", "content-length": last - (from ?? 0) + 1, ...(from && { "content-range": `bytes ${from}-${last}/${wav.length}` }) });
+      answer.writeHead(from ? 206 : 200, { "content-type": type, "content-length": last - (from ?? 0) + 1, ...(from && { "content-range": `bytes ${from}-${last}/${wav.length}` }) });
       for (let at = Number(from ?? 0); at <= last && !answer.destroyed; at += 65536) {
         const piece = wav.subarray(at, Math.min(at + 65536, last + 1));
         drive.sent += piece.length;
@@ -65,6 +68,7 @@ async function open(beats, address = "?tunes", more = {}) {
   server.maxRequestsPerSocket = 1; // on a connection it has used before, the browser itself would ask again
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, ...more });
+  if (first) await context.addInitScript(first);
   const page = await context.newPage();
   await page.goto(`http://localhost:${server.address().port}/${address}`);
   await page.waitForSelector(".tunerow");
@@ -83,7 +87,7 @@ test("an opened beat plays, shows its meters, and comes from Drive once", { skip
   await page.waitForFunction(() => /\d/.test(document.querySelector("#meters small").textContent));
   await page.waitForFunction(() => document.querySelector("#tnow").textContent !== "0:00");
   await page.waitForTimeout(300);
-  assert.equal(drive.sent, wav.length);
+  assert.equal(drive.sent, tone.length);
   await close();
 });
 
@@ -255,7 +259,7 @@ for (const [who, more] of [["", {}], [", on an iPhone too", IPHONE]]) {
     await page.evaluate(async (size) => {
       const sound = await (await fetch("/drive/v3/files/s1")).blob();
       for (const id of ["s0", "s1"]) await (await caches.open(`clip-drop media ${id} ${size}`)).put("whole", new Response(sound));
-    }, wav.length);
+    }, tone.length);
     Object.assign(drive, { blocked: true, asked: 0 });
     await page.goto(new URL("?tune=s1", page.url()).href);
     await page.click("#tplay");
@@ -268,3 +272,56 @@ for (const [who, more] of [["", {}], [", on an iPhone too", IPHONE]]) {
     await close();
   });
 }
+
+// Three seconds of a tone, 24 bits. Drive calls it audio/x-flac.
+const FLAC = { body: fs.readFileSync(new URL("tone.flac", import.meta.url)), type: "audio/x-flac", ext: "flac", long: 3 };
+
+const moves = (page) => page.waitForFunction(() => document.querySelector("#tnow").textContent !== "0:00", null, { timeout: 8000 });
+
+test("a FLAC that Google holds back is called that, and not a sound this browser can't play", { skip }, async () => {
+  const { page, drive, close } = await open(1, "?tunes", { sound: FLAC });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  drive.blocked = true;
+  await page.click(".tunerow button");
+  await page.waitForFunction(() => /Google is holding/.test(document.body.innerText), null, { timeout: 12000 });
+  assert.doesNotMatch(await page.innerText("body"), /can't play/);
+  await close();
+});
+
+test("on an iPhone a FLAC plays under its right name, and comes from Drive once", { skip }, async () => {
+  const { page, drive, close } = await open(1, "?tunes", { sound: FLAC, ...IPHONE, before: () => Object.defineProperty(Navigator.prototype, "vendor", { get: () => "Apple Computer, Inc." }) });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.waitForTimeout(300);
+  const names = [];
+  page.on("response", (answer) => answer.url().includes("/media/") && names.push(answer.headers()["content-type"]));
+  await page.click(".tunerow .into");
+  await moves(page);
+  await page.waitForTimeout(500);
+  assert.deepEqual([...new Set(names)], ["audio/flac"]);
+  assert.equal(drive.sent, FLAC.body.length);
+  await close();
+});
+
+test("a FLAC that a browser reads but doesn't play is heard as a WAV with the same samples", { skip }, async () => {
+  // Such a browser: whatever isn't a WAV fails in its player.
+  const { page, drive, close } = await open(1, "?tunes", { sound: FLAC, ...IPHONE, before: () => {
+    Object.defineProperty(Navigator.prototype, "vendor", { get: () => "Apple Computer, Inc." });
+    const { set, get } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+    const waves = new Set();
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (blob) => {
+      const url = make.call(URL, blob);
+      if (blob.type === "audio/wav") waves.add(url), (window.asWave = blob);
+      return url;
+    };
+    Object.defineProperty(HTMLMediaElement.prototype, "src", { get, set(url) { set.call(this, waves.has(url) ? url : url.startsWith("blob:") ? make.call(URL, new Blob(["no"])) : "none.flac"); } });
+  } });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.waitForTimeout(300);
+  await page.click(".tunerow .into");
+  await moves(page);
+  const heard = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.asWave.slice(44).arrayBuffer())]));
+  assert.equal(createHash("md5").update(heard).digest("hex"), FLAC.body.subarray(26, 42).toString("hex")); // a FLAC holds the MD5 of its own samples
+  assert.ok(drive.asked <= 2, `${drive.asked} requests`);
+  await close();
+});

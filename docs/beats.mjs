@@ -67,6 +67,10 @@ export function tidyTune(tune) {
     ...(gone.length && { gone }),
   };
 }
+// What kind of sound it is, in the word every browser knows. Drive calls a FLAC audio/x-flac, and a player goes by that word when
+// it can't tell from the address: Chrome says it can't play such a thing, although it can.
+const KINDS = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
+export const soundType = ({ name = "", mimeType, type }) => KINDS[/\.(\w+)$/.exec(name)?.[1].toLowerCase()] ?? String(mimeType || type || "").replace("/x-", "/");
 // Nothing was taken out of these when they were made, as far as their kind says.
 export const isLossless = (file) => /\b(x-)?(wav|wave|flac|aiff)$/.test(String(file.mimeType || file.type || "")) || /\.(wav|flac|aiff?)$/i.test(file.name ?? "");
 export const readTune = (text) => tidyTune(JSON.parse(text));
@@ -108,7 +112,7 @@ export function tunesOf(list, sure = () => false) {
     const beat = { id, ...joinTunes(some) };
     beat.takes = beat.takes.filter((take) => files.has(take.id) || written.has(id)).map((take) => {
       const { name = "", size = 0, mimeType = "", createdTime } = files.get(take.id) ?? {};
-      return { ...take, name, size: Number(size), mimeType, made: take.made ?? createdTime ?? new Date().toISOString() };
+      return { ...take, name, size: Number(size), mimeType: soundType({ name, mimeType }), made: take.made ?? createdTime ?? new Date().toISOString() };
     });
     if (!beat.takes.length) continue; // its sounds are gone, in Drive itself
     beat.files = list.filter((file) => file.name === tuneName(id)).map((file) => file.id);

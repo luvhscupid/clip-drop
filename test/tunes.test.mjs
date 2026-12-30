@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { tunes } from "../build.mjs";
-import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf } from "../docs/beats.mjs";
+import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, soundType } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
@@ -312,4 +312,12 @@ test("the quick way to the spectrum gives what the plain formula gives", () => {
     for (let k = Math.ceil(bin(-0.5)); k <= bin(0.5); k++) top = Math.max(top, strength(k));
     assert.ok(Math.abs(top - seen[i]) < 0.01, `${i}: ${top} and ${seen[i]}`);
   }
+});
+
+test("a sound has the name that every browser knows, whatever Drive calls it", () => {
+  assert.equal(soundType({ name: "stars.flac", mimeType: "audio/x-flac" }), "audio/flac");
+  assert.equal(soundType({ name: "stars", mimeType: "audio/x-flac" }), "audio/flac");
+  assert.equal(soundType({ name: "a.b.WAV", mimeType: "audio/x-wav" }), "audio/wav");
+  assert.equal(soundType({ name: "beat.mp3", type: "" }), "audio/mpeg");
+  assert.equal(soundType({ name: "odd", mimeType: "" }), "");
 });

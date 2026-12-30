@@ -777,8 +777,28 @@ async function measure(left, right, rate, rest = async () => {}) {
   const most = Math.max(...tall) || 1;
   return { long: long / rate, wave: tall.map((one) => Math.round((one / most) ** 1.5 * 35).toString(36)).join("") };
 }
+async function waveFile(flac) {
+  const head = new DataView(await flac.slice(0, 22).arrayBuffer());
+  if (head.getUint32(0) !== 0x664c6143) throw new Error("not a FLAC"); // "fLaC"
+  const rate = head.getUint32(18) >>> 12;
+  const both = await new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(2, 1, rate).decodeAudioData(await flac.arrayBuffer());
+  const sides = [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
+  const bytes = both.length * 6;
+  const top = new DataView(new ArrayBuffer(44));
+  for (const [at, word] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]]) for (let i = 0; i < word.length; i++) top.setUint8(at + i, word.charCodeAt(i));
+  for (const [at, value] of [[4, 36 + bytes], [16, 16], [24, rate], [28, rate * 6], [40, bytes]]) top.setUint32(at, value, true);
+  for (const [at, value] of [[20, 1], [22, 2], [32, 6], [34, 24]]) top.setUint16(at, value, true);
+  const body = new Uint8Array(bytes);
+  for (let i = 0, at = 0; i < both.length; i++) for (const side of sides) {
+    const value = Math.max(-8388608, Math.min(8388607, Math.round(side[i] * 8388608)));
+    body[at++] = value;
+    body[at++] = value >> 8;
+    body[at++] = value >> 16;
+  }
+  return new Blob([top, body], { type: "audio/wav" });
+}
 
-return { measure };
+return { measure, waveFile };
 })();
 
 // ---- tunes.mjs
@@ -787,13 +807,13 @@ const { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUr
 const { askFiles, choices, scrubber, icon, clockText, still } = in_glass;
 const { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } = in_notes;
 const { everybody, marksHtml, some } = in_visitors;
-const { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } = in_beats;
+const { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, soundType, tuneName, tuneText, tuneUrl } = in_beats;
 const { makeLean } = in_card;
 const { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } = in_fade;
 const { makeHands } = in_hand;
 const { COLOURS, drawCover, inkOfKey, inksOf, movesAs } = in_sleeve;
 const { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } = in_meters;
-const { measure } = in_hear;
+const { measure, waveFile } = in_hear;
 
 const $ = (id) => document.getElementById(id);
 const MORE = {
@@ -827,8 +847,7 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 </div></div></div></section>`;
 const barsPath = (heights = Array(110).fill(0.12)) => `<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${heights.map((one, i) => { const tall = 10 + one * 90; return `M${(i * 2 + 0.35).toFixed(2)} ${(50 - tall / 2).toFixed(1)}h1.3v${tall.toFixed(1)}h-1.3z`; }).join("")}"/></svg>`;
 const SOUNDS = "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff";
-const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
-const typed = (file) => (file.type ? file : new File([file], file.name, { type: TYPES[/\.(\w+)$/.exec(file.name)?.[1].toLowerCase()] ?? "", lastModified: file.lastModified }));
+const typed = (file) => (file.type ? file : new File([file], file.name, { type: soundType(file), lastModified: file.lastModified }));
 
 function makeTunes(page) {
   const { cfg, owner, visitors, sheets, openSheet, closeSheet, toast, move } = page;
@@ -1062,7 +1081,8 @@ function makeTunes(page) {
   const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
-  function hold(id, blob) {
+  function hold(id, blob, type = all().flatMap((beat) => beat.takes).find((take) => take.id === id)?.mimeType || blob.type) {
+    if (blob.type !== type) blob = new Blob([blob], { type });
     here.set(id, { blob, url: URL.createObjectURL(blob) });
     let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
     for (const [old, { url, blob: { size } }] of here) {
@@ -1109,7 +1129,7 @@ function makeTunes(page) {
     }
     if (why === undefined) answer = await pull(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     else if (why !== "network" && why !== "silent") answer = { status: 403 }; // the worker was told so, and nobody asks twice
-    if (answer && !answer.ok) { // Google may be holding it back. As the owner there is more room
+    if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
       if (headers.Authorization) answer = await pull(videoUrl(cfg, id), { headers }).catch(() => null);
     }
@@ -1130,7 +1150,8 @@ function makeTunes(page) {
   let heldAt = 0;
   const held = (minutes) => Date.now() - heldAt < minutes * 60000;
   const HELD_BACK = "Google is holding downloads back for your network. Try again later";
-  const oneWay = (take) => !straight.has(take.id) && !page.apple && page.address(take).startsWith("media/");
+  const flac = (take) => take.mimeType === "audio/flac";
+  const oneWay = (take) => !straight.has(take.id) && (!page.apple || flac(take)) && page.address(take).startsWith("media/");
   const shelved = new Map(); // id of a version: all of it
   let looked = false;
   async function lookAtShelves() {
@@ -1195,8 +1216,14 @@ function makeTunes(page) {
       if (wants) start();
     };
     if (sound.src.startsWith("blob:")) {
+      const blob = here.get(take.id)?.blob;
       const dud = spoiled.has(take.id);
       spoiled.add(take.id);
+      if (blob && flac(take) && blob.type === "audio/flac") { // the same samples as a WAV, which every browser plays
+        const plain = await waveFile(blob).catch(() => null);
+        if (playing !== beat || takeOf(beat) !== take) return;
+        if (plain) return hold(take.id, plain, "audio/wav"), again();
+      }
       if (dud) return giveUp("This browser can't play this sound");
       here.delete(take.id); // the copy may be gone from the disk
       shelved.delete(take.id);
@@ -1207,9 +1234,10 @@ function makeTunes(page) {
     const why = said.get(take.id);
     if (oneWay(take) && (why === undefined || why === "silent")) { // not through the worker, then
       straight.add(take.id);
-      return again();
+      if (!(page.apple && flac(take))) return again(); // that one would come from Drive with its other name
     }
-    if (why !== "network" && (await owner.pass(take.id).catch(() => ({}))).Authorization && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
+    const may = (flac(take) && page.apple && why === undefined) || (await owner.pass(take.id).catch(() => ({}))).Authorization;
+    if (may && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
     const there = await page.blocks(take.id);
     if (playing !== beat || takeOf(beat) !== take || lost) return;
     if (!there) return giveUp("No connection to Google Drive. Press play to try again");
@@ -1312,7 +1340,7 @@ function makeTunes(page) {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
     if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
-    if (take.size > LARGE && long() - nowAt() > 60) return;
+    if (long() - nowAt() > (take.size > LARGE ? 60 : 20)) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {

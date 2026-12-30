@@ -30,3 +30,25 @@ export async function measure(left, right, rate, rest = async () => {}) {
   const most = Math.max(...tall) || 1;
   return { long: long / rate, wave: tall.map((one) => Math.round((one / most) ** 1.5 * 35).toString(36)).join("") };
 }
+// A FLAC as a WAV with the very same samples, for a browser that can read the one but not play it. 24 bits hold every FLAC up to
+// that depth exactly, and at its own rate nothing is worked out anew.
+export async function waveFile(flac) {
+  const head = new DataView(await flac.slice(0, 22).arrayBuffer());
+  if (head.getUint32(0) !== 0x664c6143) throw new Error("not a FLAC"); // "fLaC"
+  const rate = head.getUint32(18) >>> 12;
+  const both = await new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(2, 1, rate).decodeAudioData(await flac.arrayBuffer());
+  const sides = [both.getChannelData(0), both.getChannelData(both.numberOfChannels > 1 ? 1 : 0)];
+  const bytes = both.length * 6;
+  const top = new DataView(new ArrayBuffer(44));
+  for (const [at, word] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]]) for (let i = 0; i < word.length; i++) top.setUint8(at + i, word.charCodeAt(i));
+  for (const [at, value] of [[4, 36 + bytes], [16, 16], [24, rate], [28, rate * 6], [40, bytes]]) top.setUint32(at, value, true);
+  for (const [at, value] of [[20, 1], [22, 2], [32, 6], [34, 24]]) top.setUint16(at, value, true);
+  const body = new Uint8Array(bytes);
+  for (let i = 0, at = 0; i < both.length; i++) for (const side of sides) {
+    const value = Math.max(-8388608, Math.min(8388607, Math.round(side[i] * 8388608)));
+    body[at++] = value;
+    body[at++] = value >> 8;
+    body[at++] = value >> 16;
+  }
+  return new Blob([top, body], { type: "audio/wav" });
+}

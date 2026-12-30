@@ -4,13 +4,13 @@ import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoU
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
 import { everybody, marksHtml, some } from "./visitors.mjs";
-import { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, tuneName, tuneText, tuneUrl } from "./beats.mjs";
+import { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, soundType, tuneName, tuneText, tuneUrl } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
 import { makeHands } from "./hand.mjs";
 import { COLOURS, drawCover, inkOfKey, inksOf, movesAs } from "./sleeve.mjs";
 import { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } from "./meters.mjs";
-import { measure } from "./hear.mjs";
+import { measure, waveFile } from "./hear.mjs";
 
 const $ = (id) => document.getElementById(id);
 const MORE = {
@@ -45,9 +45,8 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 // A sound wave that only stands there, as one shape: a long list has many of them.
 const barsPath = (heights = Array(110).fill(0.12)) => `<svg viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="${heights.map((one, i) => { const tall = 10 + one * 90; return `M${(i * 2 + 0.35).toFixed(2)} ${(50 - tall / 2).toFixed(1)}h1.3v${tall.toFixed(1)}h-1.3z`; }).join("")}"/></svg>`;
 const SOUNDS = "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aif,.aiff";
-const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
 // Windows doesn't always say what a file is, and Drive tells every browser what it was told here.
-const typed = (file) => (file.type ? file : new File([file], file.name, { type: TYPES[/\.(\w+)$/.exec(file.name)?.[1].toLowerCase()] ?? "", lastModified: file.lastModified }));
+const typed = (file) => (file.type ? file : new File([file], file.name, { type: soundType(file), lastModified: file.lastModified }));
 
 // page: what app.mjs lends to this tab.
 export function makeTunes(page) {
@@ -297,7 +296,9 @@ export function makeTunes(page) {
   const HELD = (PHONE ? 120 : 500) * 1024 * 1024; // this many bytes of sound stay at hand
   const here = new Map(); // id of a version: { blob, url }, the last few
   const coming = new Map(); // the same, while it is on its way
-  function hold(id, blob) {
+  // Safari goes by what a sound says it is, and one that came from Drive or the shelf says nothing.
+  function hold(id, blob, type = all().flatMap((beat) => beat.takes).find((take) => take.id === id)?.mimeType || blob.type) {
+    if (blob.type !== type) blob = new Blob([blob], { type });
     here.set(id, { blob, url: URL.createObjectURL(blob) });
     let heavy = [...here.values()].reduce((sum, one) => sum + one.blob.size, 0);
     for (const [old, { url, blob: { size } }] of here) {
@@ -346,7 +347,7 @@ export function makeTunes(page) {
     }
     if (why === undefined) answer = await pull(videoUrl(cfg, id), { priority: "low" }).catch(() => null); // what plays right now goes first
     else if (why !== "network" && why !== "silent") answer = { status: 403 }; // the worker was told so, and nobody asks twice
-    if (answer && !answer.ok) { // Google may be holding it back. As the owner there is more room
+    if (!answer?.ok) { // Google may be holding it back. As the owner there is more room
       const headers = await owner.pass(id).catch(() => ({}));
       if (headers.Authorization) answer = await pull(videoUrl(cfg, id), { headers }).catch(() => null);
     }
@@ -372,7 +373,9 @@ export function makeTunes(page) {
   let heldAt = 0;
   const held = (minutes) => Date.now() - heldAt < minutes * 60000;
   const HELD_BACK = "Google is holding downloads back for your network. Try again later";
-  const oneWay = (take) => !straight.has(take.id) && !page.apple && page.address(take).startsWith("media/");
+  // A FLAC does go through the worker on an iPhone: from Drive itself it comes with a name that isn't the usual one.
+  const flac = (take) => take.mimeType === "audio/flac";
+  const oneWay = (take) => !straight.has(take.id) && (!page.apple || flac(take)) && page.address(take).startsWith("media/");
   // What a visit has kept is known before anybody presses, so it plays without asking anyone: also on an iPhone, and when Drive
   // gives nothing. These are files on disk, so they weigh nothing until they play.
   const shelved = new Map(); // id of a version: all of it
@@ -442,8 +445,14 @@ export function makeTunes(page) {
       if (wants) start();
     };
     if (sound.src.startsWith("blob:")) {
+      const blob = here.get(take.id)?.blob;
       const dud = spoiled.has(take.id);
       spoiled.add(take.id);
+      if (blob && flac(take) && blob.type === "audio/flac") { // the same samples as a WAV, which every browser plays
+        const plain = await waveFile(blob).catch(() => null);
+        if (playing !== beat || takeOf(beat) !== take) return;
+        if (plain) return hold(take.id, plain, "audio/wav"), again();
+      }
       if (dud) return giveUp("This browser can't play this sound");
       here.delete(take.id); // the copy may be gone from the disk
       shelved.delete(take.id);
@@ -454,10 +463,11 @@ export function makeTunes(page) {
     const why = said.get(take.id);
     if (oneWay(take) && (why === undefined || why === "silent")) { // not through the worker, then
       straight.add(take.id);
-      return again();
+      if (!(page.apple && flac(take))) return again(); // that one would come from Drive with its other name
     }
-    // As the owner there is more room, where Google counts what is loaded of one file.
-    if (why !== "network" && (await owner.pass(take.id).catch(() => ({}))).Authorization && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
+    // As the owner there is more room. A FLAC gets here on an iPhone too, for anybody: all of it, with its right name.
+    const may = (flac(take) && page.apple && why === undefined) || (await owner.pass(take.id).catch(() => ({}))).Authorization;
+    if (may && (await wholeOf(take).catch(() => null))) return playing === beat && takeOf(beat) === take && again();
     const there = await page.blocks(take.id);
     if (playing !== beat || takeOf(beat) !== take || lost) return;
     if (!there) return giveUp("No connection to Google Drive. Press play to try again");
@@ -561,8 +571,8 @@ export function makeTunes(page) {
   }
   // As in any music player: a beat that has only just begun gives way to the one before it, any other starts again.
   const previous = () => (nowAt() > 3 ? again() : step(-1));
-  // The next one is fetched while this one plays, so that it's there at once, and from Drive only once: Google counts what is
-  // loaded. A lossless one is large, so it waits until this one is nearly over: many are never heard that far. After that it comes from what this browser keeps, also the next time around a long list.
+  // The next one is fetched when this one is nearly over, so that it's there at once, and from Drive only once. Not earlier: Google
+  // counts what is loaded, and many are never heard that far. After that it comes from what this browser keeps.
   const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
   const LARGE = 16 * 1024 * 1024;
   const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
@@ -570,7 +580,7 @@ export function makeTunes(page) {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
     if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
-    if (take.size > LARGE && long() - nowAt() > 60) return;
+    if (long() - nowAt() > (take.size > LARGE ? 60 : 20)) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {
