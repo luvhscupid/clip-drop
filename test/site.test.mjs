@@ -57,7 +57,7 @@ test("index.html is one file, made from the files as they are now", () => {
 test("the page about clip-drop opens inside clip-drop, and only when it is wanted", () => {
   const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
 
-  assert.ok(read("page.html").includes('<a id="made" href="?about">how clip-drop works</a>'));
+  assert.ok(read("page.html").includes('made with <a id="made" href="?about">cupid.js</a>'));
   assert.ok(!read("page.html").includes("<iframe"));
   const about = read("about/index.html");
   assert.ok(about.includes('if (self === top) location.replace("../?about")'));
@@ -67,7 +67,7 @@ test("the page about clip-drop opens inside clip-drop, and only when it is wante
   const plain = about.replace(/<(script|style)>[^]*?<\/\1>/g, "");
   for (const words of ["Give your lazy Google Drive a job.", "The beats live in the basement.", "Your friends get one link.", "The small print, in normal size print.", "Go drop something."]) assert.ok(plain.includes(words), words);
   assert.ok(!/<script[^>]* src=|<link /.test(plain));
-  assert.ok(!/cupid\.?js/i.test(plain + read("page.html")));
+  assert.ok(!/cupid\.?js/i.test(plain));
   // Only up and down: on body alone, clip goes to the window, where an iPhone can still be dragged sideways.
   assert.match(about, /html,\s*body\s*\{[^}]*overflow-x:\s*clip/);
   // The drawers in its basement are the categories Tunes has.
