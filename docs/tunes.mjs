@@ -4,7 +4,7 @@ import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoU
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
 import { everybody, marksHtml, some } from "./visitors.mjs";
-import { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, soundType, tuneName, tuneText, tuneUrl } from "./beats.mjs";
+import { GROUPS, LARGE, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, leadOf, readName, readTune, soundType, tuneName, tuneText, tuneUrl } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
 import { makeHands } from "./hand.mjs";
@@ -574,13 +574,12 @@ export function makeTunes(page) {
   // The next one is fetched when this one is nearly over, so that it's there at once, and from Drive only once. Not earlier: Google
   // counts what is loaded, and many are never heard that far. After that it comes from what this browser keeps.
   const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
-  const LARGE = 16 * 1024 * 1024;
   const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
     if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
-    if (long() - nowAt() > (take.size > LARGE ? 60 : 20)) return;
+    if (long() - nowAt() > leadOf(long(), take.size)) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { tunes } from "../build.mjs";
-import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, soundType } from "../docs/beats.mjs";
+import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, leadOf, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, soundType } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
@@ -320,4 +320,12 @@ test("a sound has the name that every browser knows, whatever Drive calls it", (
   assert.equal(soundType({ name: "a.b.WAV", mimeType: "audio/x-wav" }), "audio/wav");
   assert.equal(soundType({ name: "beat.mp3", type: "" }), "audio/mpeg");
   assert.equal(soundType({ name: "odd", mimeType: "" }), "");
+});
+
+test("a short beat doesn't bring the next one before its middle, however large that is", () => {
+  const [small, large] = [7e6, 33e6];
+  assert.deepEqual([leadOf(28, large), leadOf(28, small), leadOf(13, small)], [14, 14, 6.5]);
+  assert.deepEqual([leadOf(135, large), leadOf(135, small)], [60, 20]); // a long one as before
+  const code = fs.readFileSync(new URL("../docs/tunes.js", import.meta.url), "utf8");
+  assert.match(code, /long\(\) - nowAt\(\) > leadOf\(long\(\), take\.size\)/); // and the page goes by it
 });

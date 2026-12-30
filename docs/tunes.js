@@ -807,7 +807,7 @@ const { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoUr
 const { askFiles, choices, scrubber, icon, clockText, still } = in_glass;
 const { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } = in_notes;
 const { everybody, marksHtml, some } = in_visitors;
-const { GROUPS, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, readName, readTune, soundType, tuneName, tuneText, tuneUrl } = in_beats;
+const { GROUPS, LARGE, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, leadOf, readName, readTune, soundType, tuneName, tuneText, tuneUrl } = in_beats;
 const { makeLean } = in_card;
 const { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } = in_fade;
 const { makeHands } = in_hand;
@@ -1334,13 +1334,12 @@ function makeTunes(page) {
   }
   const previous = () => (nowAt() > 3 ? again() : step(-1));
   const absent = new Set(); // those that didn't come: nobody asks for them again before it's their turn
-  const LARGE = 16 * 1024 * 1024;
   const MOST = (page.thrifty() ? 16 : PHONE ? 64 : 160) * 1024 * 1024; // more than this comes only when it's asked for
   function ready() {
     const next = !looping && beside(1);
     const take = next && next !== playing && newest(next);
     if (!take || absent.has(take.id) || here.has(take.id) || coming.has(take.id) || !take.size || take.size > MOST || page.thrifty() || (held(10) && !shelved.has(take.id))) return;
-    if (long() - nowAt() > (take.size > LARGE ? 60 : 20)) return;
+    if (long() - nowAt() > leadOf(long(), take.size)) return;
     wholeOf(take).catch(() => absent.add(take.id));
   }
   function seek(at) {

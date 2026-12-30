@@ -71,6 +71,10 @@ export function tidyTune(tune) {
 // it can't tell from the address: Chrome says it can't play such a thing, although it can.
 const KINDS = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
 export const soundType = ({ name = "", mimeType, type }) => KINDS[/\.(\w+)$/.exec(name)?.[1].toLowerCase()] ?? String(mimeType || type || "").replace("/x-", "/");
+// How many seconds before its end a beat may have the next one fetched. A large one takes longer to come. Never before the middle:
+// a short beat would otherwise bring all of the next one as soon as it starts, heard or not.
+export const LARGE = 16 * 1024 * 1024;
+export const leadOf = (long, size) => Math.min(size > LARGE ? 60 : 20, long / 2);
 // Nothing was taken out of these when they were made, as far as their kind says.
 export const isLossless = (file) => /\b(x-)?(wav|wave|flac|aiff)$/.test(String(file.mimeType || file.type || "")) || /\.(wav|flac|aiff?)$/i.test(file.name ?? "");
 export const readTune = (text) => tidyTune(JSON.parse(text));

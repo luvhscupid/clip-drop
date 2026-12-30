@@ -41,7 +41,7 @@
   <link rel="modulepreload" href="config.js">
   <script>
     // A link that leads to a beat sends for the tab's own file right away, not once the page has started and drawn its list.
-    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?7f556f96" }));
+    if (/[?&]tunes?(=|&|$)/.test(location.search)) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "./tunes.js?bb2c2e04" }));
   </script>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
@@ -1886,6 +1886,8 @@ function tidyTune(tune) {
 }
 const KINDS = { wav: "audio/wav", mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", aif: "audio/aiff", aiff: "audio/aiff" };
 const soundType = ({ name = "", mimeType, type }) => KINDS[/\.(\w+)$/.exec(name)?.[1].toLowerCase()] ?? String(mimeType || type || "").replace("/x-", "/");
+const LARGE = 16 * 1024 * 1024;
+const leadOf = (long, size) => Math.min(size > LARGE ? 60 : 20, long / 2);
 const isLossless = (file) => /\b(x-)?(wav|wave|flac|aiff)$/.test(String(file.mimeType || file.type || "")) || /\.(wav|flac|aiff?)$/i.test(file.name ?? "");
 const readTune = (text) => tidyTune(JSON.parse(text));
 function tuneText(tune) {
@@ -1969,7 +1971,7 @@ function readName(name) {
   return { title: title || "New beat", bpm: bpm ? Number(bpm[1]) : 0, key: key ? root + (/^maj/i.test(key[3]) ? 0 : 12) : -1, v: v ? Number(v[1]) : 0 };
 }
 
-return { tuneName, isTune, isSound, keyName, factsOf, GROUPS, groupName, inGroup, groupsFor, besideIn, tidyTune, soundType, isLossless, readTune, tuneText, joinTunes, tunesOf, sameTunes, heldBy, tuneAsked, tuneUrl, findTunes, readName };
+return { tuneName, isTune, isSound, keyName, factsOf, GROUPS, groupName, inGroup, groupsFor, besideIn, tidyTune, soundType, LARGE, leadOf, isLossless, readTune, tuneText, joinTunes, tunesOf, sameTunes, heldBy, tuneAsked, tuneUrl, findTunes, readName };
 })();
 
 // ---- tube.mjs
@@ -6008,7 +6010,7 @@ function home() {
 /* ---- beats: everything about them is a file of its own, which nobody gets who only looks at clips ---- */
 let tunes; // what tunes.mjs gave, once it is here
 let getting;
-const loadTunes = () => (getting ??= import(new URL("./tunes.js?7f556f96", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats, in_visitors)).then(async ({ makeTunes }) => {
+const loadTunes = () => (getting ??= import(new URL("./tunes.js?bb2c2e04", import.meta.url)).then((one) => one.default(in_clips, in_glass, in_notes, in_beats, in_visitors)).then(async ({ makeTunes }) => {
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
     cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
@@ -6039,7 +6041,7 @@ function withTunes(then) {
   });
 }
 const bringTunes = () => setTimeout(() => {
-  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?7f556f96" }));
+  if (!tunes && !getting && beats.length && !navigator.connection?.saveData && !document.hidden) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", fetchPriority: "low", href: "./tunes.js?bb2c2e04" }));
 }, 2500);
 $("dock").addEventListener("pointerdown", ({ target }) => target.dataset.value === "tunes" && !tunes && loadTunes().catch(() => {}), { passive: true });
 const scribbled = new Map(); // id of a file: how it is since this page wrote it, for as long as the list may not know
