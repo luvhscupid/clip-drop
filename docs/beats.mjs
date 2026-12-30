@@ -43,6 +43,43 @@ export function besideIn(beats, id, by, group = "") {
   return beats[at];
 }
 
+/* ---- the owner's own order ----
+   One small file for the whole tab, order.tune.json: { order: "a word for each beat, the first one first" }. A word is the
+   beginning of the beat's id, so that as many as a folder's list can hold fit into the text that comes with it. The file is
+   this page's own, so beats that came into Drive another way can be moved as well. A beat that isn't in it is new, and stands
+   before all others. A page from before there was an order takes the file for a beat without a sound, and shows nothing. */
+export const ORDER = "order";
+export const wordOf = ({ id }) => id.slice(0, 10);
+export function readOrder(text) {
+  try {
+    return [...new Set(String(JSON.parse(text).order ?? "").split(" "))].filter((word) => /^[\w-]{1,10}$/.test(word));
+  } catch {
+    return [];
+  }
+}
+// Words of beats that this page doesn't know stay: they may be new from another device, or come back from Drive's trash. They
+// are the first to go when there is no more room.
+export function orderText(order, beats) {
+  const known = new Set(beats.map(wordOf));
+  const text = (words) => JSON.stringify({ order: words.join(" ") });
+  return text(order).length <= WORDS ? text(order) : text(order.filter((word) => known.has(word)));
+}
+const byMade = (a, b) => Date.parse(b.made) - Date.parse(a.made);
+// Every beat's word in the order they are shown, with those among them that nobody here knows.
+export const wholeOrder = (order, beats) => [...beats.filter((beat) => !order.includes(wordOf(beat))).sort(byMade).map(wordOf), ...order];
+export function inOrder(beats, order) {
+  if (!order.length) return beats.sort(byMade);
+  const at = new Map(wholeOrder(order, beats).map((word, i) => [word, i]));
+  return beats.sort((a, b) => at.get(wordOf(a)) - at.get(wordOf(b)));
+}
+// move: { word, after } or { word, before }, the word of the beat it was put next to. So two devices can each move one, and
+// what one of them sees of a group is enough.
+export function moveIn(order, { word, after, before }) {
+  const rest = order.filter((one) => one !== word);
+  const at = rest.indexOf(after ?? before);
+  return at < 0 ? order : [...rest.slice(0, at + (after ? 1 : 0)), word, ...rest.slice(at + (after ? 1 : 0))];
+}
+
 const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
 // Whatever is in the file, what comes out is safe to use.
 export function tidyTune(tune) {
@@ -98,14 +135,19 @@ export function joinTunes(all) {
   return tidyTune({ ...all.at(-1), takes: takes.sort((a, b) => a.v - b.v) });
 }
 
-// The folder's beats, newest first. sure(id): whether a beat's file was written here a moment ago. Then its sounds are there,
-// also when the list doesn't know them yet.
+// The folder's beats, in the owner's order or newest first. sure(id): whether a beat's file was written here a moment ago. Then
+// its sounds are there, also when the list doesn't know them yet.
 export function tunesOf(list, sure = () => false) {
   const files = new Map(list.map((file) => [file.id, file]));
   const parts = new Map();
   const written = new Set();
+  let order = [];
   for (const file of list.filter(isTune).sort(byAge)) {
     const id = TUNE.exec(file.name)[1];
+    if (id === ORDER) {
+      order = readOrder(file.description);
+      continue;
+    }
     if (sure(file.id)) written.add(id);
     try {
       parts.set(id, [...(parts.get(id) ?? []), readTune(file.description)]);
@@ -128,7 +170,7 @@ export function tunesOf(list, sure = () => false) {
     beat.project = files.get(beat.flp);
     beats.push(beat);
   }
-  return beats.sort((a, b) => Date.parse(b.made) - Date.parse(a.made));
+  return inOrder(beats, order);
 }
 // Whether two lists say the same. Google gives new links to the same pictures all the time, and those don't count.
 const plain = (beats) => JSON.stringify(beats, (name, value) => (name === "thumbnailLink" ? Boolean(value) : value));

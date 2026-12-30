@@ -1018,17 +1018,21 @@ test("a chosen group isn't lost by a tap beside the sheet", { skip }, async () =
   assert.equal(await page.getAttribute("[data-group=incomplete]", "aria-pressed"), "true");
 });
 
-test("a beat that is added while one group is looked at goes there, and can go elsewhere", { skip }, async () => {
-  const drive = makeDrive(...beat());
-  const page = await device(drive, { address: "?tunes" });
-  await page.click("#groups [data-value=snippet]");
-  // A second of a tone.
+// A second of a tone.
+function second() {
   const wav = Buffer.alloc(44 + 48000 * 2);
   wav.write("RIFF");
   wav.write("WAVEfmt ", 8);
   [[4, wav.length - 8, 4], [16, 16, 4], [20, 1, 2], [22, 1, 2], [24, 48000, 4], [28, 96000, 4], [32, 2, 2], [34, 16, 2], [40, wav.length - 44, 4]].forEach(([at, value, bytes]) => wav.writeUIntLE(value, at, bytes));
   wav.write("data", 36);
   for (let i = 0; i < 48000; i++) wav.writeInt16LE(Math.round(9000 * Math.sin(i * 0.03)), 44 + i * 2);
+  return wav;
+}
+test("a beat that is added while one group is looked at goes there, and can go elsewhere", { skip }, async () => {
+  const drive = makeDrive(...beat());
+  const page = await device(drive, { address: "?tunes" });
+  await page.click("#groups [data-value=snippet]");
+  const wav = second();
   for (const [name, group] of [["Night bus", "snippet"], ["Low tide", "finished"]]) {
     await page.click("#add");
     await enter(page);
@@ -1044,4 +1048,310 @@ test("a beat that is added while one group is looked at goes there, and can go e
   }
   await soon(async () => assert.match(await page.textContent("#toast"), /under Finished/));
   assert.deepEqual(await page.locator(".tunerow strong").allTextContents(), ["Night bus"]);
+});
+
+/* ---- the owner's own order of the beats ---- */
+const NAMES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
+// Newest first: A, B, C and so on. The first two came into Drive another way, so the page can't change their files.
+const some = (many = 5, groups = {}) => NAMES.slice(0, many).flatMap((name, i) => {
+  const more = { createdTime: new Date(Date.UTC(2026, 11, 20 - i)).toISOString(), ...(i < 2 && { byHand: true }) };
+  const id = `sound-${name}`.padEnd(33, "x"); // as long as Drive's own
+  return [
+    { id, name: `${name}.mp3`, mimeType: "audio/mpeg", size: "9", ...more },
+    { id: `tune-${name}`, name: `${id}.tune.json`, mimeType: "application/json", ...words({ title: name, group: groups[name], takes: [{ id, v: 1, long: 60, wave: "a".repeat(110) }] }), ...more },
+  ];
+});
+const shown = (page) => page.$$eval("#beats .tunerow strong", (all) => all.map((one) => one.textContent).join(""));
+const orderFiles = (drive) => [...drive.files.values()].filter((file) => file.name === "order.tune.json" && !file.trashed);
+const inDrive = (drive) => (orderFiles(drive)[0] ? JSON.parse(orderFiles(drive)[0].text).order.replace(/sound-(\w)xxx/g, "$1").replaceAll(" ", "") : "");
+const sort = async (page) => {
+  await page.waitForSelector("#beats .tunerow");
+  await page.click("#sort");
+  await enter(page);
+  await page.waitForSelector(".grip");
+};
+const grip = (page, name) => page.locator(`.tunerow:has(strong:text-is("${name}")) .grip`);
+const middle = async (one) => {
+  const { x, y, width, height } = await one.boundingBox();
+  return [x + width / 2, y + height / 2];
+};
+// Takes a beat by its grip and lets it go over another one. hand: a mouse, or a finger.
+const mouse = (page) => ({ down: async (x, y) => (await page.mouse.move(x, y), await page.mouse.down()), move: (x, y) => page.mouse.move(x, y), up: () => page.mouse.up() });
+const finger = async (page) => {
+  const line = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => line.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return { down: (x, y) => send("touchStart", { x, y }), move: (x, y) => send("touchMove", { x, y }), up: () => send("touchEnd"), lose: () => send("touchCancel") };
+};
+async function hold(page, hand, name, onto, past = 6) {
+  const [x, y] = await middle(grip(page, name));
+  const [, to] = await middle(grip(page, onto));
+  await hand.down(x, y);
+  for (let i = 1; i <= 8; i++) await hand.move(x, y + ((to + Math.sign(to - y) * past - y) * i) / 8);
+}
+const drag = async (page, hand, ...where) => {
+  await hold(page, hand, ...where);
+  await hand.up();
+};
+const PHONE = { viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true };
+// A context of its own: device() only knows how to make the computer's.
+async function phoneOf(drive) {
+  const make = browser.newContext;
+  browser.newContext = (more) => make.call(browser, { ...more, ...PHONE });
+  try {
+    return await device(drive, { address: "?tunes" });
+  } finally {
+    browser.newContext = make;
+  }
+}
+
+test("the owner drags beats into another order, and everybody sees it from then on", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const before = JSON.stringify([...drive.files.values()]);
+  const page = await device(drive, { address: "?tunes" });
+  assert.equal(await shown(page), "ABCDE");
+  assert.equal(await page.locator(".grip").count(), 0);
+  await sort(page);
+  await drag(page, mouse(page), "A", "C");
+  assert.equal(await shown(page), "BCADE"); // at once, and in Drive a moment later
+  await soon(() => assert.equal(inDrive(drive), "BCADE"));
+  await drag(page, mouse(page), "E", "B");
+  assert.equal(await shown(page), "EBCAD");
+  await soon(() => assert.equal(inDrive(drive), "EBCAD"));
+  assert.deepEqual(drive.changes, ["POST new", "PATCH order.tune.json"]); // one small file, and nothing else was touched
+  assert.equal(JSON.stringify([...drive.files.values()].filter((file) => file.name !== "order.tune.json")), before);
+  await page.reload();
+  await page.waitForSelector(".tunerow");
+  assert.equal(await shown(page), "EBCAD");
+  const friend = await device(drive, { owner: false, address: "?tunes" });
+  await friend.waitForSelector(".tunerow");
+  assert.equal(await shown(friend), "EBCAD");
+  assert.equal(await friend.locator("#sort, .grip").count(), 0);
+  await friend.goto(`${home}?files`);
+  await friend.waitForSelector(".notice");
+  assert.doesNotMatch(await friend.innerText("#view"), /order/); // its file shows nowhere
+});
+
+test("with a finger too: the list still scrolls, a lost finger moves nothing, and at the edge the list rolls on", { skip }, async () => {
+  const drive = makeDrive(...some(12));
+  const page = await phoneOf(drive);
+  await sort(page);
+  const hand = await finger(page);
+  await drag(page, hand, "B", "D");
+  assert.equal(await shown(page), "ACDBEFGHIJKL");
+  await hold(page, hand, "A", "C");
+  await hand.lose();
+  await page.waitForFunction(() => !document.querySelector(".lift"));
+  assert.equal(await shown(page), "ACDBEFGHIJKL");
+  // On the rest of a row a finger scrolls, as before.
+  const [x, y] = await middle(page.locator(".tunerow strong").nth(4));
+  await hand.down(x, y);
+  for (let i = 1; i <= 8; i++) await hand.move(x, y - i * 20);
+  await hand.up();
+  await soon(async () => assert.ok(await page.evaluate(() => scrollY > 60)));
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  // Held near the lower end until the last one has come along.
+  const [gx, gy] = await middle(grip(page, "A"));
+  await hand.down(gx, gy);
+  await hand.move(gx, gy + 40);
+  await hand.move(gx, 590);
+  await page.waitForFunction(() => scrollY + innerHeight > document.documentElement.scrollHeight - 2);
+  await page.waitForTimeout(100);
+  await hand.up();
+  const now = await shown(page);
+  assert.ok(now.indexOf("A") > 8, now);
+  assert.equal(now.replace("A", ""), "CDBEFGHIJKL");
+  await soon(() => assert.equal(inDrive(drive), now));
+});
+
+test("without dragging: arrow keys on the lines, or a press on them", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  await grip(page, "C").focus();
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await shown(page), "ACBDE");
+  assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), "Move C"); // still on the same beat
+  assert.equal(await page.textContent("#sorts"), "C, 2 of 5");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowDown"); // there is nothing after the last one
+  assert.equal(await shown(page), "ABDEC");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.textContent("#sheet p"), "Number 5 of 5");
+  await moment();
+  await page.click("#ways button:text-is('To the top')");
+  await page.click("#ways button:text-is('Down')");
+  assert.equal(await page.textContent("#sheet p"), "Number 2 of 5");
+  assert.equal(await shown(page), "ACBDE");
+  await page.click("#sheet .x");
+  assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), "Move C");
+  await soon(() => assert.equal(inDrive(drive), "ACBDE"));
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".grip").count(), 0);
+  assert.equal(await page.getAttribute("#sort", "aria-label"), "Change the order");
+});
+
+test("in one group the others keep their places, and what plays next follows the order", { skip }, async () => {
+  const drive = makeDrive(...some(6, { A: "finished", C: "finished", E: "finished" }));
+  const page = await device(drive, { address: "?tunes" });
+  await page.waitForSelector(".tunerow");
+  await page.click("#groups [data-value=finished]");
+  await sort(page);
+  await drag(page, mouse(page), "E", "A");
+  assert.equal(await shown(page), "EAC");
+  await soon(() => assert.equal(inDrive(drive), "EABCDF"));
+  await page.click(".tunerow:has(strong:text-is('E')) .open"); // a row can be heard while they are sorted
+  for (const next of ["A", "C", "E"]) {
+    await page.click("#mnext");
+    await page.waitForFunction((next) => document.querySelector("#mini strong:not(.gone)").textContent === next, next);
+  }
+  await page.click("#groups [data-value='']");
+  assert.equal(await shown(page), "EABCDF");
+  assert.equal(await page.locator(".grip").count(), 6);
+  // Two presses on the lines are for the lines. On a row they open the beat, as ever.
+  await grip(page, "B").dblclick();
+  assert.ok(await page.evaluate(() => document.querySelector("#tune").hidden));
+  assert.equal(await page.getAttribute("#sheet [role=dialog]", "aria-label"), "Move B");
+  await page.click("#sheet .x");
+  await page.locator(".tunerow:has(strong:text-is('B')) strong").dblclick();
+  await page.waitForFunction(() => document.querySelector("#ttitle").textContent === "B");
+  await page.click("#tnext");
+  await page.waitForFunction(() => document.querySelector("#ttitle").textContent === "C");
+});
+
+test("two devices that sort at the same time don't undo each other", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const [pc, phone] = [await device(drive, { address: "?tunes" }), await phoneOf(drive)];
+  for (const page of [pc, phone]) await sort(page);
+  await drag(phone, await finger(phone), "E", "A");
+  await soon(() => assert.equal(inDrive(drive), "EABCD"));
+  assert.equal(await shown(pc), "ABCDE"); // it doesn't know yet
+  await drag(pc, mouse(pc), "B", "D");
+  await soon(() => assert.equal(inDrive(drive), "EACDB"));
+  await soon(async () => assert.equal(await shown(pc), "EACDB")); // and now it does
+  assert.equal(orderFiles(drive).length, 1);
+});
+
+test("two first orders at once become one file", { skip }, async () => {
+  const drive = makeDrive(...some(), { id: "o1", name: "order.tune.json", mimeType: "application/json", ...words({ order: "sound-Bxxx sound-Axxx" }), createdTime: "2026-12-25T10:00:00Z" }, { id: "o2", name: "order.tune.json", mimeType: "application/json", ...words({ order: "sound-Dxxx sound-Exxx sound-Bxxx sound-Axxx sound-Cxxx" }), createdTime: "2026-12-25T10:00:01Z" });
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  assert.equal(await shown(page), "DEBAC");
+  await drag(page, mouse(page), "D", "E");
+  await soon(() => assert.deepEqual([orderFiles(drive).length, inDrive(drive)], [1, "EDBAC"]));
+});
+
+test("a new beat comes first, a deleted one leaves no hole, and back from the trash it has its place", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  await drag(page, mouse(page), "A", "D");
+  await soon(() => assert.equal(inDrive(drive), "BCDAE"));
+  const fresh = some(6).slice(-2).map((file) => ({ ...file, createdTime: "2026-12-29T10:00:00Z" })); // F
+  fresh.forEach(drive.put);
+  const gone = [...drive.files.values()].filter((file) => /^(sound-C|tune-C)/.test(file.id));
+  for (const file of gone) file.trashed = true;
+  await page.reload();
+  await soon(async () => assert.equal(await shown(page), "FBDAE"));
+  await sort(page);
+  await drag(page, mouse(page), "F", "B");
+  await soon(() => assert.equal(inDrive(drive), "BFCDAE"));
+  for (const file of gone) file.trashed = false;
+  await page.reload();
+  await soon(async () => assert.equal(await shown(page), "BFCDAE"));
+});
+
+test("an order that Drive didn't take goes back, and says so", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  await drag(page, mouse(page), "A", "B");
+  await soon(() => assert.equal(inDrive(drive), "BACDE"));
+  drive.refuse = () => true;
+  await drag(page, mouse(page), "E", "B");
+  assert.equal(await shown(page), "EBACD");
+  await soon(async () => assert.match(await page.textContent("#toast"), /The new order wasn't saved/));
+  assert.equal(await shown(page), "BACDE");
+  drive.refuse = () => false;
+  await moment(); // the rows are still on their way back
+  await drag(page, mouse(page), "E", "B");
+  await soon(() => assert.equal(inDrive(drive), "EBACD"));
+});
+
+test("several moves in a row all count, also when Drive is slow and its list behind", { skip }, async () => {
+  const drive = makeDrive(...some());
+  drive.slow = 700;
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  drive.behind = [...drive.files.values()]; // from here on it doesn't tell what is new
+  await grip(page, "E").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp"), await page.waitForTimeout(120);
+  await grip(page, "A").focus();
+  await page.keyboard.press("End");
+  assert.equal(await shown(page), "EBCDA");
+  await soon(() => assert.equal(inDrive(drive), "EBCDA"));
+  assert.equal(orderFiles(drive).length, 1);
+  assert.ok(drive.changes.length <= 3, String(drive.changes)); // not one request for every press
+});
+
+test("a beat that goes up while others are moved comes first, and the moves count", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  await page.click("#add");
+  await page.waitForSelector("#tchoose");
+  await moment();
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"), page.click("#tchoose")]);
+  await picker.setFiles({ name: "New.wav", mimeType: "audio/wav", buffer: second() });
+  await page.waitForSelector("#puts");
+  drive.slow = 500; // so the list comes anew while a move is still on its way
+  await page.click("#puts");
+  await soon(() => assert.ok([...drive.files.values()].some((file) => file.text?.includes('"title":"New"'))));
+  await grip(page, "D").focus();
+  await page.keyboard.press("Home");
+  await soon(async () => assert.match(await shown(page), /New/));
+  await soon(() => assert.match(inDrive(drive), /DABCE$/));
+  await page.waitForTimeout(600);
+  const now = await shown(page);
+  assert.ok(["NewDABCE", "DNewABCE"].includes(now), now); // to the top: before or after the new one was there
+  await page.reload();
+  await page.waitForSelector(".tunerow");
+  assert.equal(await shown(page), now);
+});
+
+test("Escape puts the beat back that is held, and the row that plays goes on in its new place", { skip }, async () => {
+  const drive = makeDrive(...some());
+  const page = await device(drive, { address: "?tunes" });
+  await sort(page);
+  await hold(page, mouse(page), "A", "D");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.equal(await shown(page), "ABCDE");
+  assert.equal(await page.locator(".grip").count(), 5); // the sorting itself goes on
+  assert.equal(await page.locator("#sheet").innerHTML(), "");
+  await page.click(".tunerow:has(strong:text-is('B')) .open");
+  const row = await page.waitForSelector(".tunerow.on .wave");
+  await drag(page, mouse(page), "B", "E");
+  assert.equal(await shown(page), "ACDEB");
+  assert.ok(await row.evaluate((one) => one.isConnected && one.closest(".tunerow").classList.contains("on")));
+  assert.deepEqual(drive.changes.filter((one) => /tune-/.test(one)), []);
+});
+
+test("the button to sort is there only where there is something to sort", { skip }, async () => {
+  const page = await device(makeDrive(...some(3, { A: "finished" })), { address: "?tunes" });
+  await page.waitForSelector(".tunerow");
+  assert.ok(await page.isVisible("#sort"));
+  await page.click("#groups [data-value=finished]");
+  assert.ok(!(await page.isVisible("#sort")));
+  await page.click("#groups [data-value=snippet]");
+  assert.ok(!(await page.isVisible("#sort")));
+  await page.click("#groups [data-value='']");
+  await sort(page);
+  await page.click("#dock [data-value=files]");
+  await page.waitForFunction(() => !document.querySelector("#beats"));
+  assert.equal(await page.locator("#sort").count(), 0);
+  await page.click("#dock [data-value=tunes]");
+  await page.waitForSelector(".tunerow");
+  assert.equal(await page.locator(".grip").count(), 0); // back again, it's the list as ever
 });

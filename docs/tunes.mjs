@@ -4,16 +4,19 @@ import { coverName, dayName, downloadUrl, escapeHtml, sizeText, stillUrl, videoU
 import { askFiles, choices, scrubber, icon, clockText, still } from "./glass.mjs";
 import { COMMENT, changeNotes, commentAt, secondsOf, tidyNotes } from "./notes.mjs";
 import { everybody, marksHtml, some } from "./visitors.mjs";
-import { GROUPS, LARGE, besideIn, factsOf, groupName, groupsFor, inGroup, isLossless, isSound, joinTunes, keyName, leadOf, readName, readTune, soundType, tuneName, tuneText, tuneUrl } from "./beats.mjs";
+import { GROUPS, LARGE, ORDER, besideIn, factsOf, groupName, groupsFor, inGroup, inOrder, isLossless, isSound, joinTunes, keyName, leadOf, moveIn, orderText, readName, readOrder, readTune, soundType, tuneName, tuneText, tuneUrl, wholeOrder, wordOf } from "./beats.mjs";
 import { makeLean } from "./card.mjs";
 import { FADE, makeWash, makePicture, showText, crossWave, crossInside, crossPlate, slideRows } from "./fade.mjs";
 import { makeHands } from "./hand.mjs";
 import { COLOURS, drawCover, inkOfKey, inksOf, movesAs } from "./sleeve.mjs";
 import { RATE, barsWide, coloursOf, drawMeters, loudAt, placesOf, study } from "./meters.mjs";
 import { measure, waveFile } from "./hear.mjs";
+import { makeSorter } from "./sorter.mjs";
 
 const $ = (id) => document.getElementById(id);
 const MORE = {
+  sort: '<path d="M8 19.5v-15M4 8.5l4-4 4 4M16 4.5v15M12 15.5l4 4 4-4"/>',
+  grip: '<path d="M5 8h14M5 12.5h14M5 17h14"/>',
   prev: '<path class="f" d="M20 5.2v13.6a.8.8 0 01-1.2.7L9 12.7a.8.8 0 010-1.4l9.8-6.8a.8.8 0 011.2.7z"/><path d="M5 5v14"/>',
   loop: '<path d="M17 2.5l3.5 3.5L17 9.5M20 6H8a4.5 4.5 0 00-4.5 4.5v1M7 21.5L3.5 18 7 14.5M4 18h12a4.5 4.5 0 004.5-4.5v-1"/>',
   next: '<path class="f" d="M4 5.2v13.6a.8.8 0 001.2.7L15 12.7a.8.8 0 000-1.4L5.2 4.5A.8.8 0 004 5.2z"/><path d="M19 5v14"/>',
@@ -173,7 +176,10 @@ export function makeTunes(page) {
     const some = all();
     const groups = groupsFor(some, owner.known());
     if (!groups.includes(group)) group = "";
-    view.innerHTML = `<div id="going"></div>${groups.length ? '<div id="groups"></div>' : ""}<div id="beats"></div>`;
+    sorter.stop();
+    if (!$("beats") || !owner.known()) sorting = false; // it was somewhere else in between
+    view.innerHTML = `${owner.known() ? '<button type="button" class="round glass press" id="sort"></button><p class="unseen" id="sorts" role="status"></p>' : ""}<div id="going"></div>${groups.length ? '<div id="groups"></div>' : ""}<div id="beats"></div>`;
+    if ($("sort")) $("sort").onclick = () => (sorting ? sortRows(false) : sheets.signedIn(() => sortRows(true)));
     if (groups.length) {
       const items = [["", "All"], ...groups.map((one) => [one, GROUPS[one]])].map(([value, name]) => {
         const many = inGroup(some, value).length;
@@ -193,12 +199,119 @@ export function makeTunes(page) {
     lookAtShelves();
   }
   function listBeats() {
+    sorter.stop();
     const some = inGroup(all(), group);
     const [head, text] = group ? [`Nothing in ${GROUPS[group]} yet`, "Open a beat, press the pencil beside its title, and choose it there."]
       : ["No beats yet", owner.known() ? "Press + and choose a sound you exported from FL Studio." : "They show up here once they're shared."];
     $("beats").innerHTML = some.length ? rowsHtml(some, !group) : `<div class="notice"><h2>${head}</h2><p>${text}</p></div>`;
     marks(true);
     paintRest();
+    grips();
+  }
+
+  /* ---- the owner's own order ----
+     The button over the list puts a grip on every row, in the place of its arrow. Everything else about a row stays as it is, so
+     beats can be heard while they are sorted. */
+  let sorting = false;
+  function sortRows(on) {
+    if (!$("sort")) return; // elsewhere by the time the owner was in
+    sorter.stop();
+    sorting = on;
+    grips();
+    if (on && !page.kept("sorted")) toast("Drag a beat by its lines to move it");
+  }
+  function grips() {
+    const button = $("sort");
+    if (!button) return;
+    const rows = [...document.querySelectorAll("#beats .tunerow")];
+    button.hidden = rows.length < 2; // nothing to sort
+    put(button, sorting ? "tick" : "sort", sorting ? "Done" : "Change the order");
+    $("beats").firstChild.classList.toggle("sorts", sorting);
+    for (const row of rows) {
+      if (!sorting) row.querySelector(".grip")?.remove();
+      else if (!row.querySelector(".grip")) row.insertAdjacentHTML("beforeend", `<button type="button" class="round grip" aria-label="Move ${safe(beatOf(row.dataset.beat).title)}" title="Drag to move" aria-keyshortcuts="ArrowUp ArrowDown">${draw("grip")}</button>`);
+    }
+  }
+  const sorter = makeSorter($("view"), {
+    list: () => $("beats")?.firstChild,
+    floor: () => ($("mini").hidden ? $("dock") : $("mini")).getBoundingClientRect().top,
+    moved: (row, to, far = false) => putAt(row.dataset.beat, to, far),
+    press: (row) => placeSheet(row.dataset.beat),
+  });
+  const placeOf = (id) => {
+    const some = inGroup(all(), group);
+    return [some.findIndex((beat) => beat.id === id), some.length];
+  };
+  // to: its new place among the beats that are listed, which can be one group. In the whole order it goes right beside its new
+  // neighbour, so the other groups' beats keep their places. far: it may be out of sight there.
+  function putAt(id, to, far = true) {
+    const words = inGroup(all(), group).map(wordOf);
+    const [at] = placeOf(id);
+    if (at < 0 || to === at || !words[to]) return;
+    const move = { word: words[at], ...(to > at ? { after: words[to] } : { before: words[to] }) };
+    before ??= all().map(wordOf);
+    page.arrange(moveIn(all().map(wordOf), move));
+    page.keep("sorted", "1");
+    moves.push(move);
+    align();
+    const grip = document.querySelector(`#beats [data-beat="${id}"] .grip`);
+    if (!$("sheet").firstChild) grip?.focus({ preventScroll: true }); // a row that goes elsewhere loses it
+    if (far) grip?.closest(".tunerow").scrollIntoView({ block: "nearest", behavior: "instant" });
+    $("sorts").textContent = `${beatOf(id).title}, ${to + 1} of ${words.length}`;
+    saveOrder();
+  }
+  // The rows as the order is now. They are the same elements, so a cover doesn't blink and the row that plays goes on.
+  function align() {
+    const place = $("beats")?.firstChild;
+    const some = inGroup(all(), group);
+    const rows = new Map([...(place?.querySelectorAll(":scope>.tunerow") ?? [])].map((row) => [row.dataset.beat, row]));
+    if (!place || sorter.busy()) return;
+    if (rows.size !== some.length || some.some(({ id }) => !rows.has(id))) return listBeats();
+    some.forEach(({ id }, i) => place.children[i] !== rows.get(id) && place.insertBefore(rows.get(id), place.children[i]));
+  }
+  // The same without dragging: for whoever can't, and for a long way.
+  function placeSheet(id) {
+    const beat = beatOf(id);
+    const sheet = openSheet(`Move ${beat.title}`, '<p role="status"></p><div class="pick" id="ways"><button type="button">Up</button><button type="button">Down</button><button type="button">To the top</button><button type="button">To the bottom</button></div>');
+    const buttons = [...sheet.querySelectorAll("#ways button")];
+    const says = () => {
+      const [at, many] = placeOf(id);
+      sheet.querySelector("p").textContent = `Number ${at + 1} of ${many}${group ? ` in ${GROUPS[group]}` : ""}`;
+      buttons.forEach((button, i) => button.setAttribute("aria-disabled", i % 2 ? at === many - 1 : at === 0));
+    };
+    buttons.forEach((button, i) => (button.onclick = () => {
+      const [at, many] = placeOf(id);
+      if (at < 0) return closeSheet(); // deleted meanwhile
+      slideRows([...document.querySelectorAll("#beats .tunerow")], () => putAt(id, [Math.max(0, at - 1), Math.min(many - 1, at + 1), 0, many - 1][i]));
+      says();
+    }));
+    says();
+  }
+  // What was moved shows at once, and goes to Drive in the background. Several moves in a row go together.
+  let moves = []; // not in Drive yet
+  let before = null; // the order without them
+  let keeps = false;
+  const orders = new Set(); // ids of the order's file, as this page wrote it
+  async function saveOrder() {
+    if (keeps) return;
+    keeps = true;
+    try {
+      while (moves.length) {
+        const some = [...moves];
+        const order = await changeOrder(some);
+        moves = moves.slice(some.length);
+        page.arrange(moves.reduce(moveIn, order), true);
+        before = moves.length ? order : null;
+      }
+    } catch (error) {
+      console.error(error);
+      moves = [];
+      page.arrange(before);
+      before = null;
+      toast(`The new order wasn't saved. ${sheets.inWords(error)}`);
+    }
+    keeps = false;
+    slideRows([...document.querySelectorAll("#beats .tunerow")], align); // another device may have moved some too
   }
   function found(place, some) {
     place.innerHTML = rowsHtml(some);
@@ -214,6 +327,10 @@ export function makeTunes(page) {
     lit = playing?.id;
   }
   function light() {
+    lightRows();
+    sorter.again();
+  }
+  function lightRows() {
     for (const button of document.querySelectorAll("[data-hear]")) {
       const goes = playing?.id === button.dataset.hear && !sound.paused;
       button.ariaLabel = `${goes ? "Pause" : "Play"} ${beatOf(button.dataset.hear)?.title ?? "this beat"}`;
@@ -255,11 +372,12 @@ export function makeTunes(page) {
   let first = null; // the last press on a row: { id, at, x, y }
   let twice = ""; // the id of the beat whose row is being pressed for the second time
   $("view").addEventListener("pointerdown", (event) => {
-    twice = first && !event.button && event.timeStamp - first.at < 400 && Math.hypot(event.clientX - first.x, event.clientY - first.y) < 32 ? first.id : "";
+    twice = first && !event.target.closest(".grip") && !event.button && event.timeStamp - first.at < 400 && Math.hypot(event.clientX - first.x, event.clientY - first.y) < 32 ? first.id : "";
     first = null;
     if (twice && event.target.closest(".rowwave")) event.stopPropagation();
   }, true);
   $("view").addEventListener("click", (event) => {
+    if (event.target.closest(".grip")) return; // sorter.mjs
     if (twice && event.detail) {
       event.preventDefault();
       if (playing?.id === twice && sound.paused && !lost) start();
@@ -1241,27 +1359,38 @@ export function makeTunes(page) {
   const changesIn = (draft, beat) => Object.fromEntries(Object.entries(factsIn(draft)).filter(([name, value]) => value !== beat[name]));
 
   /* ---- what is written to Drive ---- */
-  // Every change to a beat, one after the other. change gets it as Drive holds it now, or null, because another device may
-  // have written since this page last looked. A file that this page may not change stays as it is, and a newer one beside it
-  // says what the beat is from then on.
+  // Every change to a small file, one after the other. change gets what Drive holds under that name now, the oldest first,
+  // because another device may have written since this page last looked. A file that this page may not change stays as it is,
+  // and a newer one beside it has the last word from then on. ids(): the files that the page knows of.
   let last = Promise.resolve();
-  function changeTune(id, change) {
+  function changeFile(name, ids, change) {
     const mine = last.then(async () => {
-      const there = await owner.beside(tuneName(id), beatOf(id)?.files);
-      const now = joinTunes(there.map((one) => readTune(one.text)));
-      const text = tuneText(change(now));
+      const there = await owner.beside(name, ids());
+      const text = change(there.map((one) => one.text));
       const after = there.findLastIndex((one) => !owner.can(one.id)) + 1; // only one that is newer than those has the last word
       const [keeper] = there.slice(after);
-      const put = (into) => owner.saveSubtitles(tuneName(id), text, into, "application/json");
+      const put = (into) => owner.saveSubtitles(name, text, into, "application/json");
       const file = await put(keeper?.id).catch((error) => {
         if (!keeper || !error.status) throw error;
         return put(); // it can't be changed after all
       });
-      page.wrote(tuneName(id), file, text);
+      page.wrote(name, file, text);
       for (const one of there) if (one.id !== file && owner.can(one.id)) await owner.trash(one.id).then(() => page.dropped([one.id]), console.error); // what it said is in the new one
+      return file;
     });
     last = mine.catch(() => {});
     return mine;
+  }
+  // change gets the beat, or null.
+  const changeTune = (id, change) => changeFile(tuneName(id), () => beatOf(id)?.files, (texts) => tuneText(change(joinTunes(texts.map(readTune)))));
+  // Gives the order as it is in Drive from now on.
+  async function changeOrder(some) {
+    let order;
+    orders.add(await changeFile(tuneName(ORDER), () => [...orders], (texts) => {
+      order = some.reduce(moveIn, wholeOrder(readOrder(texts.at(-1)), all()));
+      return orderText(order, all());
+    }));
+    return order;
   }
   // The still picture first, then the one that moves: tunesOf() takes a moving one that is older for a left-over.
   async function putCover(id, { picture, moving }) {
@@ -1278,7 +1407,7 @@ export function makeTunes(page) {
 
   /* ---- beats on their way up ---- */
   const going = []; // { facts, take, file, row, project, projectRow, beat, picture, state, why }
-  addEventListener("beforeunload", (event) => going.some((job) => job.state === "ends") && event.preventDefault());
+  addEventListener("beforeunload", (event) => (keeps || going.some((job) => job.state === "ends")) && event.preventDefault());
   const rowsOf = (job) => [job.row, job.projectRow].filter(Boolean);
   const saysOf = (job) => {
     const stuck = rowsOf(job).find((row) => row.state === "failed");
@@ -1775,7 +1904,7 @@ export function makeTunes(page) {
       return true;
     }
     const act = (current ? { " ": () => hear(current), k: () => hear(current), arrowleft: () => skipBars(-4), arrowright: () => skipBars(4), arrowdown: () => step(1), arrowup: () => step(-1), l: repeat, c: () => !$("ttalk").hidden && compose(true), escape: back }
-      : { " ": playing && page.shown() && (() => hear(playing)) })[name];
+      : { " ": playing && page.shown() && (() => hear(playing)), escape: sorting && page.shown() && !$("sheet").firstChild && (() => sortRows(false)) })[name];
     if (!act) return Boolean(current);
     event.preventDefault();
     if (event.repeat && !/^arrow(left|right)$/.test(name)) return true; // held down it's still one press
@@ -1794,5 +1923,7 @@ export function makeTunes(page) {
     }
     state();
   }
-  return { list, found, open, close, tint, key, renewed, add: () => sheets.signedIn(() => addSheet()), move: (file) => sheets.signedIn(() => addSheet([], file)), takes, holds: (id) => going.some((job) => rowsOf(job).some((row) => row.id === id)), hush, changed: () => current && fill() };
+  // The folder's list may have come before what was moved here went to Drive.
+  const arranged = (beats) => (moves.length ? inOrder(beats, moves.reduce(moveIn, beats.map(wordOf))) : beats);
+  return { list, found, arranged, open, close, tint, key, renewed, add: () => sheets.signedIn(() => addSheet()), move: (file) => sheets.signedIn(() => addSheet([], file)), takes, holds: (id) => going.some((job) => rowsOf(job).some((row) => row.id === id)), hush, changed: () => current && fill() };
 }

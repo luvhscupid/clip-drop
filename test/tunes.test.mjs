@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { build, markOf, tunes } from "../build.mjs";
-import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, leadOf, readName, readTune, sameTunes, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, soundType } from "../docs/beats.mjs";
+import { besideIn, factsOf, findTunes, groupsFor, heldBy, inGroup, isLossless, isSound, isTune, joinTunes, keyName, leadOf, moveIn, orderText, readName, readOrder, readTune, sameTunes, soundType, tidyTune, tuneAsked, tuneName, tuneText, tuneUrl, tunesOf, wordOf } from "../docs/beats.mjs";
 import { measure } from "../docs/hear.mjs";
 import { POINTS, RATE, loudAt, pitchOf, spectrumAt, study } from "../docs/meters.mjs";
 import { inkOfKey, movesAs } from "../docs/sleeve.mjs";
@@ -244,7 +244,7 @@ test("nothing in a beat's sheets takes a clip's rule that lifts it out of its pl
   assert.ok(lifts.has("cover"));
   const code = read("tunes.mjs").replace(/const BODY = `[^]*?`;\n/, ""); // the player itself uses some of them on purpose
   const used = [...code.matchAll(/class="([^"]*)"/g)].flatMap(([, names]) => names.split(/[\s${}?:]+/));
-  assert.deepEqual([...new Set(used)].filter((name) => lifts.has(name) && name !== "ghost"), []); // that one is the mark on the wave
+  assert.deepEqual([...new Set(used)].filter((name) => lifts.has(name) && name !== "ghost" && name !== "unseen"), []); // those are the mark on the wave, and words for a screen reader
 });
 
 test("a file is asked for with an input that stands in the page", () => {
@@ -328,4 +328,29 @@ test("a short beat doesn't bring the next one before its middle, however large t
   assert.deepEqual([leadOf(135, large), leadOf(135, small)], [60, 20]); // a long one as before
   const code = fs.readFileSync(new URL("../docs/tunes.mjs", import.meta.url), "utf8");
   assert.match(code, /long\(\) - nowAt\(\) > leadOf\(long\(\), take\.size\)/); // and the page goes by it
+});
+
+test("the owner's order: new beats first, unknown ones stay, and it fits the text that comes with the list", () => {
+  const id = (name) => name.padEnd(33, "x");
+  const list = (order, ...names) => [...names.map((name, i) => tune(`t${name}`, id(name), beat({ title: name, takes: [take(id(name), 1)] }), { createdTime: `2026-12-2${9 - i}T10:00:00Z` })), ...names.map((name, i) => file(id(name), `${name}.wav`, { createdTime: `2026-12-2${9 - i}T10:00:00Z` })), ...(order === undefined ? [] : [file("o", "order.tune.json", { mimeType: "application/json", description: order })])];
+  const titles = (...all) => tunesOf(list(...all)).map(({ title }) => title).join("");
+  const words = (names) => JSON.stringify({ order: [...names].map((name) => name.padEnd(10, "x")).join(" ") });
+  assert.equal(titles(undefined, "A", "B", "C"), "ABC"); // nobody has moved anything
+  assert.equal(titles(words("CAB"), "A", "B", "C"), "CAB");
+  assert.equal(titles(words("CB"), "N", "A", "B", "C"), "NACB");
+  assert.equal(titles(words("CZAB"), "A", "B", "C"), "CAB");
+  for (const broken of ["", "no", "[]", "null", '{"order":7}', '{"order":["A"]}', '{"order":"<b> ../x"}']) assert.equal(titles(broken, "A", "B", "C"), "ABC", broken);
+  assert.ok(!sameTunes(tunesOf(list(words("AB"), "A", "B")), tunesOf(list(words("BA"), "A", "B"))));
+
+  const [a, b, c, z] = ["a", "b", "c", "z"];
+  assert.deepEqual(moveIn([a, b, c], { word: a, after: b }), [b, a, c]);
+  assert.deepEqual(moveIn([a, b, c], { word: c, before: a }), [c, a, b]);
+  assert.deepEqual(moveIn([a, b, c], { word: a, after: z }), [a, b, c]); // the neighbour is gone
+
+  // As many beats as a folder's list can hold, and beats of long ago that nobody knows any more.
+  const many = Array.from({ length: 500 }, (_, i) => ({ id: `1${String(i).padStart(9, "k")}${"y".repeat(23)}` }));
+  const all = many.map(wordOf);
+  assert.equal(new Set(all).size, 500);
+  assert.ok(orderText(all, many).length <= 6000);
+  assert.deepEqual(readOrder(orderText(["zzz", ...Array.from({ length: 90 }, (_, i) => `old${i}`.padEnd(10, "x")), ...all], many)), all);
 });

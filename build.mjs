@@ -11,7 +11,7 @@ const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url),
 const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "beats.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "visitors.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
 // The Tunes tab is a file of its own, docs/tunes.js, which only comes when somebody opens that tab. What it shares with the
 // page it gets from there. index.html asks for it by what is in it, so nobody gets an old one with a new page.
-const TUNES = ["sleeve.mjs", "fade.mjs", "hand.mjs", "card.mjs", "meters.mjs", "hear.mjs", "tunes.mjs"];
+const TUNES = ["sleeve.mjs", "fade.mjs", "hand.mjs", "card.mjs", "meters.mjs", "hear.mjs", "sorter.mjs", "tunes.mjs"];
 const SHARED = "in_clips, in_glass, in_notes, in_beats, in_visitors";
 const NOTES = /^[ \t]*\/\/.*\n/gm; // lines that are only a comment: they stay in the files here, visitors don't need them
 const LOCAL = /^import (\{[^}]+\}) from "\.\/([\w-]+)\.mjs";$/gm;

@@ -3,7 +3,7 @@ import cfg from "./config.js";
 import { WORDS, bitrate, cantPlayHtml, cardHtml, clipText, coverName, dayName, downloadUrl, escapeHtml, fileHtml, fileKind, find, isClip, isCover, isFile, isLink, linkOf, listHtml, listUrl, lostHtml, maybeRough, neitherHtml, newestFirst, noTubeHtml, postId, refusedHtml, selectedId, shareUrl, sizeText, startAt, startIn, stillUrl, tubeWhy, videoUrl, withCover, withLink, wordsOf } from "./clips.mjs";
 import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glass.mjs";
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
-import { findTunes, heldBy, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
+import { findTunes, heldBy, inOrder, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
 import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
@@ -42,7 +42,7 @@ let noted = []; // the notes and comments in it
 let covers = []; // the bright covers of clips that start dark
 let links = []; // which clips have a YouTube version, where the clip itself can't say so
 let clips = []; // newest first
-let beats = []; // the owner's beats, newest first. Their sounds and small files show nowhere else
+let beats = []; // the owner's beats, in the order they are shown. Their sounds and small files show nowhere else
 const TABS = ["clips", "tunes", "files", "new"]; // from left to right. "new" is for the clips on the owner's PC
 let tab = "clips";
 let finding = false;
@@ -444,6 +444,12 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
     // Drive's list can be a moment behind, so what was just written or deleted is known from here.
     wrote: (name, id, text) => scribbled.set(id, { at: Date.now(), file: { id, name, mimeType: "application/json", createdTime: new Date().toISOString(), description: text } }),
     dropped: (ids) => ids.forEach((id) => scribbled.set(id, { at: Date.now(), file: null })),
+    // Another order of the same beats. saved: Drive has it, and the next visit begins with it.
+    arrange(order, saved = false) {
+      beats = inOrder([...beats], order);
+      const old = saved && kept("list");
+      if (old) keep("list", JSON.stringify(catchUp(JSON.parse(old))));
+    },
   });
 }).catch((error) => {
   getting = undefined; // the next try asks again
@@ -2360,6 +2366,7 @@ function take(all) {
   covers = list.filter(isCover);
   noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
   beats = tunesOf(list, (id) => scribbled.has(id));
+  if (tunes) beats = tunes.arranged(beats);
   const held = heldBy(beats);
   files = list.filter((file) => !isSubtitles(file) && !isNotes(file) && !isGlow(file) && !isLink(file) && !isCover(file) && !isTune(file) && !held.has(file.id) && !tunes?.holds(file.id)).map((file) => withCover(withLink(file, links), covers));
 }
