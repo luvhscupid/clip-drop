@@ -1,4 +1,6 @@
-# clip-drop
+# cupid-drop
+
+Called clip-drop until December 2026. The repository, the page's address, the Google Drive folder and the folders on your PC keep that name.
 
 Drag your videos onto your own web page and press **Upload** once. Each one is compressed on your device, goes to your YouTube, and plays on your page from there. The original is kept in your Google Drive. OBS can save the clips while you play, and one click on the page uploads the good ones afterwards.
 

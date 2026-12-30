@@ -56,7 +56,7 @@ export const Jar = () => (
     <rect x="-112" y="-128" width="224" height="244" rx="58" fill="#fff" opacity=".5" /><rect x="-112" y="-128" width="224" height="244" rx="58" fill="none" stroke="#fff" strokeWidth="6" />
     <path d="M-90-54q0-50 48-50M90 46q0 50-48 50" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" />
     <circle cx="-36" cy="-24" r="12" fill={INK} /><circle cx="36" cy="-24" r="12" fill={INK} /><path d="M-20 2q20 20 40 0" {...stroke} strokeWidth="7" />
-    <text y="70" textAnchor="middle" fontSize="28" fontFamily="Archivo" fontWeight="700" fill={INK}>clip-drop</text>
+    <text y="70" textAnchor="middle" fontSize="28" fontFamily="Archivo" fontWeight="700" fill={INK}>cupid-drop</text>
   </g>
 );
 export const Bed = () => (

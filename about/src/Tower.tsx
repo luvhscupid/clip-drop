@@ -22,7 +22,7 @@ function Roof() {
     <section className="floor bg-set">
       <div className="cap">
         <h1>Give your lazy Google Drive a job.</h1>
-        <p>Are you tired of a Google Drive that does nothing all day, and a free YouTube channel with nothing on it? clip-drop puts them both to work.</p>
+        <p>Are you tired of a Google Drive that does nothing all day, and a free YouTube channel with nothing on it? cupid-drop puts them both to work.</p>
         <p className="row"><Jump to="get" className="cta bg-ink text-paper">Get your own</Jump><Jump to="why" className="link">Skip the show</Jump></p>
       </div>
       <Art>

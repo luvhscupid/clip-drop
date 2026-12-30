@@ -38,7 +38,7 @@
 
   try {
     if (gone) throw new Error("clip-drop's page is closed");
-    tell("Your clip is coming from clip-drop");
+    tell("Your clip is coming from cupid-drop");
     await field(60000);
     const parts = [];
     for (let got = 0; got < about.size; ) {
@@ -47,7 +47,7 @@
       if (!bytes.length) throw new Error("a piece is missing");
       parts.push(new Blob([bytes])); // the browser can put these on disk
       got += bytes.length;
-      tell(`Your clip is coming from clip-drop: ${Math.floor((got / about.size) * 100)}%`);
+      tell(`Your clip is coming from cupid-drop: ${Math.floor((got / about.size) * 100)}%`);
     }
     const file = new File(parts, about.name, { type: "video/mp4" });
     if (file.size !== about.size) throw new Error("the copy came over in the wrong size");
@@ -57,12 +57,12 @@
     input.files = list.files;
     for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, { bubbles: true }));
     await ask("given").catch(() => {});
-    tell("Here is your clip. Check it, then press Post. Nothing showing? Save the copy in clip-drop and drop it here.");
+    tell("Here is your clip. Check it, then press Post. Nothing showing? Save the copy in cupid-drop and drop it here.");
     await wait(9000);
     box.remove();
   } catch (error) {
     console.warn("clip-drop to TikTok:", error.message);
-    tell("Your clip couldn't be put in here. Press Save the copy in clip-drop, and drop the file on this page.");
+    tell("Your clip couldn't be put in here. Press Save the copy in cupid-drop, and drop the file on this page.");
     await wait(20000);
     box.remove();
   }

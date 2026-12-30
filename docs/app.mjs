@@ -388,7 +388,7 @@ const rows = (some) => `<div class="files">${some.map((file) => fileHtml(cfg, fi
 let drawn = ""; // what a search has found and shown
 function home() {
   const others = files.filter(isFile);
-  $("head").textContent = finding ? "Search" : { clips: "Cupid's clips", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
+  $("head").textContent = finding ? "Search" : { clips: "cupid-drop", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
   if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
   if (words.trim()) {
@@ -1386,7 +1386,7 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(file);
   $("save").href = downloadUrl(cfg, file.id);
-  document.title = `${title}, ${day} - Cupid's clips`;
+  document.title = `${title}, ${day} - cupid-drop`;
   buttons();
   draw();
   showLines(file);
@@ -1872,7 +1872,7 @@ async function hidePlayer() {
   ring(null);
   $("over").innerHTML = "";
   video.classList.add("hide");
-  document.title = "Cupid's clips";
+  document.title = "cupid-drop";
   tint(showing());
   const card = cardOf(file);
   const box = card?.getBoundingClientRect();
@@ -1903,7 +1903,7 @@ async function showAbout() {
     if (!wantsAbout() || !$("about").hidden) return;
   }
   const frame = document.createElement("iframe");
-  frame.title = document.title = "What is clip-drop";
+  frame.title = document.title = "What is cupid-drop";
   frame.src = "about/";
   // Only this page knows how deep an iPhone's notch is, and the one inside has to start below it.
   const clear = () => frame.contentDocument?.documentElement?.style.setProperty("--notch", `${$("unabout").offsetTop - 12}px`);
@@ -1927,7 +1927,7 @@ function hideAbout() {
   onresize = null;
   page.classList.remove("lock");
   $("home").inert = $("dock").inert = false;
-  document.title = "Cupid's clips";
+  document.title = "cupid-drop";
   move($("home"), [{ transform: "translateX(-44px)", opacity: 0 }, { transform: "none", opacity: 1 }], 340, "cubic-bezier(.2,.8,.2,1)");
   if (cameToAbout) $("made").focus({ preventScroll: true });
   cameToAbout = false;
@@ -2391,7 +2391,7 @@ async function reload() {
   $("when").textContent = name ? `${day}, ${time}` : day;
   showPost(same);
   showNotes(same, false);
-  document.title = `${title}, ${day} - Cupid's clips`;
+  document.title = `${title}, ${day} - cupid-drop`;
   showLines(same);
 }
 

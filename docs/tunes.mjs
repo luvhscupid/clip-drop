@@ -1116,7 +1116,7 @@ export function makeTunes(page) {
     if (stays) return;
     root.classList.remove("lock");
     $("home").inert = $("dock").inert = false;
-    document.title = "Cupid's clips";
+    document.title = "cupid-drop";
     tint();
     const to = document.querySelector(`[data-beat="${from}"] .kind`)?.getBoundingClientRect();
     if (box.width && to?.width && to.bottom > 0 && to.top < innerHeight) move(sleeve, [{ transform: "none" }, { transform: `translate(${to.left + to.width / 2 - box.left - box.width / 2}px, ${to.top + to.height / 2 - box.top - box.height / 2}px) scale(${to.width / box.width})` }], 300, "cubic-bezier(.4,0,.2,1)");

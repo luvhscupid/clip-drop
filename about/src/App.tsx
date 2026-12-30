@@ -24,7 +24,7 @@ function Why() {
           <h2>Why does this exist?</h2>
           <p className="mt-6">Because somebody wanted one nice place for their own clips and files, and a cool way to show them to friends.</p>
           <p className="mt-4">Everything it needed was already lying around for free. Drive could store. YouTube could play. GitHub could hold a page. Vercel could watch the door. They just never talked to each other.</p>
-          <p className="mt-4">So clip-drop is mostly tape. Very good tape, with a nice glass finish.</p>
+          <p className="mt-4">So cupid-drop is mostly tape. Very good tape, with a nice glass finish.</p>
         </div>
         <Art className="flow">
           <At x={188} y={420} s={1.12} name="c1"><Crate name="Drive" fill="#19c566" mouth="M-14 6h28" /></At>
@@ -90,10 +90,10 @@ function Friends() {
 const truths = [
   ["Everyone with the link can watch", "Your page is open, with every clip, beat and file on it. That includes your voice chat, and what you said about your own team."],
   ["The copy can be bigger", "If your clip was small, its 4K copy for YouTube can end up bigger than the original. Yes, we know."],
-  ["YouTube has limits", "15 minutes a video until you verify your account, then 12 hours or 256 GB. Your own clip-drop starts at 100 uploads a day. If you need more, please drink some water."],
+  ["YouTube has limits", "15 minutes a video until you verify your account, then 12 hours or 256 GB. Your own cupid-drop starts at 100 uploads a day. If you need more, please drink some water."],
   ["Drive gets tired", "When a file is downloaded a lot, Google holds it back for a while. Clips hide behind YouTube. Beats can’t, and a big WAV gets there sooner than an MP3."],
   ["Nobody checks the guest list", "Open a clip for comments and strangers can write there too. Links, repeats and floods are turned away. Bad taste gets in."],
-  ["None of those apps know us", "clip-drop isn’t made by or connected to Google, YouTube, TikTok or Instagram. They’ve never even waved."],
+  ["None of those apps know us", "cupid-drop isn’t made by or connected to Google, YouTube, TikTok or Instagram. They’ve never even waved."],
 ];
 function Honest() {
   const box = useRef<HTMLElement>(null);
@@ -169,7 +169,7 @@ function End() {
         <div className="relative z-1">
           <p className="font-show text-[clamp(42px,8vw,116px)] leading-none font-bold tracking-tight">Go drop something.</p>
           <p className="mt-6">Drive is awake now. It would be rude not to.</p>
-          <p className="row mt-6 text-base [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><Out to={KIT}>clip-drop on GitHub</Out></p>
+          <p className="row mt-6 text-base [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><Out to={KIT}>cupid-drop on GitHub</Out></p>
         </div>
         <Art className="flow">
           <path d="M330 218L1600 10" stroke="#fff" strokeWidth="13" strokeLinecap="round" />

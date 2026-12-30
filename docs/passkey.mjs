@@ -36,7 +36,7 @@ export const words = {
   not_ready: "The sign-in server isn't set up yet.",
   slow_down: "Too many tries. Wait a minute.",
   busy: "The sign-in server is busy. Try again.",
-  wrong_site: "The sign-in server only answers the real clip-drop page.",
+  wrong_site: "The sign-in server only answers the real cupid-drop page.",
   bad_request: "Something went wrong on this page. Reload it.",
   trouble: "Something went wrong at the sign-in server. Try again in a minute.",
 };

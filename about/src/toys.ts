@@ -168,7 +168,7 @@ export function jarToy() {
   const profile: [number, number][] = [[0, -1.16], [0.5, -1.16], [0.8, -1.13], [1.02, -1.0], [1.13, -0.76], [1.15, -0.4], [1.15, 0], [1.15, 0.36], [1.1, 0.66], [0.99, 0.88], [0.89, 1.02], [0.86, 1.12], [0.86, 1.22]];
   const curve = new CatmullRomCurve3(profile.map(([x, y]) => new Vector3(x, y, 0)), false, "catmullrom", 0.5).getPoints(72).map(({ x, y }) => new Vector2(Math.max(0, x), y));
   const front = (x: number) => Math.sqrt(1.15 ** 2 - x ** 2);
-  const label = part(new CylinderGeometry(1.165, 1.165, 0.4, 24, 1, true, -0.85, 1.7), words("clip-drop", 78, C.ink), [0, -0.6, 0]);
+  const label = part(new CylinderGeometry(1.165, 1.165, 0.4, 24, 1, true, -0.85, 1.7), words("cupid-drop", 64, C.ink), [0, -0.6, 0]);
   label.renderOrder = 4;
   return group(
     both(new LatheGeometry(curve, 48), glass()), part(shape("lip", () => new TorusGeometry(0.88, 0.06, 12, 48)), paint(C.white, { roughness: 0.2 }), [0, 1.22, 0], [Math.PI / 2, 0, 0]),
