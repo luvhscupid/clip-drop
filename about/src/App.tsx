@@ -137,7 +137,7 @@ const Get = () => (
         <Paste text={`Read ${KIT}/blob/main/SETUP-FOR-AGENTS.md and set up my own clip-drop.`} />
         <p className="mt-5 text-base">Rather read first? Good instinct. Here’s the <Out to={`${KIT}/blob/main/SETUP-FOR-AGENTS.md`}>setup file</Out> and <Out to={KIT}>all the code</Out>, MIT licensed.</p>
         <h3 className="mt-10">Two honest things about the box</h3>
-        <p className="mt-4">It was packed on December 25. It has the clips, the 4K copies, the subtitles and your own comments. Tunes, your friends’ comments, the picture in the chat and the glow aren’t in it yet.</p>
+        <p className="mt-4">It was packed again on December 30. It has the clips, the 4K copies, the subtitles, Tunes, the glow and your own comments. Your friends’ comments and the picture in the chat are in it too, as extras: each needs a small server of its own.</p>
         <p className="mt-4">And so far it has only been tested with pretend accounts. If yours is the first real one, congratulations, and please tell us what broke.</p>
       </div>
       <div>
