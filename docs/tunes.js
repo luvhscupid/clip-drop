@@ -1,4 +1,4 @@
-// Made by build.mjs, from 736df36b658dbae5. Change the files it reads, not this.
+// Made by build.mjs, from a1bd94100b97b677. Change the files it reads, not this.
 var Ya=(Pi,jn,Ii,qi,Ri)=>{document.head.append(Object.assign(document.createElement("style"),{textContent:`
 .playlist{max-width:1080px}
 .tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -114,7 +114,7 @@ var Ya=(Pi,jn,Ii,qi,Ri)=>{document.head.append(Object.assign(document.createElem
 #takes .seg.small{height:44px}#takes select{min-height:44px}
 }
 @media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}
-.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}
+.sleeve .bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}
 @media(max-width:799px){@container beat (max-height:560px){
 .tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}
 .tunes .art{width:auto;height:auto;place-self:auto;margin:8px 0 0 20px}.tunes .art .sleeve{border-radius:16px}

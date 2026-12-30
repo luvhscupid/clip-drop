@@ -129,7 +129,7 @@
 #takes .seg.small{height:44px}#takes select{min-height:44px}
 }
 @media(max-width:345px){#takes .seg.small{--tab:38px}.tunes .keys .round{width:48px;height:48px}.tunes .keys .round.big{width:66px;height:66px}}
-.bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}
+.sleeve .bare{display:none;position:absolute;inset:0}.bare>span{position:absolute;inset:0;display:grid;place-items:center}.bare svg{width:76%;height:44%}
 /* too low for that: the title stands beside the cover. A plain cover shows the sound wave there, not the same title again */
 @media(max-width:799px){@container beat (max-height:560px){
 .tune{flex:none;margin:auto 0;padding:0;grid-template-columns:min(150px,38vw) minmax(0,1fr);grid-template-rows:none;column-gap:16px}

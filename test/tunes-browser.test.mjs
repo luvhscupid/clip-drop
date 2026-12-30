@@ -91,6 +91,24 @@ test("an opened beat plays, shows its meters, and comes from Drive once", { skip
   await close();
 });
 
+test("while the next beat's sound is read, its meters keep their place and the cover its size", { skip }, async () => {
+  const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  const { page, close } = await open(2, "?tunes", phone);
+  await page.click(".tunerow .into");
+  await page.waitForFunction(() => /\d/.test(document.querySelector("#meters small").textContent));
+  const seen = await page.evaluate(async () => {
+    const [strip, art, offer] = ["#meters", "#art", "#meters .offer"].map((one) => document.querySelector(one));
+    const all = [];
+    document.querySelector("[aria-label=\"Next beat\"]").click();
+    for (let until = performance.now() + 2500; performance.now() < until; await new Promise(requestAnimationFrame)) all.push([strip.offsetHeight, art.offsetWidth, offer.hidden ? "" : offer.textContent].join());
+    return [...new Set(all)];
+  });
+  await close();
+  assert.equal(new Set(seen.map((one) => one.split(",").slice(0, 2).join())).size, 1, seen.join(" | "));
+  assert.ok(seen.some((one) => one.endsWith(",Reading the sound")), seen.join(" | "));
+  assert.ok(!seen[0].startsWith("0,"));
+});
+
 test("a long list gets all its covers", { skip }, async () => {
   const { page, close } = await open(60);
   await page.waitForFunction(() => !document.querySelector(".tunerow img:not([src])"));
