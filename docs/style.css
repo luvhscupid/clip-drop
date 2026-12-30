@@ -230,16 +230,17 @@ video.hide{opacity:0}
 .full .wave{height:52px;margin:0}.full .wave svg{height:36px}.full .loupe{height:52px}.full .loupe .mag{top:-24px}.full .wave .loupe .mag svg{top:28px;height:44px}
 .full .keys .round,.full .keys .round.big,.full .more .round{width:50px;height:50px}.full .keys svg{width:26px;height:26px}
 .full .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(40,40,44,.62)}
-.full .foot{transition:background-color .25s}.full.idle .foot{background-color:transparent;transition-duration:.5s}
 
-/* nobody does anything while it plays (calm.mjs): the buttons and words go, and a comment still comes up at its moment. All of it
-   keeps its place. Each part fades by itself: glass inside something half see-through loses what it blurs */
+/* nobody does anything while it plays (calm.mjs): the buttons go. Of a clip its title, note, subtitles, bar with the
+   comments on it and the second it is at stay. All of it keeps its place, only that second takes the place of the whole length. Each part fades by itself: glass inside something half see-through loses what it blurs */
 :where(#player,#tune) .press{transition:opacity .25s,transform .55s var(--sp),background-color .2s}
-#name,#player :is(.info,.wave),.player .time>span,#takes>*{transition:opacity .25s}
-.idle :is(.bar>*,.time>span,.time>.press,.keys>*,.more .press,#takes>*),#player.idle :is(.info,.wave){opacity:0;transition-duration:.5s,.55s,.2s}
+#takes>*,#player :is(.since,#soon,#length){transition:opacity .3s}
+#now{transition:transform .5s var(--sp)}#player #length{transition-delay:.2s} /* one goes before the other comes: they never lie on each other */
+#tune.idle .bar>*,#player.idle :is(.bar>.press,#edit,.since,#soon,#length),.idle :is(.time>.press,.keys>*,.more .press,#takes>*){opacity:0;transition-duration:.7s,.55s,.2s}
+#player.idle #length{transition:opacity .2s}#player.idle #talk:not([hidden])~#now{transform:translateX(var(--long,0));transition-delay:.2s}
 .idle,.idle *{cursor:none!important}
-/* a finger goes through what isn't seen. What still shows on a beat's page can be pressed */
-@media(pointer:coarse){.idle :is(.bar,.foot){pointer-events:none}#tune.idle :is(.info,.wave){pointer-events:auto}}
+/* a finger goes through what isn't seen. What still shows can be pressed */
+@media(pointer:coarse){.idle :is(.bar,.foot){pointer-events:none}.idle :is(.info,.wave){pointer-events:auto}#player.idle :is(#edit,.since,#soon){pointer-events:none}}
 
 /* the YouTube version: our buttons work it from below. Nothing lies over the picture: YouTube's rules */
 #sides{justify-self:start;min-height:48px;font-size:14px}
@@ -271,7 +272,7 @@ video.hide{opacity:0}
 .full .controls{grid-template-columns:minmax(0,1fr)}
 .full .keys{grid-area:auto;gap:28px;margin:2px 0 8px}
 .full .more{display:flex}
-.full.player:is(:not(.idle),:has(#said:not([hidden]))):not(.tubed) #lines{bottom:226px}
+.full.player:not(.tubed) #lines{bottom:226px}
 }
 @media(min-width:700px),(min-width:540px) and (orientation:landscape){
 .full.tubed .controls{grid-template-columns:auto 1fr auto;column-gap:14px}
@@ -295,7 +296,7 @@ video.hide{opacity:0}
 #lines span{background:rgba(0,0,0,.74);color:#fff;padding:.16em .5em;border-radius:.35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .stage{container-type:size}
 video::cue{font:600 .8em -apple-system,sans-serif;background:rgba(0,0,0,.74);color:#fff}
-.full #lines{bottom:4%}.full.player:is(:not(.idle),:has(#said:not([hidden]))) #lines{bottom:170px} /* over the buttons, or over a comment */
+.full.player #lines{bottom:170px} /* over the buttons */
 .two{display:flex;gap:10px}
 /* how loud, here and under Tunes */
 .vol{position:relative;display:block}.vol[hidden]{display:none}

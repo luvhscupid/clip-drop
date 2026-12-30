@@ -898,7 +898,8 @@ test("on a computer a clip on YouTube is left alone, and a mouse in its picture 
   const before = await placesOf(page, ...all);
   await goesIdle(page);
   await sleep(700);
-  assert.deepEqual(await seenOf(page, "#back", "#share", "#title", "#wave", "#play", "#gear", "#tube"), [0, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(await seenOf(page, "#back", "#share", "#play", "#gear", ".since", "#length"), [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(await seenOf(page, "#title", "#wave", "#now", "#tube"), [1, 1, 1, 1]);
   assert.deepEqual(await placesOf(page, ...all), before);
   await page.waitForSelector("#said:not([hidden])"); // a comment comes up at its moment all the same
   await soon(async () => assert.deepEqual(await seenOf(page, "#said"), [1]), 10);

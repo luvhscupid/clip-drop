@@ -1787,6 +1787,7 @@ for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener
 ASIDE.addEventListener("change", () => beside && fit());
 const watcher = new ResizeObserver(fit);
 for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
+new ResizeObserver(() => player.style.setProperty("--long", `${$("length").offsetWidth}px`)).observe($("length")); // how far the time moves over when the length goes
 new ResizeObserver(() => current && speak()).observe($("wave")); // a paused clip's bubble stays at its dot when the bar gets narrower
 
 stage.addEventListener("contextmenu", (event) => event.preventDefault());
