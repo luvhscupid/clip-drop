@@ -104,6 +104,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
   let session = null;
   let sessionEnds = 0;
   let google = null; // { token, until, youtube }
+  let gone = false; // Google ended the access. Without a pass and without this it only didn't answer, and is asked again
   let ahead = null; // sign-in options fetched before the tap
   let place = null; // what is needed to make the iPhone's passkey
   let renewing = null;
@@ -131,6 +132,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     session = answer.session;
     sessionEnds = now() + answer.sessionFor * 1000;
     take(answer.google);
+    gone = Boolean(answer.googleGone);
     return { device: answer.device };
   };
 
@@ -173,9 +175,20 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
   const newKey = async () => {
     const pair = await crypto.subtle.generateKey(ec, false, ["sign", "verify"]); // false: nobody can read the private half, this page included
     const publicKey = toText(await crypto.subtle.exportKey("raw", pair.publicKey));
-    await store(() => kept.set({ key: pair.privateKey, publicKey, step: "" }));
+    const old = await store(() => kept.get());
+    await store(() => kept.set({ key: pair.privateKey, publicKey, step: "" })); // before the server hears of it: its answer can get lost
     globalThis.navigator?.storage?.persist?.().catch(() => {}); // asks the browser not to clear it when space runs low
-    return publicKey;
+    return { publicKey, back: async () => old && kept.set(old).catch(() => {}) };
+  };
+  // A new key that the server doesn't take gives its place back to the one before, which may still be let in.
+  const withKey = async (run) => {
+    const { publicKey, back } = await newKey();
+    try {
+      return await run(publicKey);
+    } catch (error) {
+      if (!["offline", "trouble"].includes(error.code)) await back(); // on those two the server may have taken it
+      throw error;
+    }
   };
   const pcIn = () => oneByOne(async () => {
     const mine = await store(() => kept.get());
@@ -195,7 +208,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     // { ready: the server has its Google secret, setUp: the iPhone is in }
     status: () => ask("status"),
     signedIn: () => Boolean(session && now() < sessionEnds),
-    needsGoogle: () => Boolean(door.signedIn() && !google),
+    needsGoogle: () => Boolean(door.signedIn() && !google && gone),
     canYouTube: () => Boolean(google?.youtube),
 
     // iPhone, before the tap: with the options at hand Face ID can open at once.
@@ -214,8 +227,8 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
         if (phone) throw said("signed_out");
         await pcIn();
       }
-      if (!google) throw said("google_gone");
-      if (google.until - now() < RENEW) {
+      if (!google && gone) throw said("google_gone");
+      if (!google || google.until - now() < RENEW) {
         renewing ??= ask("token", { session }).then(({ google: fresh }) => take(fresh)).finally(() => (renewing = null));
         await renewing;
       }
@@ -237,7 +250,9 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     /* ---- setting up. Each is one tap; makePasskey is a tap of its own, because Face ID wants one ---- */
     // On the PC this gives { link, qr, expiresIn } for the iPhone, and the PC gets in with it. On an iPhone it is ready for makePasskey.
     async connectGoogle({ startOver = false } = {}) {
-      const answer = await fromGoogle({ startOver, ...(!phone && { pc: await newKey(), name }) });
+      if (!phone) await store(() => kept.get()); // a private window says no before Google's opens
+      const code = await askGoogle(clientId); // first: whoever closes that window keeps the key that works
+      const answer = await (phone ? ask("google", { code, startOver }) : withKey((pc) => ask("google", { code, startOver, pc, name })));
       place = { ticket: answer.ticket };
       return answer;
     },
@@ -269,7 +284,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     },
 
     /* ---- letting a PC in later ---- */
-    askPc: async () => ask("pc-ask", { publicKey: await newKey(), name }), // on the PC: { link, qr, code, expiresIn }
+    askPc: () => withKey((publicKey) => ask("pc-ask", { publicKey, name })), // on the PC: { link, qr, code, expiresIn }
     async pcLetIn() {
       const mine = await store(() => kept.get());
       return Boolean(mine && (await ask("pc-in", { publicKey: mine.publicKey })).in);
