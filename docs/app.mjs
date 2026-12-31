@@ -217,9 +217,18 @@ function lookOf(file) {
 }
 const onTunes = () => tab === "tunes" || Boolean(tuneAsked(location.search)); // or a beat is open that was found from another tab
 const showing = () => current ?? (onTunes() ? null : clips[0]); // there the colour comes from a beat
+let base = NEUTRAL;
+let dusk = false; // the lights are down: a clip or a beat plays, and nobody does anything
+const bars = () => (document.querySelector("meta[name=theme-color]").content = dusk ? "#000" : base); // a phone's own bars take that colour
 function ground(colour = NEUTRAL) {
-  page.style.setProperty("--ground", colour);
-  document.querySelector("meta[name=theme-color]").content = colour;
+  page.style.setProperty("--ground", (base = colour));
+  bars();
+}
+// Whoever wants less movement keeps the page as it is: only the buttons go.
+function lightsOut(down) {
+  dusk = down && !still.matches;
+  bars();
+  if (current || !dusk) light.sink(dusk);
 }
 async function tint(file) {
   if (!file && onTunes()) return void tunes?.tint();
@@ -433,7 +442,7 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
   // The plain covers are drawn with the page's own letters, so those come first.
   await Promise.race([document.fonts?.load("700 100px Archivo"), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
   tunes = makeTunes({
-    cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
+    cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, lightsOut, keep, kept, notesFor, thrifty,
     apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
     shown: onTunes,
@@ -1821,6 +1830,7 @@ const calm = makeCalm({
   at: () => video.currentTime,
   blind: () => video === deck,
   theirs: () => !canFill(),
+  tell: lightsOut,
 });
 function wake() {
   calm.wake();

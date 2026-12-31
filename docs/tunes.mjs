@@ -886,6 +886,7 @@ export function makeTunes(page) {
     goes: () => Boolean(current) && current === playing && (!sound.paused || (wants && sound.ended)),
     busy: () => writing !== null || Boolean($("sheet").firstChild) || !$("tslide").hidden || $("twave").classList.contains("grab"),
     at: nowAt,
+    tell: page.lightsOut,
   });
   let went = false;
   function state() {

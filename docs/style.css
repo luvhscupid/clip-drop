@@ -235,10 +235,23 @@ video.hide{opacity:0}
    comments on it and the second it is at stay. All of it keeps its place, only that second takes the place of the whole length. Each part fades by itself: glass inside something half see-through loses what it blurs */
 :where(#player,#tune) .press{transition:opacity .25s,transform .55s var(--sp),background-color .2s}
 #takes>*,#player :is(.since,#soon,#length){transition:opacity .3s}
-#now{transition:transform .5s var(--sp)}#player #length{transition-delay:.2s} /* one goes before the other comes: they never lie on each other */
+#now{transition:transform .5s var(--sp),opacity .45s}#player #length{transition-delay:.2s} /* one goes before the other comes: they never lie on each other */
 #tune.idle .bar>*,#player.idle :is(.bar>.press,#edit,.since,#soon,#length),.idle :is(.time>.press,.keys>*,.more .press,#takes>*){opacity:0;transition-duration:.7s,.55s,.2s}
 #player.idle #length{transition:opacity .2s}#player.idle #talk:not([hidden])~#now{transform:translateX(var(--long,0));transition-delay:.2s}
 .idle,.idle *{cursor:none!important}
+/* and the lights go down: the page around sinks to black, the words and the bar get dim, and the light at the picture gets stronger
+   (sink in ambient.mjs; tunes.css has a beat's). What is said at a moment stays bright. In full screen a clip from Drive has no
+   page around it, and the words lie on the picture: they stay */
+@media(prefers-reduced-motion:no-preference){
+#player{transition:background-color .45s}
+:where(#player,#tune) :is(.info,.wave,.clock){transition:opacity .45s}
+:is(#player:not(.full:not(.tubed)),#tune).idle{background-color:#000;transition:background-color 1.9s ease-in-out}
+:is(#player:not(.full:not(.tubed)),#tune).idle :is(.info,.wave,.clock,#now){opacity:.46;transition:opacity 1.9s ease-in-out}
+#player.idle:not(.full:not(.tubed)) #now{transition:transform .5s var(--sp) .2s,opacity 1.9s ease-in-out}
+/* a clip whose colours aren't known: black closes in on its still */
+#player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 56% at 50% 30%,rgba(0,0,0,.2) 20%,rgba(0,0,0,.72) 65%,#000);opacity:0;transition:opacity .45s}
+#player.idle .glows:not(:has(.lit.on))::after{opacity:1;transition:opacity 1.9s ease-in-out}
+}
 /* a finger goes through what isn't seen. What still shows can be pressed */
 @media(pointer:coarse){.idle :is(.bar,.foot){pointer-events:none}.idle :is(.info,.wave){pointer-events:auto}#player.idle :is(#edit,.since,#soon){pointer-events:none}}
 

@@ -1378,7 +1378,7 @@ test("on a computer a clip on YouTube is left alone, and a mouse in its picture 
   await goesIdle(page);
   await sleep(700);
   assert.deepEqual(await seenOf(page, "#back", "#share", "#play", "#gear", ".since", "#length"), [0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(await seenOf(page, "#title", "#wave", "#now", "#tube"), [1, 1, 1, 1]);
+  await soon(async () => assert.deepEqual(await seenOf(page, "#title", "#wave", "#now", "#tube"), [0.5, 0.5, 0.5, 1])); // with the lights down
   assert.deepEqual(await placesOf(page, ...all), before);
   await page.waitForSelector("#said:not([hidden])"); // a comment comes up at its moment all the same
   await soon(async () => assert.deepEqual(await seenOf(page, "#said"), [1]), 10);
@@ -1453,7 +1453,7 @@ test("an open beat keeps its cover, meters, title, time and wave, also when the 
   const before = await placesOf(page, ...stays);
   await goesIdle(page, "#tune");
   await sleep(700);
-  assert.deepEqual(await seenOf(page, ...stays), stays.map(() => 1));
+  await soon(async () => assert.deepEqual(await seenOf(page, ...stays), [1, 1, 0.5, 0.5, 0.5, 0.5])); // with the lights down
   assert.deepEqual(await seenOf(page, "#tback", "#tshare", "#tprev", "#tplay", "#tnext", "#tloop", "#tsave"), [0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(await placesOf(page, ...stays), before);
   const title = await page.textContent("#ttitle");
@@ -1467,6 +1467,112 @@ test("an open beat keeps its cover, meters, title, time and wave, also when the 
   await page.mouse.move(300, 300, { steps: 3 });
   assert.equal(await isIdle(page, "#tune"), false);
   assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+const GLOW = small("g", "a.glow.txt", `glow2 0.5 ${"z".repeat(45 * 4)}`); // a bright one
+const DARK = { mimeType: "application/x-clip-drop-glow" };
+// How bright the light in the clip's colours is, from 0 to 255: in a lower corner, and right over the picture.
+const lightAt = (page) => page.evaluate(() => {
+  const lit = document.querySelector(".lit");
+  const [stage, all] = [document.querySelector("#stage"), lit.parentElement];
+  const at = (x, y) => Math.max(...lit.getContext("2d").getImageData(Math.min(lit.width - 1, Math.floor(x * lit.width)), Math.min(lit.height - 1, Math.floor(y * lit.height)), 1, 1).data.slice(0, 3));
+  return [at(0, 1), at(0.5, (stage.offsetTop - 1) / all.offsetHeight)];
+});
+const themeOf = (page) => page.evaluate(() => document.querySelector("meta[name=theme-color]").content);
+
+test("the lights go down round a clip that plays, and one move brings them back at once", { skip }, async () => {
+  const world = await make([posted("a", 0), said("a", 6), { ...GLOW, ...DARK }, clip("b", 1)]);
+  const page = await world.visit("?v=a");
+  await page.waitForSelector(".lit.on");
+  await sleep(900);
+  const theme = await themeOf(page);
+  const before = await lightAt(page);
+  assert.ok(before[0] > 25, `${before}`);
+  await goesIdle(page);
+  await soon(async () => assert.ok((await lightAt(page))[0] <= 8));
+  assert.ok((await lightAt(page))[1] >= before[1] * 0.95, "the picture's own light stays");
+  assert.equal(await themeOf(page), "#000");
+  await page.waitForSelector("#said:not([hidden])");
+  await soon(async () => assert.deepEqual(await seenOf(page, "#said"), [1]), 10); // what is said is not dimmed
+  await page.mouse.move(300, 700, { steps: 3 });
+  await page.mouse.move(310, 700, { steps: 3 });
+  await sleep(700);
+  assert.deepEqual(await seenOf(page, "#title", "#wave", "#now", "#play"), [1, 1, 1, 1]);
+  assert.deepEqual([await lightAt(page), await themeOf(page)], [before, theme]);
+  await goesIdle(page);
+  await sleep(1000); // half way down
+  await page.keyboard.press("k"); // pauses, and a page that is paused is bright
+  await sleep(700);
+  assert.deepEqual([await lightAt(page), await seenOf(page, "#title")], [before, [1]]);
+  await sleep(3000);
+  assert.deepEqual([await lightAt(page), await themeOf(page)], [before, theme]);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("a clip that is left with the lights down leaves none of it behind", { skip }, async () => {
+  const world = await make([posted("a", 0), { ...GLOW, ...DARK }, clip("b", 1), ...beat(0, ["x", wave(20)])]);
+  const page = await world.visit();
+  const theme = await themeOf(page);
+  await page.click('[data-id="a"]');
+  await goesIdle(page);
+  await sleep(2300);
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector("#player").hidden);
+  assert.equal(await themeOf(page), theme);
+  await page.click('[data-id="a"]');
+  await page.waitForSelector(".lit.on");
+  await sleep(300);
+  assert.ok((await lightAt(page))[0] > 25);
+  await world.close();
+});
+
+test("a clip whose colours aren't known goes dark as well, and so does a beat, around its cover", { skip }, async () => {
+  const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), ...beat(0, ["x", wave(20)])]);
+  const veil = (page, name) => page.evaluate((one) => Number(getComputedStyle(document.querySelector(`${one} .glows`), "::after").opacity), name);
+  const page = await world.visit("?v=a");
+  assert.equal(await veil(page, "#player"), 0);
+  await goesIdle(page);
+  await soon(async () => assert.equal(await veil(page, "#player"), 1));
+  await page.mouse.move(300, 700, { steps: 3 });
+  await page.mouse.move(310, 700, { steps: 3 });
+  await soon(async () => assert.equal(await veil(page, "#player"), 0), 6);
+  await page.goto(`${world.home}?tunes`);
+  await page.waitForSelector(".tunerow .into");
+  const theme = await themeOf(page);
+  await page.click(".tunerow .into");
+  await page.waitForFunction(() => document.querySelector("#tplay").ariaLabel === "Pause");
+  assert.equal(await veil(page, "#tune"), 0);
+  await goesIdle(page, "#tune");
+  await soon(async () => assert.equal(await veil(page, "#tune"), 1));
+  assert.deepEqual([await seenOf(page, "#art", "#meters"), await themeOf(page)], [[1, 1], "#000"]);
+  await page.mouse.move(300, 300, { steps: 3 });
+  await soon(async () => assert.equal(await veil(page, "#tune"), 0), 6);
+  await goesIdle(page, "#tune");
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector("#tune").hidden);
+  assert.equal(await themeOf(page), theme);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("who wants less movement keeps the lights, and a clip from Drive in full screen its words", { skip }, async () => {
+  const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), { ...GLOW, ...DARK }]);
+  const page = await world.visit("?v=a");
+  await page.click("#full");
+  await page.waitForSelector("#player.full");
+  await goesIdle(page);
+  await sleep(2200);
+  assert.deepEqual(await seenOf(page, "#wave", "#now", "#play"), [1, 1, 0]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${world.home}?v=a`);
+  await page.waitForSelector(".lit.on");
+  await sleep(500);
+  const [before, theme] = [await lightAt(page), await themeOf(page)];
+  await goesIdle(page);
+  await sleep(2500);
+  assert.deepEqual([await isIdle(page), await seenOf(page, "#title", "#wave", "#now", "#play"), await lightAt(page), await themeOf(page)], [true, [1, 1, 1, 0], before, theme]);
   await world.close();
 });
 

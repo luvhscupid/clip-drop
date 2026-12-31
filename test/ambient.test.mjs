@@ -77,6 +77,81 @@ test("white words stay readable over any clip, at any size", () => {
   }
 });
 
+test("with the lights down the edges are black, the picture's own light is no weaker, and dim words can be read", () => {
+  const colours = [[255, 255, 255], [250, 180, 190], [255, 255, 0], [0, 255, 255], [20, 20, 60], [255, 30, 30], [0, 0, 0]];
+  for (const [W, H, box, buttons] of [[320, 568, { x: 0, y: 72, w: 320, h: 180 }, 58], [390, 739, { x: 0, y: 106, w: 390, h: 219 }, 58], [844, 520, { x: 262, y: 58, w: 320, h: 180 }, 0], [1280, 800, { x: 301, y: 58, w: 678, h: 381 }, 0], [1920, 1080, { x: 370, y: 58, w: 1180, h: 664 }, 0]]) {
+    const words = [...(buttons ? [{ x: 0, y: 0, w: W, h: buttons }] : [{ x: 14, y: 10, w: 48, h: 48 }, { x: W - 62, y: 10, w: 48, h: 48 }]), { x: 0, y: box.y + box.h + 20, w: W, h: 9999 }];
+    const plan = planLight(W, H, box, words);
+    const [bright, dim] = [0, 1].map(() => new Uint8ClampedArray(plan.w * plan.h * 4));
+    const at = (rgba, x, y) => [...rgba.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
+    for (const colour of colours) {
+      const here = `${colour} at ${W}`;
+      paintLight(plan, coloursAt(flat(colour), 0), bright);
+      paintLight(plan, coloursAt(flat(colour), 0), dim, true, 1);
+      for (const [x, y] of [[1, H - 1], [W / 2, H - 1], [W - 1, H - 1]]) assert.ok(lightness(at(dim, x, y)) <= 0.012, `${at(dim, x, y)} at the bottom, ${here}`);
+      if (box.x > 250) assert.ok(lightness(at(dim, 1, H / 2)) <= 0.03, `${at(dim, 1, H / 2)} at the side, ${here}`);
+      if (lightness(colour) > 0.05) assert.ok(lightness(at(dim, W / 2, box.y / 2)) > lightness(at(bright, W / 2, box.y / 2)) * 0.99, `over the picture, ${here}`);
+      assert.ok(at(dim, W / 2, box.y - 2).every((one, i) => Math.abs(one - colour[i]) <= 40), `no line where the picture ends: ${at(dim, W / 2, box.y - 2)}, ${here}`);
+      for (let y = words.at(-1).y + H / plan.h; y < H; y += 6) for (let x = 20; x < W; x += W / 9) {
+        const under = at(dim, x, y);
+        assert.ok(contrast(lightness(under.map((one) => one + (255 - one) * 0.46)), lightness(under)) >= 3, `dim words on ${under}, ${here}`);
+      }
+    }
+  }
+});
+
+test("the lights go down in about two seconds and are back in half a second, also half way", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const [was, now] = [globalThis.document, performance.now];
+  let clock = 0;
+  performance.now = () => clock;
+  let drawn = 0;
+  let last;
+  const pen = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: ({ data }) => (drawn++, (last = data[0] + data[1] + data[2])) }; // the first point, in a corner
+  globalThis.document = { hidden: false, createElement: () => ({ getContext: () => pen, classList: { toggle() {} } }) };
+  const light = makeLight({ place: { appendChild: (one) => one, style: {} }, player: { clientWidth: 1280, clientHeight: 800, classList: { contains: () => false } }, stage: { offsetLeft: 301, offsetTop: 58, offsetWidth: 678, offsetHeight: 381 }, foot: { offsetTop: 460, offsetHeight: 300 }, time: () => 0, still: { matches: false } });
+  const pass = (ms) => {
+    for (let i = 0; i < ms; i += 10) clock += 10, t.mock.timers.tick(10);
+  };
+  try {
+    light.show(writeGlow(flat([200, 120, 130])));
+    pass(500);
+    const lit = last;
+    const before = drawn;
+    pass(3000);
+    assert.equal(drawn, before, "nothing is drawn while nothing changes");
+    light.sink(true);
+    pass(1000);
+    const half = last;
+    assert.ok(half < lit && half > 0);
+    pass(1200);
+    const down = last;
+    assert.ok(down < lit * 0.35, `${down} of ${lit}`);
+    const at = drawn;
+    pass(3000);
+    assert.equal(drawn, at, "nor while they are down");
+    light.sink(false);
+    pass(200);
+    assert.ok(last > down);
+    pass(350);
+    assert.equal(last, lit);
+    light.sink(true);
+    pass(1000);
+    light.sink(false);
+    pass(400);
+    assert.equal(last, lit);
+    light.sink(true);
+    pass(2500);
+    light.stop();
+    light.show(writeGlow(flat([200, 120, 130])));
+    assert.equal(last, lit, "the next clip that is opened begins bright");
+    light.stop();
+  } finally {
+    performance.now = now;
+    globalThis.document = was;
+  }
+});
+
 test("where the picture ends the light has its colours, as bright as they are, and further away it is held down", () => {
   const [W, H, box] = [1440, 860, { x: 290, y: 58, w: 860, h: 484 }];
   const plan = planLight(W, H, box, [{ x: 0, y: 570, w: W, h: 9999 }]);

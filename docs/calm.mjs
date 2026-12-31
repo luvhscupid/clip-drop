@@ -13,7 +13,8 @@ const NOBODY = /^(Shift|Control|Alt|Meta|CapsLock|Audio|Media|F\d|PrintScreen|Un
 // over it, and it has its own touches and presses back before a mouse can press.
 // theirs(): whether YouTube's own buttons are in it, as on an iPhone. Who has just pressed there may be in its menu, and of the
 // next presses the page hears nothing: ours go as ever, but the picture stays open to touches for a while ("theirs").
-export function makeCalm({ player, goes, busy, at, blind = () => false, theirs = () => false }) {
+// tell(): gets true when the buttons go, and false when they come back.
+export function makeCalm({ player, goes, busy, at, blind = () => false, theirs = () => false, tell = () => {} }) {
   let timer;
   let from = 0; // the second it was at when somebody last did something
   let spot = null; // where the mouse is, once that is sure
@@ -30,7 +31,10 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
   const alone = () => goes() && !busy() && !tabbing && Math.abs(at() - from) >= 0.2; // while its second stays the same it still loads, or shows an advertisement
   function wake() {
     clearTimeout(timer);
-    player.classList.remove("idle");
+    if (idle()) {
+      player.classList.remove("idle");
+      tell(false);
+    }
     if (performance.now() >= deaf) player.classList.remove("asks");
     if (!goes()) return;
     from = at();
@@ -47,6 +51,7 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
     if (!alone()) return wake();
     player.classList.add("idle");
     player.classList.remove("asks");
+    tell(true);
   }
   const on = (type, act) => player.addEventListener(type, act, { capture: true, passive: type === "wheel" });
   on("pointermove", ({ pointerType, screenX: x, screenY: y }) => {

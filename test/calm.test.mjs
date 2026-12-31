@@ -13,9 +13,10 @@ afterEach(() => mock.timers.reset());
 function make({ blind = false, theirs = false } = {}) {
   const acts = {};
   const names = new Set();
+  const told = [];
   const now = { goes: true, busy: false, at: 0 };
   const classList = { add: (...some) => some.forEach((one) => names.add(one)), remove: (...some) => some.forEach((one) => names.delete(one)), contains: (one) => names.has(one) };
-  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind, theirs: () => theirs });
+  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind, theirs: () => theirs, tell: (gone) => told.push(gone) });
   const pass = (ms) => {
     for (let i = 0; i < ms; i += 100) {
       if (now.goes) now.at += 0.1;
@@ -23,7 +24,7 @@ function make({ blind = false, theirs = false } = {}) {
     }
   };
   const mouse = (x, y = 0) => acts.pointermove({ pointerType: "mouse", screenX: x, screenY: y });
-  return { calm, now, names, acts, pass, mouse, idle: () => names.has("idle") };
+  return { calm, now, names, told, acts, pass, mouse, idle: () => names.has("idle") };
 }
 
 test("they go after about two seconds of play, and a pause keeps them", () => {
@@ -38,6 +39,18 @@ test("they go after about two seconds of play, and a pause keeps them", () => {
   assert.equal(idle(), false);
   pass(9000);
   assert.equal(idle(), false);
+});
+
+test("the page is told once when they go and once when they come back", () => {
+  const { calm, told, pass } = make();
+  calm.wake();
+  pass(9000);
+  assert.deepEqual(told, [true]);
+  calm.wake();
+  calm.wake();
+  assert.deepEqual(told, [true, false]);
+  pass(2300);
+  assert.deepEqual(told, [true, false, true]);
 });
 
 test("they stay while something is open, and while the picture stands still", () => {
