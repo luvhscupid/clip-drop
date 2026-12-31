@@ -4,6 +4,7 @@ import { clipText, dayName, escapeHtml, postId, recordedAt, sameClip, sizeText }
 import { clockText, icon } from "./glass.mjs";
 import { nameFor } from "./owner.mjs";
 import { SKIP, isVideo, putRow } from "./fitter.mjs";
+import { makeJoiner } from "./join.mjs";
 
 const BREAK = 90 * 60e3; // this long without a clip, and the next one is from another game
 const AWAY = 30 * 60e3; // after this long, coming back is a new visit
@@ -321,7 +322,7 @@ export function makeDesk(page) {
     const some = clips.filter((clip) => picked.has(clip.key));
     bar.hidden = !visible || !some.length;
     if (bar.hidden) return;
-    bar.innerHTML = `<div><span><b>${some.length} ${some.length === 1 ? "clip" : "clips"}</b> ${sizeText({ size: some.reduce((sum, clip) => sum + clip.file.size, 0) })}</span><button type="button" class="out" id="none">Clear</button><button type="button" class="out" id="others">Other apps</button><button type="button" class="pill press" id="how" aria-label="On YouTube: ${fitter.howText()}. Change">${fitter.howText()}</button><button type="button" class="pill w press" id="upload-picked"${entering ? " disabled" : ""}>${entering ? "One moment" : "Upload"}</button></div>${wrongHtml()}${fitter.certify("Upload")}`;
+    bar.innerHTML = `<div><span><b>${some.length} ${some.length === 1 ? "clip" : "clips"}</b> ${sizeText({ size: some.reduce((sum, clip) => sum + clip.file.size, 0) })}</span><button type="button" class="out" id="none">Clear</button>${some.length > 1 ? '<button type="button" class="out" id="join">Join</button>' : ""}<button type="button" class="out" id="others">Other apps</button><button type="button" class="pill press" id="how" aria-label="On YouTube: ${fitter.howText()}. Change">${fitter.howText()}</button><button type="button" class="pill w press" id="upload-picked"${entering ? " disabled" : ""}>${entering ? "One moment" : "Upload"}</button></div>${wrongHtml()}${fitter.certify("Upload")}`;
   }
   function pick(clip, on = !picked.has(clip.key)) {
     if (on) picked.add(clip.key);
@@ -425,6 +426,23 @@ export function makeDesk(page) {
     film.focus({ preventScroll: true }); // space and the arrows work the clip
   }
 
+  /* ---- several as one: the new video is a clip like the others, once it is in the folder ---- */
+  const join = makeJoiner(page, {
+    titleOf,
+    coverOf: (clip) => covers.get(clip.key),
+    folder: () => folder,
+    names: () => clips.map(({ name }) => name),
+    has: async (handle) => Boolean(folder && clips.some(({ name }) => name === handle.name) && (await folder.resolve(handle).catch(() => null))?.length === 1),
+    async saved(file) {
+      clear();
+      const find = () => clips.find((clip) => clip.name === file.name && clip.file.size === file.size);
+      await look();
+      if (!find()) await look(); // the first look may have begun before the file was there
+      return find();
+    },
+    watch,
+  });
+
   root.onclick = (event) => {
     const button = event.target.closest("button");
     const clip = find(button?.closest("[data-key]")?.dataset.key);
@@ -445,6 +463,7 @@ export function makeDesk(page) {
   bar.onclick = (event) => {
     if (event.target.id === "none") clear();
     if (event.target.id === "others") share();
+    if (event.target.id === "join") join(chosen());
     if (event.target.id === "how") howSheet();
     if (event.target.id === "upload-picked") upload(chosen());
   };

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { crc32 } from "node:zlib";
 
 const read = (name) => fs.readFileSync(new URL(`docs/${name}`, import.meta.url), "utf8");
-const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "beats.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "visitors.mjs", "calm.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "later.mjs", "fitter.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
+const MODULES = ["clips.mjs", "glass.mjs", "player.mjs", "stats.mjs", "sound.mjs", "subtitles.mjs", "notes.mjs", "beats.mjs", "tube.mjs", "ambient.mjs", "turns.mjs", "passkey.mjs", "visitors.mjs", "calm.mjs", "owner.mjs", "manage.mjs", "fitplan.mjs", "later.mjs", "fitter.mjs", "joinplan.mjs", "join.mjs", "desk.mjs", "app.mjs"]; // each one after those it imports
 // The Tunes tab is a file of its own, docs/tunes.js, which only comes when somebody opens that tab. What it shares with the
 // page it gets from there. index.html asks for it by what is in it, so nobody gets an old one with a new page.
 const TUNES = ["sleeve.mjs", "fade.mjs", "hand.mjs", "card.mjs", "meters.mjs", "hear.mjs", "sorter.mjs", "tunes.mjs"];
