@@ -256,6 +256,12 @@ video.hide{opacity:0}
 /* a clip whose colours aren't known: black closes in on its still */
 #player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 56% at 50% 30%,rgba(0,0,0,.2) 20%,rgba(0,0,0,.72) 65%,#000);opacity:0;transition:opacity .45s}
 #player.idle .glows:not(:has(.lit.on))::after{opacity:1;transition:opacity 1.9s ease-in-out}
+/* on a phone the light would end in a line under the bar that has the time: it comes out of the black softly */
+@media(max-width:799px) and (pointer:coarse){
+.glows{isolation:isolate}
+:is(#player,#tune) .glows::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:56px;background:linear-gradient(#000,rgba(0,0,0,.74) 25%,rgba(0,0,0,.3) 62%,transparent);opacity:0;transition:opacity .45s}
+:is(#player,#tune).idle .glows::before{opacity:1;transition:opacity 1.9s ease-in-out}
+}
 }
 /* a finger goes through what isn't seen. What still shows can be pressed */
 @media(pointer:coarse){.idle :is(.bar,.foot){pointer-events:none}.idle :is(.info,.wave){pointer-events:auto}#player.idle :is(#edit,.since,#soon){pointer-events:none}}

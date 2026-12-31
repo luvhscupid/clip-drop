@@ -1612,6 +1612,24 @@ test("a phone's own bars go dark with the page, and come back with it", { skip }
   await world.close();
 });
 
+test("on a phone the light comes out of the black softly under the bar with the time, and nowhere else", { skip }, async () => {
+  const world = await make([posted("a", 0), { ...GLOW, ...DARK }, clip("b", 1)]);
+  const top = (page) => page.evaluate(() => { const { content, opacity } = getComputedStyle(document.querySelector("#player .glows"), "::before"); return content === "none" ? null : Number(opacity); });
+  const context = await browser.newContext({ viewport: { width: 390, height: 739 }, hasTouch: true, isMobile: true });
+  await context.route(/^https:\/\//, (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: FRAMED }) : route.abort()));
+  const page = await context.newPage();
+  await page.goto(`${world.home}?v=a`);
+  assert.equal(await top(page), 0);
+  await goesIdle(page);
+  await soon(async () => assert.equal(await top(page), 1));
+  await page.touchscreen.tap(200, 600);
+  await soon(async () => assert.equal(await top(page), 0), 6);
+  await context.close();
+  const computer = await world.visit("?v=a");
+  assert.equal(await top(computer), null);
+  await world.close();
+});
+
 test("who wants less movement keeps the lights, and a clip from Drive in full screen its words", { skip }, async () => {
   const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), { ...GLOW, ...DARK }]);
   const page = await world.visit("?v=a");
