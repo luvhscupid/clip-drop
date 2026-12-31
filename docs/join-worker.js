@@ -1,8 +1,8 @@
-// Puts recordings one after the other in one file, away from the page. Nothing is opened or compressed: every packet goes over
-// as it is. They are read and written a few megabytes at a time, so their size doesn't matter, and they are never written to.
+// Puts recordings one after the other in one file, away from the page. Nothing is opened or compressed here: every packet goes over
+// as it is. For a clip that doesn't fit, fit-worker.js made a copy of its picture before, and that one goes in with the clip's sound. They are read and written a few megabytes at a time, so their size doesn't matter, and they are never written to.
 // Raise the numbers after the names here and in desk.mjs with every change to these files.
 import { ALL_FORMATS, BlobSource, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { alike, canChange, isWhole, odd, setsOf, sew, step, withSets } from "./joinplan.mjs?1";
+import { alike, canChange, isWhole, odd, setsOf, sew, step, withSets } from "./joinplan.mjs?2";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const NEAR = 1e-4;
@@ -67,13 +67,23 @@ let going; // the output being made, to stop it
 let stopped = false;
 const running = () => { if (stopped) throw new DOMException("stopped", "AbortError"); };
 
-async function join(files, handle) {
+// The clip with the picture of its copy. The copy counts its time from the clip's first picture (shift), its sound stays on the clip's.
+async function withCopy(clip, { copy, shift }) {
+  const made = await look(copy);
+  return { ...made, sounds: clip.sounds, shift, first: made.first + shift, end: made.end + shift };
+}
+
+// copies: for each file a copy of its picture, { copy, shift }, or nothing.
+async function join(files, handle, copies = []) {
   const clips = [];
-  for (const file of files) clips.push(await lookAt(file));
+  for (const [n, file] of files.entries()) {
+    const clip = await lookAt(file);
+    clips.push(copies[n] ? await withCopy(clip, copies[n]) : clip);
+  }
   const why = odd(clips);
   const bad = why.findIndex(Boolean);
   if (bad >= 0) throw said(`"${files[bad].name}" doesn't fit. ${why[bad]}`);
-  const places = sew(clips);
+  const places = sew(clips).map((place, n) => ({ ...place, add: place.add + (clips[n].shift ?? 0) })); // add is for the picture
   const [one] = clips;
   const mixed = clips.some((clip) => clip.sets && !alike(clip.sets, one.sets));
   if (mixed && clips.some((clip) => clip.sets.size !== one.sets.size)) throw said("One of these was put together by another program and can't be joined as it is.");
@@ -92,7 +102,7 @@ async function join(files, handle) {
     output.addAudioTrack(made, { ...(name && { name }), maximumPacketCount: Math.max(1, places.reduce((sum, { sounds: all }) => sum + all[t].to - all[t].from, 0)) });
     return made;
   });
-  const all = files.reduce((sum, { size }) => sum + size, 0);
+  const all = files.reduce((sum, { size }, n) => sum + (copies[n]?.copy.size ?? size), 0);
   let read = 0;
   let told = 0;
   const tell = (bytes) => { // reading it all twice: once to write it, once to check it
@@ -140,7 +150,7 @@ async function join(files, handle) {
   // Read back from the disk before anyone is told that it is there: every packet has to be the one from the clip.
   const file = await handle.getFile();
   const made = await look(file);
-  const wrong = () => said("What was written isn't the same as your clips, so it was thrown away. Try again, or save it on another disk.");
+  const wrong = () => said("What was written isn't what it should be, so it was thrown away. Try again, or save it on another disk.");
   const total = clips.reduce((sum, { count }) => sum + count, 0);
   if (made.count !== total || made.sounds.length !== one.sounds.length) throw wrong();
   const alikeAll = async (track, sources) => {
@@ -186,7 +196,7 @@ onmessage = async ({ data }) => {
       clip.input?.dispose?.();
       return postMessage({ clip: plainly(clip) });
     }
-    postMessage({ done: await join(data.join, data.handle) });
+    postMessage({ done: await join(data.join, data.handle, data.copies) });
   } catch (error) {
     if (!error?.plain) console.error(error);
     const name = error?.name;

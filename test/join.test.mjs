@@ -8,7 +8,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const { alike, isWhole, joinedName, odd, parts, setsOf, sew, step, withSets } = await import("../docs/joinplan.mjs");
+const { alike, isWhole, joinedName, mend, odd, parts, setsOf, sew, spread, step, withSets } = await import("../docs/joinplan.mjs");
 
 /* ---- the plan, without a browser ---- */
 const sound = (more = {}) => ({ codec: "aac", rate: 48000, channels: 2, ...more });
@@ -41,6 +41,44 @@ test("clips that go together, and why others don't", () => {
   assert.match(odd([clip(), clip({ fps: 30 })])[1], /the other one has 60/);
   assert.deepEqual(odd([clip({ codec: "av1" }), clip({ codec: "av1", about: new Uint8Array([2]) })]).map(Boolean), [false, true], "AV1 has no way to change its settings here");
   assert.deepEqual(odd([clip({ unread: true })]).map(Boolean), [true]);
+});
+
+test("only a clip that doesn't fit is compressed, and nobody loses pixels or pictures", () => {
+  const old = clip({ codec: "hevc", kind: "1.6" });
+  const plan = (...clips) => {
+    const { want, clips: all } = mend(clips);
+    return [want && [want.w, want.h, want.fps], ...all.map(({ no, change }) => (no ? `no: ${no}` : change ?? ""))];
+  };
+  assert.deepEqual(plan(clip(), clip()), [undefined, "", ""]);
+  assert.deepEqual(plan(old, old), [undefined, "", ""], "all H.265 goes together as it is");
+  assert.deepEqual(plan(old, clip()), [[2560, 1440, 60], "It's H.265, the video will be H.264.", ""]);
+  assert.deepEqual(plan(old, clip(), old), [[2560, 1440, 60], "It's H.265, the video will be H.264.", "", "It's H.265, the video will be H.264."], "H.264 also when most of them aren't");
+  const small = clip({ w: 1920, h: 1080 });
+  assert.deepEqual(plan(small, small, clip()).slice(0, 2), [[2560, 1440, 60], "It's 1920 × 1080, the video will be 2560 × 1440."], "never made smaller, also when most of them are");
+  const slow = clip({ fps: 30 });
+  assert.deepEqual(plan(slow, clip({ fps: 59.99997 })), [[2560, 1440, 60], "It has 30 pictures a second, the video will have 60.", ""]);
+  assert.deepEqual([spread(slow, { fps: 60 }), spread(clip({ fps: 59.94 }), { fps: 60 }), spread(old, { fps: 60 })], [60, 0, 0]);
+  assert.equal(plan(old, clip({ fps: 59.94006 }))[0][2], 60000 / 1001, "as the one that stays");
+  assert.deepEqual(plan(slow, small).map(Boolean), [true, true, true], "one has the size, the other one the speed: both are made anew");
+  assert.deepEqual(plan(slow, small)[0], [2560, 1440, 60]);
+  // What compressing can't mend stays out, and says so.
+  for (const [more, says] of [
+    [{ hdr: true }, /^no: It's HDR/],
+    [{ w: 1440, h: 2560 }, /^no: Its picture has another shape, 1440 × 2560/],
+    [{ sounds: [] }, /^no: It has no sound, the others have 1/],
+    [{ sounds: [sound({ rate: 44100 })] }, /^no: Its sound/],
+    [{ early: true }, /^no: Another program/],
+    [{ unread: true, sounds: [] }, /^no: This file/],
+  ]) {
+    const [want, ...all] = plan(clip(), old, clip(), clip(more));
+    assert.deepEqual([want, ...all.slice(0, 3)], [[2560, 1440, 60], "", "It's H.265, the video will be H.264.", ""]);
+    assert.match(all[3], says);
+    assert.deepEqual(plan(clip(), clip(), clip(more)).slice(0, 3), [undefined, "", ""], "nothing is compressed when leaving it out is enough");
+  }
+  assert.deepEqual(plan(clip({ hdr: true }), clip({ hdr: true, codec: "hevc" })).map((one) => /^no/.test(one)), [false, false, true], "HDR isn't compressed");
+  assert.equal(mend([old, clip({ kind: "4d" })]).want.kind, "4d", "the copy is made like the ones that stay");
+  assert.deepEqual(plan(clip({ kind: "4d" }), clip(), clip()).slice(1), ["It was recorded with other settings.", "", ""]);
+  assert.deepEqual(plan(clip({ turned: 90 }), clip())[1], "Its picture is turned or stretched another way.");
 });
 
 test("the time from one picture to the next, also when some are missing or every time is rounded", () => {
@@ -151,9 +189,11 @@ after(async () => {
 });
 const names = ["Replay 2026-12-30 14-41-08.mp4", "Replay 2026-12-30 14-45-30.mp4", "Replay 2026-12-30 14-52-19.mp4"];
 // My PC with a folder that holds the film under these names. saves: what Chrome's own window to save in answers.
-async function pc({ files = names, broken = [], saves = "yes" } = {}) {
+// odd: clips with another picture but the film's sound, { name: { codec, fps } }.
+async function pc({ files = names, broken = [], odd = {}, saves = "yes", worker } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.route(/^https:\/\//, (route) => (/accounts\.google\.com/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: GSI }) : route.abort()));
+  if (worker) await context.route("**/fit-worker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: worker(fs.readFileSync(path.join(DOCS, "fit-worker.js"), "utf8")) }));
   await context.addInitScript(({ saves }) => {
     localStorage.setItem("clip-drop owner in", "1");
     window.asked = [];
@@ -170,7 +210,7 @@ async function pc({ files = names, broken = [], saves = "yes" } = {}) {
   page.on("pageerror", (error) => page.wrong.push(error.message));
   await page.goto(home);
   await page.waitForFunction(() => window.clipsReady);
-  await page.evaluate(async ({ files, broken }) => {
+  await page.evaluate(async ({ files, broken, odd }) => {
     const film = await (await fetch("/film.mp4")).blob();
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("obs", { create: true });
     for (const name of [...files, ...broken]) {
@@ -178,16 +218,39 @@ async function pc({ files = names, broken = [], saves = "yes" } = {}) {
       await out.write(broken.includes(name) ? film.slice(0, 5000) : film);
       await out.close();
     }
+    for (const [name, { codec, fps }] of Object.entries(odd)) {
+      const { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, EncodedAudioPacketSource, EncodedPacketSink, Input, Mp4OutputFormat, Output } = await import("/vendor/mediabunny-1.66.8.min.mjs");
+      const audio = await new Input({ source: new BlobSource(film), formats: ALL_FORMATS }).getPrimaryAudioTrack();
+      const board = new OffscreenCanvas(128, 72);
+      const pen = board.getContext("2d");
+      const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+      const [picture, heard] = [new CanvasSource(board, { codec, bitrate: 2e6 }), new EncodedAudioPacketSource("aac")];
+      output.addVideoTrack(picture);
+      output.addAudioTrack(heard);
+      await output.start();
+      for (let i = 0; i < fps * 3; i++) {
+        pen.fillStyle = `hsl(${i * 20} 60% 40%)`;
+        pen.fillRect(0, 0, 128, 72);
+        pen.fillStyle = "#fff";
+        pen.fillRect(i * 4, 20, 16, 30);
+        await picture.add(i / fps, 1 / fps);
+      }
+      for await (const packet of new EncodedPacketSink(audio).packets()) if (packet.timestamp < 3) await heard.add(packet, { decoderConfig: await audio.getDecoderConfig() });
+      await output.finalize();
+      const out = await (await folder.getFileHandle(name, { create: true })).createWritable();
+      await out.write(output.target.buffer);
+      await out.close();
+    }
     await new Promise((resolve) => {
       const ask = indexedDB.open("clip-drop desk", 1);
       ask.onupgradeneeded = () => ask.result.createObjectStore("kept");
       ask.onsuccess = () => (ask.result.transaction("kept", "readwrite").objectStore("kept").put(folder, "folder").onsuccess = resolve);
     });
-  }, { files, broken });
+  }, { files, broken, odd });
   await page.goto(`${home}?new`);
   await page.waitForFunction(() => window.clipsReady);
   if (!(await page.locator(".desk .clip").count())) await page.locator("#enter").click({ timeout: 5000 }).catch(() => {});
-  await page.locator(".desk .clip").nth(files.length + broken.length - 1).waitFor();
+  await page.locator(".desk .clip").nth(files.length + broken.length + Object.keys(odd).length - 1).waitFor();
   return page;
 }
 const pickAll = async (page) => {
@@ -311,4 +374,97 @@ test("a browser without that window gives it as a download", { skip }, async () 
   assert.equal(download.suggestedFilename(), "3 clips in one 2026-12-30 14-52-19.mp4");
   assert.ok(fs.statSync(await download.path()).size > FILM.length * 2.8);
   await page.context().close();
+});
+
+const other = { "Replay 2026-12-30 15-10-00.mp4": { codec: "vp9", fps: 10 }, "Replay 2026-12-30 15-20-00.mp4": { codec: "avc", fps: 5 } };
+const shelf = (page) => page.evaluate(async () => {
+  const all = [];
+  const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("clip-drop-copies").catch(() => null);
+  if (folder) for await (const name of folder.keys()) all.push(name);
+  return all;
+});
+
+test("one that doesn't fit is compressed first and says so, the others go in as they are", { skip }, async () => {
+  const page = await pc({ files: names.slice(0, 2), odd: other });
+  await pickAll(page);
+  await openSheet(page);
+  await ready(page);
+  const said = await page.locator(".order .fits").allTextContents();
+  assert.deepEqual(said, ["", "", "Gets compressed to fit. It's VP9, the video will be H.264.", "Gets compressed to fit. It has 5 pictures a second, the video will have 10."]);
+  assert.match(await page.locator("#joinsum").textContent(), /^0:38 long\. 2 clips are compressed to fit, the others go in as they are\. If one would look worse, nothing is saved\.$/);
+  await page.locator("#jointitle").fill("Mixed");
+  await page.locator("#joinit").click();
+  await page.locator("#joinwatch").waitFor({ timeout: 60000 });
+  const told = await page.locator(".sheet").textContent();
+  assert.match(told, /3:10.*3:20.*were compressed\..*picture by picture.*Every other picture is exactly the one from your clips/);
+  const name = "Mixed 2026-12-30 15-20-00.mp4";
+  const about = await page.evaluate(async (name) => {
+    const { ALL_FORMATS, BlobSource, EncodedPacketSink, Input, VideoSampleSink } = await import("/vendor/mediabunny-1.66.8.min.mjs");
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("obs");
+    const open = async (one) => new Input({ source: new BlobSource(await (await folder.getFileHandle(one)).getFile()), formats: ALL_FORMATS });
+    const track = await (await open(name)).getPrimaryVideoTrack();
+    const times = [];
+    for await (const { timestamp } of new EncodedPacketSink(track).packets()) times.push(timestamp);
+    // The middle of the clip that was made anew, there and in the clip.
+    const pixel = async (from, at) => {
+      const sample = await new VideoSampleSink(await from.getPrimaryVideoTrack()).getSample(at);
+      const pen = new OffscreenCanvas(128, 72).getContext("2d");
+      sample.draw(pen, 0, 0, 128, 72);
+      return [...pen.getImageData(100, 60, 1, 1).data];
+    };
+    const both = [];
+    for (const [one, from, at] of [["Replay 2026-12-30 15-10-00.mp4", 32, 1.55], ["Replay 2026-12-30 15-20-00.mp4", 35, 2.1], ["Replay 2026-12-30 15-20-00.mp4", 35, 2.35]]) both.push([await pixel(await open(one), at), await pixel(await open(name), from + at)]);
+    return { times, both, codec: await track.getCodec() };
+  }, name);
+  assert.equal(about.codec, "avc");
+  assert.equal(about.times.length, 160 + 160 + 30 + 30);
+  about.times.sort((a, b) => a - b);
+  assert.ok(about.times.every((time, i) => Math.abs(time - i / 10) < 0.002), "ten a second from the first to the last");
+  for (const [a, b] of about.both) assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 8), `${a} became ${b}`);
+  assert.deepEqual(await shelf(page), [], "nothing is left over");
+  assert.deepEqual(page.wrong, []);
+  await page.context().close();
+});
+
+test("a copy that would look worse is refused at its clip, and nothing is saved", { skip }, async () => {
+  const page = await pc({ files: names.slice(0, 2), odd: { "Replay 2026-12-30 15-20-00.mp4": other["Replay 2026-12-30 15-20-00.mp4"] }, worker: (code) => code.replace(/const LIKE = \{ usual: [\d.]+/, "const LIKE = { usual: 99") });
+  await pickAll(page);
+  await openSheet(page);
+  await ready(page);
+  await page.locator("#joinit").click();
+  await page.locator(".order .fits.bad", { hasText: "would look worse" }).waitFor({ timeout: 60000 });
+  assert.ok(await page.locator("#joinit").isDisabled());
+  assert.match(await page.locator(".sheet [role=alert]").textContent(), /Leave it out/);
+  assert.equal(Object.keys(await inFolder(page)).length, 3);
+  assert.deepEqual(await shelf(page), []);
+  await page.locator(".order .leave").nth(2).click();
+  await ready(page);
+  assert.match(await page.locator("#joinsum").textContent(), /Nothing is compressed/);
+  await page.context().close();
+});
+
+test("a copy that got stuck is made another way, and Stop while it's made leaves nothing behind", { skip }, async () => {
+  const page = await pc({ files: names.slice(0, 1), odd: { "Replay 2026-12-30 15-20-00.mp4": other["Replay 2026-12-30 15-20-00.mp4"] }, worker: (code) => code.replace("    if (data.match) return", "    if (data.match && !data.way) return postMessage({ stuck: true, failed: 'stuck' });\n    if (data.match) return") });
+  await pickAll(page);
+  await openSheet(page);
+  await ready(page);
+  assert.match(await page.locator("#joinsum").textContent(), /the other one goes in as it is/);
+  await page.locator("#joinit").click();
+  await page.locator("#joinwatch").waitFor({ timeout: 60000 });
+  await page.context().close();
+
+  const slow = await pc({ files: names.slice(0, 1), odd: { "Replay 2026-12-30 15-20-00.mp4": other["Replay 2026-12-30 15-20-00.mp4"] }, worker: (code) => code.replace("  const add = async (image, time, duration, at) => {", "  const add = async (image, time, duration, at) => {\n    await new Promise((r) => setTimeout(r, 200));") });
+  await pickAll(slow);
+  await openSheet(slow);
+  await ready(slow);
+  await slow.locator("#joinit").click();
+  await slow.locator(".sending [role=status]", { hasText: "Compressing" }).waitFor();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await slow.locator("#joinstop").click();
+  await slow.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  assert.equal(Object.keys(await inFolder(slow)).length, 2);
+  assert.deepEqual(await shelf(slow), []);
+  assert.deepEqual(slow.wrong, []);
+  await slow.context().close();
 });

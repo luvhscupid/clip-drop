@@ -581,7 +581,7 @@ body:has(#picked:not([hidden])) #home{padding-bottom:calc(270px + var(--sb))}
 .order li{display:flex;align-items:center;gap:8px;padding:8px;margin:0 -8px;border-radius:18px;cursor:grab}
 .order li:hover{background:rgba(255,255,255,.08)}.order .held{opacity:.35}.order [draggable=false]{cursor:auto}
 .order .mini{flex:none;width:96px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.4)}.mini img{display:block;width:100%;height:100%;object-fit:cover}
-.order .what{flex:1;min-width:0;padding-left:4px}.order strong{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.order .under{display:block;font-size:13px}.order .bad{display:block;font-size:13px;line-height:1.35}
+.order .what{flex:1;min-width:0;padding-left:4px}.order strong{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.order .under{display:block;font-size:13px}.order .fits{display:block;font-size:13px;line-height:1.35}.order .fits:not(.bad){color:#ffe2a8}
 .order .round{flex:none;width:40px;height:40px;background:rgba(255,255,255,.12)}.order .round svg{width:18px;height:18px}.order .round:disabled{opacity:.3;cursor:default}
 .order .earlier svg{rotate:90deg}.order .later svg{rotate:-90deg}
 .order~.sending{border:0}.sheet .note:empty{display:none}.act:has(>[hidden]:only-child){display:none}

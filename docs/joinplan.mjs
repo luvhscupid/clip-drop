@@ -1,5 +1,5 @@
-// What it takes to put several recordings one after the other without opening them: whether they fit, where each one goes, and
-// what its packets need. No side effects, so the tests can check it. join-worker.js does the work, desk.mjs shows it.
+// What it takes to put several recordings one after the other without opening them: whether they fit, which ones have to be
+// compressed for that, where each one goes, and what its packets need. No side effects, so the tests can check it. join-worker.js does the work, desk.mjs shows it.
 const NAMES = { avc: "H.264", hevc: "H.265", av1: "AV1", vp9: "VP9", vp8: "VP8" };
 const SOUNDS = ["aac", "opus"]; // these can be cut between any two of their packets
 export const LONGEST = 15 * 60; // seconds YouTube takes from an account without a checked phone number (its help page, read Dec 31, 2026)
@@ -40,21 +40,69 @@ const AGAINST = [
   [(a, b) => a.sounds.length !== b.sounds.length, (a, b, others) => `It has ${sound(a.sounds.length)}, ${others} ${sound(b.sounds.length)}.`],
   [(a, b) => a.sounds.some((one, i) => heard(one) !== heard(b.sounds[i])), () => "Its sound is stored another way."],
 ];
+const against = (a, b) => AGAINST.find(([bad]) => bad(a, b));
+const votesOf = (list, good) => list.map((one) => list.filter((other) => good(other, one)).length);
+const words = (clips) => (clips.length === 2 ? ["the other one is", "the other one has"] : ["the others are", "the others have"]);
+// 59.9999 is 60, and 59.94 is what television has.
+const steady = (fps) => [Math.round(fps), (Math.round(fps) * 1000) / 1001].find((one) => Math.abs(fps / one - 1) < 3e-4) ?? fps;
 // Gives for each clip why it doesn't go with the others, or "". The ones that most of them agree with are right.
 export function odd(clips) {
   const alone = clips.map((clip) => ALONE.find(([bad]) => bad(clip))?.[1]() ?? "");
   const fine = clips.filter((_, i) => !alone[i]);
-  const wrong = (a, b) => AGAINST.find(([bad]) => bad(a, b));
-  const votes = fine.map((one) => fine.filter((other) => !wrong(other, one)).length);
+  const votes = votesOf(fine, (a, b) => !against(a, b));
   const right = fine[votes.indexOf(Math.max(...votes))];
-  const others = clips.length === 2 ? "the other one is" : "the others are";
-  const have = clips.length === 2 ? "the other one has" : "the others have";
+  const [others, have] = words(clips);
   return clips.map((clip, i) => {
     if (alone[i] || clip === right) return alone[i];
-    const why = wrong(clip, right)?.[1];
+    const why = against(clip, right)?.[1];
     return why ? why(clip, right, /It has/.test(String(why)) ? have : others) : "";
   });
 }
+
+const KINDS = ["64", "4d", "42"]; // H.264 High, Main and Baseline: what a browser can make
+/* ---- which ones have to be compressed ----
+   As few as possible, and only so far that nobody loses anything: the joined video gets the most pixels and the most pictures a
+   second that any of them has. It is H.264 then, which opens everywhere and which every browser here can make.
+   Gives { want: { w, h, fps, kind }, clips: [{ no } | { change } | {}] }: no is why a clip can't come along, change why it has to be
+   compressed. want is missing when all of them go in as they are. */
+export function mend(clips) {
+  const why = odd(clips);
+  if (!why.some(Boolean)) return { clips: clips.map(() => ({})) };
+  const no = clips.map((clip) => ALONE.find(([bad]) => bad(clip))?.[1]() ?? "");
+  const left = () => clips.filter((_, i) => !no[i]);
+  const most = (list, one) => list[votesOf(list, one).reduce((best, n, i, all) => (n > all[best] ? i : best), 0)];
+  // What compressing the picture can't mend.
+  for (const [bad, text] of [
+    [(a, b) => a.hdr !== b.hdr, (a) => (a.hdr ? "It's HDR, and its colours would come out wrong." : "The others are HDR.")],
+    [(a, b) => Math.abs(a.w / a.h / (b.w / b.h) - 1) > 0.01, (a, b) => `Its picture has another shape, ${how(a)}.`],
+    ...AGAINST.slice(-2),
+  ]) {
+    const all = left();
+    const right = most(all, (a, b) => !bad(a, b));
+    clips.forEach((clip, i) => {
+      if (!no[i] && bad(clip, right)) no[i] = text(clip, right, /It has/.test(String(text)) ? words(clips)[1] : words(clips)[0]);
+    });
+  }
+  const all = left();
+  if (all.some(({ hdr }) => hdr)) return { clips: clips.map((_, i) => (no[i] || why[i] ? { no: no[i] || why[i] } : {})) }; // HDR stays as it is or stays out
+  if (!all.length || !odd(all).some(Boolean)) return { clips: no.map((text) => (text ? { no: text } : {})) }; // without those the others fit
+  const big = all.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+  const fast = steady(Math.max(...all.map(({ fps }) => fps)));
+  const fits = all.filter((clip) => clip.codec === "avc" && KINDS.includes(clip.kind) && !clip.turned && how(clip) === how(big) && Math.abs(clip.fps / fast - 1) <= 0.005);
+  const right = fits.length ? most(fits, (a, b) => !against(a, b)) : null;
+  const want = { w: big.w, h: big.h, fps: right ? steady(right.fps) : fast, kind: right?.kind ?? KINDS[0] };
+  return {
+    want,
+    clips: clips.map((clip, i) => {
+      if (no[i]) return { no: no[i] };
+      const goal = right ?? { ...clip, codec: "avc", kind: want.kind, turned: 0, w: want.w, h: want.h, fps: want.fps };
+      const other = clip !== right && against(clip, goal)?.[1];
+      return other ? { change: other(clip, goal, /It has/.test(String(other)) ? "the video will have" : "the video will be") } : {};
+    }),
+  };
+}
+// Whether pictures at `fps` have to be spread anew to go with the others.
+export const spread = (clip, { fps }) => (Math.abs(clip.fps / fps - 1) <= 0.005 ? 0 : fps);
 
 /* ---- where each one goes ----
    clips: [{ first, end, sounds: [{ times, long }] }], in seconds of their own clock: first picture, end of the last one, and the

@@ -1,7 +1,7 @@
 // Makes the copy, away from the page so the page stays smooth. The clip is read piece by piece and never written to.
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
-import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
+import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, Quality, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
 import { APPS, PRINT, apart, asItIs, cutAt, echo, plan, strays, ticks } from "./fitplan.mjs?7";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
@@ -542,16 +542,17 @@ const picturesFor = ({ goal, encoding }, onPacket = () => {}) => new VideoSample
 const zeroOf = async (video, audio) => Math.max(0, Math.min(await video.getFirstTimestamp(), audio ? await audio.getFirstTimestamp() : Infinity));
 
 // Draws the clip's pictures from one time to another and gives them to the encoder. Gives how many it made, and from how many.
-async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime, way, check }) {
+// paint: how a picture gets drawn, where it isn't the usual way.
+async function draw({ video, clip, goal, zero, picture, from = -Infinity, to = Infinity, onTime, way, check, paint }) {
   const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
-  const paint = await painterFor(video, clip, goal, turned, way);
+  paint ??= await painterFor(video, clip, goal, turned, way);
   const alone = await standAlone(video, from, to);
   let frames = 0;
   let shown = 0;
   const add = async (image, time, duration, at) => {
     await check.room();
     check.clip(image, time, at, alone(at));
-    const sample = new VideoSample(paint(image, time, duration));
+    const sample = new VideoSample(await paint(image, time, duration));
     try {
       await picture.add(sample);
     } finally {
@@ -735,6 +736,194 @@ async function compare({ video, clip, goal, zero, copy }) {
   return Number.isFinite(worst) ? Math.round(worst * 10) / 10 : null;
 }
 
+/* ---- a clip that has to fit others, for a video joined from several ----
+   Only its picture is made again: in the size and at the frame rate of the others, as H.264. Its sound goes over from the clip
+   itself, see join-worker.js. want: { w, h, fps, kind }, fps 0 to keep its own, kind as in joinplan.mjs. The copy is then held against the clip, and one that
+   looks worse is thrown away. */
+const RUN_UP = 1; // seconds. An encoder can begin with rough pictures until it knows the scene, so it makes the first second twice and only the second one counts
+async function match(file, want, way = 0) {
+  const { input, video, clip } = await read(file);
+  if (clip.hdr) throw said("This clip is HDR, and its colours would come out wrong.");
+  const goal = { w: want.w, h: want.h, part: [0, 0, 1, 1], place: [0, 0, want.w, want.h], blur: false, fps: want.fps, rate: want.fps || clip.fps, kind: want.kind };
+  const zero = Math.max(0, await video.getFirstTimestamp());
+  const asIs = await sameKind(video, clip, goal);
+  // From a canvas an encoder can make a picture whose brightness runs from 0 to 255. Next to the others in one file it would come out
+  // too dark or too pale, so it goes over from memory, where it says what it is.
+  const paint = asIs ? handed(way) : await painterFor(video, clip, goal, null, 1);
+  const ways = await encoders(goal, way);
+  if (!ways.length) throw way > 1 ? stuck() : said(FIREFOX ? "Firefox can't make this video here. Open this page in Chrome for that." : "This browser can't make H.264 video. Try Chrome or Edge on a computer.");
+  for (const encoding of ways) {
+    const check = follow(goal, way);
+    const picture = new EncodedVideoPacketSource("avc");
+    let config;
+    let putting = Promise.resolve();
+    const source = picturesFor({ goal, encoding }, (packet, about) => {
+      if (about) config = about;
+      if (about && wide(about.description)) putting = Promise.reject(new Error("the encoder stores brightness another way than the clips"));
+      if (about && goal.kind && !about.codec.startsWith(`avc1.${goal.kind}`)) putting = Promise.reject(new Error(`the encoder made ${about.codec}`));
+      if (packet.timestamp < RUN_UP - NEAR) return;
+      const real = packet.clone({ timestamp: packet.timestamp - RUN_UP });
+      check.packet(real, config);
+      putting = putting.then(() => picture.add(real, { decoderConfig: config }));
+      putting.catch(() => {}); // `put` below says it
+    });
+    const making = new Output({ format: new Mp4OutputFormat({ fastStart: "fragmented" }), target: new StreamTarget(new WritableStream({})) });
+    making.addVideoTrack(source);
+    const later = (by, good = () => true) => ({
+      add: async (sample) => {
+        if (!good(sample.timestamp)) return;
+        sample.setTimestamp(sample.timestamp + by);
+        await source.add(sample);
+        await putting;
+      },
+    });
+    const tell = teller(clip.seconds - zero);
+    try {
+      const whole = await (await start({ clip, goal, picture }))(async () => {
+        await making.start();
+        const some = { video, clip, goal, zero, way, paint };
+        await draw({ ...some, to: zero + RUN_UP, picture: later(0, (time) => time < RUN_UP - NEAR), onTime: () => {}, check: { clip() {}, room() {} } });
+        const { frames } = await draw({ ...some, picture: later(RUN_UP), onTime: tell, check });
+        source.close();
+        await making.finalize();
+        await putting;
+        return frames;
+      });
+      const done = await checked({ ...whole, clip, goal, video, zero });
+      let close;
+      try {
+        await check.done(video, clip);
+        close = await closeness({ video, clip, goal, zero, copy: done.copy, asIs });
+        if (close.worst < BROKEN) throw stuck();
+      } catch (error) {
+        await whole.drop();
+        throw error;
+      }
+      console.info("a copy that has to fit the others:", { ...close, encoding });
+      if (Object.keys(LIKE).every((one) => close[one] >= LIKE[one])) {
+        input.dispose?.();
+        return { copy: done.copy, frames: done.frames, seconds: done.seconds, shift: zero, close, card: onCard({ encoding }) };
+      }
+      await whole.drop();
+    } finally {
+      check.end();
+      if (making.state !== "finalized") await making.cancel().catch(() => {});
+    }
+  }
+  throw Object.assign(said("It would look worse than your clip."), { worse: true });
+}
+// Whether the clip's own pictures can go to the encoder untouched, without turning them into red, green and blue and back.
+async function sameKind(video, clip, { w, h }) {
+  if (clip.turned || clip.w !== w || clip.h !== h || !/^(avc[13]\.(64|4d|42)|h(vc|ev)1\.1\.)/i.test(clip.full)) return false;
+  const [cw, ch, colours] = await Promise.all([video.getCodedWidth(), video.getCodedHeight(), video.getColorSpace()]);
+  return cw === w && ch === h && !colours.fullRange && [colours.matrix, colours.primaries, colours.transfer].every((one) => !one || one === "bt709");
+}
+// Hands a picture on as it is. From the first other way on it goes through memory, see `stuck`.
+const handed = (way) => async (image, time, duration) => {
+  const when = { timestamp: Math.round(time * 1e6), duration: Math.round(duration * 1e6) };
+  if (!way || !image.format) return new VideoFrame(image, when);
+  const bytes = new Uint8Array(image.allocationSize());
+  const layout = await image.copyTo(bytes);
+  return new VideoFrame(bytes, { ...when, layout, format: image.format, codedWidth: image.visibleRect.width, codedHeight: image.visibleRect.height, colorSpace: image.colorSpace });
+};
+// What can make it here, the best first. With a quantizer every picture gets the same care, however much it takes, which is how OBS
+// records. Not every browser has that for H.264. Then it's as much as can safely be asked for (see fitplan.mjs).
+async function encoders(goal, way) {
+  const most = Math.round(Math.min(64, Math.max(24, (80 * goal.w * goal.h * goal.rate) / (2560 * 1440 * 60))) * 1e6);
+  const all = [];
+  for (const [codec, asked, given] of [
+    [level({ ...goal, bitrate: 240e6 }), { bitrateMode: "quantizer" }, { quality: new Quality({ quantizer: 18 }) }],
+    [level({ ...goal, bitrate: most }), { bitrateMode: "variable", bitrate: most }, { bitrateMode: "variable", bitrate: most }],
+  ]) {
+    for (const hardwareAcceleration of way > 1 ? ["prefer-software"] : ["prefer-hardware", "no-preference"]) {
+      const config = { codec, width: goal.w, height: goal.h, framerate: goal.rate, hardwareAcceleration, latencyMode: "quality", ...asked };
+      if (!(await VideoEncoder.isConfigSupported(config).catch(() => ({}))).supported) continue;
+      if (FIREFOX && (await tryOut(config)) !== "ok") continue;
+      all.push({ codec: "avc", fullCodecString: codec, latencyMode: "quality", hardwareAcceleration, keyFrameInterval: 1, ...given });
+      break;
+    }
+  }
+  return all;
+}
+// How close a copy has to be: decibels (PSNR) of the brightness, over the whole clip, in its worst quarter of a second and in its worst
+// picture. In a dark picture a smaller difference shows, so there it has to be up to 5 closer. Set on Dec 31, 2026 with made-up fast game
+// scenes, bright and dark, recorded at 80 to 160 Mbps: copies this close score about 95 of 100 or more (VMAF), and enlarged side by side nothing
+// is missing. In a picture at 32, from a quick turn, the walls had lost their grain.
+const LIKE = { usual: 39, stretch: 36, worst: 34 };
+const BROKEN = 24; // that isn't the same picture
+// For every 16 x 16 pixels how far two pictures are apart (squared, in two bytes) and how bright they are, all as a video has it: 16 to 235.
+const HELD = `#version 300 es
+precision highp float;
+uniform sampler2D one; uniform sampler2D other; out vec4 colour;
+void main() {
+  ivec2 size = textureSize(one, 0), from = ivec2(gl_FragCoord.xy) * 16;
+  float off = 0., light = 0., n = 0.;
+  for (int i = 0; i < 256; i++) {
+    ivec2 at = from + ivec2(i % 16, i / 16);
+    if (at.x >= size.x || at.y >= size.y) continue;
+    vec3 a = texelFetch(one, at, 0).rgb, d = (a - texelFetch(other, at, 0).rgb) * 219.;
+    float bright = dot(d, vec3(.2126, .7152, .0722));
+    off += bright * bright; light += dot(a, vec3(.2126, .7152, .0722)); n++;
+  }
+  off = min(off / n / 8., 255.);
+  colour = vec4(floor(off) / 255., fract(off), light / n, 1);
+}`;
+async function closeness({ video, clip, goal, zero, copy, asIs }) {
+  const input = new Input({ source: new BlobSource(copy), formats: ALL_FORMATS });
+  const track = await input.getPrimaryVideoTrack();
+  const times = [];
+  for await (const { timestamp } of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) times.push(timestamp);
+  times.sort((a, b) => a - b);
+  const mine = new VideoSampleSink(track).samples();
+  const theirs = new VideoSampleSink(video).samplesAtTimestamps(times.map((time) => time + zero + NEAR));
+  const turned = clip.turned ? new OffscreenCanvas(clip.w, clip.h).getContext("2d", { alpha: false }) : null;
+  const paint = asIs ? null : await painterFor(video, clip, goal, turned);
+  const { gl, program, texture, board, draw, load, lost } = brushes(1, 1);
+  const held = program(HELD);
+  const sheet = board(Math.ceil(goal.w / 16), Math.ceil(goal.h / 16), gl.RGBA8);
+  const bytes = new Uint8Array(sheet.w * sheet.h * 4);
+  const both = [texture(), texture()];
+  held.use();
+  gl.uniform1i(held.at("other"), 1);
+  const all = [];
+  let told = 0;
+  try {
+    for (const _ of times) {
+      const [made, real] = [(await mine.next()).value, (await theirs.next()).value];
+      if (!made || !real) throw new Error("a picture to compare is missing");
+      if (turned) real.draw(turned, 0, 0, clip.w, clip.h);
+      const image = turned ? null : real.toVideoFrame();
+      const pair = [paint ? paint(image ?? turned.canvas, 0, 0.01) : image, made.toVideoFrame()];
+      for (const n of [0, 1]) {
+        gl.activeTexture(gl.TEXTURE0 + n);
+        load(both[n], pair[n]);
+      }
+      for (const one of [...pair, image, real, made]) one?.close();
+      draw(sheet, 0, 0, sheet.w, sheet.h);
+      gl.readPixels(0, 0, sheet.w, sheet.h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      lost();
+      let [off, light] = [0, 0];
+      for (let i = 0; i < bytes.length; i += 4) {
+        off += (bytes[i] + bytes[i + 1] / 255) * 8;
+        light += bytes[i + 2];
+      }
+      const fields = bytes.length / 4;
+      all.push(10 * Math.log10(65025 / Math.max(off / fields, 0.02)) - 5 * Math.min(1, Math.max(0, (84 - (light / fields) * (219 / 255)) / 50)));
+      if (performance.now() - told > 150) {
+        told = performance.now();
+        postMessage({ held: all.length / times.length });
+      }
+    }
+  } finally {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    input.dispose?.();
+  }
+  const round = (n) => Math.round(n * 10) / 10;
+  const mean = (list) => list.reduce((sum, one) => sum + one, 0) / list.length;
+  const long = Math.min(all.length, Math.max(1, Math.round(goal.rate / 4)));
+  return { usual: round(mean(all)), stretch: round(Math.min(...all.slice(long - 1).map((_, i) => mean(all.slice(i, i + long))))), worst: round(Math.min(...all)), pictures: all.length };
+}
+
 /* ---- the way on a phone: in short pieces, each in a worker of its own ----
    Whatever a browser holds on to while it works is given back when that worker ends, so it can't pile up over a clip.
    Every piece is put away at once, so a page that gets closed halfway goes on from the last one. */
@@ -877,12 +1066,20 @@ function nameColours(config) {
   config.description = bytes;
 }
 
-// H.264 High, at the lowest level that allows the size, the frame rate and the bitrate.
-function level({ w, h, rate, bitrate }) {
+// Whether an encoder's own header says that brightness runs from 0 to 255: the bit before the names of the colours and the one that says
+// they are there.
+function wide(description) {
+  const bytes = description ? new Uint8Array(description.buffer ?? description, description.byteOffset ?? 0, description.byteLength) : [];
+  const bits = Array.from(bytes, (one) => one.toString(2).padStart(8, "0")).join("");
+  return bits.includes("11" + "00000001".repeat(3));
+}
+
+// H.264, High unless another kind is asked for, at the lowest level that allows the size, the frame rate and the bitrate.
+function level({ w, h, rate, bitrate, kind = "64" }) {
   const blocks = Math.ceil(w / 16) * Math.ceil(h / 16);
   const [number] = [[42, 8704, 522240, 62.5], [50, 22080, 589824, 168.75], [51, 36864, 983040, 300], [52, 36864, 2073600, 300]]
     .find(([, frame, second, mbps]) => blocks <= frame && blocks * rate <= second * 1.001 && bitrate <= mbps * 1e6) ?? [52];
-  return `avc1.6400${number.toString(16)}`;
+  return `avc1.${kind}00${number.toString(16)}`;
 }
 
 onmessage = async ({ data }) => {
@@ -896,9 +1093,10 @@ onmessage = async ({ data }) => {
     if (data.plan) return postMessage({ plan: await planPieces(data.file, data.app, data.how) });
     if (data.piece !== undefined) return postMessage({ made: await makePiece(data.file, data.work, data.piece, data.way) });
     if (data.join) return postMessage({ done: await joinPieces(data.file, data.work) });
+    if (data.match) return postMessage({ done: await match(data.file, data.match, data.way) });
     postMessage({ done: await fit(data.file, data.app, data.how) });
   } catch (error) {
     if (!error?.plain) console.error(error);
-    postMessage({ stuck: Boolean(error?.stuck), plain: Boolean(error?.plain || error?.name === "QuotaExceededError"), failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
+    postMessage({ stuck: Boolean(error?.stuck), worse: Boolean(error?.worse), plain: Boolean(error?.plain || error?.name === "QuotaExceededError"), failed: error?.plain ? error.message : error?.name === "QuotaExceededError" ? "There isn't enough free space on this device for the copy." : `The copy could not be made. ${FIREFOX ? "Open this page in Chrome and try there." : "Close other heavy programs and try again."}`, detail: String(error?.stack ?? error) });
   }
 };
