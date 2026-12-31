@@ -254,3 +254,91 @@ test("a phone's piece that got stuck is made again, and the pieces still fit tog
   assert.deepEqual(tries, ["stuck", "ok", "stuck", "ok"]); // every piece has a worker of its own, so each is hit
   assert.deepEqual(copy, upTo(240));
 });
+
+// at: the second of every picture. sound: a film whose sound goes with them.
+async function other(at, sound, work) {
+  faults.now = null;
+  const page = await browser.newPage();
+  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.evaluate(LAB);
+  const got = await page.evaluate(async ([at, sound, work]) => {
+    const M = await import("/vendor/mediabunny-1.66.8.min.mjs");
+    const pen = new OffscreenCanvas(320, 180).getContext("2d", { alpha: false });
+    const output = new M.Output({ format: new M.Mp4OutputFormat(), target: new M.BufferTarget() });
+    const source = new M.CanvasSource(pen.canvas, { codec: "avc", bitrate: 1e6, keyFrameInterval: 1 });
+    output.addVideoTrack(source);
+    const from = sound && await new M.Input({ source: new M.BlobSource(await (await fetch(`data:video/mp4;base64,${sound}`)).blob()), formats: M.ALL_FORMATS }).getPrimaryAudioTrack();
+    const loud = from && new M.EncodedAudioPacketSource("aac");
+    if (loud) output.addAudioTrack(loud);
+    await output.start();
+    if (loud) for await (const packet of new M.EncodedPacketSink(from).packets()) await loud.add(packet, { decoderConfig: await from.getDecoderConfig() });
+    for (let n = 0; n < at.length; n++) {
+      pen.fillStyle = `hsl(${n * 7} 60% 40%)`;
+      pen.fillRect(0, 0, 320, 180);
+      await source.add(at[n], (at[n + 1] ?? at[n] + 1 / 60) - at[n]);
+    }
+    await output.finalize();
+    const { clip, done, failed, detail } = await ask({ file: new File([output.target.buffer], "made up.mp4", { type: "video/mp4" }), ...work });
+    if (!done) return { clip, failed, detail };
+    const copy = new M.Input({ source: new M.BlobSource(done.copy), formats: M.ALL_FORMATS });
+    return { video: await (await copy.getPrimaryVideoTrack()).computeDuration(), audio: await (await copy.getPrimaryAudioTrack()).computeDuration() };
+  }, [at, sound, work]);
+  await page.close();
+  return got;
+}
+
+test("a recording that only starts slowly is known by its fastest second", { skip }, async () => {
+  const slow = Array.from({ length: 260 }, (_, i) => i / 20);
+  const { clip } = await other([...slow, ...Array.from({ length: 120 }, (_, i) => 13 + i / 60)], null, { look: true });
+  assert.equal(Math.round(clip.fps), 20);
+  assert.equal(clip.top, 60);
+  const steady = await other(slow, null, { look: true });
+  assert.equal(steady.clip.top, 20);
+});
+
+test("sound that goes on long after the picture comes along whole", { skip }, async () => {
+  const film = fs.readFileSync(new URL("./clip.mp4", import.meta.url)).toString("base64"); // 16 seconds of AAC
+  const got = await other(Array.from({ length: 60 }, (_, i) => i / 60), film, { app: "tiktok", how: { look: "blur", way: 0 } });
+  assert.equal(got.failed, undefined, got.detail);
+  assert.ok(Math.abs(got.video - 1) < 0.1, String(got.video));
+  assert.ok(got.audio > 15.5, String(got.audio));
+});
+
+test("on a phone too a recording that stands still at first is made in pieces", { skip }, async () => {
+  const work = await phone([...Array.from({ length: 12 }, (_, i) => i), ...Array.from({ length: 180 }, (_, i) => 12 + i / 60)]);
+  assert.deepEqual(work, []);
+});
+// Makes the first pieces of such a film. Gives what went wrong.
+async function phone(at) {
+  faults.now = null;
+  const page = await browser.newPage();
+  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.evaluate(LAB);
+  const got = await page.evaluate(async (at) => {
+    const M = await import("/vendor/mediabunny-1.66.8.min.mjs");
+    const pen = new OffscreenCanvas(320, 180).getContext("2d", { alpha: false });
+    const output = new M.Output({ format: new M.Mp4OutputFormat(), target: new M.BufferTarget() });
+    const source = new M.CanvasSource(pen.canvas, { codec: "avc", bitrate: 1e6, keyFrameInterval: 1 });
+    output.addVideoTrack(source);
+    await output.start();
+    for (let n = 0; n < at.length; n++) {
+      pen.fillStyle = `hsl(${n * 7} 60% 40%)`;
+      pen.fillRect(0, 0, 320, 180);
+      await source.add(at[n], (at[n + 1] ?? at[n] + 1 / 60) - at[n]);
+    }
+    await output.finalize();
+    const file = new File([output.target.buffer], "made up.mp4", { type: "video/mp4" });
+    const { plan: work, failed } = await ask({ file, app: "tiktok", how: { look: "blur" }, plan: true });
+    if (failed) return [failed];
+    const wrong = [];
+    for (const way of [0, 1]) { // as the page does it: on a slow machine the check can give up
+      const { made, stuck, detail } = await ask({ file, work, piece: 0, way });
+      if (made) return [];
+      wrong.push(detail);
+      if (!stuck) break;
+    }
+    return wrong;
+  }, at);
+  await page.close();
+  return got;
+}

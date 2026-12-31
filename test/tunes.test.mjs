@@ -125,6 +125,10 @@ test("nothing is said about a tempo or key that nobody gave", () => {
   assert.deepEqual(readName("Sock.mp3"), { title: "Sock", bpm: 0, key: -1, v: 0 });
   assert.deepEqual(readName("moth lamp v4 142bpm Fmin.wav"), { title: "moth lamp", bpm: 142, key: 17, v: 4 });
   assert.deepEqual(readName("Night C#m v2.flac"), { title: "Night", bpm: 0, key: 13, v: 2 });
+  assert.deepEqual(readName("Fm 90 bpm dream.wav"), { title: "dream", bpm: 90, key: 17, v: 0 });
+  assert.equal(readName("Cmin 140.wav").key, 12);
+  assert.deepEqual(readName("I Am fire Gm.wav"), { title: "I Am fire", bpm: 0, key: 19, v: 0 });
+  for (const name of ["I Am Legend", "who am i", "get em", "A Major Problem", "call me a major", "Here I Am", "3 AM", "Late Night FM", "wait a min"]) assert.deepEqual(readName(`${name}.wav`), { title: name, bpm: 0, key: -1, v: 0 }); // words
 });
 
 test("beats are found by title, tempo and key, and have an address of their own", () => {

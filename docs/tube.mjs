@@ -110,6 +110,7 @@ export function tubeDeck(place) {
     },
     duration: { get: () => player?.getDuration() || NaN },
     paused: { get: () => !playing },
+    asked: { get: () => asked }, // nobody has paused it since
     starting: { get: () => asked && !player && !resting }, // it will play once it answers
     ended: { get: () => over },
     readyState: { get: () => (player ? 4 : 0) },
@@ -153,8 +154,8 @@ export function tubeDeck(place) {
     async play() {
       rested();
       held = 0;
-      if (player) player.playVideo();
-      else asked = true;
+      asked = true;
+      player?.playVideo();
     },
     pause() {
       asked = false;
@@ -167,7 +168,7 @@ export function tubeDeck(place) {
       const mine = run;
       from = at;
       resting = rest;
-      asked = true;
+      asked = !rest;
       deck.failed = fail;
       const spot = place.appendChild(document.createElement("div"));
       load().then(() => {

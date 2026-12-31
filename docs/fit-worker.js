@@ -2,7 +2,7 @@
 // Decoding and encoding are the browser's own, on the graphics card where it can.
 // Raise the numbers after the names here and in fitter.mjs with every change to these files.
 import { ALL_FORMATS, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, canEncodeAudio } from "./vendor/mediabunny-1.66.8.min.mjs";
-import { APPS, PRINT, apart, asItIs, cutAt, echo, plan, strays, ticks } from "./fitplan.mjs?6";
+import { APPS, PRINT, apart, asItIs, cutAt, echo, plan, strays, ticks } from "./fitplan.mjs?7";
 
 const said = (text) => Object.assign(new Error(text), { plain: true });
 const FIREFOX = navigator.userAgent.includes("Firefox");
@@ -255,7 +255,8 @@ function looker() {
 
 // Goes along while a copy is made. The copy is opened again right behind the encoder, and each second of it is held against
 // what went in. It says "stuck" as soon as one doesn't follow, so nothing more is made of a copy that is thrown away.
-function follow(goal) {
+// way: as in `stuck`. Only the first way is looked at closely, so a copy can't be refused every time for one small thing.
+function follow(goal, way = 0) {
   const { look, flush, end } = looker();
   const [left, top, pw, ph] = goal.place;
   const mine = [left / goal.w, top / goal.h, pw / goal.w, ph / goal.h];
@@ -311,7 +312,7 @@ function follow(goal) {
   };
   async function judge(part, to) {
     const want = theirs.filter(({ time }) => time >= part.from - NEAR && time < to - NEAR);
-    const bad = strays(part.shown, want, theirs);
+    const bad = strays(part.shown, want, theirs, !way);
     if (bad) {
       // What was read of the copy can be wrong too, the copy being fine. So this second is opened once more, another way.
       const more = await slowly(config);
@@ -322,7 +323,7 @@ function follow(goal) {
       const all = again.ok() && (await again.flush());
       flush();
       if (again.one.state !== "closed") again.one.close();
-      if (!all || strays(shown, want, theirs)) throw stuck();
+      if (!all || strays(shown, want, theirs, !way)) throw stuck();
       console.warn("the check misread a second of the copy, which is fine");
     }
     part.chunks = part.shown = undefined;
@@ -408,7 +409,19 @@ async function standAlone(video, from, to) {
 }
 
 /* ---- the clip ---- */
-async function read(file) {
+// The most pictures in any second: a recording of a screen that stands still at first only starts slowly.
+async function fastest(video) {
+  const times = [];
+  for await (const { timestamp } of new EncodedPacketSink(video).packets(undefined, undefined, { metadataOnly: true })) times.push(timestamp);
+  times.sort((a, b) => a - b);
+  let most = 0;
+  for (let i = 0, j = 0; i < times.length; i++) {
+    while (times[i] - times[j] > 1 - NEAR) j++;
+    most = Math.max(most, i - j + 1);
+  }
+  return most;
+}
+async function read(file, part = false) {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const unread = () => said(`"${file.name}" can't be read as a video.`);
   const video = await input.getPrimaryVideoTrack().catch(() => { throw unread(); });
@@ -421,7 +434,7 @@ async function read(file) {
   const names = { avc: "H.264", hevc: "H.265", av1: "AV1", vp9: "VP9", vp8: "VP8" };
   if (!can && FIREFOX) throw said(`Firefox can't open ${names[codec] ?? "this kind of"} video for a copy. Open this page in Chrome for that.`);
   if (!can) throw said(`This browser can't open ${names[codec] ?? "this kind of"} video. Chrome or Edge on a computer with a graphics card usually can. Recording in H.264 works everywhere.`);
-  return { input, video, audio, clip: { w, h, seconds, fps: stats.averagePacketRate, hdr, bytes: file.size, codec: names[codec] ?? codec, sound: Boolean(audio), full, turned: rotation !== 0 || Boolean(flip), early: first < 0 } };
+  return { input, video, audio, clip: { w, h, seconds, fps: stats.averagePacketRate, top: stats.averagePacketRate < 23 && !part ? await fastest(video) : stats.averagePacketRate, hdr, bytes: file.size, codec: names[codec] ?? codec, sound: Boolean(audio), full, turned: rotation !== 0 || Boolean(flip), early: first < 0 } };
 }
 
 /* ---- where the copy goes ---- */
@@ -590,7 +603,8 @@ async function start({ clip, app, goal, audio, picture, zero }) {
     if (!copy && !bitrate) throw said("This browser can't make the sound for this clip. Try Chrome or Edge on Windows, or record with AAC sound.");
     sound = copy ? new EncodedAudioPacketSource(codec) : new AudioSampleSource({ codec: "aac", bitrate, transform: { numberOfChannels: 2, sampleRate: 48000 } });
     sound.copy = copy;
-    output.addAudioTrack(sound, { maximumPacketCount: Math.ceil(clip.seconds * 100 * 1.33) + 100 });
+    const long = Math.max(clip.seconds, await audio.computeDuration()); // the sound can go on after the picture
+    output.addAudioTrack(sound, { maximumPacketCount: Math.ceil(long * 100 * 1.33) + 100 });
   }
   await output.start();
 
@@ -656,7 +670,7 @@ async function fit(file, app, how) {
   const chosen = await choose(clip, app, how);
   const { goal } = chosen;
   const zero = await zeroOf(video, audio);
-  const check = goal.same ? null : follow(goal);
+  const check = goal.same ? null : follow(goal, how?.way);
   const picture = goal.same ? new EncodedVideoPacketSource(await video.getCodec()) : picturesFor(chosen, check.packet);
   const began = performance.now();
   const onTime = teller(clip.seconds);
@@ -768,7 +782,7 @@ async function planPieces(file, app, how) {
 const VERSION = 3; // of what a piece holds and how it is drawn
 
 async function makePiece(file, { clip, chosen, zero, key, cuts }, n, way) {
-  const { video } = await read(file);
+  const { video } = await read(file, true);
   const { from, to, count } = cuts[n];
   const folder = await folderOf();
   const name = `${pieceName(key, n)} ${crypto.randomUUID()}`; // an earlier try may still hold on to its file
@@ -776,7 +790,7 @@ async function makePiece(file, { clip, chosen, zero, key, cuts }, n, way) {
   let config;
   let at = 0;
   let frames;
-  const check = follow(chosen.goal);
+  const check = follow(chosen.goal, way);
   await putAway(folder, name, async (out) => {
     const picture = picturesFor(chosen, (packet, about) => {
       if (about) config ??= { ...about, description: about.description && [...new Uint8Array(about.description)] };
@@ -784,8 +798,9 @@ async function makePiece(file, { clip, chosen, zero, key, cuts }, n, way) {
       packets.push([packet.data.byteLength, packet.type === "key" ? 1 : 0, packet.timestamp, packet.duration]);
     });
     // The encoder is used as it is for a whole clip. Only what comes out of it goes here instead of into a film.
+    // A steady frame rate shows one picture many times.
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: "reserve" }), target: new StreamTarget(new WritableStream({})) });
-    output.addVideoTrack(picture, { maximumPacketCount: count * 4 + 100 });
+    output.addVideoTrack(picture, { maximumPacketCount: count * 4 + Math.ceil(((to ?? clip.seconds + zero) - from) * chosen.goal.fps) + 100 });
     await output.start();
     const tell = teller((to ?? clip.seconds + zero) - from);
     const made = await draw({ video, clip, goal: chosen.goal, zero, picture, from, to: to ?? Infinity, onTime: (time) => tell(time + zero - from), way, check });

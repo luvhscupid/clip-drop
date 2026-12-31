@@ -194,6 +194,7 @@ const plainly = (text) => text.toLowerCase().replaceAll("♯", "#").replaceAll("
 export const findTunes = (beats, words) => beats.filter((beat) => plainly(`${beat.title} ${factsOf(beat)} ${groupName(beat)}`).includes(plainly(words.trim())));
 
 const bare = (name) => name.replace(/\.\w{2,4}$/, "").replace(/[_-]+/g, " ");
+const LAST = /^(\s+(\d[\d.]*(\s*bpm)?|v(er(sion)?)?\.?\s?\d{1,2}|final|master(ed)?|mix(down)?|export))*\s*$/i; // nothing but these follows
 // What a file's own name says: "moth lamp v4 142bpm Fmin.wav".
 export function readName(name) {
   let left = ` ${bare(name)} `;
@@ -202,8 +203,14 @@ export function readName(name) {
     if (found) left = left.replace(found[0], " ");
     return found;
   };
+  // Before the rest goes, because where it stands tells it from a word: "I Am Legend" and "call me a major" name no key.
+  const key = [...left.matchAll(/\s([A-G])\s?([#♯b♭]|sharp|flat)?\s?(major|maj|minor|min|m)(?=\s)/gi)].find((one) => {
+    const after = left.slice(one.index + one[0].length);
+    if (/^\s([A-G]M|a\s.*)$/.test(one[0]) || /\sI\s+am$/i.test(left.slice(0, one.index) + one[0])) return false; // "3 AM", "wait a min" and "Here I Am"
+    return (/[A-G]/.test(one[1]) || /^(maj|min)$/i.test(one[3])) && (LAST.test(after) || /^\s+[\d.]+\s*bpm\s/i.test(after) || /\d\s*bpm$/i.test(left.slice(0, one.index)));
+  });
+  if (key) left = left.replace(key[0], " ");
   const bpm = grab(/\s(\d{2,3}(?:\.\d+)?)\s*bpm(?=\s)/i);
-  const key = grab(/\s([A-G])\s?([#♯b♭]|sharp|flat)?\s?(major|maj|minor|min|m)(?=\s)/i);
   const v = grab(/\sv(?:er(?:sion)?)?\.?\s?(\d{1,2})(?=\s)/i);
   grab(/\s(final|master(ed)?|mix(down)?|export)(?=\s)/i);
   const root = key ? ({ c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[key[1].toLowerCase()] + (/#|♯|sharp/i.test(key[2] ?? "") ? 1 : key[2] ? 11 : 0)) % 12 : -1;

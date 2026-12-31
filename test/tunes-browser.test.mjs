@@ -63,7 +63,7 @@ async function open(beats, address = "?tunes", { sound = {}, before: first, ...m
     if (!fs.existsSync(path.join(DOCS, name))) return answer.writeHead(404).end();
     const body = fs.readFileSync(path.join(DOCS, name));
     answer.writeHead(200, { "content-type": TYPES[path.extname(name)] ?? "application/octet-stream" });
-    answer.end(/\.(html|m?js)$/.test(name) ? String(body).replaceAll("https://www.googleapis.com", `http://localhost:${server.address().port}`) : body);
+    answer.end(/\.(html|m?js)$/.test(name) ? String(body).replaceAll("\\\n", "").replaceAll("https://www.googleapis.com", `http://localhost:${server.address().port}`) : body);
   });
   server.maxRequestsPerSocket = 1; // on a connection it has used before, the browser itself would ask again
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

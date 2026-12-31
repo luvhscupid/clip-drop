@@ -191,7 +191,10 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
     if (answer.status === 404) return;
     if (!answer.ok) throw said("Google wants a short break. Try again in a minute.");
     const facts = await answer.json();
-    return facts.trashed || wordsOf(facts) !== undefined && wordsOf(facts) !== null ? facts : { ...facts, text: await (await fetch(videoUrl(cfg, id), { cache: "no-store" })).text() };
+    if (facts.trashed || wordsOf(facts) !== null) return facts;
+    const words = await fetch(videoUrl(cfg, id), { cache: "no-store" });
+    if (!words.ok) throw said("Google wants a short break. Try again in a minute."); // its refusal isn't what is in the file
+    return { ...facts, text: await words.text() };
   }
 
   const unmark = () => [MARK, ...OLD].forEach(store.drop);
@@ -293,6 +296,14 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       await owner.open(made.id).catch(console.error); // upload() looks again. Without its id the clip would get a second entry
       return made.id;
     },
+    // The entry that has this video already, when the answer to begin() never came. Gives its id.
+    async holds(post) {
+      const query = new URLSearchParams({ q: `'${cfg.folderId}' in parents and trashed=false and properties has { key='youtube' and value='${post}' }`, fields: "files(id,properties,capabilities(canTrash))" });
+      const { files } = await (await call(`${FILES}?${query}`)).json();
+      const one = files.find((file) => file.properties?.youtube === post && file.capabilities?.canTrash);
+      if (one) mine.add(one.id);
+      return one?.id;
+    },
     // Files take the folder's "anyone with the link". Seen the way a friend's browser sees it, and set by hand if not.
     async open(id) {
       const seen = await fetch(`${FILES}/${id}?fields=id&key=${cfg.apiKey}`).catch(() => null);
@@ -344,8 +355,8 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       if (!answer.status || answer.status >= 500) throw said("The connection keeps breaking."); // nobody knows, and a second one would be a second video
       return null;
     },
-    // A clip as Drive has it now: { trashed, properties }.
-    now: (id) => call(`${FILES}/${id}?fields=trashed,properties`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
+    // A clip as Drive has it now: { name, createdTime, trashed, properties }.
+    now: (id) => call(`${FILES}/${id}?fields=name,createdTime,trashed,properties`, { cache: "no-store" }).then((answer) => answer.json(), (error) => {
       if (error.status === 404) return { trashed: true };
       throw error;
     }),

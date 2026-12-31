@@ -13,7 +13,7 @@ import { makeTools } from "./manage.mjs";
 import { makeFitter } from "./fitter.mjs";
 import { makeDesk } from "./desk.mjs";
 import { APPLE, addressOf, beginVisit, blocks, busyness, hev1Offset, keptWhole, readIndex, settled, thrifty, tidyKept, watch } from "./player.mjs";
-import { captions, fromVtt, isSubtitles, subtitlesOf } from "./subtitles.mjs";
+import { captions, fromVtt, isSubtitles, subtitlesName, subtitlesOf } from "./subtitles.mjs";
 
 window.clipsStep = "starting";
 const times = {}; // what ?stats shows: milliseconds since the page was asked for
@@ -215,13 +215,14 @@ function lookOf(file) {
   }
   return looks.get(file.id);
 }
-const showing = () => current ?? (tab === "tunes" ? null : clips[0]); // on that tab the colour comes from a beat
+const onTunes = () => tab === "tunes" || Boolean(tuneAsked(location.search)); // or a beat is open that was found from another tab
+const showing = () => current ?? (onTunes() ? null : clips[0]); // there the colour comes from a beat
 function ground(colour = NEUTRAL) {
   page.style.setProperty("--ground", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
 }
 async function tint(file) {
-  if (!file && tab === "tunes") return void tunes?.tint();
+  if (!file && onTunes()) return void tunes?.tint();
   const { colour } = file ? await lookOf(file) : {};
   if (file === showing()) ground(colour);
 }
@@ -239,8 +240,6 @@ function brightFrame(file, here) {
     let best = { top: 0, picture: BLACK };
     const clip = document.createElement("video");
     const canvas = document.createElement("canvas");
-    canvas.width = 960;
-    canvas.height = 540;
     let place = 0;
     const done = (picture = "") => {
       clearTimeout(late);
@@ -263,6 +262,9 @@ function brightFrame(file, here) {
     // refused (Low Power Mode), the seek is tried all the same.
     clip.onloadedmetadata = async () => {
       if (!clip.videoWidth) return done();
+      const k = 960 / Math.max(clip.videoWidth, clip.videoHeight); // its own shape, or a tall clip would be squashed
+      canvas.width = Math.round(clip.videoWidth * k);
+      canvas.height = Math.round(clip.videoHeight * k);
       await Promise.race([clip.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]);
       if (!clip.onseeked) return;
       clip.pause();
@@ -276,7 +278,7 @@ function brightFrame(file, here) {
       });
       if (!clip.onseeked) return;
       try {
-        canvas.getContext("2d").drawImage(clip, 0, 0, 960, 540);
+        canvas.getContext("2d").drawImage(clip, 0, 0, canvas.width, canvas.height);
         const { dark, top } = measure(canvas);
         if (!dark && top > best.top) best = { top, picture: canvas.toDataURL("image/jpeg", 0.75) };
         if (best.top >= BRIGHT) done(best.picture);
@@ -434,7 +436,7 @@ const loadTunes = () => (getting ??= import("./tunes.mjs").then(async ({ makeTun
     cfg, owner, visitors, sheets, openSheet, closeSheet, leave, toast, move, reload, go, ground, keep, kept, notesFor, thrifty,
     apple: APPLE, address: (file) => addressOf(cfg, file), whole: keptWhole, settled, blocks: (id) => blocks(cfg, id),
     beats: () => beats,
-    shown: () => tab === "tunes",
+    shown: onTunes,
     notesOf: (file) => notesOf(noted, file.id),
     hush: () => video.pause(),
     onLeave: (then) => (leaveSheet = then),
@@ -537,6 +539,7 @@ function dock() {
     words = "";
     dock();
     home();
+    $("dock").focus({ preventScroll: true }); // not a button: the space bar plays a beat
     for (const one of $("dock").children) move(one, [{ transform: "scale(.8)", opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none" }], 380);
   };
 }
@@ -749,10 +752,10 @@ async function showLines(file) {
   const has = hasLines(file);
   if (file === current) oneKind();
   $("cc").hidden = !has && !owner.known(); // the owner can have them made
-  $("cc").setAttribute("aria-pressed", has && wantLines);
+  has ? $("cc").setAttribute("aria-pressed", wantLines) : $("cc").removeAttribute("aria-pressed");
   $("cc").setAttribute("aria-busy", sheets.making(file));
   $("cc").dataset.word = !has ? "Make subtitles" : `Subtitles ${wantLines ? "on" : "off"}`;
-  $("cc").ariaLabel = !has ? "Make subtitles" : wantLines ? "Turn subtitles off" : "Turn subtitles on";
+  $("cc").ariaLabel = has ? "Subtitles" : "Make subtitles";
   subtitles.set(written ?? []);
   subtitles.show(wantLines && has);
   player.classList.toggle("worded", wantLines && has);
@@ -771,6 +774,8 @@ $("cc").onclick = () => {
   toast(wantLines ? "Subtitles on" : "Subtitles off");
 };
 
+let saves = false; // a download is on its way: the page stays, so nothing is asked. Before all others that ask: they are heard in this order
+addEventListener("beforeunload", (event) => saves && event.stopImmediatePropagation());
 /* ---- the owner's buttons. What they do is in manage.mjs ---- */
 const owner = makeOwner(cfg);
 const visitors = makeVisitors({
@@ -788,7 +793,6 @@ const sheets = makeTools({
   time: () => video.currentTime,
   textOf: (file) => subtitlesOf(texts, file.id),
   notesOf: (file) => notesOf(noted, file.id),
-  isOpen: async (file) => Boolean((await notesFor(file)).open),
   // Drive's list can be a moment behind, so what was just written is known from here.
   wrote(file, id, notes) {
     const name = notesName(file.id);
@@ -796,6 +800,16 @@ const sheets = makeTools({
     if (!id) return;
     noted.push({ id, name });
     read.set(id, notes);
+    wroteAt.set(id, Date.now());
+  },
+  // The same for subtitles, or the panel would show the old ones again and take its own change for another device's.
+  wroteWords(file, id, lines) {
+    const name = subtitlesName(file.id);
+    const old = subtitlesOf(texts, file.id);
+    texts = texts.filter((one) => one.name !== name);
+    if (!id) return void (old && scribbled.set(old.id, { at: Date.now(), file: null }));
+    texts.push({ id, name });
+    read.set(id, lines);
     wroteAt.set(id, Date.now());
   },
   linkOf: (file) => linkOf(links, file.id),
@@ -833,6 +847,7 @@ function changed() {
   dock();
   ownButtonsShow();
   if (owner.signedIn()) {
+    visitors.settle().catch(console.error);
     mend();
     shareCovers();
   }
@@ -862,7 +877,7 @@ const fitter = makeFitter({
   // Sounds that are dropped on the Tunes tab, or on its open sheet, are for there. Anywhere else they go to Files, as ever.
   beats(files) {
     if (tunes) return tunes.takes(files);
-    if (tab !== "tunes" || !owner.known() || !files.some(isSound)) return false;
+    if (!onTunes() || !owner.known() || !files.some(isSound)) return false;
     withTunes(() => tunes.takes(files));
     return true;
   },
@@ -898,10 +913,10 @@ function mix() {
   fit();
   if (current) speak();
 }
-// Only an open clip asks the comments server. Without an answer the clip and the owner's comments are there all the same.
+// Only an open clip asks the comments server. Without an answer everything stays as it was.
 async function showTheirs(file, open) {
-  const got = open && visitors.on ? await visitors.of(file.id).catch((error) => (console.error(error), null)) : null;
-  if (file !== current || JSON.stringify(got) === JSON.stringify(theirs) || (sent && theirs)) return;
+  const got = open && visitors.on ? await visitors.of(file.id).catch(console.error) : null;
+  if (got === undefined || file !== current || JSON.stringify(got) === JSON.stringify(theirs) || (sent && theirs)) return;
   theirs = got;
   if (!got && composing && !owner.known()) compose(false);
   mix();
@@ -913,7 +928,9 @@ const forget = (ids) => {
 $("talks").onclick = () => visitors.talkSheet({ own: comments, theirs: theirs ?? [], jump: (at) => seekTo(at), gone: forget });
 // What visitors wrote since the owner last looked, over the list. Nobody else sees that button.
 async function showNews() {
-  if (!visitors.on || !owner.known() || !noted.some(({ description }) => !description || /"open":true/.test(description))) return;
+  if (!visitors.on || !owner.known()) return;
+  if (owner.by === "pc") await visitors.settle().catch(console.error); // silently, an iPhone after its next Face ID
+  if (!noted.some(({ description }) => !description || /"open":true/.test(description))) return;
   const got = await visitors.news().catch((error) => (console.error(error), null));
   if (!got) return;
   $("news").hidden = !got.fresh;
@@ -1022,7 +1039,7 @@ function sendComment() {
     const { file, at, was } = compose(false, true);
     const old = { note: $("note").textContent, comments };
     const next = withComment(old, { at, text });
-    landed = next.comments.find((one) => one.at === at && !comments.includes(one));
+    const mine = (landed = next.comments.find((one) => one.at === at && !comments.includes(one)));
     comments = next.comments; // on the bar at once, in Drive a moment later
     mix();
     if (was) video.play().catch(() => {});
@@ -1037,7 +1054,7 @@ function sendComment() {
       const join = (other) => [text, other].filter((one) => one?.trim()).join(" ");
       if (file !== current) return void drafts.set(file.id, join(drafts.get(file.id)));
       if (composing) $("saying").value = join($("saying").value);
-      comments = comments.filter((one) => one.at !== at || one.text !== landed?.text);
+      comments = comments.filter((one) => one.at !== at || one.text !== mine?.text);
       mix();
       if (composing) return;
       compose(true);
@@ -1144,7 +1161,7 @@ function loads() {
 function buttons() {
   const paused = video.paused || video.ended;
   put($("play"), paused ? "play" : "pause", paused ? "Play" : "Pause");
-  put($("mute"), video.muted ? "off" : "on", video.muted ? "Turn sound on" : "Mute");
+  put($("mute"), video.muted ? "off" : "on", "Sound"); // pressed says whether it is on
   $("mute").dataset.word = `Sound ${video.muted ? "off" : "on"}`;
   $("mute").setAttribute("aria-pressed", !video.muted);
   $("loud").hidden = !video.muted && !LEVELS; // a browser may start a clip without sound, and nobody looks for that behind the gear
@@ -1292,7 +1309,7 @@ onVideo("playing", () => {
   video.classList.remove("hide");
 });
 
-function start(file, from) {
+function start(file, from, quiet) {
   $("over").innerHTML = "";
   ring();
   const closed = new AbortController();
@@ -1327,7 +1344,7 @@ function start(file, from) {
       const side = noTube.delete(file.id) ? undefined : "drive"; // both once more, or the one that was asked for
       openClip(file, moment, side);
     };
-  }, shapeOf(file));
+  }, shapeOf(file), quiet);
   if (video.paused) ring(null);
   engine.index.then((index) => {
     if (!index) return;
@@ -1343,7 +1360,7 @@ function start(file, from) {
 }
 
 // A clip that is on YouTube plays from there, and from Drive when YouTube can't. side: the one that was asked for.
-function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") {
+function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive", quiet = false) {
   compose(false);
   closeClip();
   clearTimeout(resting);
@@ -1398,7 +1415,7 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive") 
 
   if (side === "youtube") return showTube(file, from);
   const load = bitrate(file);
-  if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from);
+  if (load < HEAVY || !matchMedia("(pointer: coarse)").matches) return start(file, from, quiet);
   $("over").innerHTML = `<div class="heavy"><b>Heavy clip, ${Math.round(load)} Mbps</b><p>It may stutter on a phone, even on good Wi-Fi.</p><div><button type="button" class="pill w" data-heavy>Play anyway</button>${postId(file) ? '<button type="button" class="pill" data-tube>YouTube version</button>' : ""}</div></div>`;
   $("over").querySelector("[data-heavy]").onclick = () => start(file, from);
   if (postId(file)) $("over").querySelector("[data-tube]").onclick = () => {
@@ -1456,14 +1473,12 @@ function showTube(file, at = 0) {
   // place for one without. A paused clip stays paused at its moment.
   let theirs = false;
   let begun = false; // the player that is there has played
-  let quietly = false; // it wasn't meant to
   const open = (from, rest = false) => {
     theirs = wantLines && !hasLines(file);
     begun = false;
-    quietly = rest;
     wait(false);
     $("sharp").textContent = "HD";
-    $("sharp").ariaLabel = ownButtons ? "Hide YouTube's own buttons" : "Choose the quality with YouTube's own buttons";
+    $("sharp").ariaLabel = "Choose the quality with YouTube's own buttons";
     $("sharp").setAttribute("aria-pressed", ownButtons);
     deck.open(id, {
       at: from,
@@ -1487,7 +1502,7 @@ function showTube(file, at = 0) {
         noTube.add(file.id);
         if (!known) {
           toast(`${tubeWhy(code)}, so here's Drive`);
-          return openClip(file, now, "drive");
+          return openClip(file, now, "drive", !deck.asked || document.hidden); // it stays paused if somebody paused it, or put the page away
         }
         deck.stop();
         player.classList.add("lost");
@@ -1576,7 +1591,7 @@ function showTube(file, at = 0) {
   oneKind = () => {
     const wants = wantLines && !hasLines(file);
     if (wants === theirs || (wants && beside)) return; // an empty box may be filled again in a moment
-    open(Math.min(deck.currentTime, Math.max(0, length() - 0.1)), begun ? deck.paused : quietly);
+    open(Math.min(deck.currentTime, Math.max(0, length() - 0.1)), begun ? deck.paused : !deck.asked); // paused, or not asked to play before it answered
   };
 }
 
@@ -1584,7 +1599,7 @@ const moving = () => [reel, $("tube")]; // what goes along with the finger
 const sideways = () => video !== deck || canFill() || setFull(SIDEWAYS.matches && !beside);
 let stepping = false;
 async function step(by, from = 0) {
-  if (stepping || beside || clips.length < 2) return;
+  if (stepping || beside || !current || clips.length < 2) return;
   stepping = true;
   const file = around(by);
   learnt();
@@ -1592,9 +1607,10 @@ async function step(by, from = 0) {
   const url = new URL(`?v=${file.id}${wantStats ? "&stats" : ""}`, location);
   const was = current;
   await slides[0]?.finished.catch(() => {});
-  const here = current === was; // or the player was closed meanwhile
+  const here = current === was && !$("sheet").firstChild; // or the player was closed meanwhile, or Share or the pencil pressed: that is for this clip
   if (here) {
     history.replaceState(null, "", url);
+    shownAt = location.href;
     openClip(file);
   }
   for (const slide of slides) slide.cancel();
@@ -1655,7 +1671,7 @@ for (const area of [stage, player]) {
     if (dy) {
       swiped = Date.now();
       const far = Math.abs(dy) > 56 || Math.abs(dy) / (Date.now() - at) > 0.45;
-      if (event.type === "pointerup" && far && clips.length > 1 && !stepping) return step(dy < 0 ? 1 : -1, dy);
+      if (event.type === "pointerup" && far && current && clips.length > 1 && !stepping) return step(dy < 0 ? 1 : -1, dy);
       if (stepping) return;
       for (const one of moving()) {
         one.style.transform = "";
@@ -1790,6 +1806,7 @@ for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener
 ASIDE.addEventListener("change", () => beside && fit());
 const watcher = new ResizeObserver(fit);
 for (const one of [player, stage, player.querySelector(".foot"), $("lines"), $("asks")]) watcher.observe(one);
+player.addEventListener("animationend", ({ animationName }) => animationName === "rise" && fit()); // while the buttons rise the page is longer than it will be
 new ResizeObserver(() => player.style.setProperty("--long", `${$("length").offsetWidth}px`)).observe($("length")); // how far the time moves over when the length goes
 new ResizeObserver(() => current && speak()).observe($("wave")); // a paused clip's bubble stays at its dot when the bar gets narrower
 
@@ -1803,6 +1820,7 @@ const calm = makeCalm({
   busy: () => beside || stepping || ownButtons || Boolean(composing) || geared() || !$("slide").hidden || $("wave").classList.contains("grab") || Boolean($("sheet").firstChild || $("over").firstChild) || /\b(awaits|lost)\b/.test(player.className),
   at: () => video.currentTime,
   blind: () => video === deck,
+  theirs: () => !canFill(),
 });
 function wake() {
   calm.wake();
@@ -1820,7 +1838,8 @@ function setFull(on) {
   player.classList.toggle("full", full);
   showGears(false);
   // A computer in full screen shows only what is inside the player.
-  (document.fullscreenElement === player ? player : document.body).append($("sheet"), $("leaving"), $("toast"));
+  const place = document.fullscreenElement === player ? player : document.body;
+  if ($("sheet").parentNode !== place) place.append($("sheet"), $("leaving"), $("toast")); // put in anew, a field in it would lose its keyboard
   buttons();
   wake();
   fit();
@@ -1856,10 +1875,11 @@ function showPlayer(file, from) {
   const first = !current;
   if (first) {
     if (!player.hidden) endMoves(); // it was still on its way out
-    player.hidden = false;
+    player.hidden = player.inert = false;
     page.classList.add("lock");
     if (!spare.dataset.clip) spare.load(); // inside the tap, so an iPhone lets it play with sound later
     $("home").inert = $("dock").inert = true;
+    player.focus({ preventScroll: true }); // not a button: the space bar plays
   }
   openClip(file, from);
   if (first) {
@@ -1880,6 +1900,7 @@ async function hidePlayer() {
   const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
+  player.inert = true; // on its way out: a second press, a roll of the wheel or a swipe isn't meant for it any more
   wake();
   ring(null);
   $("over").innerHTML = "";
@@ -1978,7 +1999,7 @@ function show() {
     $("view").insertAdjacentHTML("afterbegin", notice("This clip isn't on this page", "It may have been deleted. The other clips are below."));
     return;
   }
-  if (wantedTab !== tab) {
+  if (wantedTab !== tab && !(tune && finding)) { // a beat found on another tab leaves the search as it is
     const side = TABS.indexOf(wantedTab) > TABS.indexOf(tab) ? 44 : -44;
     tab = wantedTab;
     finding = false;
@@ -2027,8 +2048,25 @@ addEventListener("popstate", () => {
   history.pushState(null, "", shownAt); // back to where it was, until that is settled
   leave(() => history.back());
 });
-addEventListener("beforeunload", (event) => wouldLose() && event.preventDefault());
+addEventListener("beforeunload", (event) => (wouldLose() || unsaved || sent || (composing && $("saying").value.trim())) && event.preventDefault());
 const back = () => (cameFromList ? history.back() : go("./"));
+
+// A refusal by Google, or a file that isn't there yet, would open as a page of code in this one's place. So it is asked first.
+document.addEventListener("click", async (event) => {
+  const link = event.target.closest?.("a[href]");
+  if (!link?.href.startsWith(videoUrl(cfg, "").split("?")[0]) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const { href } = link;
+  const status = await fetch(href, { headers: { Range: "bytes=0-0" }, cache: "no-store", signal: AbortSignal.timeout(15000) }).then((answer) => (answer.body?.cancel(), answer.status), () => 0);
+  if (status === 200 || status === 206) {
+    saves = true;
+    setTimeout(() => (saves = false), 1000);
+    return location.assign(href);
+  }
+  const network = !status && (await blocks(cfg, new URL(href).pathname.split("/").at(-1))); // its page for that says nothing to this one
+  toast({ 0: network ? "Google is holding downloads back for your network. Try again later" : "No connection to Google Drive", 404: "Google Drive can't find this file", 416: "This file isn't in Drive yet. Try again in a few minutes" }[status]
+    ?? (status < 500 ? "Google is holding this file back for a while. Try again later" : "Google Drive didn't answer. Try again in a moment"));
+});
 
 /* ---- sheets ---- */
 let sheetFrom = null;
@@ -2173,7 +2211,7 @@ function fileSheet(file) {
   const source = escapeHtml(videoUrl(cfg, file.id));
   const picture = stillUrl(file, 1600);
   const body = preview === "image" && picture ? `<img class="picture" src="${escapeHtml(picture)}" alt="Preview" referrerpolicy="no-referrer">`
-    : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position"></div></div>`
+    : preview === "audio" ? `<div class="beat"><button type="button" class="round press" id="listen"></button><div class="wave" id="beat" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuenow="0"></div></div>`
     : preview === "text" ? "<pre>Loading</pre>" : "";
   const day = dayName(new Date(file.createdTime));
   const sheet = openSheet(file.name, `${body}<p>${[kind, sizeText(file), day].filter(Boolean).map(escapeHtml).join(", ")}.${body ? "" : " No preview for this kind of file."}${Number(file.size) > 1e9 ? " It's a big one, so Wi-Fi is best." : ""}</p><div class="act"><a class="pill w press" href="${escapeHtml(downloadUrl(cfg, file.id))}">${icon("down")}Download</a>${owner.known() ? '<button type="button" class="pill press" id="drop">Delete</button>' : ""}</div>${owner.known() && isSound(file) ? '<div class="ends"><button type="button" class="out" id="totunes">Move to Tunes</button></div>' : ""}`);
@@ -2189,6 +2227,13 @@ function fileSheet(file) {
     sound.src = videoUrl(cfg, file.id);
     let was = false;
     const at = () => (sound.duration ? sound.currentTime / sound.duration : 0);
+    const tell = () => {
+      if (!$("beat")) return; // the sheet is closed, and its sound still answers
+      $("beat").ariaValueMax = Math.round(sound.duration) || 0;
+      $("beat").ariaValueNow = Math.round(sound.currentTime);
+      $("beat").ariaValueText = `${clockText(sound.currentTime)} of ${clockText(sound.duration)}`;
+      line.draw(at());
+    };
     const line = scrubber($("beat"), (part, step) => {
       if (step === "start") {
         was = !sound.paused;
@@ -2209,7 +2254,7 @@ function fileSheet(file) {
       state();
       tunes?.hush(); // one sound at a time
     };
-    sound.ontimeupdate = () => line.draw(at());
+    sound.ontimeupdate = sound.onloadedmetadata = tell;
     sound.onerror = () => sound.getAttribute("src") && toast("This sound did not load");
     $("listen").onclick = () => (sound.paused ? sound.play().catch(() => {}) : sound.pause());
     $("beat").onkeydown = (event) => {
@@ -2282,8 +2327,12 @@ $("loud").onclick = () => {
 $("level").oninput = () => {
   const to = Number($("level").value);
   if (to) for (const one of [video, spare, deck]) one.volume = (to / 100) ** 2;
+  if (video.muted !== !to) video.muted = !to;
+};
+$("level").onchange = () => { // where it was let go. At 0, back from there it is as loud as before
+  const to = Number($("level").value);
   if (to) keep("clip volume", to);
-  if (video.muted !== !to) video.muted = !to; // back from there it is as loud as before
+  else for (const one of [video, spare, deck]) one.volume = (Number(kept("clip volume") ?? 100) / 100) ** 2;
 };
 document.addEventListener("pointerdown", (event) => $("slide").hidden || event.target.closest?.(".vol") || showLevel(false));
 $("gear").onclick = () => showGears(!geared());
@@ -2378,10 +2427,11 @@ async function listing() {
 // Subtitles are files in the folder too, but they belong to a clip and never show by themselves.
 function take(all) {
   const list = catchUp(all);
-  texts = list.filter(isSubtitles);
   links = list.filter(isLink);
   covers = list.filter(isCover);
-  noted = [...list.filter(isNotes), ...noted.filter((one) => lately(one.id) && !list.some(({ id }) => id === one.id))];
+  const newer = (some) => some.filter((one) => lately(one.id) && !scribbled.has(one.id) && !list.some(({ id }) => id === one.id)); // not in the list yet
+  noted = [...list.filter(isNotes), ...newer(noted)];
+  texts = [...list.filter(isSubtitles), ...newer(texts)];
   beats = tunesOf(list, (id) => scribbled.has(id));
   if (tunes) beats = tunes.arranged(beats);
   const held = heldBy(beats);
@@ -2401,6 +2451,10 @@ async function reload() {
   forgetWords(fresh);
   for (const [id, text] of lights) if (!text) lights.delete(id); // another device may have made them since
   renew(fresh);
+  again();
+}
+// The open clip as the new list has it.
+function again() {
   const same = current;
   if (!same || !clips.includes(same)) return;
   const { title, name, time, day } = clipText(same);
@@ -2442,10 +2496,7 @@ async function begin() {
   if (files) {
     forgetWords(fresh);
     renew(fresh);
-    if (current) {
-      showLines(current); // the old list may not have had them, or older words
-      showNotes(current, false);
-    }
+    again(); // the old list may have had another title, other words or none
   } else open(fresh);
   forgetDeleted();
   begun();
@@ -2490,11 +2541,13 @@ function renew(fresh) {
   files = shown.map((file) => Object.assign(before.get(file.id) ?? {}, { properties: undefined, thumbnailLink: undefined }, file)); // the open clip stays the same object
   clips = newestFirst(files.filter(isClip));
   loadStills();
-  if (!alike) tunes?.renewed();
+  if (alike) tunes?.noted();
+  else tunes?.renewed();
   if (same && !broken) return;
   broken = false;
   looks.clear();
-  if (!finding) home();
+  drawn = ""; // what a search has found can be gone, new or called otherwise
+  home();
   if (current && !clips.includes(current)) go("./");
   else if (!current) tint(showing());
 }

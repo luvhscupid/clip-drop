@@ -65,6 +65,19 @@ test("a steady frame rate drops or repeats frames without gaps", () => {
   assert.deepEqual(all(15, 30), steady(120));
 });
 
+test("a copy's width can be halved twice, or it comes out squeezed", () => {
+  for (const [w, h] of [[1206, 2622], [1170, 2532], [886, 1920], [2560, 1440], [1366, 768]]) for (const app of ["youtube", "tiktok", "instagram"]) for (const look of ["crop", "blur", "wide"]) {
+    const goal = plan({ ...clip, w, h }, app, { look });
+    assert.equal(goal.w % 4, 0, `${w} x ${h} for ${app}, ${look}: ${goal.w}`);
+  }
+  assert.deepEqual([plan({ ...clip, w: 2560, h: 1440 }, "youtube")].map(({ w, h }) => [w, h]), [[3840, 2160]]);
+});
+
+test("a clip that only starts slowly keeps 60 pictures a second", () => {
+  assert.equal(plan({ ...clip, fps: 20, top: 60 }, "tiktok").fps, 60);
+  assert.equal(plan({ ...clip, fps: 15, top: 15 }, "tiktok").fps, 30);
+});
+
 test("a copy is named after its clip and its app", () => {
   assert.equal(copyName("Replay 2026-12-23 20-53-10.mp4", "tiktok"), "Replay 2026-12-23 20-53-10 TikTok.mp4");
 });
@@ -103,6 +116,16 @@ test("a copy that follows its clip is told from one that goes round", () => {
   assert.equal(strays(film(60, 100), want, around), true); // pictures are missing
   assert.equal(strays(film(60, 120, () => 7), film(60, 120, () => 7, 0), film(0, 120, () => 7, 0)), false); // the clip stands still itself
   assert.equal(strays([], []), false);
+});
+
+test("a quiet scene in which one small thing goes round is told on the first try, and a fade is no fault", () => {
+  const thing = (n) => print(0).map((light, i) => (i === 500 + (n % 60) ? light + 60 : light));
+  const run = (from, to, shows = (n) => n) => Array.from({ length: to - from }, (_, i) => ({ time: (from + i) / 60, print: thing(shows(from + i)) }));
+  const want = run(60, 120);
+  assert.equal(strays(run(60, 120), want, run(0, 120), true), false);
+  assert.equal(strays(run(60, 120, (n) => 50 + (n % 10)), want, run(0, 120), true), true);
+  const fade = (from, to, by = 1) => Array.from({ length: to - from }, (_, i) => ({ time: (from + i) / 60, print: print(0).map((light) => light * (1 - (from + i) / 200) * by) }));
+  assert.equal(strays(fade(60, 120, 1.03), fade(60, 120), fade(0, 120), true), false); // the copy reads a little brighter
 });
 
 test("a picture that is a little brighter as a whole, or has more contrast, is the same picture", () => {

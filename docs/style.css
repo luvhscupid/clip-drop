@@ -14,7 +14,7 @@ body{margin:0;min-height:100svh;color:#fff;font:16px/1.4 -apple-system,BlinkMacS
 button,input,textarea,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left}
 a{color:inherit}
-:focus-visible{outline:3px solid #fff;outline-offset:3px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}#player:focus,#dock:focus{outline:0} /* only where the keyboard goes on from */
 h1,h2,.clip strong{font-family:Archivo,-apple-system,sans-serif;font-stretch:125%;font-weight:700;line-height:1.1;margin:0;letter-spacing:-.02em;text-wrap:balance}
 p{margin:0}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
@@ -177,7 +177,7 @@ video.hide{opacity:0}
 .wave svg{position:absolute;left:0;top:8px;width:100%;height:60px;display:block}
 .wave .dim{opacity:.42}
 .wave.gets .dim svg{-webkit-mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0);mask:linear-gradient(90deg,#000 var(--got),rgba(0,0,0,.4) 0)} /* what has loaded, and what hasn't */
-.wave .done{position:absolute;inset:0;overflow:hidden}
+.wave .done{position:absolute;inset:0;overflow:hidden;pointer-events:none} /* it stands out to the left, over a button there */
 .wave .done>div{position:absolute;inset:0}
 /* while it plays, the scrubber glides from one time update to the next */
 .wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
@@ -246,7 +246,7 @@ video.hide{opacity:0}
 #sides{justify-self:start;min-height:48px;font-size:14px}
 #tube{position:absolute;inset:0}
 #tube:not(.here) iframe{opacity:0}
-:is(.idle,.asks) #tube iframe{pointer-events:none} /* see calm.mjs */
+:is(.idle:not(.theirs),.asks) #tube iframe{pointer-events:none} /* see calm.mjs */
 #tube iframe{transition:opacity .25s;display:block;width:100%;height:100%;border:0;color-scheme:light} /* its own scheme: another one than the frame's paints it white until it has loaded */
 .player:not(.tubed) #sharp{display:none}
 .tubed #say,.tubed #load{display:none}
@@ -477,6 +477,7 @@ body:has(.full.tubed) .toast{top:auto;bottom:10px}
 .lean.player{padding-top:calc(var(--st) + var(--pushed));padding-bottom:0}
 .lean :is(.bar,.info,#sides,#gear,#talk,#write){display:none}
 .lean .stage{margin:0 auto;border-radius:0;width:min(100%,max(356px,calc(var(--ph)*.5*16/9)))}
+.lowest .stage{margin-top:min(0px,calc(var(--ph) - 328px))} /* no room for both: the picture keeps the size YouTube asks for and goes up out of sight a little */
 .lean.aside .stage{width:min(100%,max(280px,calc((var(--ph) - var(--rest))*16/9)))}
 .lean.beside #lines{height:40px;font-size:14px}.low.beside #lines,.lowest .foot{display:none!important}
 .lean .controls{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 12px;width:auto;margin:0;padding:6px 14px}

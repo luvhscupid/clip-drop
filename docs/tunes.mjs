@@ -600,6 +600,7 @@ export function makeTunes(page) {
     if (playing !== beat || takeOf(beat) !== take || lost) return;
     if (!there) return giveUp("No connection to Google Drive. Press play to try again");
     if (!sound.canPlayType(take.mimeType ?? "audio/mpeg")) return giveUp("This browser can't play this sound");
+    if (why === undefined && straight.delete(take.id)) return giveUp("This sound didn't load. Press play to try again"); // it did answer the worker, so this is no block
     const one = why !== undefined && why !== "network"; // this file only, because it was loaded too often
     if (!one) heldAt = Date.now();
     giveUp(one ? "Google is holding this sound back for a while. Try again later" : HELD_BACK);
@@ -970,7 +971,7 @@ export function makeTunes(page) {
       showMarks();
     }
     const notes = await page.notesFor(take).catch((error) => (console.error(error), null));
-    if (!current || takeOf(current).id !== take.id || sending) return;
+    if (!current || takeOf(current).id !== take.id || (sending && !anew)) return;
     if (!notes) return toast("The comments didn't load. Google is holding them back in this browser");
     opened = Boolean(notes.open);
     showTheirs(take);
@@ -978,10 +979,10 @@ export function makeTunes(page) {
     comments = notes.comments;
     showMarks();
   }
-  // Only an open beat asks the comments server. Without an answer the beat and the owner's comments are there all the same.
+  // Only an open beat asks the comments server. Without an answer everything stays as it was.
   async function showTheirs(take) {
-    const got = opened && visitors.on ? await visitors.of(take.id).catch((error) => (console.error(error), null)) : null;
-    if (!current || takeOf(current).id !== take.id || (sent && theirs) || JSON.stringify(got) === JSON.stringify(theirs)) return;
+    const got = opened && visitors.on ? await visitors.of(take.id).catch(console.error) : null;
+    if (got === undefined || !current || takeOf(current).id !== take.id || (sent && theirs) || JSON.stringify(got) === JSON.stringify(theirs)) return;
     theirs = got;
     if (!got && !owner.known()) compose(false);
     showMarks();
@@ -1138,19 +1139,18 @@ export function makeTunes(page) {
   makeLean($("art"), "#look");
 
   /* ---- how loud: this browser remembers it. An iPhone has only its own buttons for that, so nothing shows there ---- */
-  function loudness(to, keeps = true) {
+  function loudness(to) {
     hands.volume(to / 100);
     $("tloud").value = to;
     $("tloud").style.setProperty("--to", `${to}%`);
     $("tloud").setAttribute("aria-valuetext", `${to}%`);
     put($("tvol"), to ? "on" : "off");
-    if (keeps) page.keep("volume", to);
   }
   hands.settled.then((can) => {
     if (!can) return;
     $("vol").hidden = false;
     const was = Number(page.kept("volume") ?? 100);
-    loudness(was >= 0 && was <= 100 ? Math.round(was) : 100, false);
+    loudness(was > 0 && was <= 100 ? Math.round(was) : 100);
   });
   function openVolume(on) {
     if ($("tslide").hidden === !on) return;
@@ -1160,6 +1160,7 @@ export function makeTunes(page) {
   }
   $("tvol").onclick = () => openVolume($("tslide").hidden);
   $("tloud").oninput = (event) => loudness(Number(event.target.value));
+  $("tloud").onchange = ({ target }) => Number(target.value) && page.keep("volume", Number(target.value)); // where it was let go. Not 0: on another day nobody would find out why a beat is silent
   $("vol").onkeydown = (event) => {
     if (event.key !== "Escape" || $("tslide").hidden) return;
     event.stopPropagation();
@@ -1417,7 +1418,7 @@ export function makeTunes(page) {
 
   /* ---- beats on their way up ---- */
   const going = []; // { facts, take, file, row, project, projectRow, beat, picture, state, why }
-  addEventListener("beforeunload", (event) => (keeps || going.some((job) => job.state === "ends")) && event.preventDefault());
+  addEventListener("beforeunload", (event) => (keeps || sending || sent || (writing !== null && $("tsaying").value.trim()) || going.some((job) => job.state === "ends")) && event.preventDefault());
   const rowsOf = (job) => [job.row, job.projectRow].filter(Boolean);
   const saysOf = (job) => {
     const stuck = rowsOf(job).find((row) => row.state === "failed");
@@ -1548,9 +1549,12 @@ export function makeTunes(page) {
     function ready(said) {
       const older = all().find((beat) => beat.title.toLowerCase() === said.title.toLowerCase());
       let to = older ?? null;
+      const mine = { old: {}, new: {} }; // what the owner set, as a version and as a new beat
       const inside = () => {
         const draft = to ? { ...draftOf(to), ...(said.bpm && { bpm: said.bpm }), ...(said.key >= 0 && { key: said.key }) } : { title: said.title, bpm: said.bpm, key: said.key, ink: -1, plain: false, group: (page.shown() && group) || undefined };
         if (photo) Object.assign(draft, photo, { plain: false });
+        Object.assign(draft, mine.old, !to && mine.new); // a new beat keeps both, and the old one isn't renamed to the new one
+        const began = { ...draft };
         const bars = () => `${clockText(one.long)}${draft.bpm ? `, about ${Math.round((one.long * draft.bpm) / 240)} bars` : ""}`;
         box.innerHTML = `<div class="hearing"><img alt="Its cover"><div><b></b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${older ? `<div class="pick where"><button type="button" data-to="old">v${newest(older).v + 1} of ${safe(older.title)}</button><button type="button" data-to="new">A new beat</button></div>` : ""}${fields(draft)}<p class="hint2">Tempo and key can stay empty. The page only knows them when they're in the file's name.</p><div id="projects"></div><div class="act"><button type="button" class="pill w press" id="puts">Put it in Tunes</button></div>`;
         const cover = () => {
@@ -1575,6 +1579,7 @@ export function makeTunes(page) {
         for (const button of box.querySelectorAll("[data-to]")) {
           button.setAttribute("aria-pressed", (button.dataset.to === "old") === Boolean(to));
           button.onclick = () => {
+            for (const [name, value] of Object.entries(draft)) if (value !== began[name]) mine[to ? "old" : "new"][name] = value;
             to = button.dataset.to === "old" ? older : null;
             inside();
           };
@@ -1646,6 +1651,7 @@ export function makeTunes(page) {
   async function save(sheet, button, beat, draft, steps = [], then = () => {}) {
     const { id } = beat;
     button.disabled = sheet.saving = true;
+    sheet.failed = false;
     button.textContent = "Saving";
     sheet.querySelector("[role=alert]").textContent = "";
     try {
@@ -1654,13 +1660,14 @@ export function makeTunes(page) {
       if (draft.picture) await putCover(id, draft);
       for (const step of steps) await step();
       sheet.saving = false;
-      await page.reload();
+      await page.reload().catch(console.error); // it is saved, also when the list doesn't come
       then();
       if (sheet.isConnected) closeSheet();
       toast("Saved");
     } catch (error) {
       console.error(error);
       sheet.saving = false;
+      sheet.failed = true;
       if (!sheet.isConnected) return toast(sheets.inWords(error));
       sheet.querySelector("[role=alert]").textContent = sheets.inWords(error);
       button.textContent = "Save";
@@ -1669,16 +1676,18 @@ export function makeTunes(page) {
   }
   /* ---- another sound in the place of one ----
      The version keeps its number, its day and its comments, and the beat its link. The old sound goes last. */
-  // swap: { file, long, wave, id once it is in Drive, done }. says: told how far it is.
+  // swap: { file, long, wave, id once it is in Drive, tried, done }. says: told how far it is.
   async function putSwap(beat, take, swap, says) {
     const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
+    let old;
     try {
       swap.id ??= await owner.upload(typed(swap.file), (part) => says(`${Math.floor(part * 100)}% of ${sizeText(swap.file)}`));
       says("Nearly there");
-      const old = await sheets.saveNotes(take, (now) => now);
-      if (old.open) await visitors.move(take.id, swap.id).catch(console.error); // the sound doesn't wait for that server
+      old = await sheets.saveNotes(take, (now) => now);
       if (old.note || old.comments.length || old.open) await sheets.saveNotes({ id: swap.id }, (now) => changeNotes(now, { comments: [] }, old));
+      swap.tried = true; // from here on the beat may have it, also when the answer never comes
       await changeTune(beat.id, (now) => {
+        if (now.takes.some(({ id }) => id === swap.id)) return now; // it did get there before
         if (!now.takes.some(({ id }) => id === take.id)) throw Object.assign(new Error("This version was deleted on another device."), { plain: true });
         return {
           ...now,
@@ -1690,12 +1699,16 @@ export function makeTunes(page) {
       awake?.release().catch(() => {});
     }
     swap.done = true;
+    // Visitors' comments, hidden ones too. A page that was open before this file came has no settle.
+    const told = visitors.on && visitors.settle?.([{ item: take.id, to: swap.id }]).catch(console.error);
     hold(swap.id, swap.file);
     const mine = [take.id, ...page.notesOf(take).map(({ id }) => id)].filter(owner.can);
     for (const id of mine) await owner.trash(id).then(() => page.dropped([id]), console.error); // the new one is in, so this can't spoil it
+    if (old.open) await told; // or the page asks for them before they are there. Any other sound doesn't wait for that server
   }
   // The player goes on with the new sound from where the old one was.
   function goOn(beat, take, swap) {
+    if (!beatOf(beat.id)?.takes.some(({ id }) => id === swap.id)) return; // the list didn't come. With the next one, renewed does this
     if (chosen.get(beat.id) === take.id) chosen.set(beat.id, swap.id);
     if (playing?.id === beat.id && sound.dataset.take === take.id) {
       const goes = !sound.paused;
@@ -1707,6 +1720,7 @@ export function makeTunes(page) {
     showNotes();
     state();
   }
+  let mending = Promise.resolve(); // what a save that broke off still has to put right
   function editSheet() {
     const beat = current;
     const take = takeOf(beat);
@@ -1714,6 +1728,7 @@ export function makeTunes(page) {
     const before = tidyNotes({ comments });
     const wasOpen = opened;
     let project = null; // one that was chosen here
+    const up = new Map(); // and its id once it is in Drive: Save can be pressed again after something else failed
     const row = ({ at, text }) => `<div><input type="text" aria-label="Time" value="${clockText(at)}${at % 1 ? `.${Math.round((at % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${safe(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
     const sheet = openSheet("Edit this beat", `<div class="hearing"><img alt="Cover"><div><b>Cover</b><p></p></div></div><details class="recover"><summary>Change the cover</summary><div id="picker"></div></details>${fields(beat)}${comments.length ? `<label>Comments${beat.takes.length > 1 ? ` on v${take.v}` : ""}</label><div class="talks">${comments.map(row).join("")}</div>` : ""}${sheets.openHtml(opened, true)}<div class="stays" id="swaps"><b></b><p role="status"></p><button type="button" class="out" id="swap">Swap the audio</button></div><div class="stays" id="flps"><b id="flpname"></b><p></p>${beat.project ? '<label class="tick"><input type="checkbox" id="shares" checked> Let friends download the project</label>' : '<button type="button" class="out" id="flpadd">Choose a project to share</button>'}</div><p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keeps">Save</button><button type="button" class="pill press" id="tgone">Delete</button></div>`);
     const cover = () => {
@@ -1739,8 +1754,17 @@ export function makeTunes(page) {
     soundSays();
     page.onLeave(() => {
       hearing = -1;
-      if (swap?.id && !swap.done && !sheet.saving) owner.trash(swap.id).then(() => page.dropped([swap.id]), console.error); // it went up, but wasn't saved
+      if (sheet.failed) mending = after(swap ?? {}).catch(console.error);
     });
+    // Saving broke off, and the sheet is closed. A sound that went up goes again, unless the beat has it: then the rest is done too.
+    const after = async ({ id, tried, done }) => {
+      if (tried && !done) await new Promise((resolve) => setTimeout(resolve, 5000)); // Drive's list can be a moment behind
+      if (id && !done) {
+        const has = tried && (await owner.beside(tuneName(beat.id), beatOf(beat.id)?.files)).some(({ text }) => text.includes(id));
+        await (has ? putSwap(beat, take, swap, () => {}) : owner.trash(id).then(() => page.dropped([id]))).catch(console.error);
+      }
+      await page.reload(); // what did get to Drive shows
+    };
     $("swap").onclick = () => askFiles({ accept: SOUNDS }, async ([file]) => {
       if (!isSound(file)) return soundSays("That isn't a sound this page knows. WAV, MP3 or FLAC will do.");
       if (file.name === take.name && file.size === take.size) return soundSays("That is the sound it has already.");
@@ -1782,8 +1806,8 @@ export function makeTunes(page) {
       const steps = [];
       if (JSON.stringify(next) !== JSON.stringify(before)) steps.push(() => sheets.saveNotes(take, (there) => changeNotes(there, { ...before, note: there.note }, { ...next, note: there.note })));
       if (project) steps.push(async () => {
-        const id = await owner.upload(project);
-        await changeTune(beat.id, (there) => ({ ...there, flp: id }));
+        up.set(project, up.get(project) ?? (await owner.upload(project)));
+        await changeTune(beat.id, (there) => ({ ...there, flp: up.get(project) }));
       });
       if (beat.project && !$("shares").checked) steps.push(async () => {
         await changeTune(beat.id, (there) => ({ ...there, flp: undefined }));
@@ -1791,6 +1815,7 @@ export function makeTunes(page) {
         page.dropped([beat.project.id]);
       });
       if (swap) steps.push(() => {
+        if (swap.done) return;
         $("swap").hidden = true;
         return putSwap(beat, take, swap, soundSays).catch((error) => {
           if ($("swap")) $("swap").hidden = false;
@@ -1814,6 +1839,10 @@ export function makeTunes(page) {
       for (const button of sheet.querySelectorAll(".act button")) button.disabled = true;
       sheet.saving = true;
       try {
+        await mending; // a new sound may have got into the beat after all: then that is what goes
+        const { takes = [] } = beatOf(beat.id) ?? {};
+        take = takes.find(({ v }) => v === take.v) ?? take;
+        beat = { ...beat, takes: [...beat.takes, ...takes.filter(({ id }) => !beat.takes.some((one) => one.id === id))] };
         await work();
         sheet.saving = false;
         if (sheet.isConnected) closeSheet();
@@ -1828,10 +1857,7 @@ export function makeTunes(page) {
       await page.reload().catch(console.error);
     };
     // ids: files that go. Those the page may not touch stay where they are.
-    const closing = async (takes) => {
-      if (!visitors.on) return;
-      for (const one of takes) if ((await page.notesFor(one).catch(() => ({}))).open) visitors.open(one.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
-    };
+    const closing = (takes) => void (visitors.on && visitors.settle?.(takes.map(({ id }) => ({ item: id }))).catch(console.error));
     const trash = async (ids) => {
       const mine = ids.filter((id) => id && owner.can(id));
       for (const id of mine) await owner.trash(id);
@@ -1842,12 +1868,13 @@ export function makeTunes(page) {
       stop();
       sound.removeAttribute("src");
       playing = null;
+      tellPhone(null); // or the lock screen would keep it, with a Play that does nothing
     };
     // Sounds that this page can't delete are out of the beat all the same.
     const leave = (some) => (now) => ({ ...now, takes: now.takes.filter((one) => !some.includes(one.id)), gone: [...(now.gone ?? []), ...some.filter((id) => !owner.can(id))] });
     if (many) $("tone").onclick = go(async () => {
       await changeTune(beat.id, leave([take.id]));
-      await closing([take]);
+      closing([take]);
       await trash([take.id, ...page.notesOf(take).map(({ id }) => id)]);
       const played = playing?.id === beat.id && takeOf(playing).id === take.id;
       if (played) silence();
@@ -1855,11 +1882,17 @@ export function makeTunes(page) {
       if (current) page.go("?tunes");
     });
     $("tall").onclick = go(async () => {
-      await closing(beat.takes);
       // The beat's own file goes last: if this is cut off, what is left still shows as a beat and can be deleted again.
-      await trash([...beat.takes.flatMap((one) => [one.id, ...page.notesOf(one).map(({ id }) => id)]), beat.cover?.id, beat.moves?.id, beat.project?.id]);
+      // Visitors' comments end with their sound, whatever goes wrong after that. One that can't be deleted goes with the beat.
+      const mine = beat.takes.filter(({ id }) => owner.can(id));
+      for (const one of mine) {
+        await trash([one.id]);
+        closing([one]);
+      }
+      await trash([...beat.takes.flatMap((one) => page.notesOf(one).map(({ id }) => id)), beat.cover?.id, beat.moves?.id, beat.project?.id]);
       if (beat.files.every(owner.can)) await trash(beat.files);
       else await changeTune(beat.id, leave(beat.takes.map(({ id }) => id))); // its own file stays too, so a newer one says that it's over
+      if (mine.length < beat.takes.length) closing(beat.takes.filter((one) => !mine.includes(one)));
       silence();
       chosen.delete(beat.id);
       if (current) page.go("?tunes");
@@ -1923,7 +1956,17 @@ export function makeTunes(page) {
   }
   // The folder's list is new, so every beat in it is a new object.
   function renewed() {
-    if (playing) playing = beatOf(playing.id) ?? playing;
+    if (playing) {
+      const had = playing.takes.find(({ id }) => id === sound.dataset.take);
+      playing = beatOf(playing.id) ?? playing;
+      const other = had && !playing.takes.some(({ id }) => id === had.id) && playing.takes.find(({ v }) => v === had.v);
+      if (other) { // the same version has another sound now: it goes on with that
+        const goes = !sound.paused;
+        chosen.set(playing.id, other.id);
+        load(playing, nowAt());
+        if (goes) start();
+      }
+    }
     if (current) {
       const beat = beatOf(current.id);
       if (!beat) return page.go("?tunes");
@@ -1935,5 +1978,5 @@ export function makeTunes(page) {
   }
   // The folder's list may have come before what was moved here went to Drive.
   const arranged = (beats) => (moves.length ? inOrder(beats, moves.reduce(moveIn, beats.map(wordOf))) : beats);
-  return { list, found, arranged, open, close, tint, key, renewed, add: () => sheets.signedIn(() => addSheet()), move: (file) => sheets.signedIn(() => addSheet([], file)), takes, holds: (id) => going.some((job) => rowsOf(job).some((row) => row.id === id)), hush, changed: () => current && fill() };
+  return { list, found, arranged, open, close, tint, key, renewed, noted: () => current && writing === null && showNotes(false), add: () => sheets.signedIn(() => addSheet()), move: (file) => sheets.signedIn(() => addSheet([], file)), takes, holds: (id) => going.some((job) => rowsOf(job).some((row) => row.id === id)), hush, changed: () => current && fill() };
 }

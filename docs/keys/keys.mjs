@@ -171,6 +171,13 @@ export async function start({ door, root, hash, ready, clearHash, every = setInt
   /* ---- what to show first ---- */
   let wants = door.phone ? door.linkIn(hash) : null;
   async function open() {
+    if (wants === "pair") {
+      await door.join(hash).catch((error) => {
+        if (["link_over", "full"].includes(error.code)) wants = null; // anything else can go well the next time
+        throw error;
+      });
+      return create();
+    }
     const { ready: up, setUp } = await door.status();
     if (!up) return show("<h2>Not yet</h2><p>The sign-in server isn't set up yet. It still waits for its Google secret.</p>");
     ready().catch(() => {}); // Google's sign-in code, before the tap that needs it
@@ -190,10 +197,6 @@ export async function start({ door, root, hash, ready, clearHash, every = setInt
   try {
     if (door.linkIn(hash)) clearHash(); // the link is worth something until it's used
     if (!door.phone && door.linkIn(hash)) return void show("<h2>Open this on your iPhone</h2><p>This link is for your iPhone's camera.</p>");
-    if (wants === "pair") {
-      await door.join(hash);
-      return void create();
-    }
     await open();
   } catch (error) {
     show(`<h2>That didn't work</h2><p>${escapeHtml(inWords(error))}</p>`, [{ label: "Try again", main: true, run: open }]);

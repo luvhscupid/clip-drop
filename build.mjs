@@ -36,6 +36,12 @@ export function tunes() {
   const style = read("tunes.css").replace(/^\/\*[^*]*\*\/\n/gm, "");
   return `// Made by build.mjs from tunes.css and ${TUNES.join(", ")}. Change those, not this.
 export default (${SHARED}) => {
+if ([${SHARED}].includes(undefined)) { // a page from before this file, brought back from a store: it gets the new one, unless something is going up in it
+  const last = Number(sessionStorage.oldTunes ?? 0);
+  sessionStorage.oldTunes = Date.now();
+  if (Date.now() - last > 60000 && dispatchEvent(new Event("beforeunload", { cancelable: true }))) reloadFresh();
+  throw new Error("this page is older than its tunes");
+}
 document.head.append(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(style)} }));
 ${TUNES.map(wrap).join("\n")}
 return in_tunes;

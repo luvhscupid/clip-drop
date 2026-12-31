@@ -86,6 +86,7 @@ test("subtitles belong to a clip by its id and don't show as a file", () => {
 test("lines corrected by hand keep their times, and new ones get an end", () => {
   const before = [{ from: 3.2, to: 5, text: "behind you" }, { from: 8, to: 9, text: "nice" }];
   assert.equal(toDraft(before), "0:03.2 behind you\n0:08.0 nice");
+  assert.equal(toDraft([{ from: 59.96, to: 61, text: "a" }]), "1:00.0 a");
   assert.deepEqual(fromDraft(toDraft(before), before), before);
   const after = fromDraft("0:08.0 nice shot\n0:03.2 behind you\n\n1:02 go", before);
   assert.deepEqual(after.map(({ from, text }) => [from, text]), [[3.2, "behind you"], [8, "nice shot"], [62, "go"]]);
@@ -346,4 +347,20 @@ test("no button of the owner's goes by anything else than that", () => {
   const all = ["app", "tunes", "manage", "desk", "fitter"].map((name) => fs.readFileSync(new URL(`../docs/${name}.mjs`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(all, /owner\.(before|expect)|clip-drop owner|Sign in to comment/);
   assert.match(fs.readFileSync(new URL("../docs/page.html", import.meta.url), "utf8"), /id="talk"[^>]* hidden/);
+});
+
+test("a small file that Google holds back is an error, not the words of its refusal", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async (url, { headers } = {}) => {
+    const { pathname, search } = new URL(url);
+    if (pathname.endsWith("/files")) return Response.json({ files: [] });
+    if (/alt=media/.test(search)) return Response.json({ error: { errors: [{ reason: "downloadQuotaExceeded" }] } }, { status: 403 });
+    return headers?.Authorization ? Response.json({}, { status: 404 }) : Response.json({ id: "t1", size: "90", createdTime: "2026-12-29T10:00:00Z" }); // only anyone, not this page, sees it
+  };
+  try {
+    const door = { signedIn: () => true, pass: async () => "t", signOut() {} };
+    await assert.rejects(makeOwner({ folderId: "f", server: "s", apiKey: "k" }, door).beside("a.tune.json", ["t1"]), { plain: true, message: /short break/ });
+  } finally {
+    globalThis.fetch = old;
+  }
 });

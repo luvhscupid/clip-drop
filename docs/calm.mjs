@@ -11,7 +11,9 @@ const NOBODY = /^(Shift|Control|Alt|Meta|CapsLock|Audio|Media|F\d|PrintScreen|Un
 // blind(): whether YouTube's picture is there. It keeps the mouse to itself, so the page can't tell somebody who moves in it
 // from nobody. For the last moment before the buttons go, and while they are gone, it lets the mouse through. Nothing lies
 // over it, and it has its own touches and presses back before a mouse can press.
-export function makeCalm({ player, goes, busy, at, blind = () => false }) {
+// theirs(): whether YouTube's own buttons are in it, as on an iPhone. Who has just pressed there may be in its menu, and of the
+// next presses the page hears nothing: ours go as ever, but the picture stays open to touches for a while ("theirs").
+export function makeCalm({ player, goes, busy, at, blind = () => false, theirs = () => false }) {
   let timer;
   let from = 0; // the second it was at when somebody last did something
   let spot = null; // where the mouse is, once that is sure
@@ -19,6 +21,11 @@ export function makeCalm({ player, goes, busy, at, blind = () => false }) {
   let woke = false; // the finger that is down came while the buttons were gone,
   let through = false; // and not onto something that was still there
   let deaf = 0; // until then that click is still on its way
+  let open; // until when the picture is theirs
+  const ours = () => {
+    clearTimeout(open);
+    player.classList.remove("theirs");
+  };
   const idle = () => player.classList.contains("idle");
   const alone = () => goes() && !busy() && !tabbing && Math.abs(at() - from) >= 0.2; // while its second stays the same it still loads, or shows an advertisement
   function wake() {
@@ -52,6 +59,7 @@ export function makeCalm({ player, goes, busy, at, blind = () => false }) {
     wake();
   });
   on("pointerdown", (event) => {
+    ours();
     tabbing = false;
     woke = idle() && event.pointerType !== "mouse"; // a mouse that hasn't moved knows what it is on
     through = woke && !event.target.closest("button, a, input, select, .wave");
@@ -81,7 +89,16 @@ export function makeCalm({ player, goes, busy, at, blind = () => false }) {
     tabbing = key === "Tab";
     wake();
   }, true);
-  addEventListener("blur", () => blind() && player.contains(document.activeElement) && wake()); // a press in YouTube's picture: the first one, at least
+  addEventListener("blur", () => { // a press in YouTube's picture: the first one, at least
+    const has = document.activeElement; // the player itself has it from the start, and an iPhone may still say so now
+    if (!blind() || !player.contains(has) || (has === player && !(theirs() && document.hasFocus()))) return;
+    if (theirs()) {
+      ours();
+      player.classList.add("theirs");
+      open = setTimeout(ours, 12000);
+    }
+    wake();
+  });
   // woke(): whether the touch that goes on now only brings the buttons back.
   return { wake, woke: () => woke };
 }

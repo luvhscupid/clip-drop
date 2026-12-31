@@ -68,3 +68,15 @@ test("an access that Google did end is still called that", async () => {
   await assert.rejects(door.pass(), { code: "google_gone" });
   assert.equal(count("token"), 0);
 });
+
+test("inside another site's page nothing is asked of the server, so no tap there can let anybody in", async () => {
+  const { door, asked } = world({ ...IN, google: LINK, "pc-look": { code: "1" } }, { phone: true });
+  Object.assign(globalThis, { self: globalThis, top: {} });
+  try {
+    for (const act of [() => door.signIn(), () => door.lookPc("#approve=r"), () => door.connectGoogle()]) await assert.rejects(act(), { code: "wrong_site" });
+  } finally {
+    delete globalThis.self;
+    delete globalThis.top;
+  }
+  assert.deepEqual(asked, []);
+});

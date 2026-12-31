@@ -195,14 +195,18 @@ export function makeDesk(page) {
   const cut = () => (elsewhere ? [] : clips.filter((clip) => fitter.isLeft(clip.file) && !fitter.jobOf(clip.file)));
   const wrongHtml = () => (wrong ? `<p class="bad" role="alert">${escapeHtml(wrong.text)}${wrong.keys ? ' <a href="keys/" target="_blank">Your devices</a>' : ""}</p>` : "");
   // The title goes along as the file's name, where the page and every app take it from.
-  const named = (clip, name = titles[clip.name] ? nameFor({ name: clip.name }, titles[clip.name]) : clip.name) => new File([clip.file], name, { type: clip.file.type || "video/mp4", lastModified: clip.file.lastModified });
+  // One that is on the page already goes under the title it has there.
+  const named = (clip, title = titles[clip.name] || (shared(clip) && clipText(shared(clip)).name)) => new File([clip.file], title ? nameFor({ name: clip.name }, title) : clip.name, { type: clip.file.type || "video/mp4", lastModified: clip.file.lastModified });
   const done = (clip) => Boolean(shared(clip) && postId(shared(clip)));
   // Each clip goes up once. One that was cut off goes on where it was.
-  async function upload(some) {
+  async function upload(some, anew = true) {
+    const away = await fitter.elsewhere();
     if (entering) return;
-    const fresh = some.filter((clip) => !fitter.jobOf(clip.file) && (fitter.isLeft(clip.file) || !done(clip)));
+    const going = (clip) => away && !fitter.jobOf(clip.file) && fitter.isLeft(clip.file); // OBS opens a tab after every game, and an older one can be at it still
+    const fresh = some.filter((clip) => !going(clip) && !fitter.jobOf(clip.file) && (fitter.isLeft(clip.file) || !done(clip)));
     if (!fresh.length) {
       clear();
+      if (some.some(going)) return toast(some.length === 1 ? "Another tab is sending that one" : "Another tab is sending those");
       return toast(some.length === 1 ? "That one is there already" : "Those are there already");
     }
     entering = true;
@@ -211,7 +215,7 @@ export function makeDesk(page) {
     try {
       await page.signIn(); // on the PC nothing shows
       for (const clip of fresh) if (picked.has(clip.key)) pick(clip, false);
-      fitter.upload(fresh.map((clip) => ({ file: named(clip), key: `${clip.name}|${clip.file.size}` })));
+      fitter.upload(fresh.map((clip) => ({ file: named(clip), key: `${clip.name}|${clip.file.size}` })), anew);
     } catch (error) {
       console.error(error);
       wrong = { text: error.plain ? error.message : "The sign-in didn't work.", keys: page.wantsKeys(error) };
@@ -221,7 +225,7 @@ export function makeDesk(page) {
     }
   }
   async function goOn() {
-    await upload(cut());
+    await upload(cut(), false);
     if (wrong) toast(wrong.text);
     draw();
   }

@@ -8,7 +8,7 @@ import { COMMENT, NOTE, changeNotes, joinNotes, notesName, readNotes, secondsOf,
 import { videoIn } from "./tube.mjs";
 import { glowName } from "./ambient.mjs";
 import { afterFitting, copying, whenQuiet } from "./turns.mjs";
-import { badRows, fromDraft, phrases, short, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
+import { badRows, fromDraft, fromVtt, phrases, short, subtitlesName, tidy, toDraft, toVtt } from "./subtitles.mjs";
 
 const inWords = (error) => (error?.plain ? error.message : "That didn't work. Check your connection and try again.");
 const KEYS = '<a class="out" href="keys/" target="_blank">Your devices</a>'; // where the iPhone and the PC are let in
@@ -188,8 +188,8 @@ export function makeTools(page) {
     try {
       const lines = await listen(atHand(one.file), "", (text) => tell(`${text}${text.endsWith(".") ? "" : "."}`), new AbortController().signal);
       if (!lines.length) return tell("No speech, so no subtitles.");
-      if (page.textOf({ id: one.id })) return tell("Subtitles added."); // the owner wrote some meanwhile
-      await owner.saveSubtitles(subtitlesName(one.id), toVtt(lines));
+      if (page.textOf({ id: one.id }) || (await wordsNow({ id: one.id }))) return tell("Subtitles added."); // the owner wrote some meanwhile
+      await wroteHeard({ id: one.id }, lines);
       tell("Subtitles added.");
       await reload().catch(() => {});
     } catch (error) {
@@ -275,7 +275,7 @@ export function makeTools(page) {
   const deleteSheet = (file) => signedIn(() => {
     const clip = String(file.mimeType).startsWith("video/");
     const name = clip ? clipText(file).title : file.name;
-    const sheet = openSheet(`Delete "${name}"?`, `${deleteText(file)}${byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
+    const sheet = openSheet(`Delete "${name}"?`, `${owner.can(file.id) ? deleteText(file) : byHand(file)}<p class="note bad" role="alert"></p><div class="act"><button type="button" class="pill w press" id="keep">Keep it</button><button type="button" class="pill press" id="gone">Delete</button></div>`);
     const gone = sheet.querySelector("#gone");
     gone.disabled = !owner.can(file.id);
     sheet.querySelector("#keep").onclick = closeSheet;
@@ -285,11 +285,10 @@ export function makeTools(page) {
         // As Drive has them now: another device may have made one. On its own such a file shows nowhere.
         const named = (name, ...known) => owner.beside(name, known.filter(Boolean).map((one) => one.id)).catch(() => known);
         const beside = [...(await named(subtitlesName(file.id), page.textOf(file))), ...(await named(notesName(file.id), ...page.notesOf(file))), ...(await named(glowName(file.id))), ...(await named(coverName(file.id))), page.linkOf(file)];
-        const opened = await page.isOpen(file).catch(() => false);
         await owner.trash(file.id);
+        if (visitors.on) visitors.settle([{ item: file.id }]).catch(console.error); // closed ones too: their comments were only hidden
         page.gone(file.id);
         for (const one of beside) if (one) await owner.trash(one.id).catch(() => {});
-        if (opened) visitors.open(file.id, false, true).catch(console.error); // what visitors wrote goes when Drive empties its trash
         closeSheet();
         toast("Moved to your Drive trash");
         await reload().catch(console.error);
@@ -361,6 +360,13 @@ export function makeTools(page) {
     }
   }
 
+  const heardHere = new Map(); // id of a subtitles file: what the machine wrote there on this visit
+  async function wroteHeard(file, lines, had) {
+    const id = await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), had);
+    heardHere.set(id, toVtt(lines));
+    page.wroteWords(file, id, lines);
+  }
+
   /* ---- subtitles at one tap ---- */
   const nowMaking = new Set();
   // Gives lines, or null when it was stopped. from: { size, read } of the clip.
@@ -373,9 +379,10 @@ export function makeTools(page) {
     try {
       const { signal } = new AbortController();
       const lines = await listen(from ?? inDrive(file, signal), "", toast, signal);
-      if (lines.length && page.textOf(file)?.id === had) { // or the owner wrote some meanwhile
-        await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), had);
-        await reload();
+      if (lines.length) {
+        // The owner may have written some meanwhile, here or on another device.
+        if ((await wordsNow(file))?.id === had) await wroteHeard(file, lines, had);
+        await reload().catch(console.error); // they are safe, also when the list doesn't come
       }
       toast(lines.length ? "Subtitles added" : "Nobody speaks in this clip");
     } catch (error) {
@@ -410,7 +417,7 @@ export function makeTools(page) {
     let at = moment(); // where a new comment goes: with the clip, until its first letter is typed
     const { name, title: shown } = clipText(file);
     const own = owner.can(file.id);
-    const post = postId(file);
+    let post = postId(file); // as this sheet shows it: one that comes from YouTube while it is open isn't in its field
     const row = ({ at: when, text }) => `<div><input type="text" aria-label="Time" value="${clockText(when)}${when % 1 ? `.${Math.round((when % 1) * 10)}` : ""}"><input type="text" aria-label="Comment" value="${escapeHtml(text)}" maxlength="${COMMENT}"><button type="button" class="press" aria-label="Remove">${icon("x")}</button></div>`;
     const sheet = openSheet("Edit this clip", `<form>${byHand(file, "so its title and deleting it are for Drive. The rest works here.")}<label for="called">Title</label><input type="text" id="called"${own ? "" : " disabled"} value="${escapeHtml(name)}" placeholder="${escapeHtml(shown)}" maxlength="90" autocomplete="off" enterkeyhint="done">
 <label for="said-note">Note under the title</label><input type="text" id="said-note" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" disabled>
@@ -442,6 +449,7 @@ ${openHtml()}
     }, 200);
     $("words").ontoggle = () => $("words").open && (sheet.firstChild.scrollTop += $("words").getBoundingClientRect().top - sheet.firstChild.getBoundingClientRect().top - 14);
     $("draft").oninput = () => page.preview(file, fromDraft($("draft").value, heard));
+    if ($("public")) $("public").onchange = () => changed(sheet.querySelector("form"));
     $("gone").onclick = () => leave(() => deleteSheet(file));
     sheet.querySelector(".talks").onclick = (event) => {
       const row = event.target.closest("button")?.parentNode;
@@ -515,20 +523,6 @@ ${openHtml()}
       const link = $("tied").value.trim();
       const tied = videoIn(link);
       if (link && !tied) return "That isn't the address of a YouTube video.";
-      if (before) {
-        const bad = badRows($("draft").value);
-        if (bad.length) {
-          $("words").open = true;
-          return `Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`;
-        }
-        const lines = fromDraft($("draft").value, heard);
-        if (toVtt(lines) !== toVtt(before)) steps.push(async () => {
-          const text = page.textOf(file);
-          if (lines.length) await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id);
-          else if (text) await owner.trash(text.id);
-          before = lines;
-        });
-      }
       if (notes) {
         const comments = [...sheet.querySelectorAll(".talks>div")].map((one) => ({ at: secondsOf(one.children[0].value), text: one.children[1].value }));
         if (comments.some((one) => !(one.at >= 0))) return "Write the time of a comment like 0:07.";
@@ -538,8 +532,31 @@ ${openHtml()}
           notes = next; // as this sheet has it: what another device added isn't in its rows
         });
       }
-      if (tied !== postId(file)) steps.push(() => owner.tie(file.id, tied, page.linkOf(file), page.barsText(file)));
+      if (tied !== post) steps.push(async () => {
+        await owner.tie(file.id, tied, page.linkOf(file), page.barsText(file));
+        post = tied;
+      });
       if (own && title !== name) steps.push(() => owner.rename(file.id, nameFor(file, title)));
+      if (before) {
+        const bad = badRows($("draft").value);
+        if (bad.length) {
+          $("words").open = true;
+          return `Start each line with its time, as in 0:03.2. This one has none: "${bad[0].slice(0, 40)}"`;
+        }
+        const lines = fromDraft($("draft").value, heard);
+        if ($("draft").value !== toDraft(before) && toVtt(lines) !== toVtt(before)) steps.push(async () => { // after the others: these can be refused
+          const text = await wordsNow(file);
+          const there = text ? fromVtt(text.text) : [];
+          if (toVtt(there) !== toVtt(before) && toVtt(there) !== heardHere.get(text?.id)) { // the owner's go over the machine's, which came while this was open
+            page.wroteWords(file, text?.id, there); // or the panel would open with the old ones again
+            reload().catch(console.error); // Drive can take its time for that, and the answer here is known
+            throw Object.assign(new Error("The subtitles weren't saved, because they were changed on another device. Copy what you wrote, close this, open it again and paste it."), { plain: true });
+          }
+          if (!lines.length && text) await owner.trash(text.id);
+          page.wroteWords(file, lines.length ? await owner.saveSubtitles(subtitlesName(file.id), toVtt(lines), text?.id) : undefined, lines);
+          before = lines;
+        });
+      }
       const wanted = $("public")?.checked;
       if (notes && $("public") && wanted !== Boolean(notes.open)) steps.push(async () => { // last: it needs the other server, and the rest is safe by then
         await setOpen(file, wanted);
@@ -583,6 +600,12 @@ ${openHtml()}
       if ((await save()) && sheet.isConnected) page.pass(file);
     };
   });
+  // A clip's subtitles as Drive holds them now: { id, text }, the ones the page shows when there are two.
+  async function wordsNow(file) {
+    const known = page.textOf(file)?.id;
+    const there = await owner.beside(subtitlesName(file.id), known ? [known] : []);
+    return there.find(({ id }) => id === known) ?? there.at(-1);
+  }
   // A clip's note and comments as Drive holds them now, and the files they are in.
   async function notesNow(file) {
     const there = await owner.beside(notesName(file.id), page.notesOf(file).map((one) => one.id));

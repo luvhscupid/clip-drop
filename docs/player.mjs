@@ -201,7 +201,8 @@ async function startWorker() {
 // giveUp gets whether Google refused it, Google's word for that, and whether it was the connection.
 // Returns { playNow, stop, facts, index }; facts is what stats.mjs shows.
 // known, if this browser has read the clip's index before, is { label }.
-export function watch(cfg, file, video, onProgress, giveUp, known) {
+// quiet: it only loads, and waits for the play button.
+export function watch(cfg, file, video, onProgress, giveUp, known, quiet = false) {
   const size = Number(file.size) || 0;
   const facts = { path: "native", size, seconds: Number(file.videoMediaMetadata?.durationMillis) / 1000 || 0, fetched: 0, fetchTime: 0, from: "Drive", kept: 0 };
   const stopped = new AbortController();
@@ -227,11 +228,12 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   const play = (url) => {
     onProgress(null);
     if (video.getAttribute("src") !== url) video.src = url; // it may be loading already
+    if (quiet) return;
     // Sound needs a tap first, so a shared link starts without it. Low Power Mode refuses that too: the play button is there.
     video.play().catch((error) => {
       if (error.name !== "NotAllowedError" || video.muted) return;
       video.muted = true;
-      video.play().catch(() => {});
+      video.play().catch((error) => error.name === "NotAllowedError" && (video.muted = false)); // the tap that starts it may have the sound
     });
   };
   let direct = false; // the way through the worker failed
@@ -331,6 +333,7 @@ export function watch(cfg, file, video, onProgress, giveUp, known) {
   };
 
   const { signal } = stopped;
+  video.addEventListener("play", () => (quiet = false), { signal });
   navigator.serviceWorker?.addEventListener("message", ({ data }) => {
     if (data?.refused !== `${SHELF}${file.id} ${size}`) return;
     refused = true;

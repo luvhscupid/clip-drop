@@ -24,7 +24,10 @@ export function fromVtt(text) {
 }
 
 // For correcting by hand: one line of text for each, as in "0:03.2 behind you". The end follows by itself.
-export const short = (at) => `${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, "0")}`;
+export const short = (at) => {
+  const tenths = Math.round(at * 10); // first, so 59.96 is 1:00.0
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
+};
 export const toDraft = (lines) => lines.map(({ from, text }) => `${short(from)} ${text.replace(/\s+/g, " ")}`).join("\n");
 export function fromDraft(draft, before = []) {
   const lines = draft.split("\n").flatMap((row) => {

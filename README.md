@@ -81,7 +81,7 @@ In your GitHub repository, open **Settings > Pages**. Under "Source" choose **De
 
 ## 6. Fill in your page
 
-1. Run `notepad docs\config.js`. Replace `YOUR_RESTRICTED_BROWSER_KEY` with the key from step 3, `YOUR_FOLDER_ID` with the `folderId`, and `YOUR_USER` with your user name. Save and close.
+1. Run `notepad docs\config.js`. Put your own values in place of those there: `apiKey` is the key from step 3, `folderId` is the one from step 5, and `siteUrl` is your page address. Save and close.
 2. Publish the change. If Git asks who you are, run the two commands it shows, then repeat the commit.
 
    ```
@@ -100,7 +100,7 @@ This lets you, and only you, pick clips on your PC, and add, rename and delete c
 2. Under **Authorized JavaScript origins** add `https://YOUR_USER.github.io`, then click **Create**.
 3. Copy the **Client ID**, the one that ends in `.apps.googleusercontent.com`. The page doesn't need the client secret, so leave that where it is.
 4. Add it to `docs/config.js` as `clientId: "..."`, commit and push. This id is public, like the key.
-5. Take the `server` entry out of `docs/config.js`. It is the address of this page owner's own sign-in server, which remembers one iPhone and two browsers on a PC. Without it the page signs you in with Google's window. Take out `cards` too: it is the address of this page owner's server that gives a shared link its title and picture in chat apps. Without it Share gives the page's own address.
+5. Take the `server` entry out of `docs/config.js`. It is the address of this page owner's own sign-in server, which remembers one iPhone and two browsers on a PC. Without it the page signs you in with Google's window. Take out `cards` too: it is the address of this page owner's server that gives a shared link its title and picture in chat apps. Without it Share gives the page's own address. And take out `comments`, the server for this page owner's visitors: with it there, the switch for their comments shows and can't work.
 
 Use the same Google Cloud project as in step 3, or the page can't change the clips OBS sent.
 
@@ -175,7 +175,7 @@ Keep the page open until it's done. Every video has its own line, with a link to
 
 A clip that already is what the app wants keeps its picture untouched: nothing is compressed, it only gets a new wrapper. For TikTok and Instagram that is a tall 9:16 one of at least 1080 × 1920, for YouTube a 4K one, because smaller clips look better there once they are made 4K. AAC sound is never compressed again either. Every other copy made on a computer is checked against your clip, and the page says how close it came in decibels: from 40 up the two are very hard to tell apart. That is before the app compresses it once more, which no copy can avoid.
 
-A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it and tap the pencil and press **Compress and post**. On a PC where you chose your clip folder under **My PC**, the copy is made from the original there when it's the same recording, and nothing comes from Drive. The sheet says which one it uses. Otherwise the clip comes to your device first and the copy is made there. The original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
+A clip that is on the page already goes the same way, also one you put in the page's Drive folder by hand: open it, tap the pencil and press **Compress and post**, or **Copy for another app** when it is on YouTube already. On a PC where you chose your clip folder under **My PC**, the copy is made from the original there when it's the same recording, and nothing comes from Drive. The sheet says which one it uses. Otherwise the clip comes to your device first and the copy is made there. The original isn't touched or uploaded again. If Google holds the clip back because it was loaded too often, choose the same file on your device. A clip elsewhere in your Drive has to be moved to that folder first, and then everyone with your page can see it.
 
 Chrome or Edge on a computer works best. Firefox can add, rename and delete as well, but may not open H.265 clips for a copy: the page says so and points to Chrome. TikTok and Instagram copies can't be made from HDR clips. `docs/fitplan.mjs` holds what each app gets, `docs/fit-worker.js` makes the copy: raise the number after their names wherever they are loaded with every change to either.
 
@@ -246,7 +246,7 @@ A clip somebody opens is kept in their browser, in pieces, so playing or seeking
 - **See what happened:** open **Tools > Scripts > Script Log** in OBS. It names every clip that was saved. **Open the log** beside the script tells what happened to each one after that.
 - **Send a clip without the page:** run `node uploader/upload.mjs "C:\full\path\to\clip.mp4"` with its real path. It goes to Drive only, and its link lands on your clipboard.
 - **The log says "run login again":** run `node uploader/upload.mjs login`. What is waiting goes on when you save the next clip or open OBS.
-- **It slows your game down:** run the `--check` from step 7 and look at the speed. Or untick **Post every clip by itself** and upload after the game.
+- **It slows your game down:** run the `--check` from step 8 and look at the speed. Or untick **Post every clip by itself** and upload after the game.
 - **The page cannot load the clips:** check the three values in `docs/config.js` and the website limit on your key. Google can take a few minutes to apply a change.
 - **You moved this folder:** remove the script in OBS and add it again.
 

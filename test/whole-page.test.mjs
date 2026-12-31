@@ -127,7 +127,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
   const sessions = new Map();
   const lines = new Set(); // what is being sent
   const put = (file) => (world.files.set(file.id, { createdTime: new Date().toISOString(), version: 1, ...file }), file.id);
-  const facts = ({ body, ...file }) => ({ ...file, capabilities: { canTrash: true, canAddChildren: true } });
+  const facts = ({ body, ...file }) => ({ ...file, capabilities: { canTrash: !file.byHand, canAddChildren: true } }); // byHand: it came into Drive another way, so the owner's token doesn't show it
   const all = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
   const server = http.createServer(async (ask, answer) => {
     const url = new URL(ask.url, "http://x");
@@ -138,6 +138,8 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
     const sent = Buffer.concat(chunks);
     const id = url.pathname.split("/files/")[1]?.split("/")[0];
     await sleep(world.hold(ask, url));
+    const foreign = (file) => Boolean(ask.headers.authorization && file?.byHand);
+    if (foreign(world.files.get(id))) return json({}, 404);
     if (url.pathname === "/comments") {
       const of = url.searchParams.get("item");
       if (ask.method === "GET") return json({ open: true, ticket: "t", comments: world.said[of] ?? [] });
@@ -162,6 +164,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
       if (title) {
         if (/^bytes \*/.test(ask.headers["content-range"])) return one.made ? json(one.made) : answer.writeHead(308, all).end();
         await world.tubeWaits;
+        if (ask.socket.destroyed) return; // the page broke it off, and half a video is none
         if (world.refusesLate) return json({ error: { errors: [{ reason: world.refusesLate }] } }, 400);
         world.posted.push(title);
         world.sent.push({ ...one.facts, body: String(sent) });
@@ -189,7 +192,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
     }
     if (url.pathname === "/drive/v3/files") {
       const name = /name='([^']+)'/.exec(url.searchParams.get("q"))?.[1];
-      return json({ files: [...world.files.values()].filter((file) => !file.trashed && (!name || file.name === name)).map(facts) });
+      return json({ files: [...world.files.values()].filter((file) => !file.trashed && !foreign(file) && (!name || file.name === name)).map(facts) });
     }
     if (id === "folder") return json(facts({}));
     if (id && url.searchParams.get("alt") !== "media") return world.drops.facts > 0 && url.searchParams.get("fields") === "id" && world.drops.facts-- ? ask.socket.destroy() : world.files.has(id) ? json(facts(world.files.get(id))) : json({}, 404);
@@ -202,6 +205,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
       const body = file.body ?? Buffer.from(file.description ?? "");
       const [, from = 0, to] = /bytes=(\d+)-(\d*)/.exec(one.range ?? "") ?? [];
       const last = to ? Math.min(Number(to), body.length - 1) : body.length - 1;
+      if (ask.headers["sec-fetch-mode"] === "navigate") answer.setHeader("content-disposition", "attachment"); // as Google does it
       answer.writeHead(one.range ? 206 : 200, { ...all, "content-type": file.mimeType, "content-length": last - from + 1, ...(one.range && { "content-range": `bytes ${from}-${last}/${body.length}` }) });
       answer.setMaxListeners(0);
       const began = Date.now();
@@ -220,7 +224,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
     if (!fs.existsSync(path.join(DOCS, name))) return answer.writeHead(404).end();
     const body = fs.readFileSync(path.join(DOCS, name));
     answer.writeHead(200, { "content-type": TYPES[path.extname(name)] ?? "application/octet-stream" });
-    answer.end(/\.(html|m?js)$/.test(name) ? String(body).replaceAll("https://www.googleapis.com/", world.home) : body);
+    answer.end(/\.(html|m?js)$/.test(name) ? String(body).replaceAll("\\\n", "").replaceAll("https://www.googleapis.com/", world.home) : body);
   });
   server.on("connection", (line) => line.setMaxListeners(0));
   server.maxRequestsPerSocket = 1; // on a connection it has used before, the browser itself would ask again
@@ -692,7 +696,7 @@ const MAKER = () => {
       navigator.storage.getDirectory().then((root) => root.getDirectoryHandle("clip-drop-copies", { create: true })).then(async (folder) => {
         const handle = await folder.getFileHandle(`${crypto.randomUUID()}.mp4`, { create: true });
         const out = await handle.createWritable();
-        await sleep(window.makesFor ?? 0);
+        await (window.makes ?? sleep(window.makesFor ?? 0));
         await out.write("a copy");
         await out.close();
         say({ done: { copy: await handle.getFile(), w: 3840, h: 2160, took: 1 } });
@@ -848,9 +852,11 @@ test("a clip that is on YouTube can go up once more, and the new video takes the
   await page.click('[data-id="old"]');
   await sleep(500);
   await page.click("#edit");
+  await sleep(500); // a sheet takes no tap in its first moment
   await page.click("#send");
   await page.waitForSelector("#start:enabled");
   assert.match(await page.textContent("#sheet"), /takes that one's place in the player/);
+  await sleep(500);
   await page.click("#start");
   await soon(() => assert.equal(world.posted.length, 1), 100);
   await soon(() => assert.ok(tube() && tube() !== "oldvideo001"));
@@ -1325,7 +1331,9 @@ test("a clip on the page that is sent from there waits too, and a new video stil
     if (!/v=old/.test(page.url())) await page.click('[data-id="old"]');
     await sleep(500);
     await page.click("#edit");
+    await sleep(500);
     await page.click("#send");
+    await sleep(500);
   };
   await send();
   await page.click("#start:enabled");
@@ -1482,5 +1490,1726 @@ test("the buttons beside play go to the next and the previous clip, and a clip t
   await press("#prev");
   assert.deepEqual(await at(), ["c", true]); // the list goes round
   assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+/* ---- Dec 31, 2026 ---- */
+const film = (page) => page.evaluate(() => {
+  const one = [...document.querySelectorAll("#player video")].find((some) => some.getAttribute("src"));
+  return { plays: Boolean(one) && !one.paused, muted: one?.muted, loud: one?.volume, at: one?.currentTime };
+});
+const which = (page) => page.evaluate(() => new URL(location).searchParams.get("v"));
+
+test("the wheel goes to the next clip also beside the picture of the first one that is opened", { skip }, async () => {
+  const world = await make([clip("a", 0), clip("b", 1)]);
+  const page = await world.visit();
+  await page.click("[data-id=a]");
+  await sleep(900); // the buttons have risen
+  await page.hover("#title");
+  await page.mouse.wheel(0, 120);
+  await soon(async () => assert.equal(await which(page), "b"), 20);
+  await world.close();
+});
+
+test("on an iPhone a press in YouTube's menu gets there, also when our buttons have gone meanwhile", { skip }, async () => {
+  const world = await make([posted("a", 0)]);
+  await world.context.addInitScript(() => {
+    delete Element.prototype.requestFullscreen; // as there
+    window.hits = 0;
+    addEventListener("message", ({ data }) => data === "hit" && hits++);
+  });
+  await world.context.route(/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript", body: TUBE.replace("Object.assign(this,", `spot.replaceWith(Object.assign(document.createElement("iframe"), { srcdoc: "<body style='height:100vh;margin:0' onclick='parent.postMessage(\\"hit\\", \\"*\\")'>" })); Object.assign(this,`) }));
+  const page = await world.visit("?v=a");
+  await sleep(500);
+  const box = await page.locator("#stage").boundingBox();
+  const press = async (hits) => {
+    await page.mouse.down();
+    await page.mouse.up();
+    await soon(async () => assert.equal(await page.evaluate(() => hits), hits), 5);
+  };
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await press(1);
+  await goesIdle(page); // they go as ever
+  await sleep(300);
+  await press(2);
+  assert.equal(await isIdle(page), true);
+  await world.close();
+});
+
+test("where even a clip without sound may not begin by itself, Play starts it with sound", { skip }, async () => {
+  const world = await make([clip("a")]);
+  await world.context.addInitScript(() => { // Low Power Mode
+    const play = HTMLMediaElement.prototype.play;
+    window.refused = 0;
+    let tap = -Infinity; // the robot's every question counts as one for the browser
+    addEventListener("pointerup", () => (tap = performance.now()), true);
+    HTMLMediaElement.prototype.play = function () {
+      return performance.now() - tap < 1000 ? play.call(this) : (refused++, Promise.reject(new DOMException("no", "NotAllowedError")));
+    };
+  });
+  const page = await world.visit("?v=a");
+  await page.waitForFunction(() => refused === 2); // with sound and without
+  assert.equal((await film(page)).plays, false);
+  await page.click("#play");
+  await soon(async () => assert.equal((await film(page)).plays, true));
+  assert.equal((await film(page)).muted, false);
+  await world.close();
+});
+
+test("Play beside the bar of a sound under Files can be pressed", { skip }, async () => {
+  const sound = wave(20);
+  const world = await make([{ id: "s", name: "loop.wav", mimeType: "audio/wav", createdTime: day(0), size: String(sound.length), body: sound }]);
+  const page = await world.visit("?files");
+  await page.click("[data-file=s]");
+  await sleep(600);
+  const centre = async (where) => {
+    const box = await page.locator(where).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.click(...await centre("#listen"));
+  await soon(async () => assert.ok(await page.evaluate(() => sounds.some((one) => !one.paused && one.currentTime > 0.2))), 20);
+  await page.mouse.click(...await centre("#beat"));
+  await soon(async () => assert.ok(await page.evaluate(() => sounds.some((one) => one.currentTime > 9))), 20);
+  await world.close();
+});
+
+test("the keyboard goes on in the clip that was opened, and in the bar after a search", { skip }, async () => {
+  const world = await make([clip("a", 0), clip("b", 1)]);
+  const page = await world.visit();
+  const focus = () => page.evaluate(() => [document.activeElement.id, getComputedStyle(document.activeElement).outlineStyle]);
+  await page.focus("[data-id=a]");
+  await page.keyboard.press("Enter");
+  await soon(async () => assert.equal((await film(page)).plays, true));
+  assert.deepEqual(await focus(), ["player", "none"]);
+  await page.keyboard.press("Space");
+  await soon(async () => assert.equal((await film(page)).plays, false));
+  assert.equal(await which(page), "a", "it stops, and doesn't leave");
+  await page.keyboard.press("Tab");
+  assert.equal((await focus())[0], "back");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement.dataset.id === "a");
+  await page.click("#search");
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await focus(), ["dock", "none"]);
+  await world.close();
+});
+
+test("the buttons for sound and subtitles keep one name, and say whether they are on", { skip }, async () => {
+  const text = "WEBVTT\n\n00:00.000 --> 00:02.000\nhello\n";
+  const world = await make([clip("a"), { id: "w", name: "a.subtitles.vtt", mimeType: "text/vtt", createdTime: day(0), size: String(text.length), description: text }]);
+  const page = await world.visit("?v=a");
+  const says = (id) => page.evaluate((one) => ["aria-label", "aria-pressed"].map((name) => document.getElementById(one).getAttribute(name)), id);
+  await page.click("#gear");
+  for (const [id, name] of [["mute", "Sound"], ["cc", "Subtitles"]]) {
+    const [, was] = await says(id);
+    assert.deepEqual(await says(id), [name, was]);
+    await page.click(`#${id}`);
+    await soon(async () => assert.deepEqual(await says(id), [name, was === "true" ? "false" : "true"]), 20);
+  }
+  await world.close();
+});
+
+test("a clip whose sound was pulled down to nothing comes back as loud as before", { skip }, async () => {
+  const world = await make([clip("a")]);
+  const page = await world.visit("?v=a");
+  await sleep(500);
+  await page.click("#loud");
+  await sleep(300);
+  const box = await page.locator("#level").boundingBox();
+  const drag = async (from, to) => {
+    const x = (part) => box.x + 8 + (box.width - 16) * part;
+    await page.mouse.move(x(from), box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x(to) - (to ? 0 : 20), box.y + box.height / 2, { steps: 50 });
+    await page.mouse.up();
+  };
+  await drag(1, 0.5);
+  const { loud } = await film(page);
+  assert.ok(loud > 0.15 && loud < 0.35, `${loud}`);
+  await drag(0.5, 0);
+  assert.equal((await film(page)).muted, true);
+  await page.keyboard.press("m");
+  const now = await film(page);
+  assert.deepEqual([now.muted, now.loud], [false, loud]);
+  await page.keyboard.press("m");
+  await page.reload();
+  await page.waitForFunction(() => window.clipsReady);
+  assert.equal(await page.evaluate(() => document.querySelector("#video").volume), loud);
+  await world.close();
+});
+
+test("the address stays that of the clip on the screen when the way back is called off", { skip }, async () => {
+  const world = await make([clip("a", 0), clip("b", 1)], { owner: true });
+  const page = await world.visit();
+  await page.click("[data-id=a]");
+  await sleep(800);
+  await page.keyboard.press("ArrowDown");
+  await soon(async () => assert.equal(await which(page), "b"));
+  await sleep(500);
+  await page.click("#edit");
+  await page.waitForSelector("#enter, #fresh");
+  await sleep(500);
+  if (await page.locator("#enter").count()) await page.click("#enter");
+  await page.waitForSelector("#fresh");
+  await page.click("#fresh");
+  await page.keyboard.type("words");
+  await page.goBack();
+  await page.click("#sheet .sure .w");
+  assert.deepEqual([await which(page), await page.inputValue("#fresh")], ["b", "words"]);
+  await world.close();
+});
+
+test("a search shows what is there: not what was just deleted, and what has just come", { skip }, async () => {
+  const pack = (id) => ({ id, name: `pack ${id}.zip`, mimeType: "application/zip", createdTime: day(0), size: "9", body: Buffer.alloc(9) });
+  const world = await make([pack("one"), pack("two")], { owner: true });
+  const page = await world.visit("?files");
+  await page.click("#search");
+  await page.keyboard.type("pack");
+  const found = () => page.evaluate(() => [...document.querySelectorAll("#view [data-file]")].map((one) => one.dataset.file).sort());
+  await soon(async () => assert.deepEqual(await found(), ["one", "two"]));
+  world.files.set("three", pack("three"));
+  await page.click("[data-file=one]");
+  await sleep(500);
+  await page.click("#drop");
+  await page.waitForSelector("#enter, #gone");
+  await sleep(500);
+  if (await page.locator("#enter").count()) await page.click("#enter");
+  await page.waitForSelector("#gone:enabled");
+  await sleep(500);
+  await page.click("#gone");
+  await soon(async () => assert.deepEqual(await found(), ["three", "two"]), 30);
+  assert.equal(await page.inputValue("#words"), "pack");
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("who comes back by a link sees the clip's new title, not the one from the last visit", { skip }, async () => {
+  const world = await make([clip("a")]);
+  await (await world.visit()).close();
+  world.files.set("a", { ...world.files.get("a"), name: "Ace on the roof.mp4" });
+  const page = await world.visit("?v=a");
+  await soon(async () => assert.equal(await page.textContent("#title"), "Ace on the roof"), 20);
+  assert.match(await page.title(), /^Ace on the roof/);
+  await world.close();
+});
+
+test("a beat that was found on Clips keeps its colour when the new list comes, and the way back leads to the search", { skip }, async () => {
+  const world = await make([clip("a", 0, { thumbnailLink: "https://lh3.googleusercontent.com/a=s220" }), ...beat(1, ["x", wave(20)])]);
+  await (await world.visit()).close();
+  world.files.set("b", clip("b", 5));
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" ? 3000 : 0); // it comes once the beat is open
+  const page = await world.visit();
+  const ground = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--ground"));
+  const clips = await ground();
+  await page.click("#search");
+  await page.keyboard.type("beat");
+  await page.click(".tunerow .into");
+  await page.waitForFunction(() => document.querySelector("#tune")?.hidden === false);
+  const beats = await ground();
+  assert.notEqual(beats, clips);
+  await soon(async () => assert.equal(await page.evaluate(() => JSON.parse(localStorage["clip-drop list"]).length), 4));
+  await sleep(300);
+  assert.equal(await ground(), beats);
+  await page.click("#tback");
+  assert.deepEqual([await page.inputValue("#words"), await page.locator(".tunerow").count()], ["beat", 1]);
+  await soon(async () => assert.equal(await ground(), clips), 20);
+  await world.close();
+});
+
+/* ---- the owner and the comments server ---- */
+// The owner's PC with the sign-in server, which gives the note that the comments server wants. told: what that one heard from
+// the owner. world.open: the places that are open there. world.deaf: it answers nothing useful, or with "never" nothing at all.
+async function known(files, opened = []) {
+  const world = await make(files, { comments: true, owner: true });
+  Object.assign(world, { told: [], open: new Set(opened), deaf: false });
+  const { context, home } = world;
+  await context.addInitScript(() => {
+    const base = indexedDB.open("clip-drop owner", 1);
+    base.onupgradeneeded = () => base.result.createObjectStore("pc");
+    base.onsuccess = async () => {
+      const { privateKey: key } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+      base.result.transaction("pc", "readwrite").objectStore("pc").put({ key, publicKey: "p", step: "" }, "key");
+    };
+  });
+  await context.route(`${home}config.js`, (route) => route.fulfill({ contentType: "text/javascript", body: `export default { apiKey: "k", folderId: "folder", siteUrl: "${home}", clientId: "c", server: "${home}door", comments: "${home}comments" };` }));
+  const google = { token: "good", expiresIn: 3500, youtube: true };
+  const door = { "pc-challenge": { challenge: "x" }, "pc-sign-in": { session: "s", sessionFor: 3600, google, step: "1", device: "PC" }, token: { google }, "comments-note": { note: "note", goodFor: 600 } };
+  await context.route(`${home}door`, (route) => route.fulfill({ json: door[route.request().postDataJSON().do] }));
+  await context.route(/\/comments(\?|$)/, (route) => {
+    if (world.deaf === "never") return;
+    if (world.deaf) return route.fulfill({ status: 504, contentType: "text/plain", body: "FUNCTION_INVOCATION_TIMEOUT" });
+    const asked = route.request();
+    const item = new URL(asked.url()).searchParams.get("item");
+    if (asked.method() === "GET") return route.fulfill({ json: { open: world.open.has(item), ticket: "t", comments: (world.open.has(item) && world.said[item]) || [] } });
+    const say = JSON.parse(asked.postData());
+    world.told.push([say.do, say.item, say.to, say.on && "on", say.gone && "gone"].filter(Boolean).join(" "));
+    const moved = say.do === "move" && world.open.delete(say.item);
+    if (moved) world.open.add(say.to);
+    if (say.do === "open") world.open[say.on ? "add" : "delete"](say.item);
+    return route.fulfill({ json: { moved } });
+  });
+  return world;
+}
+const closed = (page) => page.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+const pencil = async (page, button = "#tedit") => {
+  await page.click(button);
+  await page.waitForSelector("#public:enabled");
+  await sleep(500); // a sheet takes no tap in its first moment
+};
+const swapped = async (page) => {
+  await chosen(page, "#swap", "new take.wav", wave(9, 0.07));
+  await page.waitForFunction(() => /takes the place/.test(document.querySelector("#swaps p").textContent));
+};
+const alive = (world, sign) => [...world.files.values()].filter(({ name, trashed }) => sign.test(name) && !trashed);
+
+test("a deleted clip's comments are ended, also when it was closed before, and at the next visit when their server was down", { skip }, async () => {
+  const world = await known([clip("a"), clip("b", 1), small("na", "a.notes.json", JSON.stringify({ note: "", comments: [] }))]);
+  const page = await world.visit("?v=a");
+  await pencil(page, "#edit");
+  world.deaf = true;
+  await page.click("#sheet #gone");
+  await page.waitForSelector('#sheet h2:text("Delete")');
+  await sleep(500);
+  await page.click("#sheet #gone");
+  await soon(() => assert.ok(world.files.get("a").trashed));
+  await closed(page);
+  await page.close();
+  world.deaf = false;
+  assert.deepEqual(world.told, []);
+  await world.visit();
+  await soon(() => assert.deepEqual(world.told, ["open a gone"]));
+  await sleep(300);
+  await world.visit();
+  await sleep(500);
+  assert.equal(world.told.length, 1, "once is enough");
+  await world.close();
+});
+
+test("a beat's visitors' comments go to its new sound, hidden ones too, and at the next visit when their server was down", { skip }, async () => {
+  const world = await known(beat(0, ["a", wave(9)]));
+  const page = await world.visit("?tune=a");
+  await pencil(page);
+  await swapped(page);
+  world.deaf = true;
+  await page.click("#keeps");
+  await closed(page);
+  const [{ id }] = JSON.parse(world.files.get("ta").description).takes;
+  assert.notEqual(id, "a");
+  world.deaf = false;
+  await page.close();
+  await world.visit();
+  await soon(() => assert.equal(world.told[0], `move a ${id}`));
+  await world.close();
+});
+
+test("a new sound is saved although the comments server never answers", { skip }, async () => {
+  const world = await known(beat(0, ["a", wave(9)]));
+  const page = await world.visit("?tune=a");
+  world.deaf = "never";
+  await pencil(page);
+  await swapped(page);
+  await page.click("#keeps");
+  await soon(() => assert.ok(world.files.get("a").trashed));
+  await closed(page);
+  await world.close();
+});
+
+test("a beat that Drive doesn't delete keeps its visitors' comments", { skip }, async () => {
+  const world = await known([...beat(0, ["a", wave(9)]), open("a")], ["a"]);
+  const page = await world.visit("?tune=a");
+  await pencil(page);
+  await page.click("#tgone");
+  await page.waitForSelector("#tall");
+  await sleep(500);
+  const refuses = (route) => (route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: {} }) : route.fallback());
+  await world.context.route(/\/files\/a\?/, refuses);
+  await page.click("#tall");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /answered 500/));
+  assert.deepEqual(world.told, []);
+  await world.context.unroute(/\/files\/a\?/, refuses);
+  await page.click("#tall");
+  await soon(() => assert.deepEqual(world.told, ["open a gone"]));
+  await world.close();
+});
+
+test("after Save the pencil knows that a beat is open for visitors, and a comment that was taken out is off the bar", { skip }, async () => {
+  const world = await known([...beat(0, ["a", wave(9)]), small("na", "a.notes.json", JSON.stringify({ note: "", comments: [{ at: 2, text: "one" }, { at: 6, text: "two" }] }))]);
+  const page = await world.visit("?tune=a");
+  await pencil(page);
+  await page.click("label.switch");
+  await page.click(".talks button");
+  await page.click("#keeps");
+  await closed(page);
+  await soon(async () => assert.equal(await page.locator("#twave .marks i").count(), 1));
+  await pencil(page);
+  assert.ok(await page.isChecked("#public"));
+  await page.click("label.switch");
+  await page.click("#keeps");
+  await soon(() => assert.deepEqual(world.told, ["open a on", "open a"]));
+  await world.close();
+});
+
+test("a friend who comes back to a beat sees what was opened and written meanwhile", { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(9)]), { comments: true });
+  await (await world.visit("?tune=a")).close();
+  world.files.set("na", open("a"));
+  world.said.a = [{ id: "v1", item: "a", at: 3, text: "hello", made: 1 }];
+  const page = await world.visit("?tune=a");
+  await page.waitForSelector("#ttalk:not([hidden])", { timeout: 8000 });
+  assert.equal(await page.locator("#twave .marks i").count(), 1);
+  await world.close();
+});
+
+test("the switch for visitors' comments isn't lost without a question", { skip }, async () => {
+  const world = await known([clip("a"), open("a")], ["a"]);
+  const page = await world.visit("?v=a");
+  await pencil(page, "#edit");
+  await page.click("label.switch");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".sure", { timeout: 8000 });
+  assert.equal(await page.isChecked("#public"), false);
+  await world.close();
+});
+
+test("one check without an answer doesn't take a friend's half comment away", { skip }, async () => {
+  const world = await make([clip("a"), open("a")], { comments: true });
+  await (await world.visit("?v=a")).close();
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" ? 2500 : 0); // last visit's list shows until then, and the new one has it look once more
+  let asked = 0;
+  await world.context.route(/\/comments\?/, (route) => (asked++ ? route.fulfill({ status: 504, body: "FUNCTION_INVOCATION_TIMEOUT" }) : route.fallback()));
+  const page = await world.visit("?v=a");
+  await page.waitForSelector("#talk:not([hidden])");
+  await page.click("#talk");
+  await page.fill("#saying", "half a sent");
+  await soon(() => assert.ok(asked > 1));
+  await sleep(300);
+  assert.equal(await page.inputValue("#saying"), "half a sent");
+  assert.ok(await page.isVisible("#saying"));
+  await world.close();
+});
+
+/* ---- downloads ---- */
+test("a download that can't come leaves the page as it is and says why, and one that can asks nothing", { skip }, async () => {
+  const world = await make([clip("a"), open("a"), { id: "readme", name: "readme.txt", mimeType: "text/plain", size: "1", createdTime: day(1), body: Buffer.from("x") }], { comments: true });
+  const page = await world.visit("?files");
+  const press = () => page.click("a[aria-label^=Download]");
+  const says = (what) => soon(async () => assert.match(await page.textContent("#toast", { timeout: 200 }), what), 20);
+  world.answer = () => 403;
+  await press();
+  await says(/holding this file back/);
+  world.answer = () => 416;
+  await press();
+  await says(/isn't in Drive yet/);
+  const dead = (route) => route.abort("failed");
+  await page.route(/alt=media/, dead); // Google's page for a whole network: no script may read it, but the file's facts still come
+  await press();
+  await says(/for your network/);
+  await page.route(/readme\?/, dead);
+  await press();
+  await says(/No connection to Google Drive/);
+  assert.match(page.url(), /\?files$/);
+  // With half a comment, which would be asked about if the page went.
+  await page.unrouteAll();
+  world.answer = () => 0;
+  let asks = 0;
+  page.on("dialog", (one) => (asks++, one.dismiss()));
+  await page.click("#dock [data-value=clips]");
+  await page.click("[data-id=a]");
+  await page.waitForSelector("#talk:not([hidden])");
+  await page.click("#talk");
+  await page.fill("#saying", "half a sent");
+  world.files.get("a").mimeType = "application/octet-stream"; // which a browser saves, as it does what Drive sends
+  const [file] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => document.querySelector("#save").click())]);
+  assert.match(file.url(), /files\/a\?alt=media/);
+  assert.equal(asks, 0);
+  assert.equal(await page.inputValue("#saying"), "half a sent");
+  await world.close();
+});
+
+/* ---- saving what somebody else changed meanwhile, or once more ---- */
+test("a video that got to YouTube while the pencil was open stays the clip's", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  const [{ id }] = inDrive(world, "alpha.mp4");
+  await page.click("#sheet .x");
+  await page.click(`[data-id="${id}"]`);
+  await sleep(500);
+  await page.click("#edit");
+  await page.waitForSelector("#fresh:enabled");
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.ok(world.files.get(id).properties?.youtube));
+  await sleep(500);
+  await page.fill("#fresh", "what a shot");
+  await page.click("#sheet #keep");
+  await closed(page);
+  assert.equal(world.files.get(id).properties.youtube, "video000001");
+  await world.close();
+});
+
+test("Save once more after the comments server failed does the rest, and nothing twice", { skip }, async () => {
+  const world = await known(beat(0, ["a", wave(9)]));
+  const page = await world.visit("?tune=a");
+  await pencil(page);
+  await swapped(page);
+  await chosen(page, "#flpadd", "lamp.flp", Buffer.from("project"));
+  await page.click("label.switch");
+  world.deaf = true;
+  await page.click("#keeps");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /\w/));
+  world.deaf = false;
+  await page.click("#keeps");
+  await closed(page);
+  assert.equal(alive(world, /\.flp$/).length, 1);
+  assert.equal(alive(world, /\.wav$/).length, 1);
+  const { takes, flp } = JSON.parse(world.files.get("ta").description);
+  assert.equal(flp, alive(world, /\.flp$/)[0].id);
+  assert.ok(world.open.has(takes[0].id));
+  await world.close();
+});
+
+test("subtitles that were written on another device stay when the machine is done listening", { skip }, async () => {
+  const world = await make([clip("a")], { owner: true });
+  await world.context.addInitScript(MAKER);
+  const page = await world.visit("?v=a&owner");
+  await enter(page);
+  await page.evaluate(() => document.querySelector("#cc").click());
+  await soon(async () => assert.ok(await page.evaluate(() => Boolean(window.hears))), 100);
+  const words = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nwritten by hand\n";
+  world.files.set("subs", { ...small("subs", "a.subtitles.vtt", words), body: Buffer.from(words), createdTime: new Date().toISOString() });
+  await page.evaluate(() => hears());
+  await soon(async () => assert.match(await page.textContent("#toast"), /Subtitles added/));
+  assert.deepEqual(alive(world, /subtitles/).map(({ id }) => id), ["subs"]);
+  await world.close();
+});
+
+/* ---- who hears when an upload ends, and what is taken back stays taken back ---- */
+const chipOf = (page) => page.evaluate(() => (document.querySelector("#chip").hidden ? "" : document.querySelector("#chip").textContent));
+const settled = () => sleep(500); // a sheet takes no tap in its first moment
+const shut = async (page) => {
+  await page.click("#sheet .x");
+  await page.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+};
+const remove = async (page, id) => {
+  if (!page.url().includes(`v=${id}`)) await page.click(`[data-id="${id}"]`);
+  await sleep(500);
+  await page.click("#edit");
+  await settled();
+  await page.click("#sheet #gone");
+  await page.waitForSelector("#sheet button#keep[type=button]");
+  await settled();
+  await page.click("#sheet #gone");
+};
+const sendOld = async (page) => {
+  if (!page.url().includes("v=old")) await page.click('[data-id="old"]');
+  await sleep(500);
+  await page.click("#edit");
+  await settled();
+  await page.click("#send");
+  await page.waitForSelector("#start:enabled");
+  await settled();
+  await page.click("#start");
+};
+// The clip folder that Chrome remembers for My PC.
+const pcFolder = (page, ...files) => page.evaluate(async (files) => {
+  const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("obs", { create: true });
+  for (const [name, text] of files) {
+    const out = await (await folder.getFileHandle(name, { create: true })).createWritable();
+    await out.write(text);
+    await out.close();
+  }
+  await new Promise((resolve) => {
+    const ask = indexedDB.open("clip-drop desk", 1);
+    ask.onupgradeneeded = () => ask.result.createObjectStore("kept");
+    ask.onsuccess = () => (ask.result.transaction("kept", "readwrite").objectStore("kept").put(folder, "folder").onsuccess = resolve);
+  });
+}, files);
+// YouTube's side of an upload stops here until this is called.
+const holdTube = (world) => {
+  let go;
+  world.tubeWaits = new Promise((resolve) => (go = resolve));
+  return go;
+};
+// Copies that are begun from now on wait until ready() is called, however slow the machine is. later(): those after them don't.
+const holdCopy = async (page) => {
+  await page.evaluate(() => void (window.makes = new Promise((resolve) => (window.isMade = resolve)))); // void, or this would wait for it too
+  return { later: () => page.evaluate(() => (window.makes = undefined)), ready: () => page.evaluate(() => isMade()) };
+};
+const toldOf = ({ sent }) => sent.map(({ snippet, status }) => [snippet.title, status.privacyStatus]);
+
+test("a clip that is deleted on its way to YouTube doesn't get there", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world);
+  await shut(page);
+  world.refuses = "";
+  const go = holdTube(world);
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.equal(world.begun.length, 2));
+  await remove(page, inDrive(world, "alpha.mp4")[0].id);
+  await soon(() => assert.equal(inDrive(world, "alpha.mp4").length, 0));
+  await sleep(300);
+  go();
+  await soon(async () => assert.deepEqual(await left(page), []));
+  await sleep(500);
+  assert.deepEqual([world.posted, await chipOf(page), world.wrong], [[], "", []]);
+  await world.close();
+});
+
+test("nor when its copy was still being made, and the clip behind it goes on", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit("?owner");
+  await enter(page);
+  const copy = await holdCopy(page);
+  await sendOld(page);
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Compressing/));
+  await drop(page, ["beta.mp4", "bbbbbbbbbbbb"]);
+  await press(page);
+  await shut(page);
+  await copy.later();
+  await remove(page, "old");
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["beta"], []]));
+  await copy.ready();
+  await sleep(1000);
+  assert.deepEqual([world.begun, world.wrong], [["beta"], []]);
+  await world.close();
+});
+
+test("a clip that is deleted in the last moment of its upload takes no other one with it", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit("?owner");
+  await enter(page);
+  let look;
+  await page.route(/files\/\w+\?fields=id&key=/, async (route) => {
+    if (!world.posted.length || !(inDrive(world, "alpha.mp4")[0]?.size > 0)) return route.fallback();
+    await new Promise((resolve) => (look = resolve)); // all of it is in Drive, and the page looks whether friends see it
+    await route.fallback();
+  });
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(page);
+  await soon(() => assert.ok(look));
+  await shut(page);
+  const copy = await holdCopy(page);
+  await drop(page, ["beta.mp4", "bbbbbbbbbbbb"]);
+  await page.waitForSelector("#start:enabled");
+  await settled();
+  await page.click("#others");
+  await page.uncheck("#too");
+  await page.click("#start"); // a copy for TikTok
+  await shut(page);
+  await remove(page, inDrive(world, "alpha.mp4")[0].id);
+  await soon(() => assert.equal(inDrive(world, "alpha.mp4").length, 0));
+  look();
+  await sleep(500);
+  await copy.ready();
+  await soon(async () => assert.equal(await chipOf(page), "TikTok copy is ready"), 100);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("Skip YouTube holds for a clip whose copy is still being made", { skip }, async () => {
+  const world = await uploads();
+  world.refuses = FULL;
+  world.hold = (ask, url) => (url.pathname.startsWith("/upload/youtube") ? 400 : 0);
+  const page = await world.visit();
+  await page.evaluate(() => {
+    let count = 0;
+    const held = new Promise((resolve) => (window.isMade = resolve));
+    Object.defineProperty(window, "makes", { get: () => (count++ ? held : null) });
+  });
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]); // beta's copy has begun when alpha is refused
+  await press(page);
+  await page.locator("#sheet [data-up]").nth(1).locator("[data-skip]").click();
+  await page.evaluate(() => isMade());
+  await sleep(1000);
+  assert.deepEqual(await left(page), ["alpha.mp4"]);
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  await wake(page);
+  await sleep(800);
+  assert.deepEqual([world.posted, inDrive(world, "beta.mp4").length], [["alpha"], 1]);
+  await world.close();
+});
+
+test("skipped in another tab while this one sends it: it stays off YouTube", { skip }, async () => {
+  const world = await uploads();
+  const [one, two] = [await waits(world), await world.visit("?owner")];
+  await enterOwner(two);
+  await two.click("#add");
+  world.refuses = "";
+  const go = holdTube(world);
+  await nextDay(one);
+  await wake(one);
+  await soon(() => assert.equal(world.begun.length, 2));
+  await two.click("#sheet [data-skip]");
+  await sleep(400);
+  go();
+  await sleep(1500);
+  assert.deepEqual([world.posted, await left(one), await left(two), world.wrong], [[], [], [], []]);
+  await world.close();
+});
+
+test("a cut off clip that is picked again goes up as the screen says now, and Go on as it was sent", { skip }, async () => {
+  for (const again of [true, false]) {
+    const world = await uploads();
+    const first = await world.visit();
+    await pcFolder(first, ["alpha.mp4", "aaaaaaaaaa"]);
+    holdTube(world);
+    await drop(first, ["alpha.mp4", "aaaaaaaaaa"]);
+    await first.waitForSelector("#start:enabled");
+    await settled();
+    await first.click('[data-how="public"]');
+    await press(first);
+    await soon(async () => assert.ok(Object.values(await kept(first, "left"))[0]?.session));
+    await first.evaluate(() => (localStorage["clip-drop fit how"] = JSON.stringify({ privacy: "unlisted", kids: false })));
+    await first.close({ runBeforeUnload: false });
+    world.tubeWaits = undefined;
+    const page = await world.visit("?new&owner");
+    await enterOwner(page);
+    await page.waitForSelector("#goon");
+    if (again) {
+      await page.click('.desk [data-key^="alpha"] .watch');
+      await page.fill("#pcname", "Ace on the roof");
+      assert.match(await page.textContent("#pchow"), /On YouTube: unlisted/);
+      await settled();
+      await page.click("#pcup");
+    } else await page.click("#goon");
+    await soon(async () => assert.deepEqual(await left(page), []));
+    assert.deepEqual(toldOf(world), [again ? ["Ace on the roof", "unlisted"] : ["alpha", "public"]]);
+    assert.equal(inDrive(world, again ? "Ace on the roof.mp4" : "alpha.mp4").length, 1);
+    await world.close();
+  }
+});
+
+test("the same on the sheet, when it asks because the sign-in failed", { skip }, async () => {
+  const world = await uploads();
+  await world.context.route(/accounts\.google\.com/, (route) => route.fulfill({ contentType: "text/javascript", body: GSI.replace("setTimeout(", 'window.shut ? o.error_callback({ type: "popup_closed" }) : setTimeout(') }));
+  const first = await world.visit();
+  holdTube(world);
+  await drop(first, ["alpha.mp4", "aaaaaaaaaa"]);
+  await first.waitForSelector("#start:enabled");
+  await settled();
+  await first.click('[data-how="public"]');
+  await press(first);
+  await soon(async () => assert.ok(Object.values(await kept(first, "left"))[0]?.session));
+  await first.close({ runBeforeUnload: false });
+  world.tubeWaits = undefined;
+  const page = await world.visit();
+  await page.evaluate(() => (window.shut = true));
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await soon(async () => assert.match(await page.textContent("#sheet"), /window was closed/));
+  await settled();
+  await page.click('[data-how="unlisted"]');
+  await page.fill("#posttitle", "Ace on the roof");
+  await page.evaluate(() => (window.shut = false));
+  await page.click("#start");
+  await soon(async () => assert.deepEqual(await left(page), []));
+  assert.deepEqual(toldOf(world), [["Ace on the roof", "unlisted"]]);
+  assert.deepEqual(["Ace on the roof.mp4", "alpha.mp4"].map((name) => inDrive(world, name).length), [1, 0], "and that is its title on the page too");
+  await world.close();
+});
+
+test("what fails behind a closed window is said until it was seen, and other clips can still be added", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit("?owner");
+  await enter(page);
+  await page.evaluate(() => (window.makesFor = 600));
+  world.refuses = "backendError";
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(page);
+  await shut(page);
+  await soon(async () => assert.match(await chipOf(page), /didn't/));
+  await page.click("#chip");
+  assert.match(await page.textContent("#sheet"), /YouTube did not start the upload/);
+  world.refuses = "";
+  await settled();
+  await page.click("#sheet >> text=Try again");
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  await shut(page);
+  assert.equal(await chipOf(page), "");
+  await page.evaluate(() => (window.stuckFor = 9));
+  await drop(page, ["beta.mp4", "bbbbbbbbbbbb"]);
+  await page.waitForSelector("#start:enabled");
+  await settled();
+  await page.click("#others");
+  await page.click("#start");
+  await soon(async () => assert.match(await page.textContent("#sheet"), /kept getting stuck/)); // seen, so it isn't said again
+  await shut(page);
+  assert.equal(await chipOf(page), "");
+  await page.click("#add");
+  await page.waitForSelector("#choose", { timeout: 2000 });
+  await world.close();
+});
+
+test("the small button opens a clip from an earlier visit that goes up now", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  await nextDay(first);
+  await first.close({ runBeforeUnload: false });
+  world.refuses = "";
+  const go = holdTube(world);
+  const page = await world.visit("?owner");
+  await enterOwner(page);
+  await soon(async () => assert.match(await chipOf(page), /Uploading/));
+  await page.click("#chip");
+  await soon(async () => assert.match(await page.textContent("#sheet"), /Your uploads.*To YouTube/s), 20);
+  go();
+  await soon(async () => assert.deepEqual([world.posted, await left(page)], [["alpha"], []]));
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("the page couldn't be told of a video: it hears at the next try or visit, and there is no second one", { skip }, async () => {
+  for (let often of [1, Infinity]) {
+    const world = await uploads();
+    let lost = 0;
+    await world.context.route(/files\/old\?fields=id$/, (route) => (/"youtube"/.test(route.request().postData()) && lost < often ? (lost++, route.abort()) : route.fallback()));
+    const page = await world.visit("?owner");
+    await enter(page);
+    await sendOld(page);
+    await soon(() => assert.ok(lost >= Math.min(often, 2)), 100);
+    if (often > 1) {
+      await soon(async () => assert.ok(Object.values((await kept(page, "left")) ?? {})[0]?.youtube));
+      often = 0;
+      await page.close({ runBeforeUnload: false });
+      await world.context.route(/\/up\//, (route) => (/^bytes \*/.test(route.request().headers()["content-range"]) ? route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } }) : route.fallback())); // YouTube knows that upload no more
+      await enterOwner(await world.visit("?owner"));
+    } else await soon(async () => assert.match(await page.textContent("#sheet"), /On your page and YouTube/));
+    await soon(() => assert.equal(world.files.get("old").properties.youtube, "video000001"));
+    await sleep(300);
+    assert.deepEqual([world.posted, await left(world.context.pages()[0])], [["Clip old"], []]);
+    assert.equal(await world.context.pages()[0].locator("#sheet .sending.bad").count(), 0);
+    await world.close();
+  }
+});
+
+test("a second tab doesn't call an upload cut off while the first one sends the original", { skip }, async () => {
+  const world = await uploads();
+  world.driveStops = true;
+  const one = await world.visit();
+  await drop(one, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(one);
+  await soon(async () => assert.match(await one.textContent("#sheet"), /Original to Drive/));
+  const locks = () => one.evaluate(async () => (await navigator.locks.query()).held.length);
+  await soon(async () => assert.equal(await locks(), 1), 10);
+  const two = await world.visit();
+  await sleep(500);
+  assert.equal(await two.textContent("#sheet"), "");
+  await one.close({ runBeforeUnload: false });
+  await soon(async () => assert.match(await (await world.visit()).textContent("#sheet"), /cut off/), 5); // and then it is
+  await world.close();
+});
+
+test("behind a game only the copies that are there already go up, the others once the page is in front", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  await page.evaluate(() => (document.hasFocus = () => false)); // the game is on the other screen
+  const made = () => page.evaluate(() => wanted.length);
+  const all = await kept(page, "left");
+  for (const one of Object.values(all)) if (one.name === "beta.mp4") delete one.copy;
+  await page.evaluate((all) => (localStorage["clip-drop fit left"] = JSON.stringify(all)), all);
+  await page.evaluate(() => dispatchEvent(new StorageEvent("storage", { key: "clip-drop fit left", newValue: localStorage["clip-drop fit left"] })));
+  const before = await made();
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.deepEqual(world.posted, ["alpha"]));
+  await sleep(1000);
+  assert.deepEqual([world.posted, await made()], [["alpha"], before]);
+  await page.evaluate(() => {
+    document.hasFocus = () => true;
+    dispatchEvent(new Event("focus"));
+  });
+  await soon(() => assert.deepEqual(world.posted, ["alpha", "beta"]));
+  assert.equal(await made(), before + 1);
+  await world.close();
+});
+
+test("the tab that sent it is closed, and the other one doesn't send it again", { skip }, async () => {
+  for (const known of [false, true]) { // whether the first one still heard which video it is
+    const world = await uploads();
+    const [one, two] = [await waits(world), await world.visit("?owner")];
+    await enterOwner(two);
+    world.refuses = "";
+    world.silent = !known;
+    if (known) await one.route(/files\/up\d+\?fields=id$/, (route) => (/"youtube"/.test(route.request().postData()) ? route.abort() : route.fallback()));
+    await nextDay(one);
+    await wake(one);
+    await soon(async () => assert.ok(world.posted.length && (!known || Object.values(await kept(one, "left"))[0].youtube)), 100);
+    await one.close({ runBeforeUnload: false });
+    if (known) await two.route(/\/up\//, (route) => (/^bytes \*/.test(route.request().headers()["content-range"]) ? route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } }) : route.fallback()));
+    world.silent = false;
+    await soon(async () => {
+      await wake(two); // the first one's lock can take a moment to go
+      await sleep(200);
+      assert.deepEqual(await left(two), []);
+    });
+    assert.deepEqual([world.posted, inDrive(world, "alpha.mp4")[0].properties.youtube], [["alpha"], "video000001"]);
+    await world.close();
+  }
+});
+
+test("a clip that YouTube refused isn't kept from another device", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit("?owner");
+  await enter(page);
+  world.refuses = "youtubeSignupRequired";
+  await sendOld(page);
+  await soon(async () => assert.match(await page.textContent("#sheet"), /no YouTube channel yet/), 100);
+  await soon(() => assert.equal(world.files.get("old").properties.posting, undefined), 20);
+  await world.close();
+});
+
+test("a clip that another tab is sending doesn't go up a second time from My PC", { skip }, async () => {
+  const world = await uploads();
+  const [one, two] = [await world.visit(), await world.visit()];
+  await pcFolder(two, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  const copy = await holdCopy(one);
+  await drop(one, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(one);
+  await two.goto(`${world.home}?new&owner`); // as OBS opens it after the next game
+  await enterOwner(two);
+  for (const name of ["alpha", "beta"]) await two.click(`.desk [data-key^="${name}"] .tick`);
+  await two.click("#upload-picked");
+  await sleep(500);
+  await copy.ready();
+  await soon(async () => assert.match(await one.textContent("#sheet"), /alphaOn your page and YouTube/), 100);
+  await soon(async () => assert.deepEqual(await left(two), []));
+  assert.deepEqual(world.posted.toSorted(), ["alpha", "beta"]);
+  assert.deepEqual(["alpha.mp4", "beta.mp4"].map((name) => inDrive(world, name).length), [1, 1]);
+  await world.close();
+});
+
+const typedOnPhone = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\ntyped on the iPhone\n";
+const phoneWrites = (world, id) => world.files.set("w", { id: "w", name: `${id}.subtitles.vtt`, mimeType: "text/vtt", version: 1, createdTime: "2026-12-30T10:00:00Z", size: String(typedOnPhone.length), body: Buffer.from(typedOnPhone), description: typedOnPhone });
+const subtitlesIn = (world) => [...world.files.values()].filter(({ name, trashed }) => /subtitles/.test(name) && !trashed).map(({ body }) => String(body));
+test("subtitles made at one tap don't hide those that another device wrote meanwhile", { skip }, async () => {
+  const world = await uploads();
+  world.files.set("film", clip("film", 1, { body: FILM, size: String(FILM.length) }));
+  const page = await world.visit("?v=film");
+  await page.click("#gear");
+  await page.click("#cc");
+  await enter(page);
+  await soon(async () => assert.ok(await page.evaluate(() => Boolean(window.hears))), 100);
+  phoneWrites(world, "film");
+  await page.evaluate(() => hears());
+  await soon(async () => assert.equal(await page.getAttribute("#cc", "aria-busy"), "false"));
+  assert.deepEqual(subtitlesIn(world), [typedOnPhone]);
+  assert.equal(await page.getAttribute("#cc", "data-word"), "Subtitles on");
+  await world.close();
+});
+
+test("nor do those that a new clip gets by itself", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit();
+  await drop(page, ["alpha.mp4", [...FILM, 0, 0, 0, 8, ...Buffer.from("free")]]);
+  await press(page);
+  await soon(async () => assert.ok(await page.evaluate(() => Boolean(window.hears))), 100);
+  phoneWrites(world, [...world.files.values()].find(({ name }) => name === "alpha.mp4").id);
+  await page.evaluate(() => hears());
+  await sleep(1000);
+  assert.deepEqual(subtitlesIn(world), [typedOnPhone]);
+  await world.close();
+});
+
+for (const way of ["the page goes on", "the page is closed"]) test(`a clip whose place on the page is made while the answer gets lost is there once, and ${way}`, { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit();
+  let made = 0;
+  world.hold = (ask, url) => {
+    if (ask.method === "POST" && url.pathname === "/drive/v3/files" && !made++) ask.socket.destroy(); // Drive has read it, and does it
+    return 0;
+  };
+  if (way !== "the page goes on") await page.evaluate(() => { // it never hears that the line broke
+    const real = fetch;
+    window.fetch = (...how) => real(...how).catch((error) => (how[1]?.method === "POST" ? new Promise(() => {}) : Promise.reject(error)));
+  });
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(page);
+  await soon(() => assert.equal(made, 1));
+  let now = page;
+  if (way !== "the page goes on") {
+    await sleep(300);
+    await page.close({ runBeforeUnload: false });
+    now = await world.visit();
+    await drop(now, ["alpha.mp4", "aaaaaaaaaa"]);
+  }
+  await soon(async () => assert.deepEqual(await left(now), []));
+  assert.deepEqual([world.posted, inDrive(world, "alpha.mp4").map(({ size, properties }) => [size, properties.youtube])], [["alpha"], [["10", "video000001"]]]);
+  await world.close();
+});
+
+test("a clip that was given a title while it waits has it on YouTube too", { skip }, async () => {
+  const world = await uploads();
+  const page = await waits(world, ["alpha.mp4", "aaaaaaaaaa"], ["Replay 2026-12-30 18-37-01.mp4", "bbbbbbbbbbbb"]);
+  inDrive(world, "Replay 2026-12-30 18-37-01.mp4")[0].name = "Ace on the roof 2026-12-30 18-37-01.mp4"; // on the iPhone
+  world.refuses = "";
+  await nextDay(page);
+  await wake(page);
+  await soon(() => assert.deepEqual(world.posted, ["alpha", "Ace on the roof"]));
+  await world.close();
+});
+
+test("on a phone the note at waiting clips promises only what happens", { skip }, async () => {
+  const world = await uploads();
+  const first = await waits(world);
+  const note = (page) => page.textContent("#sheet .ups + .note");
+  assert.match(await note(first), /go there by themselves while this page is open, and the next try is at .*press Try now when you open it again\.$/);
+  await first.close({ runBeforeUnload: false });
+  const page = await world.visit(); // nobody is signed in there, and nothing asks for Face ID by itself
+  await page.click("#add");
+  await soon(async () => assert.match(await note(page), /Press Try now after .* to send them\.$/));
+  await nextDay(page);
+  await wake(page);
+  await sleep(300);
+  assert.deepEqual(world.begun, ["alpha"]);
+  await world.close();
+});
+
+test("a beat that is deleted while it plays leaves the lock screen too", { skip }, async () => {
+  const world = await make([...beat(0, ["a", wave(20)]), ...beat(1, ["b", wave(20, 0.05)])], { owner: true });
+  const page = await world.visit("?tunes&owner");
+  await enter(page);
+  await page.click(".tunerow .into");
+  await sleep(600);
+  const shown = () => page.evaluate(() => navigator.mediaSession.metadata?.title);
+  assert.equal(await shown(), "Beat 0");
+  await page.click("#tedit");
+  await sleep(500);
+  await page.click("#tgone");
+  await sleep(500);
+  await page.click("#tall");
+  await page.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+  assert.equal(await shown(), undefined);
+  await page.click(".tunerow .open"); // the next one is there as ever
+  await soon(async () => assert.equal(await shown(), "Beat 1"));
+  await world.close();
+});
+
+/* ---- the keyboard, and what a screen reader hears ---- */
+const focus = (page) => page.evaluate(() => {
+  const one = document.activeElement;
+  return `${one.id || one.dataset.id || one.tagName}${getComputedStyle(one).outlineStyle === "none" ? "" : ", ring"}`;
+});
+test("the keyboard goes on in the clip that opens, back at its card, and at the tabs after a search", { skip }, async () => {
+  const world = await make([clip("a", 0), clip("b", 1)]);
+  const page = await world.visit();
+  const plays = () => page.getAttribute("#play", "aria-label");
+  await page.focus('[data-id="b"]');
+  await page.keyboard.press("Enter");
+  await soon(async () => assert.equal(await plays(), "Pause"));
+  assert.equal(await focus(page), "player"); // and nothing shows
+  await page.keyboard.press("Space");
+  await soon(async () => assert.equal(await plays(), "Play")); // the space bar is still the player's
+  await page.keyboard.press("Tab");
+  assert.equal(await focus(page), "back, ring");
+  await page.keyboard.press("Escape");
+  await soon(async () => assert.equal(await focus(page), "b, ring"));
+  await page.focus("#search");
+  await page.keyboard.press("Enter");
+  assert.match(await focus(page), /^words/);
+  await page.keyboard.press("Escape");
+  assert.equal(await focus(page), "dock");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.closest("#dock button")?.ariaPressed ?? document.activeElement.textContent), await page.evaluate(() => { const first = document.querySelector("#dock button"); return first.ariaPressed ?? first.textContent; }));
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("buttons that stay pressed keep their name, and a sound under Files says where it is", { skip }, async () => {
+  const song = wave(20);
+  const words = "WEBVTT\n\n00:00.000 --> 00:10.000\nHello\n";
+  const world = await make([clip("a", 0), { ...small("sa", "a.subtitles.vtt", words), mimeType: "text/vtt" }, { id: "s", name: "loose.wav", mimeType: "audio/wav", size: String(song.length), createdTime: day(3), body: song }]);
+  const page = await world.visit("?v=a");
+  const says = (name) => page.evaluate((one) => [document.querySelector(one).ariaLabel, document.querySelector(one).ariaPressed], name);
+  await page.click("#gear");
+  await soon(async () => assert.deepEqual([await says("#mute"), await says("#cc")], [["Sound", "true"], ["Subtitles", "true"]]));
+  await page.click("#mute");
+  await page.click("#cc");
+  await soon(async () => assert.deepEqual([await says("#mute"), await says("#cc")], [["Sound", "false"], ["Subtitles", "false"]]));
+  await page.goto(`${world.home}?files`);
+  await page.click('[data-file="s"]');
+  await page.focus("#beat");
+  await page.keyboard.press("ArrowRight");
+  await soon(async () => assert.deepEqual(await page.evaluate(() => ["ariaValueNow", "ariaValueMax", "ariaValueText"].map((name) => document.querySelector("#beat")[name])), ["5", "20", "0:05 of 0:20"]));
+  await world.close();
+});
+
+test("a copy that went wrong behind the closed sheet is said once, and after that + adds clips again", { skip }, async () => {
+  const world = await uploads();
+  await world.context.addInitScript(() => {
+    window.stuckFor = 99;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (about) { setTimeout(() => post.call(this, about), about.look ? 0 : 400); };
+  });
+  const page = await world.visit();
+  await drop(page, ["alpha.mp4", "aaaaaaaaaa"]);
+  await page.click("#others");
+  await page.click('[data-app="tiktok"]');
+  await page.uncheck("#too");
+  await press(page);
+  await page.click("#sheet .x");
+  await soon(async () => assert.equal(await page.textContent("#chip:not([hidden])", { timeout: 200 }), "TikTok copy didn't work"));
+  await page.click("#chip");
+  assert.match(await page.textContent("#sheet"), /kept getting stuck/);
+  await sleep(500);
+  await page.click("#sheet .x");
+  assert.equal(await page.locator("#chip").isHidden(), true);
+  await page.click("#add");
+  await page.waitForSelector("#sheet [aria-label='Add clips or files']");
+  await world.close();
+});
+
+test("a download that Drive refuses leaves the page as it is and says why, and one it allows comes", { skip }, async () => {
+  const world = await make([clip("a", 0)]);
+  const page = await world.visit("?v=a");
+  await page.click("#gear");
+  for (const [status, says] of [[403, /holding this file back/], [404, /can't find this file/], [416, /isn't in Drive yet/], [500, /didn't answer/]]) {
+    world.answer = () => status;
+    await page.evaluate(() => document.querySelector("#save").click());
+    await soon(async () => assert.match(await page.textContent("#toast", { timeout: 500 }), says));
+    assert.equal(page.url(), `${world.home}?v=a`);
+  }
+  world.answer = () => 0;
+  await page.context().route(/alt=media/, async (route) => (route.request().isNavigationRequest() ? route.fulfill({ headers: { "content-disposition": "attachment; filename=a.mp4" }, body: "a clip" }) : route.fallback())); // as Google sends it
+  const [file] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => document.querySelector("#save").click())]);
+  assert.equal(file.suggestedFilename(), "a.mp4");
+  await world.close();
+});
+
+/* ---- beats: after an update, after an error, and after a swap ---- */
+test("a page that is older than the file with the beats gets the new page, but not while something goes up in it", { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(5)]));
+  const page = await world.visit();
+  const old = () => page.evaluate(() => import(new URL("tunes.js", location.href)).then((file) => file.default({}, {})).then(() => "opened", () => "no"), null); // it hands over less than the file wants
+  await page.evaluate(() => {
+    window.mine = true;
+    addEventListener("beforeunload", (window.wait = (event) => event.preventDefault()));
+  });
+  assert.equal(await old(), "no");
+  await sleep(700);
+  assert.equal(await page.evaluate(() => window.mine), true);
+  await page.evaluate(() => (removeEventListener("beforeunload", wait), delete sessionStorage.oldTunes));
+  await old().catch(() => {}); // the page can be gone before it answers
+  await page.waitForFunction(() => window.clipsReady && !window.mine, null, { timeout: 5000 });
+  await world.close();
+});
+
+test("a beat that Drive fails to give isn't a block: the next one plays", { skip }, async () => {
+  const world = await make([...beat(0, ["a", wave(5)]), ...beat(1, ["z", wave(5)])]);
+  world.answer = ({ id }) => (id === "a" ? 500 : 0);
+  const page = await world.visit("?tunes");
+  await page.click(".tunerow:has(strong:text-is('Beat 0')) .open");
+  await soon(async () => assert.match(await page.textContent("#toast"), /Press play to try again|Try again later/));
+  assert.doesNotMatch(await page.textContent("#toast"), /your network/);
+  await page.click("#mnext");
+  await soon(async () => assert.deepEqual(await heard(page), ["z"]));
+  world.answer = () => 0;
+  await page.click(".tunerow:has(strong:text-is('Beat 0')) .open"); // and it is asked for anew
+  await soon(async () => assert.deepEqual(await heard(page), ["a"]));
+  await world.close();
+});
+
+test("a beat's loudness that was pulled to nothing isn't there on another day", { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(20)]));
+  const page = await world.visit("?tune=a");
+  const pull = async (part) => {
+    if (await page.isHidden("#tslide")) await page.click("#tvol");
+    await sleep(300);
+    const box = await page.locator("#tloud").boundingBox();
+    const [long, tall] = [Math.max(box.width, box.height), box.height > box.width];
+    const place = (at) => (tall ? [box.x + box.width / 2, box.y + long * (1 - at)] : [box.x + long * at, box.y + box.height / 2]);
+    await page.mouse.move(...place(0.95));
+    await page.mouse.down();
+    await page.mouse.move(...place(part), { steps: 30 });
+    await page.mouse.up();
+    return Number(await page.inputValue("#tloud"));
+  };
+  const half = await pull(0.5);
+  assert.ok(half > 30 && half < 70, String(half));
+  assert.equal(await pull(-0.1), 0);
+  await page.goto(`${world.home}?tunes`);
+  await page.waitForSelector(".tunerow");
+  await page.click(".tunerow .open");
+  await soon(async () => assert.ok(Math.abs((await page.evaluate(() => sounds.find((one) => !one.paused)?.volume)) - (half / 100) ** 2) < 0.01));
+  await world.close();
+});
+
+// The iPhone gives a version another sound: it keeps its number.
+const swappedBy = (world, id, body) => {
+  const about = JSON.parse(world.files.get("ta").description);
+  about.takes = about.takes.map((one) => (one.id === id ? { ...one, id: "new", wave: "z".repeat(110) } : one));
+  world.files.set("new", { ...world.files.get(id), id: "new", name: "new.wav", size: String(body.length), body });
+  world.files.get(id).trashed = true;
+  world.files.set("ta", { ...world.files.get("ta"), description: JSON.stringify(about), version: 9 });
+};
+// Long, so that none has come to its end before a slow machine is done with it.
+const VERSIONS = [["a", wave(40)], ["b", wave(40, 0.05)]];
+for (const [many, link] of [["the only one", "?tune=a"], ["the first of two", "?tune=a&take=1"]]) test(`a friend who comes back hears the sound that is there now, when ${many} was swapped`, { skip }, async () => {
+  const world = await make(beat(0, ...VERSIONS.slice(0, many === "the only one" ? 1 : 2)));
+  const before = await world.visit(link);
+  await before.close();
+  swappedBy(world, "a", wave(40, 0.07));
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" ? 500 : 0); // the list from the last visit shows first
+  const page = await world.visit(link);
+  await sleep(800);
+  assert.deepEqual(await heard(page), []); // nothing starts by itself
+  await page.click("#tplay");
+  await soon(async () => assert.deepEqual(await heard(page), ["new"]));
+  await world.close();
+});
+
+const title = async (page, text) => {
+  await page.click("#tedit");
+  await page.waitForSelector("#keeps");
+  await sleep(500);
+  await page.fill("#tcalled", text);
+  await page.click("#keeps");
+  await page.waitForFunction(() => !document.querySelector("#sheet").firstChild, null, { timeout: 15000 });
+};
+const first = async (page) => { // the first version, at second 8
+  await page.click(".tunerow .into");
+  await sleep(500);
+  await page.focus("#takes button[data-value=a]");
+  await page.keyboard.press("Enter");
+  await soon(async () => assert.deepEqual(await heard(page), ["a"]));
+  await soon(() => page.evaluate(() => { const one = sounds.find((some) => !some.paused); if (!(one.duration > 10)) throw 0; one.currentTime = 8; }));
+};
+for (const pauses of [false, true]) test(`a version that another device gave a new sound goes on with that${pauses ? ", and stays paused if it was" : ""}`, { skip }, async () => {
+  const world = await make(beat(0, ...VERSIONS), { owner: true });
+  const page = await world.visit("?tunes&owner");
+  await enter(page);
+  await first(page);
+  if (pauses) await page.click("#tplay");
+  swappedBy(world, "a", wave(40, 0.07));
+  await title(page, "Moth");
+  await sleep(500);
+  const now = await page.evaluate(() => sounds.filter((one) => one.dataset.take === "new").map((one) => [one.paused, one.currentTime >= 7.9 && one.currentTime < 40]));
+  assert.deepEqual(now, [[pauses, true]]);
+  assert.equal(await version(page), "Version 1");
+  await world.close();
+});
+
+test("a swap that is in is called saved, and its version stays the one that plays, also when the list doesn't come", { skip, timeout: 60000 }, async () => {
+  const world = await make(beat(0, ...VERSIONS), { owner: true });
+  const page = await world.visit("?tunes&owner");
+  await enter(page);
+  await first(page);
+  await page.click("#tedit");
+  await page.waitForSelector("#swap");
+  await chosen(page, "#swap", "new take.wav", wave(40, 0.07));
+  await page.waitForFunction(() => /takes the place/.test(document.querySelector("#swaps p").textContent));
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" && !url.searchParams.get("q").includes("name=") && ask.socket.destroy(), 0);
+  await page.click("#keeps");
+  await soon(async () => assert.match(`${await page.textContent("#toast")} ${await page.locator("#sheet [role=alert]").allTextContents()}`, /Saved|work|deleted/), 200);
+  assert.equal(await page.textContent("#toast"), "Saved");
+  assert.deepEqual([await heard(page), await version(page)], [["a"], "Version 1"]);
+  world.hold = () => 0;
+  await title(page, "Moth");
+  const { id } = JSON.parse(world.files.get("ta").description).takes[0];
+  assert.notEqual(id, "a");
+  await soon(async () => assert.deepEqual([await heard(page), await version(page)], [[id], "Version 1"]));
+  await world.close();
+});
+
+test("what was typed for a new sound stays when it is a new beat after all, and doesn't rename the old one", { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(5)]), { owner: true });
+  const page = await world.visit("?tunes&owner");
+  await enter(page);
+  await page.click("#add");
+  await page.waitForSelector("#tchoose");
+  await chosen(page, "#tchoose", "Beat 0.wav", wave(5, 0.07));
+  await page.waitForSelector("[data-to=new]");
+  const says = () => page.evaluate(() => [document.querySelector("#tcalled").value, document.querySelector("#bpm").value]);
+  await page.fill("#bpm", "142");
+  await page.press("#bpm", "Tab");
+  await page.click("[data-to=new]");
+  assert.deepEqual(await says(), ["Beat 0", "142"]);
+  await page.fill("#tcalled", "Moth lamp");
+  await page.click("[data-to=old]");
+  assert.deepEqual(await says(), ["Beat 0", "142"]);
+  await page.click("[data-to=new]");
+  assert.deepEqual(await says(), ["Moth lamp", "142"]);
+  await world.close();
+});
+
+test("a beat that was found from the clips leads back to the search, and is as much at home as on its own tab", { skip }, async () => {
+  const world = await make([clip("c"), ...beat(0, ["a", wave(20)])], { owner: true });
+  const page = await world.visit("?owner");
+  await enter(page);
+  await page.keyboard.press("/");
+  await page.fill("#words", "beat");
+  await page.click(".tunerow .into");
+  await soon(async () => assert.deepEqual(await heard(page), ["a"]));
+  await sleep(500);
+  const ground = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--ground"));
+  assert.match(await ground(), /^rgb/); // from the beat's cover
+  await title(page, "Beat x");
+  await sleep(500);
+  assert.match(await ground(), /^rgb/); // and not from the first clip
+  await page.evaluate((bytes) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([new Uint8Array(bytes)], "other.wav", { type: "audio/wav" }));
+    for (const type of ["dragenter", "dragover", "drop"]) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+  }, [...wave(1)]);
+  await page.waitForSelector("#puts"); // it is a beat, not a file
+  await sleep(500);
+  await page.click("#sheet .x");
+  await page.click("#sheet .sure .pill:not(.w)", { timeout: 1000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector("#sheet").firstChild);
+  await page.click("#tback");
+  await soon(async () => assert.equal(await page.inputValue("#words", { timeout: 200 }), "beat"));
+  await world.close();
+});
+
+// Whether closing the tab now would be asked about first.
+const asks = (page) => page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+test("a comment that isn't sent yet is asked about before the tab closes, and only then", { skip }, async () => {
+  const world = await make([clip("a"), open("a"), ...beat(0, ["x", wave(9)]), open("x")], { comments: true });
+  world.takes = 700;
+  for (const [address, box, talk, unsaid] of [["?v=a", "#saying", "#talk", "#unsaid"], ["?tune=x", "#tsaying", "#ttalk", "#tunsaid"]]) {
+    const page = await world.visit(address);
+    assert.equal(await asks(page), false, address);
+    await page.click(talk);
+    assert.equal(await asks(page), false, "an empty box");
+    await page.fill(box, "half a w");
+    assert.equal(await asks(page), true, "typed");
+    await page.click(unsaid);
+    assert.equal(await asks(page), false, "crossed out");
+    await page.click(talk);
+    await page.fill(box, "wow");
+    await page.press(box, "Enter");
+    assert.equal(await asks(page), true, "on its way");
+    await soon(async () => assert.equal(await asks(page), false, "sent"));
+    await page.close();
+  }
+  assert.deepEqual([world.said.a.length, world.said.x.length], [1, 1]);
+  await world.close();
+});
+
+test("a download with a half written comment just comes, and the words are still there and still asked about", { skip }, async () => {
+  const world = await make([...beat(0, ["x", wave(9)]), open("x")], { comments: true });
+  const page = await world.visit("?tune=x");
+  const asked = [];
+  page.on("dialog", (one) => (asked.push(one.type()), one.dismiss()));
+  await page.click("#ttalk");
+  await page.fill("#tsaying", "half a w");
+  const comes = page.waitForEvent("download", { timeout: 9000 });
+  await page.click("#tsave");
+  await comes;
+  assert.deepEqual([asked, await page.inputValue("#tsaying")], [[], "half a w"]);
+  await sleep(1100);
+  assert.equal(await asks(page), true);
+  await world.close();
+});
+
+test("the slider of a sound under Files says where it is", { skip }, async () => {
+  const sound = wave(20);
+  const world = await make([{ id: "loose", name: "loose.wav", mimeType: "audio/wav", size: String(sound.length), createdTime: day(0), body: sound }]);
+  const page = await world.visit("?files");
+  await page.click("[data-file=loose]");
+  const at = () => page.evaluate(() => ["min", "max", "now", "text"].map((one) => document.querySelector("#beat").getAttribute(`aria-value${one}`)));
+  await soon(async () => assert.deepEqual(await at(), ["0", "20", "0", "0:00 of 0:20"]));
+  await page.focus("#beat");
+  await page.keyboard.press("ArrowRight");
+  await soon(async () => assert.deepEqual(await at(), ["0", "20", "5", "0:05 of 0:20"]));
+  await world.close();
+});
+
+test("the brighter cover of a tall clip that starts dark isn't squashed", { skip }, async () => {
+  const tall = Buffer.from(FILM);
+  [0, 65536, 0, -65536, 0, 0, 72 * 65536, 0, 2 ** 30].forEach((one, i) => tall.writeInt32BE(one, tall.indexOf("tkhd") + 44 + i * 4)); // turned on its side, as phones do it
+  const world = await make([clip("a", 0, { body: tall, thumbnailLink: "https://lh3.googleusercontent.com/a=s220" }), clip("b", 1, { thumbnailLink: "https://lh3.googleusercontent.com/b=s220" })]);
+  world.picture = () => "#000";
+  const page = await world.visit();
+  const shape = (id) => page.evaluate(async (id) => {
+    const one = Object.assign(new Image(), { src: localStorage[`clip-drop still ${id}`] });
+    await one.decode();
+    return [one.naturalWidth, one.naturalHeight];
+  }, id);
+  await soon(async () => assert.deepEqual([await shape("a"), await shape("b")], [[540, 960], [960, 540]]), 150);
+  await world.close();
+});
+
+test("a clip that another tab is sending isn't called cut off, nor sent again, while this tab sends one too", { skip }, async () => {
+  const world = await uploads();
+  const [one, two] = [await world.visit(), await world.visit()];
+  await pcFolder(two, ["alpha.mp4", "aaaaaaaaaa"], ["beta.mp4", "bbbbbbbbbbbb"]);
+  await one.evaluate(() => (window.makesFor = 5000));
+  await drop(one, ["alpha.mp4", "aaaaaaaaaa"]);
+  await press(one);
+  await two.goto(`${world.home}?new&owner`);
+  await enterOwner(two);
+  await two.evaluate(() => (window.makesFor = 5000));
+  await two.click('.desk [data-key^="beta"] .tick');
+  await two.click("#upload-picked");
+  await soon(async () => assert.equal((await left(two)).length, 2));
+  await two.evaluate(() => dispatchEvent(new Event("focus"))); // he was in the game, and comes back
+  await sleep(700);
+  assert.equal(await two.locator("#goon").count(), 0, "it isn't cut off");
+  await two.click('.desk [data-key^="alpha"] .tick');
+  await two.click("#upload-picked");
+  await soon(async () => assert.match(await two.textContent("#toast"), /Another tab is sending that one/));
+  await soon(async () => assert.deepEqual(await left(two), []), 150);
+  assert.deepEqual(world.posted.toSorted(), ["alpha", "beta"]);
+  await world.close();
+});
+
+test("a video that the page was told of is done, although the new list doesn't come", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit("?owner");
+  await enter(page);
+  let told = 0;
+  let lists = 0;
+  await world.context.route(/files\/old\?fields=id$/, (route) => (/"youtube"/.test(route.request().postData()) && told++, route.fallback()));
+  await world.context.route(/drive\/v3\/files\?/, (route) => (told && lists++ < 6 ? route.abort() : route.fallback()));
+  await sendOld(page);
+  await soon(() => assert.ok(lists >= 3), 100);
+  await sleep(1500);
+  assert.equal(told, 1);
+  assert.match(await page.textContent("#sheet"), /It's on YouTube.*Save the copy/s);
+  await world.close();
+});
+
+test("from My PC a clip goes to YouTube under the title that is on the screen, also when it had to wait", { skip }, async () => {
+  for (const typed of ["", "Ace, seen from below"]) {
+    const world = await uploads();
+    Object.assign(world.files.get("old"), { name: "Ace on the roof 2026-12-19 10-00-00.mp4", size: "9" });
+    world.refuses = typed && "uploadLimitExceeded";
+    const page = await world.visit();
+    await pcFolder(page, ["Replay 2026-12-19 10-00-00.mp4", "123456789"]);
+    await page.goto(`${world.home}?new&owner`);
+    await enterOwner(page);
+    await page.click(".desk .watch");
+    await settled();
+    assert.equal(await page.textContent("#sheet h2"), "Ace on the roof");
+    if (typed) await page.fill("#pcname", typed);
+    await page.click("#pcup");
+    if (typed) {
+      await soon(async () => assert.ok(Object.values((await kept(page, "left")) ?? {})[0]?.waits));
+      world.refuses = "";
+      await page.evaluate(() => { delete localStorage["clip-drop fit full"]; });
+      await enterOwner(await world.visit("?owner"));
+    }
+    await soon(() => assert.deepEqual(world.posted, [typed || "Ace on the roof"]));
+    assert.equal(world.files.get("old").name, "Ace on the roof 2026-12-19 10-00-00.mp4");
+    await world.close();
+  }
+});
+
+/* ---- what the last look over the player found ---- */
+// A press on Back with the mouse, and what comes after so many milliseconds, while the clip is still on its way out.
+const backAnd = async (page, wait, then) => {
+  const box = await page.locator("#back").boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.up();
+  await sleep(wait);
+  await then();
+  await sleep(1300);
+};
+test("the wheel right after Back rolls no other clip in, unseen", { skip }, async () => {
+  const world = await make([clip("a", 0), posted("b", 1), clip("c", 2)]);
+  const page = await world.visit();
+  await page.click("[data-id=b]");
+  await sleep(1300);
+  await backAnd(page, 90, () => page.mouse.wheel(0, 120));
+  assert.deepEqual(await page.evaluate(() => [location.search, document.querySelector("#player").hidden, [...document.querySelectorAll("video")].every((one) => one.paused)]), ["", true, true]);
+  await page.click("[data-id=c]");
+  await soon(async () => assert.ok(await page.isVisible("#player"), "and the next clip opens"));
+  assert.equal(await page.evaluate(() => document.querySelector("#player").inert), false);
+  await world.close();
+});
+
+test("two presses on Back leave the clip, not the page", { skip }, async () => {
+  const world = await make([clip("a", 0)]);
+  const page = await world.context.newPage();
+  await page.goto(`${world.home}config.js`); // where somebody was before
+  await page.goto(world.home);
+  await page.waitForFunction(() => window.clipsReady);
+  await page.click("[data-id=a]");
+  await sleep(900);
+  await backAnd(page, 150, () => page.mouse.click(34, 34));
+  assert.equal(page.url(), world.home);
+  await world.close();
+});
+
+test("a clip that Share paused before YouTube answered stays quiet when its subtitles come", { skip }, async () => {
+  const world = await make([posted("a", 0)]);
+  await (await world.visit()).close();
+  world.files.set("s", small("s", "a.subtitles.vtt", "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nhello\n"));
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" ? 1500 : 0);
+  await world.context.addInitScript(() => (window.tubeTakes = 2200));
+  const page = await world.context.newPage();
+  await page.goto(`${world.home}?v=a`);
+  await page.waitForFunction(() => window.clipsReady);
+  await page.click("#share");
+  await soon(async () => assert.deepEqual(await page.evaluate(() => tube.filter(([what]) => what === "opens").length), 2)); // one without YouTube's own
+  await sleep(3000);
+  assert.equal(await page.evaluate(() => document.querySelector("#play").ariaLabel), "Play");
+  await world.close();
+});
+
+test("a sound under Files that is closed before it came says nothing more", { skip }, async () => {
+  const sound = wave(20);
+  const world = await make([{ id: "loose", name: "loose.wav", mimeType: "audio/wav", size: String(sound.length), createdTime: day(0), body: sound }]);
+  const page = await world.visit("?files");
+  world.hold = (ask, url) => (/files\/loose/.test(url.pathname) ? 900 : 0);
+  await page.click("[data-file=loose]");
+  await sleep(500);
+  await page.click(".sheet .x");
+  await sleep(1400);
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("two comments that Drive didn't take are both off the bar", { skip }, async () => {
+  const world = await make([clip("a", 0)], { owner: true });
+  const page = await world.visit("?v=a");
+  const say = async (words) => {
+    await page.keyboard.press("c");
+    await page.fill("#saying", words);
+    await page.press("#saying", "Enter");
+  };
+  await say("one");
+  await sleep(500);
+  await page.click("#enter");
+  const marks = () => page.locator("#wave .marks i").count();
+  await soon(async () => assert.equal(await marks(), 1));
+  await sleep(700);
+  await page.route(/\/files/, async (route) => (await sleep(1200), route.abort()));
+  for (const words of ["two", "three"]) {
+    await page.keyboard.press("ArrowRight");
+    await sleep(200);
+    await say(words);
+  }
+  assert.equal(await marks(), 3);
+  await soon(async () => assert.equal(await page.inputValue("#saying"), "three two"), 80);
+  assert.equal(await marks(), 1);
+  await world.close();
+});
+
+test("Share and the pencil, pressed while the next clip slides in, are for the clip that is there", { skip }, async () => {
+  const world = await make(["a", "b", "c"].map((id, i) => clip(id, i)), { owner: true });
+  const page = await world.visit("?v=a");
+  await sleep(600);
+  for (const [button, says] of [["#share", () => page.textContent("#sheet .url")], ["#edit", () => page.inputValue("#called")]]) {
+    if (button === "#edit") {
+      await page.click(button);
+      await sleep(500);
+      await page.click("#enter");
+      await page.waitForSelector("#called");
+      await page.click("#sheet .x");
+      await sleep(500);
+    }
+    const box = await page.locator(button).boundingBox();
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.keyboard.press("ArrowDown");
+    await sleep(100);
+    await page.mouse.down();
+    await page.mouse.up();
+    await sleep(900);
+    assert.match(await says(), /v=a$|^Clip a$/);
+    assert.deepEqual(await page.evaluate(() => [location.search, document.querySelector("#title").textContent]), ["?v=a", "Clip a"]);
+    await page.click("#sheet .x");
+    await sleep(300);
+  }
+  await page.keyboard.press("ArrowDown");
+  await soon(async () => assert.equal(await page.textContent("#title"), "Clip b"));
+  await world.close();
+});
+
+/* ---- a new sound for a beat, when the line breaks at the worst moment ---- */
+// The beat's own file is written with the new sound in it, but the answer never comes.
+const unheard = async (world) => {
+  let once = true;
+  await world.context.route(/\/upload\/drive\/v3\/files/, async (route) => {
+    const asked = route.request();
+    if (!once || !/tune\.json|"takes"/.test(asked.postData() ?? "")) return route.fallback();
+    once = false;
+    await route.fetch();
+    return route.abort("connectionreset");
+  });
+};
+for (const [whose, more] of [["the page's own", {}], ["the Drive connector's", { byHand: true }]]) for (const again of [true, false]) test(`${whose} beat keeps its new sound when only the answer was lost, ${again ? "and Save is pressed again" : "and the sheet is closed then"}`, { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(9)]).map((file) => ({ ...file, ...more })), { owner: true });
+  const page = await world.visit("?tune=a&owner");
+  await enter(page);
+  await page.click("#tedit");
+  await page.waitForSelector("#swap");
+  await swapped(page);
+  await unheard(world);
+  await page.click("#keeps");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /didn't work/));
+  if (again) {
+    await page.click("#keeps");
+    await soon(async () => assert.ok(!(await page.$("#sheet *")), await page.textContent("#sheet [role=alert]").catch(() => "")));
+  } else {
+    await page.click("#sheet .x");
+    await sleep(6500);
+  }
+  const [{ id, trashed }] = [...world.files.values()].filter(({ name }) => name === "new take.wav");
+  assert.ok(!trashed, "the new sound is there");
+  await soon(async () => assert.match(await page.getAttribute("#tsave", "href"), new RegExp(id))); // and the page knows it
+  const friend = await world.visit("?tunes");
+  assert.equal(await friend.locator(".tunerow").count(), 1);
+  await world.close();
+});
+
+test("a new sound that didn't get into the beat goes again when the sheet is closed", { skip }, async () => {
+  const world = await make(beat(0, ["a", wave(9)]), { owner: true });
+  const page = await world.visit("?tune=a&owner");
+  await enter(page);
+  await page.click("#tedit");
+  await page.waitForSelector("#swap");
+  await swapped(page);
+  await world.context.route(/\/upload\/drive\/v3\/files\/ta\?/, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.click("#keeps");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /answered 500/));
+  await page.click("#sheet .x");
+  await soon(() => assert.equal(alive(world, /new take/).length, 0), 90);
+  assert.ok(!world.files.get("a").trashed);
+  await world.close();
+});
+
+test("a beat that is saved in part shows that part once the sheet is closed", { skip }, async () => {
+  const world = await known(beat(0, ["a", wave(9)]));
+  const page = await world.visit("?tune=a");
+  await pencil(page);
+  await swapped(page);
+  await page.fill("#tcalled", "Moth");
+  await page.click("#sheet .switch");
+  world.deaf = true;
+  await page.click("#keeps");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /didn't go through/));
+  await page.click("#sheet .x");
+  await soon(async () => assert.equal(await page.textContent("#ttitle"), "Moth"), 20);
+  const [{ id }] = alive(world, /new take/);
+  assert.match(await page.getAttribute("#tsave", "href"), new RegExp(id));
+  await world.close();
+});
+
+test("the next beat shows its comments while one for the beat before is still on its way", { skip }, async () => {
+  const world = await make([...beat(0, ["a", wave(20)]), ...beat(1, ["b", wave(20, 0.05)]), small("nb", "b.notes.json", JSON.stringify({ note: "", comments: [{ at: 2, text: "one" }, { at: 5, text: "two" }] }))], { owner: true });
+  const page = await world.visit("?tune=a&owner");
+  await enter(page);
+  await page.click("#tplay");
+  world.hold = (ask) => (ask.method === "POST" ? 800 : 0);
+  await page.click("#ttalk");
+  await page.fill("#tsaying", "hello");
+  await page.press("#tsaying", "Enter");
+  await page.click("#tnext");
+  await soon(async () => assert.deepEqual([await page.textContent("#ttitle"), await page.locator("#twave .marks i").count()], ["Beat 1", 2]), 20);
+  await page.click("#tprev");
+  await soon(async () => assert.deepEqual([await page.textContent("#ttitle"), await page.locator("#twave .marks i").count()], ["Beat 0", 1]), 30);
+  await world.close();
+});
+
+test("a deleted beat's visitors' comments end with its sound, and stay while the beat stays", { skip }, async () => {
+  const [sound, words] = beat(1, ["b", wave(9)]);
+  const world = await known([...beat(0, ["a", wave(9)]), open("a"), { ...sound, byHand: true }, { ...words, byHand: true }], ["a", "b"]);
+  const refuses = (route) => (/^(PATCH|POST)$/.test(route.request().method()) ? route.fulfill({ status: 500, json: {} }) : route.fallback());
+  const gone = async (id, address) => {
+    const page = await world.visit(`?tune=${id}`);
+    await pencil(page);
+    await page.click("#tgone");
+    await page.waitForSelector("#tall");
+    await sleep(500);
+    await world.context.route(address, refuses);
+    await page.click("#tall");
+    return page;
+  };
+  let page = await gone("a", /\/files\/na\?/); // its sound is in the trash, and then something goes wrong
+  await soon(() => assert.deepEqual(world.told, ["open a gone"]));
+  await page.close();
+  page = await gone("b", /\/upload\/drive\/v3\/files\?/); // Drive's own: it can only leave the beat, and that isn't written
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /answered 500/));
+  assert.equal(world.told.length, 1);
+  await world.context.unroute(/\/upload\/drive\/v3\/files\?/, refuses);
+  await page.click("#tall");
+  await soon(() => assert.deepEqual(world.told, ["open a gone", "open b gone"]));
+  await world.close();
+});
+
+test("what the owner types goes over what the machine wrote for that clip while the pencil was open", { skip }, async () => {
+  const world = await uploads();
+  const page = await world.visit();
+  await drop(page, ["alpha.mp4", [...FILM, 0, 0, 0, 8, ...Buffer.from("free")]]);
+  await press(page);
+  await soon(async () => assert.ok(await page.evaluate(() => Boolean(window.hears))), 100);
+  await shut(page);
+  await page.click(`[data-id="${inDrive(world, "alpha.mp4")[0].id}"]`);
+  await sleep(500);
+  await page.click("#edit");
+  await page.waitForSelector("#draft:enabled", { state: "attached" });
+  await page.click("#words summary");
+  await page.fill("#draft", "0:01.0 by the owner");
+  await page.evaluate(() => hears());
+  await soon(() => assert.match(String(subtitlesIn(world)), /a machine heard this/));
+  await page.click("#sheet #keep");
+  await soon(() => assert.match(String(subtitlesIn(world)), /by the owner/));
+  await closed(page);
+  assert.equal(subtitlesIn(world).length, 1);
+  await world.close();
+});
+
+test("subtitles that are in Drive aren't called lost when only the list doesn't come", { skip }, async () => {
+  const world = await uploads();
+  world.files.set("film", clip("film", 1, { body: FILM, size: String(FILM.length) }));
+  const page = await world.visit("?v=film");
+  await page.evaluate(() => document.querySelector("#cc").click());
+  await enter(page);
+  await soon(async () => assert.ok(await page.evaluate(() => Boolean(window.hears))), 100);
+  world.hold = (ask, url) => (url.pathname === "/drive/v3/files" && !url.searchParams.get("q").includes("name=") && ask.socket.destroy(), 0);
+  await page.evaluate(() => hears());
+  await soon(async () => assert.match(await page.textContent("#toast"), /Subtitles added|could be made/), 200);
+  assert.equal(await page.textContent("#toast"), "Subtitles added");
+  assert.equal(subtitlesIn(world).length, 1);
+  assert.equal(await page.getAttribute("#cc", "data-word"), "Subtitles on");
+  await world.close();
+});
+
+test("the PC's code still works on the iPhone when the sign-in server's first answer got lost", { skip }, async () => {
+  const world = await make([]);
+  const asked = [];
+  const phone = await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1", serviceWorkers: "block" });
+  await phone.route(/^https:\/\//, (route) => {
+    if (route.request().method() !== "POST") return route.abort();
+    const { do: what } = route.request().postDataJSON();
+    asked.push(what);
+    if (asked.length === 1) return route.abort();
+    return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: what === "status" ? { ready: true, setUp: false } : { options: {} } });
+  });
+  const page = await phone.newPage();
+  await page.goto(`${world.home}keys/#pair=a.b`);
+  await page.click("button:text-is('Try again')");
+  await page.waitForSelector("button:text-is('Create the passkey')", { timeout: 5000 });
+  assert.deepEqual(asked, ["enrol-options", "enrol-options"]);
+  await phone.close();
+  await world.close();
+});
+
+for (const [whose, more, wait] of [["the page's own", {}, 6500], ["the Drive connector's", { byHand: true }, 500]]) test(`${whose} beat that is deleted after a swap whose answer got lost is gone, with its new sound`, { skip }, async () => {
+  const world = await make([...beat(0, ["a", wave(9)]).map((file) => ({ ...file, ...more })), ...beat(1, ["b", wave(9)])], { owner: true });
+  const page = await world.visit("?tune=a&owner");
+  await enter(page);
+  await page.click("#tedit");
+  await page.waitForSelector("#swap");
+  await swapped(page);
+  await unheard(world);
+  await page.click("#keeps");
+  await soon(async () => assert.match(await page.textContent("#sheet [role=alert]"), /didn't work/));
+  await page.click("#tgone");
+  await page.click("#sheet .sure .act button:last-child"); // Throw it away
+  await page.waitForSelector("#tall");
+  await sleep(wait);
+  await page.click("#tall");
+  await soon(async () => assert.match(await page.textContent("#toast"), /out of Tunes|Moved to your Drive trash/), 120);
+  await soon(() => assert.equal(alive(world, /new take/).length, 0));
+  const friend = await world.visit("?tunes");
+  assert.equal(await friend.locator(".tunerow").count(), 1);
   await world.close();
 });

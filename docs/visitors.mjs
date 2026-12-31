@@ -6,6 +6,7 @@ import { clockText, icon } from "./glass.mjs";
 import { COMMENT } from "./notes.mjs";
 
 const SEEN = "clip-drop comments seen"; // when the newest comment was written that the owner has seen on this device
+const OWED = "clip-drop comments owed"; // what the comments server still has to hear from this device
 const FRESH = 60_000; // after a change this browser asks past what Vercel repeats for others, for so long
 const STALE = 20 * 60 * 60_000; // a ticket is good for a day
 
@@ -46,15 +47,9 @@ export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), 
   let changedAt = -FRESH; // when this browser last changed something
 
   const answerOf = async (address, init) => {
-    let answer;
-    let body;
-    try {
-      answer = await fetch(address, init);
-      body = await answer.json();
-    } catch {
-      throw said("offline");
-    }
-    if (!answer.ok) throw said(body?.error);
+    const answer = await fetch(address, init).catch(() => Promise.reject(said("offline")));
+    const body = await answer.json().catch(() => null); // when the server is down, Vercel answers with a text of its own
+    if (!answer.ok || !body) throw said(body?.error);
     return body;
   };
   // Sent as plain text: the browser doesn't ask beforehand then, which would be a second request each time.
@@ -63,6 +58,18 @@ export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), 
     const answer = await send(what, { ...more, owner: await owner.commentsNote() });
     changedAt = now();
     return answer;
+  };
+  const owed = () => {
+    try {
+      return JSON.parse((store ?? localStorage)[OWED] ?? "[]");
+    } catch {
+      return [];
+    }
+  };
+  const owe = (list) => {
+    try {
+      (store ?? localStorage)[OWED] = JSON.stringify(list);
+    } catch { /* no room: then the one try has to do */ }
   };
   const past = (hurry) => (hurry || owner.known() || now() - changedAt < FRESH ? `&now=${now()}` : "");
 
@@ -89,8 +96,25 @@ export function makeVisitors(page, { fetch = globalThis.fetch.bind(globalThis), 
       return tidyTheirs([comment])[0];
     },
     /* ---- the owner's. Their own sign-in is what counts at the server, each time ---- */
-    open: (item, wanted, gone) => asOwner("open", { item, on: wanted, gone }),
-    move: (item, to) => asOwner("move", { item, to }),
+    async open(item, wanted) {
+      await visitors.settle(); // in this order: what is still owed was meant before this
+      return asOwner("open", { item, on: wanted });
+    },
+    // A clip or beat was deleted, so what visitors wrote goes when Drive empties its trash. Or, with `to`, a beat got another
+    // sound and they go on there. The page forgets the old id with that, so it is noted here until the server has said yes.
+    async settle(more = []) {
+      const all = [...owed(), ...more];
+      if (!all.length) return;
+      owe(all);
+      for (const { item, to } of all) {
+        try {
+          if (!to || !(await asOwner("move", { item, to })).moved) await asOwner("open", { item, on: false, gone: true });
+        } catch (error) {
+          if (error.code !== "bad_request") throw error; // that one would never be taken
+        }
+        owe(owed().filter((one) => one.item !== item));
+      }
+    },
     remove: (ids) => asOwner("remove", { ids }),
     // What came in since the owner last looked on this device: { all, fresh }
     async news() {

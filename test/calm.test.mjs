@@ -10,12 +10,12 @@ const { makeCalm } = await import("../docs/calm.mjs");
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
 afterEach(() => mock.timers.reset());
 
-function make({ blind = false } = {}) {
+function make({ blind = false, theirs = false } = {}) {
   const acts = {};
   const names = new Set();
   const now = { goes: true, busy: false, at: 0 };
   const classList = { add: (...some) => some.forEach((one) => names.add(one)), remove: (...some) => some.forEach((one) => names.delete(one)), contains: (one) => names.has(one) };
-  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind });
+  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind, theirs: () => theirs });
   const pass = (ms) => {
     for (let i = 0; i < ms; i += 100) {
       if (now.goes) now.at += 0.1;
@@ -114,4 +114,40 @@ test("Tab keeps them for who goes by keyboard, other keys only bring them back",
   assert.equal(idle(), false);
   pass(2400);
   assert.equal(idle(), true);
+});
+
+test("who has pressed in YouTube's own buttons can go on there, though ours go as ever", () => {
+  const { calm, names, acts, pass, idle } = make({ blind: true, theirs: true });
+  const shut = () => idle() && !names.has("theirs"); // as the styles say it
+  calm.wake();
+  pass(2300);
+  assert.equal(shut(), true); // nobody was there: the next touch only brings our buttons back
+  calm.wake();
+  windows.blur(); // the press went into YouTube's picture
+  pass(2300);
+  assert.equal(idle(), true);
+  assert.equal(shut(), false);
+  pass(10000);
+  assert.equal(shut(), true);
+  windows.blur();
+  pass(2300);
+  acts.pointerdown({ pointerType: "touch", target: { closest: () => null } }); // beside the picture
+  acts.pointerup({ pointerType: "touch" });
+  pass(2300);
+  assert.equal(shut(), true);
+});
+
+test("the same when the player itself still has the focus, as it does from the start, but not when the whole page has lost it", () => {
+  const player = { classList: { add() {}, remove() {}, contains: () => false }, addEventListener() {}, contains: () => true };
+  const seen = [];
+  player.classList.add = (name) => seen.push(name);
+  makeCalm({ player, goes: () => true, busy: () => false, at: () => 0, blind: () => true, theirs: () => true });
+  const was = globalThis.document;
+  globalThis.document = { activeElement: player, hasFocus: () => false };
+  windows.blur(); // another app
+  assert.deepEqual(seen, []);
+  document.hasFocus = () => true;
+  windows.blur(); // the frame in it
+  assert.deepEqual(seen, ["theirs"]);
+  globalThis.document = was;
 });

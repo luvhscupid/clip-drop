@@ -1355,3 +1355,156 @@ test("the button to sort is there only where there is something to sort", { skip
   await page.waitForSelector(".tunerow");
   assert.equal(await page.locator(".grip").count(), 0); // back again, it's the list as ever
 });
+
+/* ---- Dec 31, 2026 ---- */
+const onBoth = { ...film, properties: { youtube: "abcdefghijk" } };
+const fails = (page) => page.evaluate(() => seen.at(-1).events.onError({ data: 5 }));
+const fromDrive = (page) => page.evaluate(() => {
+  const one = [...document.querySelectorAll("#player video")].find((some) => some.getAttribute("src"));
+  return one ? (one.paused ? "waits" : "plays") : "nothing";
+});
+test("when YouTube falls away Drive plays on only what was playing", { skip }, async () => {
+  const drive = makeDrive(onBoth);
+  const begin = async () => {
+    const page = await device(drive, { address: "?v=film", tube: true });
+    await soon(async () => assert.equal((await tubes(page)).at(-1)?.state, 1));
+    return page;
+  };
+  const [shares, watches, writes] = [await begin(), await begin(), await begin()];
+  await shares.click("#share");
+  await fails(shares);
+  await soon(async () => assert.equal(await fromDrive(shares), "waits"));
+  await quiet();
+  assert.equal(await fromDrive(shares), "waits");
+  await moment();
+  await shares.click("#sheet .x");
+  await shares.click("#play");
+  await soon(async () => assert.equal(await fromDrive(shares), "plays"));
+
+  await watches.click("#play");
+  await watches.waitForSelector("#play[aria-label=Play]");
+  await watches.click("#play");
+  await watches.waitForSelector("#play[aria-label=Pause]");
+  await fails(watches);
+  await soon(async () => assert.equal(await fromDrive(watches), "plays"));
+
+  // Its first subtitles are typed while it is paused, which takes a new player.
+  await editing(writes);
+  await writes.click("#words summary");
+  if (await writes.locator("#play[aria-label=Pause]").count()) await writes.click("#play");
+  await writes.waitForSelector("#play[aria-label=Play]");
+  await writes.fill("#draft", "0:00.0 mine");
+  await soon(async () => assert.equal((await tubes(writes)).length, 2));
+  await fails(writes);
+  await quiet();
+  assert.equal(await fromDrive(writes), "waits");
+});
+
+test("turning an iPhone while typing beside a clip keeps the keyboard", { skip }, async () => {
+  const page = await device(makeDrive(), { address: "?v=clipA", tube: true });
+  await page.evaluate(() => delete Element.prototype.requestFullscreen); // as there
+  await page.setViewportSize({ width: 390, height: 664 });
+  await editing(page);
+  await page.click("#fresh");
+  await page.keyboard.type("Hel");
+  await page.setViewportSize({ width: 664, height: 390 });
+  await page.waitForTimeout(300);
+  await page.keyboard.type("lo");
+  assert.equal(await page.inputValue("#fresh"), "Hello");
+});
+
+test("on a small phone the subtitles are typed above the keyboard, and the picture keeps its size", { skip }, async () => {
+  const page = await device(makeDrive(film, worded), { address: "?v=film" });
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.evaluate(() => {
+    const seen = Object.assign(new EventTarget(), { scale: 1, height: 553, offsetTop: 0 });
+    Object.defineProperty(window, "visualViewport", { get: () => seen });
+  });
+  await editing(page);
+  await page.click("#words summary");
+  await page.waitForTimeout(300);
+  await page.focus("#draft");
+  const left = async (height) => {
+    await page.evaluate((to) => {
+      window.visualViewport.height = to;
+      dispatchEvent(new Event("resize"));
+    }, height);
+    await page.waitForTimeout(400);
+    const [{ picture, panel }, field] = [await boxes(page), await page.locator("#draft").boundingBox()];
+    assert.ok(panel.bottom <= height + 1 && field.y >= picture.bottom && field.y + field.height <= height && picture.height >= 200, JSON.stringify([height, picture, panel, field]));
+    return picture.top;
+  };
+  assert.equal(await left(328), 0);
+  await left(217);
+});
+
+/* ---- a clip's subtitles from two devices, and from one that saves again and again ---- */
+const FROM_SPEECH = "WEBVTT\n\n00:00:01.240 --> 00:00:02.870\nbehind you &amp; me\n\n00:00:59.960 --> 00:01:01.020\nGot him\n";
+const vtt = (text) => ({ id: "w", name: "clipA.subtitles.vtt", mimeType: "text/vtt", description: text, size: String(Buffer.byteLength(text)), text });
+const subs = (drive) => [...drive.files.values()].filter(({ name, trashed }) => name.endsWith(".vtt") && !trashed).map(({ text }) => text);
+async function writes(page, text, more = async () => {}) {
+  await page.click("#edit");
+  await enter(page);
+  await page.waitForSelector("#draft:enabled", { state: "attached" });
+  await page.evaluate(() => (document.querySelector("#words").open = true));
+  const was = await page.inputValue("#draft");
+  if (text !== undefined) await page.fill("#draft", text);
+  await more();
+  await page.click("#keep");
+  // Longer than the seven seconds after which the page asks Drive for its list once more.
+  await page.waitForFunction(() => !document.querySelector("#sheet .sheet") || document.querySelector("#sheet .bad[role=alert]").textContent, null, { timeout: 15000 });
+  return was;
+}
+
+test("subtitles that the iPhone corrected meanwhile aren't written over, and the new title is safe all the same", { skip }, async () => {
+  const drive = makeDrive(vtt(FROM_SPEECH));
+  const [pc, phone] = [await device(drive, { address: "?v=clipA" }), await device(drive, { address: "?v=clipA" })];
+  await writes(phone, "0:01.2 behind you both\n1:00.0 Got him\n1:04.0 from the phone");
+  await writes(pc, "0:01.2 behind you, me\n1:00.0 Got him", () => pc.fill("#called", "Ace"));
+  assert.match(await pc.textContent("#sheet [role=alert]"), /changed on another device/);
+  assert.match(subs(drive).join(), /from the phone/);
+  assert.equal(drive.files.get("clipA").name, "Ace 2026-12-22 22-18-47.mp4");
+  assert.match(await pc.inputValue("#draft"), /behind you, me/); // still there to be copied
+  await pc.click("#sheet .x"); // the X only closes
+  assert.match(await writes(pc, "0:01.2 all of it"), /from the phone/);
+  assert.deepEqual([subs(drive).length, /all of it/.test(subs(drive))], [1, true]);
+});
+
+test("one device can change subtitles again and again, whoever wrote the file and however far behind Drive's list is", { skip }, async () => {
+  const drive = makeDrive(vtt("WEBVTT\r\n\r\n1\r\n00:01,240 --> 00:02,870 line:90%\r\n<i>behind</i> you\r\n\r\n00:00:59.960 --> 00:01:01.0204\r\nGot him\r\n"));
+  const page = await device(drive, { address: "?v=clipA" });
+  drive.behind = structuredClone([...drive.files.values()]);
+  const good = async (text, was) => {
+    assert.equal(await writes(page, text), was);
+    assert.equal(await page.locator("#sheet .sheet").count(), 0, await page.textContent("#sheet"));
+  };
+  await good("0:01.2 behind me\n1:00.0 Got him", "0:01.2 behind you\n1:00.0 Got him");
+  await good("0:01.2 behind me now", "0:01.2 behind me\n1:00.0 Got him");
+  await good("", "0:01.2 behind me now");
+  assert.deepEqual(subs(drive), []);
+  await good("0:03.0 new ones", "");
+  await good("0:03.0 newer ones", "0:03.0 new ones");
+  assert.equal(subs(drive).length, 1);
+  assert.match(subs(drive)[0], /newer ones/);
+});
+
+test("a new title leaves subtitles from speech as they are", { skip }, async () => {
+  const drive = makeDrive(vtt(FROM_SPEECH));
+  const page = await device(drive, { address: "?v=clipA" });
+  await writes(page, undefined, () => page.fill("#called", "Ace"));
+  assert.deepEqual([drive.files.get("clipA").name, subs(drive), drive.changes], ["Ace 2026-12-22 22-18-47.mp4", [FROM_SPEECH], ["PATCH Win 2026-12-22 22-18-47.mp4"]]);
+});
+
+test("the sheet to delete a file promises nothing that the page can't do", { skip }, async () => {
+  const sound = { name: "left.mp3", mimeType: "audio/mpeg", size: "2000000" };
+  for (const byHand of [true, false]) {
+    const drive = makeDrive({ ...sound, id: "leftover", byHand });
+    const page = await device(drive, { address: "?files" });
+    await page.click("[data-file=leftover]");
+    await page.click("#drop");
+    await enter(page);
+    await page.waitForSelector("#sheet #gone");
+    const text = await page.innerText("#sheet");
+    assert.deepEqual([/leaves your page now/.test(text), /can't change it/.test(text), await page.isEnabled("#gone")], [!byHand, byHand, !byHand]);
+  }
+});

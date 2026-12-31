@@ -16,6 +16,7 @@ export const APPS = {
 };
 
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+const four = (n) => Math.max(4, Math.round(n / 4) * 4); // a width of anything else comes out squeezed by two pixels
 const said = (text) => Object.assign(new Error(text), { plain: true });
 
 // Whether a clip is wide enough that a tall screen can't show it whole.
@@ -47,7 +48,7 @@ export function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
       place = [0, 0, w, h];
     } else if (tooWide(clip) && want.wide) {
       const k = Math.min(1080 / clip.h, 4096 / clip.w);
-      [w, h] = [even(clip.w * k), even(clip.h * k)];
+      [w, h] = [four(clip.w * k), even(clip.h * k)];
       place = [0, 0, w, h];
     } else {
       const k = Math.min(w / clip.w, h / clip.h);
@@ -58,13 +59,13 @@ export function plan(clip, app, { look = "crop", x = 0.5, size = 2160 } = {}) {
   } else {
     // Made larger, because YouTube gives a 4K upload more to work with than a smaller one. Encoders stop at 4096 across.
     const k = Math.min(Math.max(1, size / Math.min(clip.w, clip.h)), 3840 / Math.max(clip.w, clip.h));
-    [w, h] = [even(clip.w * k), even(clip.h * k)];
+    [w, h] = [four(clip.w * k), even(clip.h * k)];
     place = [0, 0, w, h];
   }
 
   let fps = 0;
   if (clip.fps > 60.5) fps = 60;
-  else if (want.tall && clip.fps < 23) fps = 30;
+  else if (want.tall && clip.fps < 23) fps = clip.top > 31 ? 60 : 30; // top: at its fastest
   const rate = fps || clip.fps;
 
   // The most this app gets, less for a smaller or slower picture. A clip that was small to begin with has less to keep.
@@ -122,18 +123,24 @@ export function cutAt(packets, long) {
 export const PRINT = { w: 48, h: 27 };
 // How far two prints are apart: the average difference of a field. A picture that is only a little brighter or has a little
 // more contrast as a whole is the same picture: two decoders can differ in that.
-export function apart(a, b) {
+export function apart(a, b, most) {
   const n = a.length;
   let [ma, mb, bb, ab, sum] = [0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) ma += a[i] / n, mb += b[i] / n;
   for (let i = 0; i < n; i++) bb += (b[i] - mb) ** 2, ab += (a[i] - ma) * (b[i] - mb);
   const more = bb ? Math.min(1.25, Math.max(0.8, ab / bb)) : 1;
-  for (let i = 0; i < n; i++) sum += Math.abs(a[i] - ma - more * (b[i] - mb));
-  return sum / n;
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    const off = Math.abs(a[i] - ma - more * (b[i] - mb));
+    sum += off;
+    if (off > top) top = off;
+  }
+  return most ? top : sum / n;
 }
 // Whether some of a copy's pictures show something else than they should. want: what they should show, mine: what they
-// do show, both { time, print }. around: more of the clip, where a wrong picture may have come from.
-export function strays(mine, want, around = want) {
+// do show, both { time, print }. around: more of the clip, where a wrong picture may have come from. closely: one small thing
+// in a still picture counts as well.
+export function strays(mine, want, around = want, closely = false) {
   let wrong = 0;
   let at = 0;
   for (const { time, print } of want) {
@@ -141,11 +148,14 @@ export function strays(mine, want, around = want) {
     const one = mine[at]?.time < time + 0.002 ? mine[at].print : null;
     const off = one ? apart(one, print) : Infinity;
     // Clearly another picture, or one that fits another moment far better. In a slow scene that is all there is to see.
-    if (off > FAR || (off > 0.3 && around.some((other) => apart(one, other.print) < off / 2))) wrong++;
+    // Such a thing hardly shows in the average, so there the field that is furthest off counts too.
+    const top = closely && one ? apart(one, print, true) : 0;
+    if (off > FAR || (off > 0.3 && around.some((other) => apart(one, other.print) < off / 2)) || (top > SMALL && around.some((other) => apart(one, other.print, true) < top / 2))) wrong++;
   }
   return wrong > 0 && wrong >= Math.min(3, want.length);
 }
 const FAR = 2.5;
+const SMALL = 8;
 // Notices pictures that come back, one print after the other: true once in every stretch in which they do. That can be a menu
 // as well as a decoder that is stuck, so the clip has to be looked at again there.
 export function echo() {

@@ -111,6 +111,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
   let noted = null; // the note for the comments server
 
   const ask = async (what, more) => {
+    if (globalThis.top !== globalThis.self) throw said("wrong_site"); // inside another page nobody sees what they tap
     let answer;
     let body;
     try {
