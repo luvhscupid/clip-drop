@@ -1557,6 +1557,61 @@ test("a clip whose colours aren't known goes dark as well, and so does a beat, a
   await world.close();
 });
 
+// What an iPhone's Safari paints its own bars in, by the rules in WebKit (LocalFrameView::fixedContainerEdges, Safari 26): it
+// looks at what is fixed in the middle of an edge. Of something as large as the screen it takes the colour once and keeps it
+// for as long as it is there. Of a strip along the edge it takes the colour anew each time that is painted.
+const watchBars = (page) => page.evaluate(() => {
+  const through = document.head.appendChild(document.createElement("style"));
+  through.textContent = "*{pointer-events:auto!important}";
+  window.bars = {};
+  const like = (one, all) => (one < all * 0.9 ? "less" : one < all * 1.05 ? "same" : "more");
+  const look = (edge, y) => {
+    let colour;
+    for (let el = document.elementFromPoint(innerWidth / 2, y); el; el = el.parentElement) {
+      const [style, box] = [getComputedStyle(el), el.getBoundingClientRect()];
+      const [wide, high] = [like(box.width, innerWidth - 8), like(box.height, innerHeight - 8)];
+      if (box.height > 10 && wide !== "less" && style.backgroundColor !== "rgba(0, 0, 0, 0)") colour ??= style.backgroundColor;
+      if (!["fixed", "sticky"].includes(style.position) || wide === "less" || high === "more") continue;
+      if (high === "less" || !bars[edge]) bars[edge] = colour;
+      return;
+    }
+    delete bars[edge];
+  };
+  (function again() {
+    through.disabled = false;
+    look("top", 4);
+    look("low", innerHeight - 4);
+    through.disabled = true;
+    requestAnimationFrame(again);
+  })();
+});
+test("a phone's own bars go dark with the page, and come back with it", { skip }, async () => {
+  const world = await make([posted("a", 0), { ...GLOW, ...DARK }, clip("b", 1), ...beat(0, ["x", wave(20)])]);
+  const page = await world.visit();
+  const seen = () => page.evaluate(() => [bars.top, bars.low]);
+  const groundOf = (name) => page.evaluate((one) => getComputedStyle(document.querySelector(one)).backgroundColor, name);
+  for (const [name, tab, opens] of [["#player", "", '[data-id="a"]'], ["#tune", "?tunes", ".tunerow .into"]]) {
+    if (tab) await page.goto(`${world.home}${tab}`);
+    await page.waitForSelector(opens);
+    await watchBars(page);
+    await page.click(opens);
+    await sleep(1500); // it has opened, and has its own colour
+    const ground = await groundOf(name);
+    assert.notEqual(ground, "rgb(0, 0, 0)");
+    assert.deepEqual(await seen(), [ground, ground], name);
+    const covered = await page.evaluate((one) => [4, innerHeight - 4].map((y) => document.elementFromPoint(innerWidth / 2, y).closest(".edge")), name);
+    assert.deepEqual(covered, [null, null]); // a finger goes through what is there for the bars
+    await goesIdle(page, name);
+    await soon(async () => assert.deepEqual(await seen(), ["rgb(0, 0, 0)", "rgb(0, 0, 0)"], name));
+    await page.mouse.move(300, 300, { steps: 3 });
+    await page.mouse.move(310, 300, { steps: 3 });
+    await sleep(900);
+    assert.deepEqual(await seen(), [ground, ground], name);
+  }
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
 test("who wants less movement keeps the lights, and a clip from Drive in full screen its words", { skip }, async () => {
   const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), { ...GLOW, ...DARK }]);
   const page = await world.visit("?v=a");

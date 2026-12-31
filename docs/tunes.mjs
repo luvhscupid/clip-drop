@@ -33,7 +33,7 @@ const BODY = `<div id="mini" class="glass" role="group" aria-label="Playing now"
 <button type="button" id="tothe"><span class="mug"><img alt="" referrerpolicy="no-referrer"></span><span class="says2"><strong></strong><span class="under"></span></span></button>
 <button type="button" class="round press" id="mplay" aria-label="Pause"></button><button type="button" class="round press" id="mnext" aria-label="Next beat"></button>
 <i class="line" aria-hidden="true"><i></i></i></div>
-<section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
+<section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div><i class="edge" aria-hidden="true"></i><i class="edge low" aria-hidden="true"></i>
 <div class="bar rise">${round("tback", "Back to tunes")}${round("tshare", "Share")}</div>
 <div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button></div></div>
 <button type="button" class="meters" id="meters" aria-label="Meters: waveform, spectrum, stereo and loudness. Press to make them larger" aria-pressed="false"><canvas aria-hidden="true"></canvas><span class="loudness" aria-hidden="true"><b>–</b><i>LUFS</i><small></small></span><span class="offer" hidden></span></button>

@@ -137,6 +137,11 @@ section h2{font-size:20px;margin:30px 0 14px}
 /* once it is there, the two blurred stills under it can't be seen, and the graphics card is spared their blur */
 .glows:has(.lit.on) .glow{visibility:hidden;transition:opacity .6s,visibility 0s .6s}
 .player>:not(.glows,.toast,:where(#leaving)){position:relative}
+/* The colour of a phone's own bars. Safari takes it from what is fixed at an edge. Of something as large as the screen it takes it
+   once and keeps it, whatever the page does then; of a strip along the edge it follows (WebKit: fixedContainerEdges). So these two
+   have the page's colour at every moment, and paint nothing: the colour is cut to letters, and there are none */
+.player>.edge{position:fixed;z-index:6;left:0;right:0;top:0;height:12px;pointer-events:none;background-color:inherit;-webkit-background-clip:text;background-clip:text}
+.player>.edge.low{top:auto;bottom:0}
 /* A slow press is a press: nothing out here is text to select. In a sheet it is. */
 .player,#dock{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sheet,.sheet input,.sheet textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.sheet button{user-select:none;-webkit-user-select:none}

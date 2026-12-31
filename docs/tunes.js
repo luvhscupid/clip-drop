@@ -1,4 +1,4 @@
-// Made by build.mjs, from 818c8ff032a4f4a3. Change the files it reads, not this.
+// Made by build.mjs, from 8188fa92af665f81. Change the files it reads, not this.
 var Qa=(Ro,Mn,No,Fo,jo,zo)=>{if([Ro,Mn,No,Fo,jo,zo].includes(void 0)){const Pt=Number(sessionStorage.oldTunes??0);throw sessionStorage.oldTunes=Date.now(),Date.now()-Pt>6e4&&dispatchEvent(new Event("beforeunload",{cancelable:!0}))&&reloadFresh(),new Error("this page is older than its tunes")}document.head.append(Object.assign(document.createElement("style"),{textContent:`
 .playlist{max-width:1080px}
 .tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -284,7 +284,7 @@ St&&(p.innerHTML=H(St)),p.dataset.icon=St,W&&p.ariaLabel!==W&&(p.ariaLabel=p.tit
 <button type="button" id="tothe"><span class="mug"><img alt="" referrerpolicy="no-referrer"></span><span class="says2"><strong></strong><span class="under"></span></span></button>
 <button type="button" class="round press" id="mplay" aria-label="Pause"></button><button type="button" class="round press" id="mnext" aria-label="Next beat"></button>
 <i class="line" aria-hidden="true"><i></i></i></div>
-<section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div>
+<section id="tune" class="player tunes" aria-label="Beat" hidden><div class="glows" aria-hidden="true"></div><i class="edge" aria-hidden="true"></i><i class="edge low" aria-hidden="true"></i>
 <div class="bar rise">${yt("tback","Back to tunes")}${yt("tshare","Share")}</div>
 <div class="tune"><div class="art" id="art"><div class="leans"><i class="shade" aria-hidden="true"></i><div class="sleeve" id="sleeve"><img alt="" draggable="false" referrerpolicy="no-referrer"><span class="bare" aria-hidden="true"></span><i class="shine" aria-hidden="true"></i></div><button type="button" class="round press" id="look" aria-label="Change the cover" title="Change the cover"></button\
 ></div></div>
