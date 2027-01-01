@@ -3392,3 +3392,96 @@ for (const [whose, more, wait] of [["the page's own", {}, 6500], ["the Drive con
   assert.equal(await friend.locator(".tunerow").count(), 1);
   await world.close();
 });
+
+/* ---- the wall of clips and its light ---- */
+const named = (id, i, name) => clip(id, i, { name: `${name || "Replay"} 2026-12-${28 - Math.floor(i / 6)} ${20 - (i % 6)}-00-00.mp4`, thumbnailLink: `https://lh3.googleusercontent.com/${id}=s220` });
+const evening = () => ["newest", "one", "two", "", "three", "four", "", "five", "", "", "six", "", "a name that is so long that it needs more than one line under its clip", "seven", ""].map((name, i) => named(`w${i}`, i, name));
+
+test("the clips go from wall to wall, and end together at every width", { skip }, async () => {
+  const world = await make(evening());
+  const page = await world.visit("");
+  await page.waitForSelector(".wall .still img.seen");
+  for (const width of [2560, 3440, 1920, 1440, 1200, 1100, 820, 700, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await sleep(120);
+    const seen = await page.evaluate(() => {
+      const box = (one) => { const { left, right, top, bottom } = one.getBoundingClientRect(); return { left, right, top, bottom }; };
+      const flank = document.querySelector(".flank");
+      const cards = [...document.querySelectorAll(".wall .clip")];
+      return { wall: box(document.querySelector(".wall")), hero: box(document.querySelector(".hero")), flank: getComputedStyle(flank).display === "contents" ? null : box(flank), cards: cards.map((one) => box(one.querySelector(".still"))), sideways: document.documentElement.scrollWidth - innerWidth, wide: document.body.clientWidth };
+    });
+    assert.ok(seen.sideways <= 0, `${width}: nothing sticks out`);
+    assert.ok(seen.wall.right - seen.wall.left > seen.wide * 0.89, `${width}: the whole width`);
+    assert.equal(Boolean(seen.flank), width >= 1180, `${width}: two rows beside the large one where there is room`);
+    if (seen.flank) assert.ok(Math.abs(seen.flank.bottom - seen.hero.bottom) < 24 && Math.abs(seen.flank.right - seen.wall.right) < 1, `${width}: ${JSON.stringify(seen)}`);
+    for (const one of seen.cards) {
+      assert.ok(Math.abs((one.right - one.left) / (one.bottom - one.top) - 16 / 9) < 0.02, `${width}: every clip in its shape`);
+      assert.ok(one.left >= seen.wall.left - 1 && one.right <= seen.wall.right + 1);
+    }
+    for (const a of seen.cards) for (const b of seen.cards) if (a !== b) assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, `${width}: none lies over another`);
+  }
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("the clip under the mouse has the room to itself, and its colours are only asked for once", { skip }, async () => {
+  const world = await make(evening());
+  const page = await world.visit("");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const state = () => page.evaluate(() => [document.querySelector("#room").className, [...document.querySelectorAll(".wall .lit")].map((one) => one.dataset.id).join(), document.querySelectorAll(".beam.on").length]);
+  await page.waitForSelector("#room.on");
+  assert.deepEqual(await state(), ["on", "", 0]);
+  const middle = async (id) => { const box = await page.locator(`[data-id=${id}] .still`).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+  await page.mouse.move(...(await middle("w1")));
+  await page.mouse.move(2, 2);
+  await sleep(300);
+  assert.deepEqual(await state(), ["on", "", 0], "passing over one is no reason");
+  await page.mouse.move(...(await middle("w1")));
+  await soon(async () => assert.deepEqual(await state(), ["on down", "w1", 1]));
+  await page.mouse.move(...(await middle("w2")));
+  await soon(async () => assert.deepEqual(await state(), ["on down", "w2", 1]));
+  await page.mouse.move(2, 2);
+  await soon(async () => assert.deepEqual(await state(), ["on", "", 0]));
+  // and there is light: the canvas isn't empty, and nowhere too bright for the words on it
+  const bright = () => page.evaluate(() => { const room = document.querySelector("#room"); const { data } = room.getContext("2d").getImageData(0, 0, room.width, room.height); let most = 0; for (let i = 0; i < data.length; i += 4) most = Math.max(most, (data[i] + data[i + 1] + data[i + 2]) / 3); return most; });
+  const most = await bright();
+  assert.ok(most > 30 && most < 130, String(most));
+  // the other tabs have none of it
+  await page.click('#dock button[data-value="files"]');
+  await soon(async () => assert.deepEqual(await page.evaluate(() => [document.querySelector("#room").hidden, document.querySelector("#home").classList.contains("wide")]), [true, false]));
+  await page.click('#dock button[data-value="clips"]');
+  await page.waitForSelector("#room.on:not([hidden])");
+  assert.deepEqual(world.wrong, []);
+  let small = 0;
+  page.on("request", (one) => /=s32$/.test(one.url()) && small++);
+  await page.reload();
+  await page.waitForSelector("#room.on");
+  assert.equal(small, 0, "known from the last visit");
+  await world.close();
+});
+
+test("on a phone the clip in the middle has the light while the page is scrolled, and at the top they all do", { skip }, async () => {
+  const world = await make(evening());
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
+  await context.route(/^https:\/\//, (route) => (/googleusercontent/.test(route.request().url()) ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: picture }) : route.abort()));
+  const page = await context.newPage();
+  page.on("pageerror", (error) => world.wrong.push(error.message));
+  await page.goto(world.home);
+  const lit = () => page.evaluate(() => [...document.querySelectorAll(".wall .lit")].map((one) => one.dataset.id).join());
+  await page.waitForSelector("#room.on");
+  await sleep(300);
+  assert.equal(await lit(), "");
+  const to = (id) => page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
+  await to("w4");
+  await soon(async () => assert.equal(await lit(), "w4"));
+  const two = await page.evaluate(() => [...document.querySelector(".wall .pair").querySelectorAll("[data-id]")].map((one) => one.dataset.id).join());
+  assert.match(two, /^w\d+,w\d+$/);
+  await to(two.split(",")[0]);
+  await soon(async () => assert.equal(await lit(), two, "two side by side share it"));
+  await page.evaluate(() => scrollTo(0, 0));
+  await soon(async () => assert.equal(await lit(), ""));
+  assert.deepEqual(world.wrong, []);
+  await context.close();
+  await world.close();
+});

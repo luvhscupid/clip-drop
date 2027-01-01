@@ -56,6 +56,51 @@ h1{font-size:clamp(34px,8vw,52px);margin-bottom:18px}
 section h2{font-size:20px;margin:30px 0 14px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
 @media(min-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px}.clip:not(.hero) strong{font-size:19px}.clip:not(.hero) .under{font-size:14px}.hero .still{aspect-ratio:21/9}.go{width:72px;height:72px}}
+/* The wall: the clips, over the whole width. Every row fills itself, without a line of script: clips grow alike, and two that share a
+   place grow half as much from a start that makes up for the title they don't have (--make). So they end together at any width.
+   --gap: between clips. --cap: the title under one, with the time. --least: how wide a clip is at least. */
+#home.wide{position:relative;isolation:isolate;max-width:none}
+.wall{--gap:14px;--cap:64px;position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--gap)}
+.wall .clip{position:relative;flex:1 0 100%;width:auto}
+.wall .clip:not(.hero)>.at,.day,.wall .len{position:absolute;background:rgba(0,0,0,.62);border-radius:99px;font-family:inherit;font-stretch:normal;letter-spacing:0;line-height:1.4}
+.wall .clip:not(.hero)>.at{left:9px;bottom:9px;margin:0;padding:2px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.day{z-index:1;left:10px;top:10px;padding:4px 12px;font-size:14px;font-weight:650}
+.wall .hero{margin-bottom:10px}
+.pair{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.flank,.line{display:contents}
+@media(min-width:800px){
+#home.wide{--edge:clamp(28px,2.9vw,76px);padding-left:max(var(--edge),var(--sl));padding-right:max(var(--edge),var(--sr))}
+.wide h1{margin-bottom:22px}
+.wall{--gap:clamp(18px,1.05vw,28px);--make:calc((var(--cap) - var(--gap))*8/9);--least:max(300px,24vw)}
+.wall .clip{flex:1 1 var(--least);max-width:calc(var(--least)*1.6);padding-bottom:10px}
+.wall .hero{flex:0 0 100%;max-width:min(100%,128svh);margin:0 auto 8px 0}
+.pair{flex:.5 1 calc(var(--least)/2 + var(--make));max-width:calc(var(--least)*.8 + var(--make));grid-template-columns:1fr}
+.wall .pair .clip{max-width:none;padding:0}
+.wide .grid{grid-template-columns:repeat(auto-fill,minmax(max(300px,20vw),1fr))}
+}
+/* Two rows beside the large clip, and all three end together. A row of clips is as high as what is left of its width after the
+   gaps, shared by its clips; --a, --b and --c (listHtml) are those shares added up for both rows. --r is the width where two
+   such rows are as high as the large clip that then fits. */
+@media(min-width:1180px){
+.wall:not(.few){--head:96px;--r:calc((100% - var(--gap) + (var(--head) - 2*var(--cap) - var(--gap) + var(--gap)*var(--b)*9/16 + (var(--cap) - var(--gap))*var(--c)/2)*16/9)/(1 + var(--a)))}
+.wall:not(.few) .hero{flex:0 0 calc(100% - var(--gap) - var(--r));max-width:none;margin:0;padding:0}
+.hero .cap{min-height:82px}
+.flank{flex:0 0 var(--r);display:flex;flex-direction:column;gap:var(--gap)}
+.line{display:flex;align-items:flex-start;gap:var(--gap)}
+.line>.clip{flex:1 1 0;max-width:none}
+.line>.pair{flex:.5 1 var(--make);max-width:none}
+}
+@media(min-width:800px){.wall .hero .still{aspect-ratio:16/9}}
+/* the light: a few points, which the browser makes large (room.mjs) */
+#room{position:absolute;z-index:-1;left:0;top:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .5s}
+#room.on{opacity:1}#room.on.down{opacity:.14}
+.beam{position:absolute;pointer-events:none;opacity:0;transition:opacity .45s}
+.beam.on{opacity:1}
+
+.wall .clip{transition:opacity .45s}
+.wall.down .clip{opacity:.5}
+.wall.down .clip.lit{opacity:1;z-index:1}
+@media(hover:hover) and (pointer:fine){.wall.down .clip{opacity:.3}}
 .notice{padding:48px 0;max-width:34ch}
 .notice h2{font-size:26px;margin-bottom:8px}
 .notice p{color:var(--mut)}

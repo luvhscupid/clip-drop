@@ -6,6 +6,7 @@ import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNot
 import { findTunes, heldBy, inOrder, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
+import { cellsOf, cellsText, makeRoom, readCells } from "./room.mjs";
 import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
 import { makeCalm } from "./calm.mjs";
 import { makeOwner } from "./owner.mjs";
@@ -190,12 +191,18 @@ function measure(source) {
   const dark = top < 14;
   return { dark, top, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
 }
+const lamps = new Map(); // the colours of each clip's still, for the light on the page
+const room = makeRoom({ canvas: $("room"), view: $("view"), head: $("head"), still, cells: (id) => lamps.get(id) ?? null });
 function lookOf(file) {
   if (!looks.has(file.id)) {
     // Known from the last visit, as long as it is the same picture: then nothing is asked for, and the cover needn't wait.
     const which = made.has(file.id) ? "own" : file.cover ?? "drive";
-    const [picture, dark, colour] = (kept(`look ${file.id}`) ?? "").split("|");
-    if (colour && picture === which) return looks.set(file.id, Promise.resolve({ dark: dark === "dark", colour })).get(file.id);
+    const [picture, dark, colour, text] = (kept(`look ${file.id}`) ?? "").split("|");
+    const cells = readCells(text ?? "");
+    if (colour && cells && picture === which) {
+      lamps.set(file.id, cells);
+      return looks.set(file.id, Promise.resolve({ dark: dark === "dark", colour })).get(file.id);
+    }
     looks.set(file.id, new Promise((resolve) => {
       const image = new Image();
       image.crossOrigin = "anonymous";
@@ -204,8 +211,11 @@ function lookOf(file) {
       image.onload = () => {
         try {
           const look = measure(image);
+          const cells = cellsOf(image);
+          lamps.set(file.id, cells);
+          room.soon();
           resolve(look);
-          keep(`look ${file.id}`, [which, look.dark ? "dark" : "", look.colour].join("|"));
+          keep(`look ${file.id}`, [which, look.dark ? "dark" : "", look.colour, cellsText(cells)].join("|"));
         } catch {
           image.onerror();
         }
@@ -230,10 +240,12 @@ function lightsOut(down) {
   bars();
   if (current || !dusk) light.sink(dusk);
 }
+// Around the list it is dark, with a trace of the newest clip's colour, so that the light of the clips shows.
+const dim = (colour) => (colour === NEUTRAL ? "#0b0907" : colour.replace(/\d+/g, (one) => Math.round(one * 0.4)));
 async function tint(file) {
   if (!file && onTunes()) return void tunes?.tint();
-  const { colour } = file ? await lookOf(file) : {};
-  if (file === showing()) ground(colour);
+  const { colour = NEUTRAL } = file ? await lookOf(file) : {};
+  if (file === showing()) ground(!current && tab === "clips" ? dim(colour) : colour);
 }
 const stillOf = (file, size) => made.get(file.id) ?? stillUrl(file, size);
 
@@ -403,6 +415,7 @@ function home() {
   $("head").textContent = finding ? "Search" : { clips: "cupid-drop", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
   if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
+  $("home").classList.toggle("wide", tab === "clips");
   if (words.trim()) {
     const found = { ...find(files, words), beats: findTunes(beats, words) };
     const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;
@@ -432,6 +445,7 @@ function home() {
     if (bright.has(file.id)) placeOf(file)?.querySelector("img")?.classList.add("seen");
     cover(file);
   }
+  room.lay();
   for (const go of view.querySelectorAll(".go")) go.innerHTML = icon("play");
 }
 

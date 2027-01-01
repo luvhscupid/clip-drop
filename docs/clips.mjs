@@ -160,7 +160,7 @@ const under = (text, withDay) => [withDay && text.day, text.name && text.time].f
 
 export function heroHtml(file, now) {
   const text = clipText(file, now);
-  return `<a class="clip hero" ${link(file)}>${still(file, "(max-width: 77rem) 100vw, 77rem")}<span class="cap"><span><strong>${escapeHtml(text.title)}</strong><span class="under">${escapeHtml(under(text, true))}</span></span><span class="go" aria-hidden="true"></span></span></a>`;
+  return `<a class="clip hero" ${link(file)}>${still(file, "(max-width: 80rem) 100vw, 56vw")}<span class="cap"><span><strong>${escapeHtml(text.title)}</strong><span class="under">${escapeHtml(under(text, true))}</span></span><span class="go" aria-hidden="true"></span></span></a>`;
 }
 
 // withDay: where no day stands above it.
@@ -170,16 +170,56 @@ export function cardHtml(file, now, withDay = false) {
   return `<a class="clip" ${link(file)}>${still(file, "(max-width: 50rem) 50vw, 25rem")}<strong>${escapeHtml(text.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
 }
 
-// The newest clip large, then the rest by day.
+// On the wall a clip that was given a name has a place to itself. Two of a day without one share a place, one above the other,
+// so that what somebody took the trouble to name is what stands out. The second is the next without a name, if it isn't far:
+// the order stays that of the evening.
+const FAR = 4;
+export function placesOf(files, now) {
+  const left = files.map((file) => ({ file, ...clipText(file, now) }));
+  const places = [];
+  while (left.length) {
+    const one = left.shift();
+    const at = one.name ? -1 : left.findIndex((other, i) => i < FAR && !other.name && other.day === one.day);
+    places.push(at < 0 ? [one] : [one, ...left.splice(at, 1)]);
+  }
+  return places;
+}
+const chip = (day) => `<span class="day">${escapeHtml(day)}</span>`;
+function placeHtml(place, day) {
+  const [one, two] = place;
+  const over = day ? `<h2 class="unseen">${escapeHtml(day)}</h2>` : ""; // the same words, for whoever goes from heading to heading
+  const within = (html, more) => html.replace('<span class="still">', () => `<span class="still">${more}`);
+  if (!two) {
+    const line = under(one);
+    return `${over}<a class="clip" ${link(one.file)}>${within(still(one.file, "(max-width: 50rem) 62vw, (max-width: 75rem) 45vw, 32vw"), day ? chip(day) : "")}<strong>${escapeHtml(one.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
+  }
+  const small = ({ file, time }, more) => `<a class="clip" ${link(file)}>${within(still(file, "(max-width: 50rem) 46vw, (max-width: 75rem) 23vw, 17vw"), more)}<strong class="at">${escapeHtml(time)}</strong></a>`;
+  return `${over}<div class="pair">${small(one, day ? chip(day) : "")}${small(two, "")}</div>`;
+}
+
+// The newest clip large, and the rest from wall to wall around it. Two rows stand beside the large one on a wide screen. How wide
+// they have to be to end where it ends is a sum of how many clips are in each, which style.css does: see .wall there.
 export function listHtml(files, now) {
   const [first, ...rest] = newestFirst(files);
   if (!first) return "";
-  const days = new Map();
-  for (const file of rest) {
-    const day = dayName(recordedAt(file), now);
-    days.set(day, [...(days.get(day) ?? []), file]);
+  const places = placesOf(rest, now);
+  let day = dayName(recordedAt(first), now); // the large one says it itself
+  const html = places.map((place) => {
+    const other = place[0].day !== day;
+    day = place[0].day;
+    return placeHtml(place, other && day);
+  });
+  const beside = places.length < 4 ? [] : [[0, 1], [2, 3]];
+  const sums = { a: 0, b: 0, c: 0 };
+  for (const row of beside) {
+    const pairs = row.filter((n) => places[n][1]).length;
+    const share = row.length - pairs / 2;
+    sums.a += 1 / share;
+    sums.b += (row.length - 1) / share;
+    sums.c += pairs / share;
   }
-  return heroHtml(first, now) + [...days].map(([day, clips]) => `<section><h2>${escapeHtml(day)}</h2><div class="grid">${clips.map((file) => cardHtml(file, now)).join("")}</div></section>`).join("");
+  const side = beside.map((row) => `<div class="line">${row.map((n) => html[n]).join("")}</div>`).join("");
+  return `<div class="wall${side ? "" : " few"}" style="${Object.entries(sums).map(([name, sum]) => `--${name}:${+sum.toFixed(4)}`).join(";")}">${heroHtml(first, now)}${side && `<div class="flank">${side}</div>`}${html.slice(beside.flat().length).join("")}</div>`;
 }
 
 // icon(name) gives the drawing.

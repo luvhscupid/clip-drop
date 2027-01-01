@@ -4,7 +4,8 @@ import fs from "node:fs";
 import test from "node:test";
 import { build, markOf } from "../build.mjs";
 import vm from "node:vm";
-import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { bitrate, cantPlayHtml, cardHtml, clipText, dayName, downloadUrl, fileHtml, fileKind, find, isClip, isFile, listHtml, listUrl, placesOf, wordsOf, refusedHtml, recordedAt, selectedId, shareUrl, sizeText, startAt, stillUrl, videoUrl } from "../docs/clips.mjs";
+import { CALM, COLS, ROWS, cellsText, lightOf, readCells, soften, toned } from "../docs/room.mjs";
 import { GROUPS } from "../docs/beats.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
@@ -186,7 +187,49 @@ test("the list is ordered by recording time, not upload time", () => {
 
   const html = listHtml([early, late]);
   assert.ok(html.indexOf("?v=late") < html.indexOf("?v=early"));
-  assert.ok(html.startsWith('<a class="clip hero" href="?v=late"'));
+  assert.ok(/^<div class="wall few"[^>]*><a class="clip hero" href="\?v=late"/.test(html));
+});
+
+test("on the wall a named clip has a place to itself, and two of a day without a name share one", () => {
+  const now = new Date(2026, 11, 29, 12);
+  const clip = (id, day, time, name = "Replay") => ({ id, name: `${name} 2026-12-${day} ${time}-00.mp4`, createdTime: "2026-12-29T01:00:00Z" });
+  const files = [clip("top", 28, "23-00"), clip("a", 28, "22-00"), clip("b", 28, "21-00", "almost"), clip("c", 28, "20-00"), clip("d", 28, "19-00"), clip("e", 27, "18-00"), clip("f", 27, "17-00", 'a "<b>'), clip("g", 20, "16-00")];
+
+  // the second comes from further on, but never over the edge of its day
+  assert.deepEqual(placesOf(files.slice(1), now).map((place) => place.map(({ file }) => file.id).join("+")), ["a+c", "b", "d", "e", "f", "g"]);
+  const far = [clip("x", 28, "22-00"), ...[21, 20, 19, 18].map((hour) => clip(`n${hour}`, 28, `${hour}-00`, "named")), clip("y", 28, "17-00")];
+  assert.equal(placesOf(far, now)[0].length, 1, "one that is too far down stays where it is");
+
+  const html = listHtml(files, now);
+  for (const { id } of files) assert.equal(html.split(`data-id="${id}"`).length, 2, `${id} is there once`);
+  assert.deepEqual([...html.matchAll(/<span class="day">([^<]+)/g)].map(([, day]) => day), ["Sunday 27 December", "Sunday 20 December"], "a day is named at its first clip, and the newest clip names its own");
+  assert.equal(html.match(/<h2 class="unseen">/g).length, 2);
+  assert.ok(html.includes("a &quot;&lt;b&gt;") && !html.includes("<b>"));
+  // beside the large one: a pair and a named one, then two alone. 1/1.5 + 1/2, 1/1.5 + 1/2, 1/1.5
+  assert.match(html, /^<div class="wall" style="--a:1\.1667;--b:1\.1667;--c:0\.6667">/);
+  assert.match(listHtml(files.slice(0, 3), now), /^<div class="wall few"/);
+  assert.equal(listHtml([], now), "");
+});
+
+test("the colours of a clip come back from their text as they were, and nothing else does", () => {
+  const cells = Uint8Array.from({ length: COLS * ROWS * 3 }, (_, i) => i * 5);
+  assert.deepEqual(readCells(cellsText(cells)), cells);
+  for (const text of ["", "dark", cellsText(cells.slice(1)), "%%%", undefined]) assert.equal(readCells(text), null);
+});
+
+test("the light is spread evenly, and words on it stay readable", () => {
+  const [w, h] = [40, 30];
+  const all = new Float32Array(w * h * 4);
+  for (let y = 10; y < 20; y++) for (let x = 10; x < 30; x++) all.set([255, 240, 200, 1], (y * w + x) * 4);
+  const soft = soften(all.slice(), w, h, 3);
+  const sum = (some) => some.reduce((one, other) => one + other, 0);
+  assert.ok(Math.abs(sum(soft) / sum(all) - 1) < 0.01, "no light is lost in the middle of a room");
+  const at = (x, y) => soft[(y * w + x) * 4 + 3];
+  assert.ok(at(20, 15) > at(20, 8) && at(20, 8) > at(20, 5) && at(20, 1) < 0.01);
+  assert.ok(Math.abs(at(9, 15) - at(30, 15)) < 1e-4, "the same to both sides");
+  const out = toned(soft, w, h, { rich: 2.1, power: 0.85, most: () => CALM });
+  const white = (light) => 1.05 / (light + 0.05);
+  for (let i = 0; i < out.length; i += 4) assert.ok(white(lightOf(out[i], out[i + 1], out[i + 2])) > 6.5);
 });
 
 test("stills come only from Google's image host", () => {
