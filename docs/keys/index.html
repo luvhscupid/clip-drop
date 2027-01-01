@@ -17,6 +17,7 @@
     main .small{font-size:14px;color:var(--mut)}
     main .pill{border:0;color:#fff;font:inherit;font-weight:650;cursor:pointer}
     main .pill.w{color:#1b0a10}
+    main .pill.wide{flex:1 1 100%}
     main .quiet{flex:1 1 100%;min-height:44px;border:0;background:none;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
     main .code{background:#fff;border-radius:22px;padding:8px;width:min(300px,100%);margin:16px 0}
     main .code svg{display:block;width:100%;height:auto}
@@ -34,8 +35,8 @@
   <main aria-live="polite"><p>One moment…</p></main>
   <script type="module">
     import cfg from "../config.js";
-    import { googleReady, makeDoor } from "../passkey.mjs?6";
-    import { start } from "./keys.mjs?4";
+    import { googleReady, makeDoor } from "../passkey.mjs?7";
+    import { start } from "./keys.mjs?5";
 
     start({
       door: makeDoor({ server: cfg.server ?? "https://clip-drop-owner.vercel.app/api", clientId: cfg.clientId }),

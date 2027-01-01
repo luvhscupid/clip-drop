@@ -80,3 +80,22 @@ test("inside another site's page nothing is asked of the server, so no tap there
   }
   assert.deepEqual(asked, []);
 });
+
+test("with YouTube's box left empty the door says so, and asks for a new pass only when YouTube is wanted", async () => {
+  const pass = (token, youtube) => ({ google: { token, expiresIn: 3600, youtube } });
+  const { door, count } = world({ ...IN, google: [LINK, pass("both", true)], "pc-sign-in": { ...IN["pc-sign-in"], ...pass("drive", false) }, token: [pass("still", false), pass("other tab", true)] });
+  await door.connectGoogle();
+  assert.equal(door.needsYouTube(), false, "nobody is in yet");
+  await door.signIn();
+  assert.deepEqual([door.needsYouTube(), door.needsGoogle(), door.canYouTube()], [true, false, false]);
+  assert.equal(await door.pass(), "drive");
+  assert.equal(count("token"), 0);
+  assert.equal(await door.pass(true), "still");
+  assert.equal(door.needsYouTube(), true);
+  assert.equal(await door.pass(true), "other tab"); // connected again on the devices page meanwhile
+  assert.equal(door.needsYouTube(), false);
+  assert.equal(await door.pass(true), "other tab");
+  assert.equal(count("token"), 2);
+  await door.reconnectGoogle();
+  assert.deepEqual([await door.pass(true), door.needsYouTube()], ["both", false]);
+});

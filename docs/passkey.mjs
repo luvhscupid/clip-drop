@@ -210,6 +210,7 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     status: () => ask("status"),
     signedIn: () => Boolean(session && now() < sessionEnds),
     needsGoogle: () => Boolean(door.signedIn() && !google && gone),
+    needsYouTube: () => Boolean(door.signedIn() && google && !google.youtube), // its box was left empty in Google's window
     canYouTube: () => Boolean(google?.youtube),
 
     // iPhone, before the tap: with the options at hand Face ID can open at once.
@@ -223,13 +224,14 @@ export function makeDoor({ server, clientId, phone = isPhone(), kept = keptKey, 
     signOut: leave,
 
     // Google's token for Drive and YouTube, good for at least two more minutes. The PC comes back in by itself after an hour.
-    async pass() {
+    // youtube: it has to open YouTube too. One that doesn't is asked for anew, because Google may be connected again by now, in another tab.
+    async pass(youtube = false) {
       if (!door.signedIn()) {
         if (phone) throw said("signed_out");
         await pcIn();
       }
       if (!google && gone) throw said("google_gone");
-      if (!google || google.until - now() < RENEW) {
+      if (!google || google.until - now() < RENEW || (youtube && !google.youtube)) {
         renewing ??= ask("token", { session }).then(({ google: fresh }) => take(fresh)).finally(() => (renewing = null));
         await renewing;
       }

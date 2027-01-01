@@ -183,6 +183,23 @@ test("the page asks the door for a token at each request, and a refused one gets
   }
 });
 
+test("an upload to YouTube goes on once Google is connected again in another tab, without a reload", async () => {
+  const { makeOwner } = await import("../docs/owner.mjs");
+  const real = globalThis.fetch;
+  let ticked = false;
+  let youtube = false;
+  const door = { phone: false, signedIn: () => true, canYouTube: () => youtube, signIn: async () => {}, signOut() {}, pass: async (wanted) => ((youtube = Boolean(wanted && ticked)), "t") };
+  globalThis.fetch = async () => new Response('{"files":[]}');
+  try {
+    const owner = makeOwner({ clientId: "c", server: "https://s", folderId: "f" }, door);
+    await assert.rejects(owner.signIn(true), { code: "no_youtube" });
+    ticked = true;
+    await owner.signIn(true);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("a full Drive is called that, and not a file that was added by hand", async () => {
   const { makeOwner } = await import("../docs/owner.mjs");
   const owner = makeOwner({ clientId: "c", server: "https://s", folderId: "f", apiKey: "k" }, { signedIn: () => true, pass: async () => "t", signOut() {} });

@@ -245,6 +245,7 @@ export function makeOwner(cfg, door = cfg.server ? makeDoor({ server: cfg.server
       }
       if (youtube) {
         await pass(); // whether YouTube is allowed comes with it
+        if (by !== "google" && !door.canYouTube()) await door.pass(true).catch(refused);
         if (!door.canYouTube()) throw Object.assign(said("Google doesn't let this page into your YouTube yet. Connect Google again on the devices page and tick YouTube."), { code: "no_youtube" });
       }
     },

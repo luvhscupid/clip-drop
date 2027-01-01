@@ -6,15 +6,15 @@ const day = (time) => (time ? `last used ${new Date(time).toLocaleString(undefin
 export async function start({ door, root, hash, ready, clearHash, every = setInterval, stop = clearInterval }) {
   let clock;
 
-  // One screen: words, buttons and a place for trouble. Each button is { label, main, run, quiet }.
+  // One screen: words, buttons and a place for trouble. Each button is { label, main, run, quiet, wide }.
   const show = (body, buttons = [], trouble = "") => {
     stop(clock);
     root.innerHTML = `${body}<p class="note bad" role="alert"></p><div class="act"></div>`;
     const alert = root.querySelector("[role=alert]");
     alert.textContent = trouble;
-    for (const { label, main, run, quiet } of buttons) {
+    for (const { label, main, run, quiet, wide } of buttons) {
       const button = root.ownerDocument.createElement("button");
-      Object.assign(button, { type: "button", textContent: label, className: quiet ? "quiet" : `pill press${main ? " w" : ""}` });
+      Object.assign(button, { type: "button", textContent: label, className: quiet ? "quiet" : `pill press${main ? " w" : ""}${wide ? " wide" : ""}` });
       button.onclick = async () => {
         const all = root.querySelectorAll("button");
         for (const one of all) one.disabled = true;
@@ -46,7 +46,12 @@ export async function start({ door, root, hash, ready, clearHash, every = setInt
   const label = ({ slot, name, here }) => (slot === "pc" ? `${name} on your PC` : `${here ? "This" : "Your"} iPhone`);
   const rows = (list) => `<ul class="devices">${named(list).map((device) => `<li><b>${escapeHtml(label(device))}</b><span>${escapeHtml(`${device.here && device.slot === "pc" ? "this one, " : ""}${day(device.usedAt)}`)}</span></li>`).join("")}</ul>`;
   const pcsOf = (list) => named(list).filter(({ slot }) => slot === "pc");
-  const again = () => (door.needsGoogle() ? [{ label: "Connect Google again", main: true, run: async () => { await door.reconnectGoogle(); await home(); } }] : []);
+  const again = () => (door.needsGoogle() || door.needsYouTube() ? [{ label: "Connect Google again", main: true, wide: true, run: async () => {
+    await door.reconnectGoogle();
+    await home();
+    if (door.needsYouTube()) root.querySelector("[role=alert]").textContent = "The YouTube box was still empty.";
+  } }] : []);
+  const noYouTube = () => (door.needsYouTube() ? "<p>Your clips can't go to YouTube yet, because its box was left empty in Google's window. Connect Google again and keep both boxes ticked.</p>" : "");
   const home = () => (door.phone ? phoneHome() : pcHome());
 
   const GOOGLE = "<p>Google asks you with the account your clips are in. Keep both boxes ticked: Drive is for your clips, YouTube for uploads. If Google says it hasn't verified the app, that's because it's your own: press Advanced, then continue.</p>";
@@ -103,7 +108,7 @@ export async function start({ door, root, hash, ready, clearHash, every = setInt
   }
   async function pcHome() {
     const list = await door.devices();
-    show(`<h2>This browser is in</h2>${rows(list)}<p>The owner page opens here without asking, for anyone who uses this browser. To take a browser out, open this page on your iPhone.</p>`, [...again(), lost(pcHome)]);
+    show(`<h2>This browser is in</h2>${rows(list)}${noYouTube()}<p>The owner page opens here without asking, for anyone who uses this browser. To take a browser out, open this page on your iPhone.</p>`, [...again(), lost(pcHome)]);
   }
   async function askIn(trouble = "") {
     show(`<h2>Let this browser in</h2><p>You approve it once, with Face ID on your iPhone. Two browsers on your PC can be in at the same time.</p>`, [{ label: "Show the code", main: true, run: async () => wait(await door.askPc()) }, lost(open)], trouble);
@@ -158,7 +163,7 @@ export async function start({ door, root, hash, ready, clearHash, every = setInt
   async function phoneHome(news = "") {
     const list = await door.devices();
     const pcs = pcsOf(list);
-    show(`<h2>${news ? "All set" : "Your devices"}</h2>${news ? `<p>${news}</p>` : ""}${rows(list)}${pcs.length < 2 ? "<p>To add a browser on your PC, open this page there.</p>" : ""}<p class="small">Your iPhone keeps its passkey in iCloud, so your other Apple devices with iCloud passwords switched on can use it too.</p>`, [
+    show(`<h2>${news ? "All set" : "Your devices"}</h2>${news ? `<p>${news}</p>` : ""}${rows(list)}${noYouTube()}${pcs.length < 2 ? "<p>To add a browser on your PC, open this page there.</p>" : ""}<p class="small">Your iPhone keeps its passkey in iCloud, so your other Apple devices with iCloud passwords switched on can use it too.</p>`, [
       ...again(),
       ...pcs.map(({ id, name }) => ({ label: `Take ${name} out`, run: () => sure(`${escapeHtml(name)} on your PC can't get in any more until you let it in again.`, "Yes, take it out", async () => { await recently(() => door.removePc(id)); await phoneHome(); }, () => phoneHome()) })),
       { label: "Cut off all access", quiet: true, run: () => sure("Your iPhone and the browsers on your PC stop working here and Google's access ends. Your clips stay where they are.", "Yes, cut it off", async () => {
