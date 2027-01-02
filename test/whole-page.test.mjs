@@ -3485,3 +3485,34 @@ test("on a phone the clip in the middle has the light while the page is scrolled
   await context.close();
   await world.close();
 });
+
+test("on a phone the page is no wider than the screen, whichever clip has the light", { skip }, async () => {
+  const world = await make(evening());
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
+  await context.route(/^https:\/\//, (route) => (/googleusercontent/.test(route.request().url()) ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: picture }) : route.abort()));
+  const page = await context.newPage();
+  await page.goto(world.home);
+  await page.waitForSelector("#room.on");
+  await sleep(300);
+  // With anything past its edge a phone lays the page out wider and shrinks it: that shows in all three.
+  const wide = () => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, Math.round(visualViewport.width * visualViewport.scale)].join());
+  assert.equal(await wide(), "393,393,393");
+  const ids = await page.evaluate(() => [...document.querySelectorAll(".wall [data-id]")].map((one) => one.dataset.id));
+  for (const id of ids.slice(1)) {
+    await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
+    if (await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}]`).getBoundingClientRect(); return box.top > innerHeight * 0.42 || box.bottom < innerHeight * 0.42; }, id)) continue; // the end of the page
+    await soon(async () => assert.ok(await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).matches(".lit") && document.querySelector(".beam.on"), id), id));
+    assert.equal(await wide(), "393,393,393", id);
+  }
+  // and the light still goes on to both edges of the screen
+  const [left, right] = await page.evaluate(() => { const all = [...document.querySelectorAll(".beam.on")].map((one) => one.getBoundingClientRect()); return [Math.min(...all.map((one) => one.left)), Math.max(...all.map((one) => one.right))]; });
+  assert.ok(left <= 0 && right >= 393, `${left} to ${right}`);
+  for (const tab of ["?tunes", "?files"]) {
+    await page.goto(world.home + tab);
+    await sleep(300);
+    assert.equal(await wide(), "393,393,393", tab);
+  }
+  await context.close();
+  await world.close();
+});

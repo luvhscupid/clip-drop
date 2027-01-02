@@ -84,7 +84,7 @@ const SPARE = [96, 64]; // points of one clip's own light,
 const INSIDE = [20, 14, 56, 36]; // and where the clip stands in it
 // canvas: the light of all of them, behind the page. view: where the list is. head: what stands above it. cells(id) gives a
 // clip's colours as soon as they are known, or null. still: whether less movement is wanted.
-export function makeRoom({ canvas, view, head, cells, still }) {
+export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
   const MOUSE = matchMedia("(hover: hover) and (pointer: fine)");
   const wall = () => view.querySelector(":scope > .wall");
   const pen = canvas.getContext("2d");
@@ -142,10 +142,9 @@ export function makeRoom({ canvas, view, head, cells, still }) {
   function beam(card, n) {
     const all = cells(card.dataset.id);
     const one = (beams[n] ??= Object.assign(document.createElement("canvas"), { className: "beam", width: SPARE[0], height: SPARE[1] }));
-    one.setAttribute("aria-hidden", "true");
-    if (one.parentElement !== wall()) wall().prepend(one);
+    if (!one.isConnected) air.append(one);
     if (!all) return void one.classList.remove("on");
-    const place = wall().getBoundingClientRect();
+    const place = air.getBoundingClientRect();
     const box = card.querySelector(".still").getBoundingClientRect();
     const [x, y, w, h] = INSIDE;
     const [wide, high] = [(box.width * SPARE[0]) / w, (box.height * SPARE[1]) / h];

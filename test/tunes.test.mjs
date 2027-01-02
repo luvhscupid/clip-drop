@@ -23,7 +23,8 @@ test("tunes.js is made from the files as they are now, and index.html asks for t
   const hash = createHash("sha256").update(tunes()).digest("hex").slice(0, 8);
   assert.ok(page.includes(`import(new URL("./tunes.js?${hash}", import.meta.url))`));
   // Beside that it is only fetched ahead: by a link to a beat, and once the page has come to rest. Always the same file.
-  for (const one of [page, read("index.html")]) assert.deepEqual(one.match(/tunes\.js\?\w+/g), Array(3).fill(`tunes.js?${hash}`));
+  // The press may break a long line within a name, as \ and a new line, which a browser reads as nothing.
+  for (const one of [page, read("index.html").replace(/\\\n/g, "")]) assert.deepEqual(one.match(/tunes\.js\?\w+/g), Array(3).fill(`tunes.js?${hash}`));
   for (const heavy of ["BS.1770", "drawMeters", "#meters", "LUFS"]) assert.ok(!page.includes(heavy), heavy);
 });
 

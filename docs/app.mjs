@@ -192,7 +192,7 @@ function measure(source) {
   return { dark, top, colour: dark ? NEUTRAL : `rgb(${rgb.map((one) => Math.round(Math.max(8, 44 * (one / top) ** 1.6))).join(" ")})` };
 }
 const lamps = new Map(); // the colours of each clip's still, for the light on the page
-const room = makeRoom({ canvas: $("room"), view: $("view"), head: $("head"), still, cells: (id) => lamps.get(id) ?? null });
+const room = makeRoom({ canvas: $("room"), beams: $("beams"), view: $("view"), head: $("head"), still, cells: (id) => lamps.get(id) ?? null });
 function lookOf(file) {
   if (!looks.has(file.id)) {
     // Known from the last visit, as long as it is the same picture: then nothing is asked for, and the cover needn't wait.
