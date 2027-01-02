@@ -9,6 +9,8 @@ import { CALM, COLS, ROWS, cellsText, lightOf, readCells, soften, toned } from "
 import { GROUPS } from "../docs/beats.mjs";
 import { busyness, download, hev1Offset, isStale, readIndex, tidyKept } from "../docs/player.mjs";
 
+const read = (name) => fs.readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
+
 const cfg = { apiKey: "key1", folderId: "folder1", siteUrl: "https://me.github.io/clip-drop" };
 
 test("listUrl asks Drive for the folder's clips, newest first", () => {
@@ -187,7 +189,7 @@ test("the list is ordered by recording time, not upload time", () => {
 
   const html = listHtml([early, late]);
   assert.ok(html.indexOf("?v=late") < html.indexOf("?v=early"));
-  assert.ok(/^<div class="wall few"[^>]*><a class="clip hero" href="\?v=late"/.test(html));
+  assert.ok(/^<div class="wall wall-few"[^>]*><a class="clip hero" href="\?v=late"/.test(html));
 });
 
 test("on the wall a named clip has a place to itself, and two of a day without a name share one", () => {
@@ -202,12 +204,12 @@ test("on the wall a named clip has a place to itself, and two of a day without a
 
   const html = listHtml(files, now);
   for (const { id } of files) assert.equal(html.split(`data-id="${id}"`).length, 2, `${id} is there once`);
-  assert.deepEqual([...html.matchAll(/<span class="day">([^<]+)/g)].map(([, day]) => day), ["Sunday 27 December", "Sunday 20 December"], "a day is named at its first clip, and the newest clip names its own");
+  assert.deepEqual([...html.matchAll(/<span class="wall-day">([^<]+)/g)].map(([, day]) => day), ["Sunday 27 December", "Sunday 20 December"], "a day is named at its first clip, and the newest clip names its own");
   assert.equal(html.match(/<h2 class="unseen">/g).length, 2);
   assert.ok(html.includes("a &quot;&lt;b&gt;") && !html.includes("<b>"));
   // beside the large one: a pair and a named one, then two alone. 1/1.5 + 1/2, 1/1.5 + 1/2, 1/1.5
   assert.match(html, /^<div class="wall" style="--a:1\.1667;--b:1\.1667;--c:0\.6667">/);
-  assert.match(listHtml(files.slice(0, 3), now), /^<div class="wall few"/);
+  assert.match(listHtml(files.slice(0, 3), now), /^<div class="wall wall-few"/);
   assert.equal(listHtml([], now), "");
 });
 
@@ -478,4 +480,31 @@ test("a small file's words come with the list, unless an older page changed the 
   assert.equal(wordsOf({ size: String(Number(size) + 1), description: text }), text); // the last line's end got lost
   assert.equal(wordsOf({ size: String(Number(size) + 40), description: text }), null);
   assert.equal(wordsOf({ size }), null);
+});
+
+// The page with the clips once used names that other parts had too: a player's canvas took the taps of a clip, and the line in
+// the small player lay white over all of it. So its rules reach nothing else, and nobody else has a rule for its names.
+test("the wall shares no name with another part of the page", () => {
+  const plain = (css) => css.replace(/\/\*[^]*?\*\//g, "");
+  const names = (css) => [...plain(css).matchAll(/([^{}]+)\{/g)].flatMap(([, one]) => (one.trim().startsWith("@") ? [] : one.replace(/\([^()]*\)/g, (all) => all.replaceAll(",", " ")).split(","))).map((one) => one.trim());
+  const classes = (list) => new Set(list.flatMap((one) => [...one.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name]) => name)));
+  const all = read("style.css");
+  const [from, to] = [all.indexOf("/* The wall:"), all.indexOf("\n.notice{")];
+  assert.ok(from > 0 && to > from);
+  const wall = names(all.slice(from, to));
+  assert.ok(wall.length > 25);
+  assert.deepEqual(wall.filter((one) => !/^(\.wall(-[a-z]+)?|#home\.walled|#room|#beams|\.beam)(?![\w-])/.test(one)), [], "a rule that isn't tied to the wall");
+  // What a clip is made of wherever it stands: these rules are shared on purpose, and above they are only changed inside the wall.
+  const CARD = new Set(["clip", "hero", "cap", "still", "len", "grid", "under", "unseen", "seen", "go"]);
+  const room = read("room.mjs");
+  const given = [...`${read("clips.mjs").match(/function placeHtml[^]*?\n}\n[^]*?\nexport function listHtml[^]*?\n}\n/)[0]}`.replace(/\$\{\w+ \?/g, "").matchAll(/class="([^"]*)"/g)].flatMap(([, one]) => one.split(/[^\w-]+/)).concat([...room.matchAll(/class(?:List\.\w+\(|Name: )"([\w-]+)"/g)].map(([, one]) => one));
+  const mine = [...new Set([...classes(wall), ...given])].filter((one) => one && !CARD.has(one));
+  assert.ok(["wall", "wall-line", "wall-pair", "wall-lit", "beam"].every((one) => mine.includes(one)), mine.join());
+  const others = classes([...names(all.slice(0, from)), ...names(all.slice(to)), ...names(read("tunes.css"))]);
+  assert.deepEqual(mine.filter((one) => others.has(one)), [], "a name that has a rule elsewhere");
+  const elsewhere = fs.readdirSync(new URL("../docs/", import.meta.url)).filter((one) => one.endsWith(".mjs") && !["clips.mjs", "room.mjs"].includes(one));
+  for (const file of elsewhere) {
+    const used = [...read(file).matchAll(/class(?:Name)?=\\?"([^"]*)"|classList\.\w+\("([\w-]+)"/g)].flatMap(([, one, two]) => (one ?? two).split(/[^\w-]+/));
+    assert.deepEqual(mine.filter((one) => used.includes(one) && !(file === "app.mjs" && one === "walled")), [], file);
+  }
 });

@@ -184,7 +184,7 @@ export function placesOf(files, now) {
   }
   return places;
 }
-const chip = (day) => `<span class="day">${escapeHtml(day)}</span>`;
+const chip = (day) => `<span class="wall-day">${escapeHtml(day)}</span>`;
 function placeHtml(place, day) {
   const [one, two] = place;
   const over = day ? `<h2 class="unseen">${escapeHtml(day)}</h2>` : ""; // the same words, for whoever goes from heading to heading
@@ -193,8 +193,8 @@ function placeHtml(place, day) {
     const line = under(one);
     return `${over}<a class="clip" ${link(one.file)}>${within(still(one.file, "(max-width: 50rem) 62vw, (max-width: 75rem) 45vw, 32vw"), day ? chip(day) : "")}<strong>${escapeHtml(one.title)}</strong>${line ? `<span class="under">${escapeHtml(line)}</span>` : ""}</a>`;
   }
-  const small = ({ file, time }, more) => `<a class="clip" ${link(file)}>${within(still(file, "(max-width: 50rem) 46vw, (max-width: 75rem) 23vw, 17vw"), more)}<strong class="at">${escapeHtml(time)}</strong></a>`;
-  return `${over}<div class="pair">${small(one, day ? chip(day) : "")}${small(two, "")}</div>`;
+  const small = ({ file, time }, more) => `<a class="clip" ${link(file)}>${within(still(file, "(max-width: 50rem) 46vw, (max-width: 75rem) 23vw, 17vw"), more)}<strong class="wall-at">${escapeHtml(time)}</strong></a>`;
+  return `${over}<div class="wall-pair">${small(one, day ? chip(day) : "")}${small(two, "")}</div>`;
 }
 
 // The newest clip large, and the rest from wall to wall around it. Two rows stand beside the large one on a wide screen. How wide
@@ -218,8 +218,8 @@ export function listHtml(files, now) {
     sums.b += (row.length - 1) / share;
     sums.c += pairs / share;
   }
-  const side = beside.map((row) => `<div class="line">${row.map((n) => html[n]).join("")}</div>`).join("");
-  return `<div class="wall${side ? "" : " few"}" style="${Object.entries(sums).map(([name, sum]) => `--${name}:${+sum.toFixed(4)}`).join(";")}">${heroHtml(first, now)}${side && `<div class="flank">${side}</div>`}${html.slice(beside.flat().length).join("")}</div>`;
+  const side = beside.map((row) => `<div class="wall-line">${row.map((n) => html[n]).join("")}</div>`).join("");
+  return `<div class="wall${side ? "" : " wall-few"}" style="${Object.entries(sums).map(([name, sum]) => `--${name}:${+sum.toFixed(4)}`).join(";")}">${heroHtml(first, now)}${side && `<div class="wall-flank">${side}</div>`}${html.slice(beside.flat().length).join("")}</div>`;
 }
 
 // icon(name) gives the drawing.

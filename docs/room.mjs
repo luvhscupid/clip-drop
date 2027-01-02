@@ -131,7 +131,7 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
     canvas.width = w;
     canvas.height = h;
     finish(board, pen, w, h, dot < 20 ? 2 : 3, { rich: 2.1, power: 0.85, most: () => CALM });
-    canvas.classList.add("on");
+    canvas.classList.add("shines");
   }
   const soon = () => (due ||= setTimeout(paint, 60));
   new ResizeObserver(soon).observe(view); // another width, a longer title, the letters have come
@@ -143,7 +143,7 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
     const all = cells(card.dataset.id);
     const one = (beams[n] ??= Object.assign(document.createElement("canvas"), { className: "beam", width: SPARE[0], height: SPARE[1] }));
     if (!one.isConnected) air.append(one);
-    if (!all) return void one.classList.remove("on");
+    if (!all) return void one.classList.remove("shines");
     const place = air.getBoundingClientRect();
     const box = card.querySelector(".still").getBoundingClientRect();
     const [x, y, w, h] = INSIDE;
@@ -153,18 +153,18 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
     put(board, all, x, y, w, h);
     // less of it where the clip's own title is
     finish(board, one.getContext("2d"), ...SPARE, 5, { rich: 1.8, power: 1.1, most: (row) => (row < y + h ? 0.4 : Math.max(CALM, 0.4 - (row - y - h) * 0.15)) });
-    one.classList.add("on");
+    one.classList.add("shines");
   }
   function give(cards) {
     if (cards.length === lit.length && cards.every((one, n) => one === lit[n])) return;
-    for (const one of lit) one.classList.remove("chosen");
+    for (const one of lit) one.classList.remove("wall-lit");
     lit = cards;
-    for (const one of lit) one.classList.add("chosen");
+    for (const one of lit) one.classList.add("wall-lit");
     const list = wall();
-    list?.classList.toggle("down", lit.length > 0);
-    canvas.classList.toggle("down", Boolean(list) && lit.length > 0);
+    list?.classList.toggle("wall-down", lit.length > 0);
+    canvas.classList.toggle("wall-down", Boolean(list) && lit.length > 0);
     if (list) lit.forEach(beam);
-    beams.slice(lit.length).forEach((one) => one.classList.remove("on"));
+    beams.slice(lit.length).forEach((one) => one.classList.remove("shines"));
   }
 
   // With a mouse: the lights go down once it rests on a clip for a moment, not for each that the wheel carries past it. From
@@ -200,7 +200,7 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
     lit = [];
     beams.forEach((one) => one.remove());
     beams = [];
-    canvas.classList.remove("down");
+    canvas.classList.remove("wall-down");
     const list = wall();
     if (list && !MOUSE.matches) {
       line = new IntersectionObserver((seen) => {

@@ -415,7 +415,7 @@ function home() {
   $("head").textContent = finding ? "Search" : { clips: "cupid-drop", tunes: "Cupid's tunes", files: "Cupid's files", new: "On your PC" }[tab];
   if (tab !== "new" || words.trim()) desk.hide();
   const view = $("view");
-  $("home").classList.toggle("wide", tab === "clips");
+  $("home").classList.toggle("walled", tab === "clips");
   if (words.trim()) {
     const found = { ...find(files, words), beats: findTunes(beats, words) };
     const now = [...found.clips, ...found.beats, ...found.others].map((one) => one.id).join() || `none ${words}`;

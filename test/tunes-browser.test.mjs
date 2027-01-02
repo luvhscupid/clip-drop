@@ -343,3 +343,24 @@ test("a FLAC that a browser reads but doesn't play is heard as a WAV with the sa
   assert.ok(drive.asked <= 2, `${drive.asked} requests`);
   await close();
 });
+
+test("the line in the small player and the bar of something that goes up stay thin lines at every width", { skip }, async () => {
+  const { page, close } = await open(3);
+  await page.click(".tunerow .open");
+  await page.waitForSelector("#mini:not([hidden])");
+  // the bar as manage.mjs writes it
+  await page.evaluate(() => document.querySelector("#view").insertAdjacentHTML("beforeend", '<div class="sending"><strong>a</strong><div class="line"><i style="transform:scaleX(.5)"></i></div></div>'));
+  for (const width of [390, 900, 1300]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(600); // the small player glides to its place
+    const [mini, line, done, bar, part] = await page.evaluate(() => ["#mini", "#mini .line", "#mini .line i", ".sending .line", ".sending .line i"].map((one) => {
+      const { left, right, top, bottom, width, height } = document.querySelector(one).getBoundingClientRect();
+      return { left, right, top, bottom, width, height };
+    }));
+    const all = `${width}: ${JSON.stringify({ mini, line, done, bar, part })}`;
+    assert.ok(Math.abs(line.height - 2) < 0.1 && line.left > mini.left + 40 && line.right < mini.right - 80 && line.bottom < mini.bottom, all);
+    assert.ok(done.height <= 2.1 && done.right <= line.right + 0.1, all);
+    assert.ok(Math.abs(bar.height - 6) < 0.1 && bar.width > 200 && part.height <= 6.1 && Math.abs(part.width - bar.width / 2) < 1, all);
+  }
+  await close();
+});
