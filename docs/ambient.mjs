@@ -2,18 +2,19 @@
 // A page can't see into YouTube's player. So the owner's browser reads the colours from the clip itself once, and keeps them
 // as a small text file beside it, like the subtitles. Whoever opens the clip gets that text, a few KB, and the page follows
 // it by the player's clock. No clip is loaded for it, and a clip without such a file has its still, as before.
-import { WORDS } from "./clips.mjs";
 import { wallAt } from "./walls.mjs";
 
 export const COLS = 5;
 export const ROWS = 3;
 const CELLS = COLS * ROWS;
 const SIZE = CELLS * 3;
-const MOST = 120; // moments in a file. It then stays under WORDS, the length that a file's description repeats
-const STEP = 0.5; // seconds between them, more for a clip over a minute
+const MOST = 75; // moments in a file. Its description repeats all of it, and Drive is known to take one of that length
+const FILES = 32; // files for one clip at most, with 37 seconds in each
+const STEP = 0.5; // seconds between them, more for a clip over 20 minutes. At 4 seconds the light is wrong a third of the time, in the owner's own clips
 
 /* ---- the file: "glow2", the seconds between two moments, and a letter for each red, green and blue of each cell ----
-   In "glow1", from before, a cell at an edge was all of it, and not only what is right at the edge. It still works. */
+   In "glow1", from before, a cell at an edge was all of it, and not only what is right at the edge. It still works.
+   A clip longer than that has more than one file, all by the same name: "glow3", the seconds, which one of how many, its letters. */
 const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const FILE = /^[\w-]+\.glow\.txt$/;
 export const glowName = (id) => `${id}.glow.txt`;
@@ -27,17 +28,44 @@ export const glowsUrl = (cfg) => query(cfg, `mimeType='${GLOW_TYPE}'`, "id,name,
 
 export const momentsOf = (seconds) => {
   if (!(seconds > 0) || !Number.isFinite(seconds)) return { step: STEP, count: 0 };
-  const step = Math.max(STEP, Math.ceil((seconds / (MOST - 1)) * 100) / 100);
-  return { step, count: Math.min(MOST, Math.floor(seconds / step) + 1) };
+  const most = MOST * FILES;
+  const step = Math.max(STEP, Math.ceil((seconds / (most - 1)) * 100) / 100);
+  return { step, count: Math.min(most, Math.floor(seconds / step) + 1) };
 };
 // all: a number from 0 to 255 for each red, green and blue.
 export const writeGlow = ({ step, all }) => `glow2 ${step} ${Array.from(all, (one) => ABC[Math.round((one / 255) * 63)]).join("")}`;
 // null for anything that isn't exactly such a text: the still is there then.
 export function readGlow(text) {
-  if (typeof text !== "string" || text.length > WORDS) return null;
+  if (typeof text !== "string" || text.length > MOST * FILES * SIZE + 20) return null;
   const [, step, letters] = /^glow[12] (\d{1,4}(?:\.\d{1,2})?) ([\w-]+)$/.exec(text.trim()) ?? [];
   if (!(Number(step) >= 0.1) || letters.length % SIZE) return null;
   return { step: Number(step), count: letters.length / SIZE, all: Uint8Array.from(letters, (one) => Math.round((ABC.indexOf(one) / 63) * 255)) };
+}
+// What goes into the files of a clip, from such a text of any length.
+export function filesOf(text) {
+  const [, step, letters] = text.split(" ");
+  const many = Math.ceil(letters.length / (MOST * SIZE));
+  return many < 2 ? [text] : Array.from({ length: many }, (_, i) => `glow3 ${step} ${i + 1}/${many} ${letters.slice(i * MOST * SIZE, (i + 1) * MOST * SIZE)}`);
+}
+// And back. files: all those by the clip's name, [{ id, text }]. Gives { text, ids }: text is null while one of them is missing,
+// and ids says which file holds which part.
+export function wholeOf(files) {
+  const ones = files.filter((file) => readGlow(file.text));
+  const one = ones.find((file) => !isOld(file.text));
+  if (one) return { text: one.text, ids: [one.id] };
+  const ids = [];
+  const parts = [];
+  let first;
+  for (const file of files) {
+    const [, step, at, many, letters] = /^glow3 (\S+) (\d+)\/(\d+) ([\w-]+)$/.exec(file.text?.trim() ?? "") ?? [];
+    if (!letters || `${step} ${many}` !== (first ??= `${step} ${many}`) || !(at >= 1 && at <= Number(many)) || Number(many) > FILES) continue;
+    ids[at - 1] = file.id;
+    parts[at - 1] = letters;
+  }
+  const [step, many] = first?.split(" ") ?? [];
+  const text = many && parts.filter((part, i) => i === many - 1 || part.length === MOST * SIZE).length === Number(many) ? `glow2 ${step} ${parts.join("")}` : null;
+  if (readGlow(text)) return { text, ids };
+  return ones.length ? { text: ones[0].text, ids: [ones[0].id] } : { text: null, ids };
 }
 
 // The colours at a moment, between the two that were kept around it.
@@ -352,19 +380,50 @@ export function makeLight({ place, player, stage, foot, time, still, words = () 
 }
 
 /* ---- the owner's part: a clip's colours, from its file on this device ---- */
-// Gives the text for its glow file. It gets a worker of its own, which ends after it, so nothing of the clip stays in memory.
-export function readColours(file, wait, signal) {
+// Gives the text for its glow files. It gets a worker of its own, which ends after it, so nothing of the clip stays in memory.
+// wait: how long the next picture may take. All of them take as long as they need: a long clip has many, and the PC can be busy.
+// left: what an earlier try got as far as. keep(text) is told that, now and then and when this one ends too soon.
+export function readColours(file, wait, signal, left = "", keep = () => {}) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./glow-worker.js?2", import.meta.url), { type: "module" });
-    const late = setTimeout(() => done(reject, new Error("reading the colours took too long")), wait);
+    const worker = new Worker(new URL("./glow-worker.js?3", import.meta.url), { type: "module" });
+    const before = readGlow(left);
+    let step;
+    let all;
+    let at = 0;
+    let late;
+    const soFar = () => at && keep(writeGlow({ step, all: all.subarray(0, at * SIZE) }));
     const done = (act, what) => {
       clearTimeout(late);
+      worker.onmessage = worker.onerror = null;
+      at = 0; // it can still be told to stop, with nothing left to keep
       worker.terminate();
       act(what);
     };
-    signal?.addEventListener("abort", () => done(reject, new Error("stopped")), { once: true });
+    const stop = (why, more) => {
+      soFar();
+      done(reject, Object.assign(new Error(why), more));
+    };
+    const patient = () => {
+      clearTimeout(late);
+      late = setTimeout(() => stop("reading the colours took too long", { late: true }), wait);
+    };
+    signal?.addEventListener("abort", () => stop("stopped"), { once: true });
     worker.onerror = () => done(reject, new Error("the colour reader did not start"));
-    worker.onmessage = ({ data }) => (data.all ? done(resolve, writeGlow(data)) : done(reject, new Error(data.failed)));
-    worker.postMessage({ file });
+    worker.onmessage = ({ data }) => {
+      if (data.failed) return done(reject, new Error(data.failed));
+      if (data.done) return done(resolve, writeGlow({ step, all }));
+      patient();
+      if (data.cells) {
+        all.set(data.cells, at++ * SIZE);
+        if (at % MOST === 0) soFar();
+        return;
+      }
+      step = data.step;
+      all = new Uint8Array(data.count * SIZE);
+      at = data.from;
+      if (at) all.set(before.all.subarray(0, at * SIZE));
+    };
+    patient();
+    worker.postMessage({ file, before: before && { step: before.step, count: before.count } });
   });
 }

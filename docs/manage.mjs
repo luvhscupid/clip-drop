@@ -167,6 +167,8 @@ export function makeTools(page) {
     sendNext();
     return one;
   }
+  // A clip that is on the page already can lack its light still. This file of it is at hand.
+  const relight = (file) => page.learnGlow(page.twin(file).id, file);
   // Gives the id of the new entry, or nothing when the clip itself is on the page already.
   const begin = (file, post, tubed) => (page.twin(file) ? undefined : owner.begin(file, post, tubed));
   function halt(one) {
@@ -654,5 +656,5 @@ ${openHtml()}
     if (video && !page.barsText({ id })) await page.learnShape({ id }, atHand(video));
     await owner.tie(id, post, page.linkOf({ id }), page.barsText({ id }), tubed);
   };
-  return { signedIn, addComment, setOpen, openHtml, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
+  return { signedIn, addComment, setOpen, openHtml, saveNotes, inWords, signInSheet: () => signInSheet(), makeLines: (file) => makeLines(file), making: (file) => nowMaking.has(file.id), tie, inDrive, fileFor, send, relight, begin, again, halt, addSheet, addFiles, putFiles, waiting, deleteSheet, clipSheet };
 }

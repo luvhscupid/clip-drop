@@ -5,7 +5,7 @@ import { BARS, barsSvg, choices, clockText, icon, scrubber, still } from "./glas
 import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNotes, withComment } from "./notes.mjs";
 import { findTunes, heldBy, inOrder, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
-import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
+import { GLOW_TYPE, filesOf, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, wholeOf } from "./ambient.mjs";
 import { wallCss, wallsOf } from "./walls.mjs";
 import { cellsOf, cellsText, makeRoom, readCells } from "./room.mjs";
 import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
@@ -137,11 +137,16 @@ const kept = (name) => {
     return localStorage[`clip-drop ${name}`];
   } catch { /* see above */ }
 };
+const unkeep = (name) => {
+  try {
+    localStorage.removeItem(`clip-drop ${name}`);
+  } catch { /* see above */ }
+};
 function forgetDeleted() {
   tidyKept([...clips, ...beats.flatMap((beat) => beat.takes)].map((file) => file.id)).catch(() => {});
   try {
     for (const key of Object.keys(localStorage)) {
-      const id = /^clip-drop (?:still|shape|glow|look|tried) (.+)$/.exec(key)?.[1];
+      const id = /^clip-drop (?:still|shape|glow|look|tried|unread|half) (.+)$/.exec(key)?.[1];
       if (id && ![...clips, ...beats].some((one) => one.id === id)) localStorage.removeItem(key);
     }
   } catch { /* see above */ }
@@ -702,13 +707,13 @@ function wordsNow() {
     ...(right ? [{ x: W - right, y: 0, w: right, h: 9999 }] : []),
   ];
 }
-async function askGlow(id) { // { id: the file's, text }, or nothing
+const wholeIn = (files) => wholeOf(files.map((one) => ({ id: one.id, text: wordsOf(one) })));
+async function askGlow(id) { // { text, ids }, see wholeOf
   const answer = await fetch(glowUrl(cfg, id));
   if (!answer.ok) throw new Error(`Drive answered ${answer.status}`);
-  const all = (await answer.json()).files.filter((one) => one.name === glowName(id)).map((one) => ({ id: one.id, text: wordsOf(one) })).filter((one) => readGlow(one.text));
-  return all.find((one) => !isOld(one.text)) ?? all[0];
+  return wholeIn((await answer.json()).files.filter((one) => one.name === glowName(id)));
 }
-const askLight = async (id) => (await askGlow(id))?.text ?? null;
+const askLight = async (id) => (await askGlow(id)).text;
 const hasLight = (id) => Boolean(lights.get(id)) && !isOld(lights.get(id));
 async function showLight(file) {
   light.show(lights.get(file.id));
@@ -720,26 +725,36 @@ async function showLight(file) {
 }
 // The owner's part: reads them from the clip's file on this device and keeps them beside it for everybody.
 const learning = new Set(); // ids that are at it now
-const PATIENCE = 7 * 864e5; // a clip that couldn't be read is tried again after a week: the browser may have learnt it by then
+const WEEK = 7 * 864e5; // a clip that couldn't be read is tried again after a week: the browser may have learnt it by then
+const HOUR = 3600e3; // and one that took too long after an hour: the PC was busy. It goes on from where it was
+const good = (there) => Boolean(there.text) && !isOld(there.text); // one from before gives way to a new one
 async function learnGlow(id, file, wait = 20000, signal = undefined) {
-  if (learning.has(id) || hasLight(id) || Date.now() - Number(kept(`glow ${id}`) ?? 0) < PATIENCE) return;
+  if (learning.has(id) || hasLight(id)) return;
   learning.add(id);
   const known = () => clips.some((one) => one.id === id);
   const was = known(); // Drive's list can be a moment behind with a new one
   // Meanwhile the clip can be deleted, or the owner gone.
   const wanted = () => !signal?.aborted && owner.known() && (!was || known());
   try {
-    const text = await readColours(file, wait, signal).catch((error) => {
-      if (!signal?.aborted) keep(`glow ${id}`, Date.now());
-      throw error;
-    });
+    let there = await askGlow(id); // from before
     if (!wanted()) return;
-    const there = await askGlow(id); // from another tab, or from before
-    if (!wanted()) return;
-    const good = there && !isOld(there.text); // one from before gives way to this one
-    if (!good) await owner.saveSubtitles(glowName(id), text, there?.id, GLOW_TYPE);
-    lights.set(id, good ? there.text : text);
-    if (current?.id === id) light.show(lights.get(id));
+    let text = there.text;
+    if (!good(there)) {
+      text = await readColours(file, wait, signal, kept(`half ${id}`), (some) => keep(`half ${id}`, some)).catch((error) => {
+        if (!signal?.aborted) keep(`unread ${id}`, Date.now() + (error.late ? HOUR : WEEK));
+        throw error;
+      });
+      keep(`half ${id}`, text); // so that it needn't be read again if Drive doesn't take it now
+      if (!wanted()) return;
+      there = await askGlow(id); // from another tab
+      if (!wanted()) return;
+      if (good(there)) text = there.text;
+      else for (const [i, one] of filesOf(text).entries()) await owner.saveSubtitles(glowName(id), one, there.ids[i], GLOW_TYPE);
+    }
+    unkeep(`half ${id}`);
+    unkeep(`unread ${id}`);
+    lights.set(id, text);
+    if (current?.id === id) light.show(text);
   } catch (error) {
     if (!signal?.aborted) console.error(error);
   } finally {
@@ -760,13 +775,13 @@ async function learnOld() {
     for (const file of clips) {
       if (!calm()) break;
       const { id } = file;
-      if (looked.has(id) || learning.has(id) || hasLight(id)) continue;
+      if (looked.has(id) || learning.has(id) || hasLight(id) || Date.now() < Number(kept(`unread ${id}`) ?? 0)) continue;
       const here = (await desk.original(file)).file;
       if (!calm()) break;
-      if (here) have ??= new Set((await (await fetch(glowsUrl(cfg))).json()).files.filter((one) => !isOld(wordsOf(one))).map((one) => one.name));
+      if (here) have ??= Object.groupBy((await (await fetch(glowsUrl(cfg))).json()).files, (one) => one.name);
       if (!calm()) break;
       looked.add(id);
-      if (!here || have.has(glowName(id))) continue;
+      if (!here || good(wholeIn(have[glowName(id)] ?? []))) continue;
       await learnGlow(id, here, 60000, stop.signal);
       if (stop.signal.aborted) looked.delete(id);
     }

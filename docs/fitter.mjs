@@ -707,7 +707,10 @@ export function makeFitter(page) {
     const named = twin?.name ?? (title === titleOf(one) ? file.name : nameFor(file, title)); // on the page it has its name, see goUp()
     Object.assign(one, { direct: true, key, app: "youtube", auto: true, wantsPage: true, legs: ["fit", "up"], why: "" });
     one.post = { title, description: "", privacy: how.privacy, kids: how.kids, state: "ready", ...(was && { title: was.title, description: was.description ?? "", privacy: was.privacy, kids: was.kids, id: was.youtube, tubed: was.tubed }) };
-    if (twin && postId(twin) && !was) return void Object.assign(one, { state: "kept", landed: true, finished: true, entry: twin.id });
+    if (twin && postId(twin) && !was) {
+      page.sheets.relight(file);
+      return void Object.assign(one, { state: "kept", landed: true, finished: true, entry: twin.id });
+    }
     const name = was?.name ?? named;
     if (name !== file.name) one.file = new File([file], name, { type: file.type, lastModified: file.lastModified });
     left[key] ??= { name, title, privacy: how.privacy, kids: how.kids };

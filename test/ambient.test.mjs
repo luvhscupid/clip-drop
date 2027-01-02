@@ -8,7 +8,8 @@ import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
 const SIZE = COLS * ROWS * 3;
 const flat = (...moments) => ({ step: 0.5, count: moments.length, all: Uint8Array.from(moments.flatMap((rgb) => Array(COLS * ROWS).fill(rgb).flat())) });
 
-test("a clip's colours come back out of their file, and any length of clip fits in one", () => {
+import { filesOf, readColours, wholeOf } from "../docs/ambient.mjs"; // for long clips
+test("a clip's colours come back out of their files, for any length of clip", () => {
   const all = Uint8Array.from({ length: SIZE * 3 }, (_, i) => (i * 7) % 256);
   const back = readGlow(writeGlow({ step: 0.5, all }));
   assert.equal(back.count, 3);
@@ -17,16 +18,113 @@ test("a clip's colours come back out of their file, and any length of clip fits 
   for (const seconds of [0.2, 1, 29, 59.4, 60, 61, 600, 7200, 36000]) {
     const { step, count } = momentsOf(seconds);
     assert.ok(count >= 1 && (count - 1) * step <= seconds + 1e-9 && count * step >= seconds - 1e-9, `${seconds} s: ${count} of ${step}`);
-    const text = writeGlow({ step, all: new Uint8Array(count * SIZE) });
-    assert.ok(text.length <= WORDS && readGlow(text)?.count === count, `${seconds} s`);
+    const text = writeGlow({ step, all: Uint8Array.from({ length: count * SIZE }, (_, i) => i % 251) });
+    const files = filesOf(text);
+    assert.ok(files.length <= 32 && files.every((one) => one.length <= Math.min(WORDS, 3406)), `${seconds} s: ${files.length} files`);
+    assert.equal(wholeOf(files.map((one, i) => ({ id: i, text: one })).reverse()).text, text, `${seconds} s, in any order`);
+    assert.equal(readGlow(text).count, count);
   }
+  assert.deepEqual(filesOf(writeGlow({ step: 0.5, all })), [writeGlow({ step: 0.5, all })], "a short clip has the one file it always had");
+  assert.deepEqual([30, 517, 1199, 3600].map((seconds) => momentsOf(seconds).step), [0.5, 0.5, 0.5, 1.51], "twice a second up to 20 minutes");
   for (const seconds of [0, NaN, Infinity, -1]) assert.equal(momentsOf(seconds).count, 0);
 });
 
 test("a glow file that is broken, too long or something else is no light", () => {
   const good = writeGlow({ step: 0.5, all: new Uint8Array(SIZE) });
-  for (const bad of [undefined, null, 5, "", "glow1", "glow1 0.5 ", good.slice(0, -1), `${good}A`, good.replace("0.5", "0"), good.replace("0.5", "-1"), good.replace("0.5", "NaN"), good.replace("glow2", "glow3"), good.replace("A", "<"), good.replace("A", "é"), `glow1 0.5 ${"A".repeat(SIZE * 200)}`]) assert.equal(readGlow(bad), null, String(bad).slice(0, 30));
+  for (const bad of [undefined, null, 5, "", "glow1", "glow1 0.5 ", good.slice(0, -1), `${good}A`, good.replace("0.5", "0"), good.replace("0.5", "-1"), good.replace("0.5", "NaN"), good.replace("glow2", "glow3"), good.replace("A", "<"), good.replace("A", "é"), `glow1 0.5 ${"A".repeat(SIZE * 2700)}`, `glow3 0.5 1/2 ${"A".repeat(SIZE)}`]) assert.equal(readGlow(bad), null, String(bad).slice(0, 30));
   assert.ok(readGlow(`${good}\n`));
+});
+
+test("a long clip has no light until all its files are there, and the missing ones are known", () => {
+  const text = writeGlow({ step: 0.5, all: Uint8Array.from({ length: SIZE * 200 }, (_, i) => i % 256) });
+  const files = filesOf(text).map((one, i) => ({ id: `f${i}`, text: one }));
+  assert.equal(files.length, 3);
+  assert.deepEqual(wholeOf(files), { text, ids: ["f0", "f1", "f2"] });
+  const some = wholeOf([files[2], files[0]]);
+  assert.equal(some.text, null);
+  assert.deepEqual([some.ids[0], some.ids[1], some.ids[2]], ["f0", undefined, "f2"]);
+  assert.equal(wholeOf([files[0], { id: "f1", text: files[1].text.slice(0, -45) }, files[2]]).text, null, "one that was cut off");
+  assert.equal(wholeOf([...files, { id: "twice", text: files[1].text }]).text, text, "two tabs wrote one");
+  assert.equal(wholeOf([{ id: "x", text: "glow3 0.5 1/999 AAA" }, { id: "y", text: null }]).text, null);
+  assert.deepEqual(wholeOf([]), { text: null, ids: [] });
+  const one = writeGlow(flat([9, 90, 200]));
+  const before = one.replace("glow2", "glow1");
+  assert.deepEqual(wholeOf([{ id: "a", text: before }, { id: "b", text: one }]), { text: one, ids: ["b"] });
+  assert.deepEqual(wholeOf([{ id: "a", text: before }]), { text: before, ids: ["a"] });
+});
+
+// A reader that gives a picture when the test says so.
+function readerIn(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const made = { ended: 0, kept: [] };
+  const was = globalThis.Worker;
+  globalThis.Worker = class {
+    constructor() {
+      made.worker = this;
+    }
+    postMessage(data) {
+      made.got = data;
+    }
+    terminate() {
+      made.ended++;
+    }
+  };
+  t.after(() => (globalThis.Worker = was));
+  made.say = (data) => made.worker.onmessage?.({ data });
+  made.cells = (n) => made.say({ cells: new Uint8Array(SIZE).fill(n) });
+  return made;
+}
+
+test("a long clip may take as long as it needs to be read, as long as pictures keep coming", async (t) => {
+  const made = readerIn(t);
+  const reading = readColours({}, 20000, undefined, "", (text) => made.kept.push(text));
+  made.say({ step: 0.5, count: 130, from: 0 });
+  for (let i = 0; i < 130; i++) {
+    t.mock.timers.tick(15000); // half an hour in all
+    made.cells(100);
+  }
+  made.say({ done: true });
+  const text = await reading;
+  assert.equal(readGlow(text).count, 130);
+  assert.equal(made.ended, 1);
+  assert.deepEqual(made.kept.map((one) => readGlow(one).count), [75], "what it has is kept on the way");
+  t.mock.timers.tick(60000);
+  assert.equal(made.ended, 1);
+});
+
+test("a reading that gets stuck or is stopped keeps what it has, and the next one goes on from there", async (t) => {
+  const made = readerIn(t);
+  const keep = (text) => made.kept.push(text);
+  const first = readColours({}, 20000, undefined, "", keep);
+  made.say({ step: 0.5, count: 4, from: 0 });
+  made.cells(40);
+  made.cells(80);
+  t.mock.timers.tick(20001);
+  await assert.rejects(first, (error) => error.late === true);
+  assert.equal(readGlow(made.kept[0]).count, 2);
+
+  const stop = new AbortController();
+  const second = readColours({}, 20000, stop.signal, made.kept[0], keep);
+  assert.deepEqual(made.got.before, { step: 0.5, count: 2 });
+  made.say({ step: 0.5, count: 4, from: 2 });
+  made.cells(120);
+  stop.abort();
+  await assert.rejects(second, (error) => !error.late);
+  assert.equal(readGlow(made.kept[1]).count, 3);
+
+  const last = new AbortController();
+  const third = readColours({}, 20000, last.signal, made.kept[1], keep);
+  made.say({ step: 0.5, count: 4, from: 3 });
+  made.cells(200);
+  made.say({ done: true });
+  assert.deepEqual([0, 1, 2, 3].map((i) => Math.round(readGlow(writeGlow({ step: 0.5, all: [40, 80, 120, 200].slice(i, i + 1).concat(Array(SIZE - 1).fill(0)) })).all[0])), [...readGlow(await third).all].filter((_, i) => i % SIZE === 0));
+  last.abort(); // the clip is opened after that
+  assert.equal(made.kept.length, 2, "and nothing is left behind");
+
+  const fourth = readColours({}, 20000, undefined, "", keep);
+  made.say({ failed: "this browser can't read the clip" });
+  await assert.rejects(fourth, (error) => !error.late);
+  assert.equal(made.kept.length, 2);
 });
 
 test("its file belongs to one clip", () => {

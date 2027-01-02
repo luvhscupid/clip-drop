@@ -1,5 +1,6 @@
 // Reads a clip's colours for the light around the player: a few small pictures of it, each as 5 by 3 cells.
-// Nothing leaves the device from here. ambient.mjs says what becomes of them.
+// Nothing leaves the device from here. ambient.mjs says what becomes of them. It gets { step, count, from } first, then
+// { cells } for each moment as it comes, and { done } or { failed } at the end.
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from "./vendor/mediabunny-1.66.8.min.mjs";
 import { COLS, ROWS, momentsOf } from "./ambient.mjs";
 
@@ -18,10 +19,11 @@ onmessage = async ({ data }) => {
     const h = ROWS * EACH;
     const pen = new OffscreenCanvas(w, h).getContext("2d", { alpha: false, willReadFrequently: true });
     pen.imageSmoothingQuality = "high";
-    const all = new Uint8Array(count * COLS * ROWS * 3);
-    let i = 0;
-    let seen = 0;
-    for await (const sample of new VideoSampleSink(video).samplesAtTimestamps(Array.from({ length: count }, (_, n) => first + n * step))) {
+    const from = data.before?.step === step ? Math.min(count, data.before.count) : 0; // where an earlier try got to
+    postMessage({ step, count, from });
+    let i = from;
+    let seen = from;
+    for await (const sample of new VideoSampleSink(video).samplesAtTimestamps(Array.from({ length: count - from }, (_, n) => first + (from + n) * step))) {
       if (sample) {
         try {
           sample.draw(pen, 0, 0, w, h);
@@ -30,10 +32,13 @@ onmessage = async ({ data }) => {
         }
         seen++;
       }
-      cells(pen.getImageData(0, 0, w, h).data, w, all, i++ * COLS * ROWS * 3); // without a picture: the one before it
+      const all = new Uint8Array(COLS * ROWS * 3);
+      cells(pen.getImageData(0, 0, w, h).data, w, all, 0); // without a picture: the one before it
+      i++;
+      postMessage({ cells: all });
     }
     if (!seen || i !== count) return postMessage({ failed: `${seen} of ${count} pictures came` });
-    postMessage({ step, all });
+    postMessage({ done: true });
   } catch (error) {
     console.error(error);
     postMessage({ failed: String(error?.message ?? error) });
