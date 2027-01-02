@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { wallAt, wallCss, wallsOf } from "../docs/walls.mjs";
-import { COLS, ROWS, darkAt, ovalOf, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
+import { COLS, ROWS, darkAt, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
 import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
 
 const SIZE = COLS * ROWS * 3;
@@ -176,26 +176,57 @@ test("white words stay readable over any clip, at any size", () => {
   }
 });
 
-test("with the lights down the light is the same one, and an oval of dark has closed in on it", () => {
+test("with the lights down it is light that comes out of the picture: as bright as its edge there, and less and less from there on", () => {
   assert.deepEqual([0, 0.4, 0.56, 0.72, 0.86, 1, 3].map((out) => Number(darkAt(out).toFixed(3))), [0, 0, 0.31, 0.62, 0.78, 0.94, 0.94]);
   const colours = [[255, 255, 255], [250, 180, 190], [255, 255, 0], [0, 255, 255], [20, 20, 60], [255, 30, 30], [0, 0, 0]];
-  for (const [W, H, box] of [[320, 568, { x: 0, y: 72, w: 320, h: 180 }], [390, 739, { x: 0, y: 106, w: 390, h: 219 }], [844, 520, { x: 262, y: 58, w: 320, h: 180 }], [1280, 800, { x: 301, y: 58, w: 678, h: 381 }], [1920, 1080, { x: 352, y: 58, w: 1216, h: 684 }]]) {
-    const plan = planLight(W, H, box, [{ x: 0, y: box.y + box.h + 20, w: W, h: 9999 }]);
-    const { rx, ry, cy } = ovalOf(box);
+  for (const [W, H, box, room = 20] of [[320, 568, { x: 0, y: 72, w: 320, h: 180 }], [390, 739, { x: 0, y: 106, w: 390, h: 219 }], [844, 520, { x: 262, y: 58, w: 320, h: 180 }], [1280, 800, { x: 301, y: 58, w: 678, h: 381 }], [1920, 1080, { x: 352, y: 58, w: 1216, h: 684 }], [2560, 1440, { x: 351, y: 58, w: 1858, h: 1045 }], [2560, 1440, { x: 690, y: 249, w: 1180, h: 664 }, 217]]) {
+    const words = { x: 0, y: box.y + box.h + room, w: W, h: 9999 };
+    const plan = planLight(W, H, box, [words]);
     const [bright, half, dim] = [0, 0.5, 1].map(() => new Uint8ClampedArray(plan.w * plan.h * 4));
+    const at = (x, y) => (Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4;
+    const dot = W / plan.w;
     for (const colour of colours) {
       [bright, half, dim].forEach((rgba, i) => paintLight(plan, coloursAt(flat(colour), 0), rgba, true, i / 2));
-      for (let p = 0; p < plan.w * plan.h; p++) {
-        const x = (((p % plan.w) + 0.5) / plan.w) * W;
-        const y = ((Math.floor(p / plan.w) + 0.5) / plan.h) * H;
-        const dark = darkAt(Math.hypot((x - W / 2) / rx, (y - cy) / ry));
-        for (let c = 0; c < 3; c++) {
-          assert.ok(Math.abs(dim[p * 4 + c] - bright[p * 4 + c] * (1 - dark)) <= 1, `${x}, ${y} of ${W}, ${colour}`);
-          assert.ok(Math.abs(half[p * 4 + c] - bright[p * 4 + c] * (1 - dark / 2)) <= 1);
+      for (let p = 0; p < dim.length; p++) assert.ok(half[p] >= Math.min(bright[p], dim[p]) - 1 && half[p] <= Math.max(bright[p], dim[p]) + 1, `half way is in between: ${bright[p]}, ${half[p]}, ${dim[p]} at ${p} of ${W}, ${colour}`);
+      const light = (i) => [...dim.slice(i, i + 3)];
+      const corners = [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].filter(([x]) => x > 0 && x < W);
+      for (const [x, y] of [[W / 2, box.y], [W / 2, box.y + box.h], ...corners]) light(at(x, y)).forEach((one, i) => assert.ok(Math.abs(one - colour[i]) <= 46, `${light(at(x, y))} at the picture's edge ${x}, ${y} of ${W}, ${colour}`));
+      // no step and no flat field on the way out, straight and across: never lighter further away, and dark where it ends
+      const ways = [[W / 2, box.y + box.h, 0, 1], ...(box.x ? [[box.x + box.w, box.y + box.h / 2, 1, 0], [box.x + box.w, box.y + box.h, 0.7, 0.7]] : [])];
+      for (const [x0, y0, dx, dy] of ways) {
+        let before = Infinity;
+        for (let far = dot; x0 + dx * far < W && y0 + dy * far < H; far += dot) {
+          const now = Math.max(...light(at(x0 + dx * far, y0 + dy * far)));
+          assert.ok(now <= before + 1, `lighter again after ${far} of ${W}, ${colour}`);
+          assert.ok(before === Infinity || before - now <= 255 * 0.62, `a step after ${far} of ${W}, ${before} to ${now}, ${colour}`);
+          before = now;
         }
+        const close = (dy ? H - y0 : W - x0) < box.h * 0.4; // the page ends before the light does, round YouTube's picture on a large screen
+        assert.ok(before <= (close ? 56 : 26), `${before} where it ends, ${W}, ${colour}`);
       }
-      const at = (x, y) => [...dim.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
-      for (const x of [1, W - 1]) assert.ok(Math.max(...at(x, H - 1)) <= 16, `${at(x, H - 1)} at the bottom of ${W}, ${colour}`);
+      for (let y = words.y + dot; y < H; y += dot) for (let x = 4; x < W; x += W / 11) { // what is written there is dim too
+        const on = light(at(x, y));
+        assert.ok(contrast(lightness(on.map((one) => one + (255 - one) * 0.42)), lightness(on)) >= 2.4, `dim words on ${on} at ${x}, ${y} of ${W}, ${colour}`);
+      }
+    }
+  }
+});
+
+// YouTube's picture is larger than one from Drive on a large screen, with the title right under it.
+test("with the lights down a large picture's light goes on behind the words, without a line where they begin", () => {
+  for (const [W, H, box] of [[2560, 1440, { x: 351, y: 58, w: 1858, h: 1045 }], [1920, 1080, { x: 351, y: 58, w: 1218, h: 685 }]]) {
+    const plan = planLight(W, H, box, [{ x: 0, y: box.y + box.h + 27, w: W, h: 9999 }]);
+    const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
+    const at = (x, y) => Math.max(...rgba.slice((Math.floor((y / H) * plan.h) * plan.w + Math.floor((x / W) * plan.w)) * 4).slice(0, 3));
+    for (const colour of [[150, 60, 35], [205, 165, 60], [255, 255, 255]]) {
+      paintLight(plan, coloursAt(flat(colour), 0), rgba, true, 1);
+      const [below, beside] = [at(W / 2, box.y + box.h + box.h * 0.08), at(box.x + box.w + box.h * 0.08, box.y + box.h / 2)];
+      assert.ok(below >= Math.min(beside * 0.75, 80), `${below} under it, ${beside} beside it, ${W}, ${colour}`);
+      const side = box.x - box.h * 0.1; // down beside the picture, past the height where the words begin
+      for (let y = box.y + box.h * 0.6; y < H - 20; y += H / plan.h) {
+        const step = at(side, y) - at(side, y + H / plan.h);
+        assert.ok(step <= 20, `a step of ${step} at ${side}, ${y} of ${W}, ${colour}`);
+      }
     }
   }
 });
@@ -241,7 +272,7 @@ test("with the lights down the light ends in the colour of those bars, and dim w
     for (let y = box.y + box.h + 24; y < H; y += 6) for (let x = 20; x < W; x += W / 9) {
       const [low, high] = [at(on, x, y), at(pale, x, y)];
       const read = (on) => contrast(lightness(on.map((one) => one + (255 - one) * 0.42)), lightness(on));
-      assert.ok(read(low) >= Math.min(2.9, read(at(black, x, y)) - 0.35), `dim words ${read(low)} on ${low}, ${read(at(black, x, y))} on black, ${colour}`); // about as well as on black
+      assert.ok(read(low) >= Math.min(2.9, read(at(black, x, y)) * 0.84), `dim words ${read(low)} on ${low}, ${read(at(black, x, y))} on black, ${colour}`); // about as well as on black
       assert.ok(contrast(lightness(high.map((one, i) => one + ([29, 26, 23][i] - one) * 0.72)), lightness(high)) >= 4, `dark words on ${high}, ${colour}`);
     }
   }

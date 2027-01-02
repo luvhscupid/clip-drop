@@ -88,7 +88,8 @@ export function averageOf({ all, count }) {
 const BESIDE = 0.3;
 const ABOVE = 0.19;
 const UNDER = 0.115;
-// With the lights down (see sink) the light itself stays as it is, and the dark closes in on it: an oval round the picture, clear in
+const DIM = 0.085; // and there when the words are dim themselves and the light goes on behind them
+// With the lights down (see sink) the dark closes in: an oval round the picture, clear in
 // the middle and nearly black where it ends. Each pair: how far out, and how dark it is there.
 const OVAL = [[0.4, 0], [0.72, 0.62], [1, 0.94]];
 export const ovalOf = ({ y, w, h }) => ({ rx: w * 0.6 + 220, ry: h * 1.2 + 90, cy: y + h / 2 }); // its middle is the middle of the page
@@ -98,6 +99,12 @@ export function darkAt(out) {
   const [[from, a], [to, b]] = [OVAL[i - 1], OVAL[i]];
   return a + ((b - a) * (out - from)) / (to - from);
 }
+// It is light that comes out of the picture then, and not a colour behind it: where it starts it is the picture's own edge, and from
+// there on it gets less, all the way, like a lamp's. Two parts make it: GLARE, close to the picture, and BLOOM, what the whole of
+// it throws into the room. Both are how far they get, in heights of the picture.
+const GLARE = 0.2;
+const BLOOM = 0.55;
+const PART = 0.45; // BLOOM's part, right at the picture
 const DAY = 0.62; // how strong the colours are on a white page
 const EVEN = 0.5; // and how much each place there takes of the whole picture's colour, or it would be a rainbow
 const PALE = 0.56; // and how light it stays at least, as a relative luminance
@@ -133,8 +140,23 @@ export function planLight(W, H, box, words = [], dot = 8) {
   const most = new Float32Array(w * h);
   const rim = new Float32Array(w * h);
   const dark = new Float32Array(w * h);
-  const { rx, ry, cy } = ovalOf(box);
+  const beam = new Float32Array(w * h); // with the lights down: how much of the light gets there
+  const held = new Float32Array(w * h); // and how light it may be there
   const near = Math.max(W / w, H / h); // the browser mixes a point with its neighbours
+  const room = Math.min(...words.filter((one) => one.y > box.y).map((one) => one.y - box.y - box.h), box.h); // between the picture and the words under it
+  // A large picture leaves hardly any room there. Then it doesn't end at the words: it goes on behind them, as far as beside the
+  // picture, and only so light that they stay readable. Over the picture and beside it, it ends by the edge of the page.
+  const tight = Math.max(0, Math.min(1, (0.75 - (room * 0.6) / (GLARE * box.h)) * 2));
+  const over = Math.max(box.y * 0.9, near * 2);
+  const aside = Math.max(Math.min(box.x, W - box.x - box.w) * 0.45, near * 2);
+  // what the picture throws at a place, across and down: 1 in front of its middle
+  const thrown = (at, from, long) => (Math.tanh((at - from) / (BLOOM * box.h)) - Math.tanh((at - from - long) / (BLOOM * box.h))) / 2;
+  const line = (count, all, from, long, top) => Array.from({ length: count }, (_, i) => {
+    const at = ((i + 0.5) / count) * all;
+    return [thrown(at, from, long) / top, thrown(Math.max(from, Math.min(from + long, at)), from, long) / top];
+  });
+  const [toX, toY] = [line(w, W, box.x, box.w, thrown(box.x, box.x, box.w)), line(h, H, box.y, box.h, thrown(box.y + box.h / 2, box.y, box.h))];
+  const { rx, ry, cy } = ovalOf(box);
   const clear = words.map((one) => ({ ...one, gap: Math.max(1, away(one, box) - near) }));
   const under = near * 2 + ROUND;
   const mix = new Float32Array(CELLS);
@@ -167,10 +189,25 @@ export function planLight(W, H, box, words = [], dot = 8) {
     most[p] = BESIDE + (UNDER - BESIDE) * down + (ABOVE - BESIDE) * up;
     rim[p] = Math.exp(-((out / RIM) ** 1.2));
     dark[p] = darkAt(far((x - W / 2) / rx, (y - cy) / ry));
+    // along an edge most of it comes out in the middle, and least at a corner, which has less of the picture beside it
+    const mid = Math.min(1, toX[i][1] * toY[j][1]);
+    const glare = GLARE * box.h * (0.1 + 0.9 * mid ** 1.5);
+    const flank = Math.min(glare, aside);
+    const low = y > ny ? Math.min(glare, room * 0.6) * (1 - tight) + glare * 0.6 * tight : Math.min(glare, over);
+    const bloom = Math.min(1, toX[i][0] * toY[j][0]) * PART * (1 - dark[p]); // the dark closes in on it
+    const gone = Math.max(0, 1 - (near * 0.5) / (far(x - nx, y - ny) || 1)); // the first point outside is still as bright as the edge
+    beam[p] = bloom + (1 - bloom) * Math.exp(-gone * far((x - nx) / flank, (y - ny) / low));
+    const soon = y > ny ? Math.min(1, (gone * (y - ny)) / Math.max(1, room - near)) : 0;
+    held[p] = UNDER ** soon * (4 - 3 * soon);
+    if (tight) { // sooner then, and beside the picture from higher up, or a line would show where the words begin
+      const lift = Math.min(Math.abs(x - nx), box.h * 0.3);
+      const late = Math.max(0, Math.min(1, (y - box.y - box.h + lift - near * 0.5) / Math.max(1, room - near + lift)));
+      held[p] += (DIM ** late * (1 + (1 - late) ** 3) - held[p]) * tight;
+    }
     // It goes from full at the picture to nothing at a word. Beside the picture it takes longer, so no box shows around the words.
     for (const one of clear) rim[p] *= Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
   }
-  return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, dark, all, seen: Uint32Array.from(seen) };
+  return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, dark, beam, held, all, seen: Uint32Array.from(seen) };
 }
 
 // Where the light ends: the dark colour that the page itself would take from these colours (see measure in app.mjs).
@@ -182,8 +219,9 @@ function groundOf(colours) {
 }
 
 // Fills rgba, four numbers for each point. whole: also where the picture lies over it, about half of them.
-// dusk: how far the lights are down, from 0 to 1. Then the dark has closed in on the light, or what walls says instead of it.
-export function paintLight({ w, h, share, cell, from, much, most, rim, dark, all, seen }, colours, rgba, whole = true, dusk = 0, walls = null) {
+// dusk: how far the lights are down, from 0 to 1. Then there is only the light that comes out of the picture, on black or on what
+// walls says instead of it.
+export function paintLight({ w, h, share, cell, from, much, most, rim, dark, beam, held, all, seen }, colours, rgba, whole = true, dusk = 0, walls = null) {
   const wall = walls && dusk ? Array.from({ length: h }, (_, j) => wallAt(walls, (j + 0.5) / h)) : null;
   const day = wall && walls.light;
   const mean = [0, 0, 0];
@@ -205,35 +243,36 @@ export function paintLight({ w, h, share, cell, from, much, most, rim, dark, all
     const near = much[p];
     const cap = most[p];
     const edge = rim[p];
-    const left = 1 - dark[p] * dusk;
     // A mix of colours is greyer than what it was mixed from, so it gets a little more colour.
     const grey = 0.3 * r + 0.59 * g + 0.11 * b;
-    const full = (one, ground) => ground + (Math.max(0, Math.min(255, grey + (one - grey) * 1.4)) - ground) * near;
-    r = full(r, R);
-    g = full(g, G);
-    b = full(b, B);
-    // Too light for white words: darker, softly, and with some of the colour back that pale colours lose by it.
-    const light = lightOf(r, g, b);
-    const half = cap / 2;
-    if (light > half) {
-      const over = light / half - 1;
-      const dim = ((half * (1 + over / (1 + over))) / light) ** (1 / 2.3);
-      const back = 1 + 0.9 * (1 - dim);
-      const mid = (0.3 * r + 0.59 * g + 0.11 * b) * dim;
-      r = mid + (r * dim - mid) * back;
-      g = mid + (g * dim - mid) * back;
-      b = mid + (b * dim - mid) * back;
-      const excess = lightOf(r, g, b) / cap; // the purest colours came back too far
-      if (excess > 1) {
-        const less = excess ** (-1 / 2.1);
-        r *= less;
-        g *= less;
-        b *= less;
+    if (dusk < 1 || day) {
+      const full = (one, ground) => ground + (Math.max(0, Math.min(255, grey + (one - grey) * 1.4)) - ground) * near;
+      r = full(r, R);
+      g = full(g, G);
+      b = full(b, B);
+      // Too light for white words: darker, softly, and with some of the colour back that pale colours lose by it.
+      const light = lightOf(r, g, b);
+      const half = cap / 2;
+      if (light > half) {
+        const over = light / half - 1;
+        const dim = ((half * (1 + over / (1 + over))) / light) ** (1 / 2.3);
+        const back = 1 + 0.9 * (1 - dim);
+        const mid = (0.3 * r + 0.59 * g + 0.11 * b) * dim;
+        r = mid + (r * dim - mid) * back;
+        g = mid + (g * dim - mid) * back;
+        b = mid + (b * dim - mid) * back;
+        const excess = lightOf(r, g, b) / cap; // the purest colours came back too far
+        if (excess > 1) {
+          const less = excess ** (-1 / 2.1);
+          r *= less;
+          g *= less;
+          b *= less;
+        }
       }
+      r += (r0 - r) * edge;
+      g += (g0 - g) * edge;
+      b += (b0 - b) * edge;
     }
-    r += (r0 - r) * edge;
-    g += (g0 - g) * edge;
-    b += (b0 - b) * edge;
     rgba[o + 3] = 255;
     if (day) {
       const on = wall[(p / w) | 0];
@@ -243,13 +282,23 @@ export function paintLight({ w, h, share, cell, from, much, most, rim, dark, all
       rgba[o + 2] = b + (PAPER[2] - b) * dusk;
       continue;
     }
-    const on = wall ? wall[(p / w) | 0] : NIGHT;
-    rgba[o] = r * left + on[0] * (1 - left);
-    rgba[o + 1] = g * left + on[1] * (1 - left);
-    rgba[o + 2] = b * left + on[2] * (1 - left);
+    if (dusk) {
+      const on = wall ? wall[(p / w) | 0] : NIGHT;
+      let left = beam[p];
+      const on0 = 1 - left;
+      left *= (1 + (lightOf(r0 * left + on[0] * on0, g0 * left + on[1] * on0, b0 * left + on[2] * on0) / held[p]) ** 2) ** (-1 / 4.4); // not lighter than the words allow
+      const rich = 1 + 0.5 * (1 - left);
+      r += (on[0] + (rise(grey + (r0 - grey) * rich) - on[0]) * left - r) * dusk;
+      g += (on[1] + (rise(grey + (g0 - grey) * rich) - on[1]) * left - g) * dusk;
+      b += (on[2] + (rise(grey + (b0 - grey) * rich) - on[2]) * left - b) * dusk;
+    }
+    rgba[o] = r;
+    rgba[o + 1] = g;
+    rgba[o + 2] = b;
   }
 }
 const NIGHT = [0, 0, 0];
+const rise = (one) => (one < 0 ? 0 : one > 255 ? 255 : one);
 const PAPER = new Float32Array(3);
 // On a white page the light takes away the other colours, and dark words stay readable. near: how much of it gets there.
 function pale(out, r0, g0, b0, mean, near, edge, wall) {

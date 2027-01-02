@@ -282,7 +282,7 @@ video.hide{opacity:0}
 #tune.idle .bar>*,#player.idle :is(.bar>.press,#edit,.since,#soon,#length),.idle :is(.time>.press,.keys>*,.more .press,#takes>*){opacity:0;transition-duration:.7s,.55s,.2s}
 #player.idle #length{transition:opacity .2s}#player.idle #talk:not([hidden])~#now{transform:translateX(var(--long,0));transition-delay:.2s}
 .idle,.idle *{cursor:none!important}
-/* and the lights go down: the dark closes in on the picture and its light, black or the colour of the browser's own bars (--walls,
+/* and the lights go down: only light that comes out of the picture stays around it, on black or the colour of the browser's own bars (--walls,
    walls.mjs), and the words and the bar get dim
    (sink in ambient.mjs; tunes.css has a beat's). What is said at a moment stays bright. In full screen a clip from Drive has no
    page around it, and the words lie on the picture: they stay */
