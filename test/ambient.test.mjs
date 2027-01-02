@@ -190,7 +190,7 @@ test("with the lights down it is light that comes out of the picture: as bright 
       for (let p = 0; p < dim.length; p++) assert.ok(half[p] >= Math.min(bright[p], dim[p]) - 1 && half[p] <= Math.max(bright[p], dim[p]) + 1, `half way is in between: ${bright[p]}, ${half[p]}, ${dim[p]} at ${p} of ${W}, ${colour}`);
       const light = (i) => [...dim.slice(i, i + 3)];
       const corners = [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].filter(([x]) => x > 0 && x < W);
-      for (const [x, y] of [[W / 2, box.y], [W / 2, box.y + box.h], ...corners]) light(at(x, y)).forEach((one, i) => assert.ok(Math.abs(one - colour[i]) <= 46, `${light(at(x, y))} at the picture's edge ${x}, ${y} of ${W}, ${colour}`));
+      for (const [x, y] of [[W / 2, box.y], [W / 2, box.y + box.h], ...corners]) light(at(x, y)).forEach((one, i) => assert.ok(Math.abs(one - colour[i]) <= (box.w > 1180 && y > box.y ? 68 : 46), `${light(at(x, y))} at the picture's edge ${x}, ${y} of ${W}, ${colour}`));
       // no step and no flat field on the way out, straight and across: never lighter further away, and dark where it ends
       const ways = [[W / 2, box.y + box.h, 0, 1], ...(box.x ? [[box.x + box.w, box.y + box.h / 2, 1, 0], [box.x + box.w, box.y + box.h, 0.7, 0.7]] : [])];
       for (const [x0, y0, dx, dy] of ways) {
@@ -221,12 +221,34 @@ test("with the lights down a large picture's light goes on behind the words, wit
     for (const colour of [[150, 60, 35], [205, 165, 60], [255, 255, 255]]) {
       paintLight(plan, coloursAt(flat(colour), 0), rgba, true, 1);
       const [below, beside] = [at(W / 2, box.y + box.h + box.h * 0.08), at(box.x + box.w + box.h * 0.08, box.y + box.h / 2)];
-      assert.ok(below >= Math.min(beside * 0.75, 80), `${below} under it, ${beside} beside it, ${W}, ${colour}`);
+      assert.ok(below >= Math.min(beside * 0.75, 70), `${below} under it, ${beside} beside it, ${W}, ${colour}`);
       const side = box.x - box.h * 0.1; // down beside the picture, past the height where the words begin
       for (let y = box.y + box.h * 0.6; y < H - 20; y += H / plan.h) {
         const step = at(side, y) - at(side, y + H / plan.h);
         assert.ok(step <= 20, `a step of ${step} at ${side}, ${y} of ${W}, ${colour}`);
       }
+    }
+  }
+});
+
+test("under a large picture the light falls evenly, and goes round its corners, with no line and no notch", () => {
+  for (const [W, H, box] of [[2560, 1319, { x: 508, y: 58, w: 1543, h: 868 }], [2560, 1263, { x: 558, y: 58, w: 1444, h: 812 }], [2560, 1440, { x: 351, y: 58, w: 1858, h: 1045 }], [1920, 1080, { x: 351, y: 58, w: 1218, h: 685 }]]) {
+    const plan = planLight(W, H, box, [{ x: 0, y: box.y + box.h + 27, w: W, h: 9999 }]);
+    const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
+    const dot = (i, j) => rgba[(Math.max(0, Math.min(plan.h - 1, j)) * plan.w + Math.max(0, Math.min(plan.w - 1, i))) * 4 + 1];
+    const at = (x, y) => { // as the browser mixes them
+      const [i, j] = [(x / W) * plan.w - 0.5, (y / H) * plan.h - 0.5];
+      const [a, b, u, v] = [Math.floor(i), Math.floor(j), i % 1, j % 1];
+      return (dot(a, b) * (1 - u) + dot(a + 1, b) * u) * (1 - v) + (dot(a, b + 1) * (1 - u) + dot(a + 1, b + 1) * u) * v;
+    };
+    const [end, side] = [box.y + box.h, box.x + box.w];
+    for (const colour of [[255, 255, 255], [230, 218, 192], [205, 165, 60]]) {
+      paintLight(plan, coloursAt(flat(colour), 0), rgba, true, 1);
+      for (let d = 0; d < 60; d += 4) assert.ok(at(W / 2, end + d) - at(W / 2, end + d + 4) <= 30, `a step ${d} under it, ${W} by ${H}, ${colour}`);
+      const [near, mid, far] = [0, 14, 28].map((d) => at(W / 2, end + d));
+      assert.ok(near - mid <= (near - far) * 0.75 && near - mid >= (near - far) * 0.4, `evenly: ${near}, ${mid}, ${far}, ${W} by ${H}, ${colour}`);
+      const round = [0, 30, 60, 90].map((turn) => at(side + 16 * Math.cos((turn * Math.PI) / 180), end + 16 * Math.sin((turn * Math.PI) / 180)));
+      assert.ok(Math.max(...round) <= Math.min(...round) * 1.3, `round the corner: ${round.map(Math.round)}, ${W} by ${H}, ${colour}`);
     }
   }
 });

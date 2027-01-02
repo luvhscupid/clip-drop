@@ -105,6 +105,9 @@ export function darkAt(out) {
 const GLARE = 0.2;
 const BLOOM = 0.55;
 const PART = 0.45; // BLOOM's part, right at the picture
+const WIDE = 1180; // a picture from Drive is never wider (style.css)
+const FALL = 1.6; // how the light falls under a wider one, down to the words: 1 is evenly, and more is faster at first
+const TURN = 0.35; // and how far up beside it the light begins to turn in, in heights of the picture
 const DAY = 0.62; // how strong the colours are on a white page
 const EVEN = 0.5; // and how much each place there takes of the whole picture's colour, or it would be a rainbow
 const PALE = 0.56; // and how light it stays at least, as a relative luminance
@@ -149,6 +152,8 @@ export function planLight(W, H, box, words = [], dot = 8) {
   const tight = Math.max(0, Math.min(1, (0.75 - (room * 0.6) / (GLARE * box.h)) * 2));
   const over = Math.max(box.y * 0.9, near * 2);
   const aside = Math.max(Math.min(box.x, W - box.x - box.w) * 0.45, near * 2);
+  // Only YouTube's picture gets wider than one from Drive, and wider than the words under it, which then don't reach to its corners.
+  const large = box.w > WIDE && room < box.h * 0.1;
   // what the picture throws at a place, across and down: 1 in front of its middle
   const thrown = (at, from, long) => (Math.tanh((at - from) / (BLOOM * box.h)) - Math.tanh((at - from - long) / (BLOOM * box.h))) / 2;
   const line = (count, all, from, long, top) => Array.from({ length: count }, (_, i) => {
@@ -199,7 +204,13 @@ export function planLight(W, H, box, words = [], dot = 8) {
     beam[p] = bloom + (1 - bloom) * Math.exp(-gone * far((x - nx) / flank, (y - ny) / low));
     const soon = y > ny ? Math.min(1, (gone * (y - ny)) / Math.max(1, room - near)) : 0;
     held[p] = UNDER ** soon * (4 - 3 * soon);
-    if (tight) { // sooner then, and beside the picture from higher up, or a line would show where the words begin
+    if (large) { // it falls at once, fast and then slower, and round a corner that goes over into what is beside the picture
+      const off = far(x - nx, y - ny);
+      const high = y > ny ? 0 : Math.min(1, (box.y + box.h - y) / (box.h * TURN));
+      const part = (1 - high) ** 2; // how much of the way is as it is right under it: 1 there, and less and less up beside it
+      const gets = part * (1 - Math.max(0, 1 - off / room) ** FALL);
+      held[p] = (2 * 0.4 ** part) ** (1 - gets) * (DIM * Math.exp(-Math.max(0, off - room) / (box.h * 0.2))) ** gets;
+    } else if (tight) { // sooner then, and beside the picture from higher up, or a line would show where the words begin
       const lift = Math.min(Math.abs(x - nx), box.h * 0.3);
       const late = Math.max(0, Math.min(1, (y - box.y - box.h + lift - near * 0.5) / Math.max(1, room - near + lift)));
       held[p] += (DIM ** late * (1 + (1 - late) ** 3) - held[p]) * tight;
