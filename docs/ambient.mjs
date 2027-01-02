@@ -59,9 +59,16 @@ export function averageOf({ all, count }) {
 const BESIDE = 0.3;
 const ABOVE = 0.19;
 const UNDER = 0.115;
-// The same with the lights down (see sink): there are no buttons then, and the words are dimmer, so what is under them is darker.
-// wide: how far it reaches before the black, in heights of the picture, and less where the page is over sooner.
-const LOW = { beside: 0.34, above: 0.34, under: 0.045, wide: 0.48, more: 0.35 };
+// With the lights down (see sink) the light itself stays as it is, and the dark closes in on it: an oval round the picture, clear in
+// the middle and nearly black where it ends. Each pair: how far out, and how dark it is there.
+const OVAL = [[0.4, 0], [0.72, 0.62], [1, 0.94]];
+export const ovalOf = ({ y, w, h }) => ({ rx: w * 0.6 + 220, ry: h * 1.2 + 90, cy: y + h / 2 }); // its middle is the middle of the page
+export function darkAt(out) {
+  const i = OVAL.findIndex(([far]) => out < far);
+  if (i < 1) return OVAL.at(i)[1]; // within the first, or beyond the last
+  const [[from, a], [to, b]] = [OVAL[i - 1], OVAL[i]];
+  return a + ((b - a) * (out - from)) / (to - from);
+}
 const LIGHT = Float32Array.from({ length: 256 }, (_, i) => (i < 11 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
 const lightOf = (r, g, b) => 0.2126 * LIGHT[Math.min(255, Math.max(0, r)) | 0] + 0.7152 * LIGHT[Math.min(255, Math.max(0, g)) | 0] + 0.0722 * LIGHT[Math.min(255, Math.max(0, b)) | 0];
 const ease = (part) => {
@@ -93,11 +100,11 @@ export function planLight(W, H, box, words = [], dot = 8) {
   const much = new Float32Array(w * h);
   const most = new Float32Array(w * h);
   const rim = new Float32Array(w * h);
-  const low = { much: new Float32Array(w * h), most: new Float32Array(w * h), rim: new Float32Array(w * h) };
+  const dark = new Float32Array(w * h);
+  const { rx, ry, cy } = ovalOf(box);
   const near = Math.max(W / w, H / h); // the browser mixes a point with its neighbours
-  const clear = words.map((one) => ({ ...one, gap: Math.max(1, away(one, box) - near), stays: one.y > box.y + box.h / 2 })); // the buttons don't stay
+  const clear = words.map((one) => ({ ...one, gap: Math.max(1, away(one, box) - near) }));
   const under = near * 2 + ROUND;
-  const [aside, below] = [box.x, H - box.y - box.h].map((room) => Math.max(box.h / 2, Math.min(box.h, room * 1.2)));
   const mix = new Float32Array(CELLS);
   const across = new Float32Array(COLS);
   for (let j = 0, p = 0, s = 0; j < h; j++) for (let i = 0; i < w; i++, p++) {
@@ -127,17 +134,11 @@ export function planLight(W, H, box, words = [], dot = 8) {
     const [down, up] = [ease((y - box.y - box.h * 0.55) / (box.h * 0.4)), ease((box.y + box.h * 0.5 - y) / (box.h * 0.5))];
     most[p] = BESIDE + (UNDER - BESIDE) * down + (ABOVE - BESIDE) * up;
     rim[p] = Math.exp(-((out / RIM) ** 1.2));
-    low.rim[p] = rim[p];
-    low.much[p] = Math.exp(-((far((x - nx) / aside, (y - ny) / (y > ny ? below : box.h * 1.35)) / LOW.wide) ** 1.7));
-    low.most[p] = LOW.beside + (LOW.under - LOW.beside) * ease((y - box.y - box.h * 0.2) / (box.h * 0.8)) + (LOW.above - LOW.beside) * up;
+    dark[p] = darkAt(far((x - W / 2) / rx, (y - cy) / ry));
     // It goes from full at the picture to nothing at a word. Beside the picture it takes longer, so no box shows around the words.
-    for (const one of clear) {
-      const part = Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
-      rim[p] *= part;
-      if (one.stays) low.rim[p] *= part;
-    }
+    for (const one of clear) rim[p] *= Math.max(0, Math.min(1, (away(one, { x, y, w: 0, h: 0 }) - near) / (one.gap + 0.7 * Math.abs(x - nx)))) ** 1.4;
   }
-  return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, low, all, seen: Uint32Array.from(seen) };
+  return { w, h, share: share.slice(0, from[w * h]), cell: cell.slice(0, from[w * h]), from, much, most, rim, dark, all, seen: Uint32Array.from(seen) };
 }
 
 // Where the light ends: the dark colour that the page itself would take from these colours (see measure in app.mjs).
@@ -149,11 +150,9 @@ function groundOf(colours) {
 }
 
 // Fills rgba, four numbers for each point. whole: also where the picture lies over it, about half of them.
-// dusk: how far the lights are down, from 0 to 1. Then the page around goes to black, and the light at the picture is stronger.
-export function paintLight({ share, cell, from, much, most, rim, low, all, seen }, colours, rgba, whole = true, dusk = 0) {
-  const [R, G, B] = groundOf(colours).map((one) => one * (1 - dusk));
-  const rich = 1.4 + 0.3 * dusk;
-  const more = 1 + LOW.more * dusk;
+// dusk: how far the lights are down, from 0 to 1. Then the dark has closed in on the light.
+export function paintLight({ share, cell, from, much, most, rim, dark, all, seen }, colours, rgba, whole = true, dusk = 0) {
+  const [R, G, B] = groundOf(colours);
   const points = whole ? all : seen;
   for (let n = 0; n < points.length; n++) {
     const p = points[n];
@@ -167,12 +166,13 @@ export function paintLight({ share, cell, from, much, most, rim, low, all, seen 
       b += part * colours[c + 2];
     }
     const [r0, g0, b0] = [r, g, b];
-    const near = much[p] + (low.much[p] - much[p]) * dusk;
-    const cap = most[p] + (low.most[p] - most[p]) * dusk;
-    const edge = rim[p] + (low.rim[p] - rim[p]) * dusk;
+    const near = much[p];
+    const cap = most[p];
+    const edge = rim[p];
+    const left = 1 - dark[p] * dusk;
     // A mix of colours is greyer than what it was mixed from, so it gets a little more colour.
     const grey = 0.3 * r + 0.59 * g + 0.11 * b;
-    const full = (one, ground) => ground + (Math.max(0, Math.min(255, (grey + (one - grey) * rich) * more)) - ground) * near;
+    const full = (one, ground) => ground + (Math.max(0, Math.min(255, grey + (one - grey) * 1.4)) - ground) * near;
     r = full(r, R);
     g = full(g, G);
     b = full(b, B);
@@ -195,15 +195,15 @@ export function paintLight({ share, cell, from, much, most, rim, low, all, seen 
         b *= less;
       }
     }
-    rgba[o] = r + (r0 - r) * edge;
-    rgba[o + 1] = g + (g0 - g) * edge;
-    rgba[o + 2] = b + (b0 - b) * edge;
+    rgba[o] = (r + (r0 - r) * edge) * left;
+    rgba[o + 1] = (g + (g0 - g) * edge) * left;
+    rgba[o + 2] = (b + (b0 - b) * edge) * left;
     rgba[o + 3] = 255;
   }
 }
 
 /* ---- on the page ---- */
-const DOWN = 2; // seconds until the lights are down
+const DOWN = 1.8; // seconds until the lights are down
 const UP = 0.45; // and until they are back. The words take as long (style.css)
 // place: what holds the light, behind the player. time(): the second that the player is at. still: the wish for less movement.
 // words(): the places on the player of what has to stay readable.
@@ -233,6 +233,8 @@ export function makeLight({ place, player, stage, foot, time, still, words = () 
   };
   // Gives whether it drew. The picture's place, without the moves that are on it: it may be on its way from the list, or under a finger.
   function fit() {
+    const { rx, ry, cy } = ovalOf({ y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight });
+    place.style.setProperty?.("--oval", `${rx}px ${ry}px at 50% ${cy}px`); // for a clip without such colours (style.css)
     if (!track || player.classList.contains("full")) {
       size = "";
       return void (place.style.height = "");

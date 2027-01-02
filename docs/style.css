@@ -224,14 +224,14 @@ video.hide{opacity:0}
 .wave .done>div{position:absolute;inset:0}
 /* while it plays, the scrubber glides from one time update to the next */
 .wave.run .done,.wave.run .done>div,.wave.run .mag{transition:transform .26s linear}
-.wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp)}
-.loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--ground) 62%,#fff);box-shadow:var(--rim);transition:scale .5s var(--sp)}
+.wave.run .loupe{transition:translate .26s linear,scale .5s var(--sp),opacity var(--fall,.45s)}
+.loupe{position:absolute;left:0;top:0;width:44px;height:76px;margin-left:-22px;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--ground) 62%,#fff);box-shadow:var(--rim);transition:scale .5s var(--sp),opacity var(--fall,.45s)}
 .loupe .mag{position:absolute;left:0;top:-12px;width:var(--w);height:100px;transform-origin:0 50%}
 .wave .loupe .mag svg{top:14px;height:72px}
 .loupe::after{content:"";position:absolute;left:calc(50% + var(--off,0px));top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
 .wave.grab{outline:none}.wave.grab .loupe{scale:1.28 1.16}
 .wave.leap .done,.wave.leap .done>div,.wave.leap .mag{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp)}
+.wave.leap .loupe{transition:translate .28s cubic-bezier(.2,.8,.2,1),scale .5s var(--sp),opacity var(--fall,.45s)}
 .tip{position:absolute;z-index:2;left:0;top:-40px;width:68px;margin-left:-34px;padding:5px 0;border-radius:99px;background:#fff;color:#1b0a10;font-size:16px;font-weight:700;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transform:translateY(22px) scale(.5);transition:transform .35s var(--sp),opacity .15s}
 /* where a mouse is, before it presses */
 .aim{position:absolute;left:0;top:10px;bottom:10px;width:2px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.7);opacity:0;transition:opacity .15s;pointer-events:none}
@@ -282,7 +282,7 @@ video.hide{opacity:0}
 #tune.idle .bar>*,#player.idle :is(.bar>.press,#edit,.since,#soon,#length),.idle :is(.time>.press,.keys>*,.more .press,#takes>*){opacity:0;transition-duration:.7s,.55s,.2s}
 #player.idle #length{transition:opacity .2s}#player.idle #talk:not([hidden])~#now{transform:translateX(var(--long,0));transition-delay:.2s}
 .idle,.idle *{cursor:none!important}
-/* and the lights go down: the page around sinks to black, the words and the bar get dim, and the light at the picture gets stronger
+/* and the lights go down: the dark closes in on the picture and its light, and the words and the bar get dim
    (sink in ambient.mjs; tunes.css has a beat's). What is said at a moment stays bright. In full screen a clip from Drive has no
    page around it, and the words lie on the picture: they stay */
 @media(prefers-reduced-motion:no-preference){
@@ -290,9 +290,14 @@ video.hide{opacity:0}
 :where(#player,#tune) :is(.info,.wave,.clock){transition:opacity .45s}
 :is(#player:not(.full:not(.tubed)),#tune).idle{background-color:#000;transition:background-color 1.9s ease-in-out}
 :is(#player:not(.full:not(.tubed)),#tune).idle :is(.info,.wave,.clock,#now){opacity:.46;transition:opacity 1.9s ease-in-out}
+#player.idle:not(.full:not(.tubed)) :is(.info,#now){opacity:.42}
+/* of a clip's bar what has played is .7, and the rest, the lens and the comments on it .45 */
+#wave>:is(.dim,.marks){transition:opacity .45s}
+#player.idle:not(.full:not(.tubed)) #wave{opacity:.7;--fall:1.9s ease-in-out}
+#player.idle:not(.full:not(.tubed)) #wave>:is(.dim,.marks){opacity:.64;transition:opacity 1.9s ease-in-out}#player.idle:not(.full:not(.tubed)) #wave>.loupe{opacity:.64}
 #player.idle:not(.full:not(.tubed)) #now{transition:transform .5s var(--sp) .2s,opacity 1.9s ease-in-out}
-/* a clip whose colours aren't known: black closes in on its still */
-#player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 56% at 50% 30%,rgba(0,0,0,.2) 20%,rgba(0,0,0,.72) 65%,#000);opacity:0;transition:opacity .45s}
+/* a clip whose colours aren't known: the same dark over its still */
+#player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:radial-gradient(var(--oval,60% 60% at 50% 37%),transparent 40%,rgba(0,0,0,.62) 72%,rgba(0,0,0,.94));opacity:0;transition:opacity .45s}
 #player.idle .glows:not(:has(.lit.on))::after{opacity:1;transition:opacity 1.9s ease-in-out}
 /* on a phone the light would end in a line under the bar that has the time: it comes out of the black softly */
 @media(max-width:799px) and (pointer:coarse){

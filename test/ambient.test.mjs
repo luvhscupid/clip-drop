@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { COLS, ROWS, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
+import { COLS, ROWS, darkAt, ovalOf, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
 import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
 
 const SIZE = COLS * ROWS * 3;
@@ -77,25 +77,26 @@ test("white words stay readable over any clip, at any size", () => {
   }
 });
 
-test("with the lights down the edges are black, the picture's own light is no weaker, and dim words can be read", () => {
+test("with the lights down the light is the same one, and an oval of dark has closed in on it", () => {
+  assert.deepEqual([0, 0.4, 0.56, 0.72, 0.86, 1, 3].map((out) => Number(darkAt(out).toFixed(3))), [0, 0, 0.31, 0.62, 0.78, 0.94, 0.94]);
   const colours = [[255, 255, 255], [250, 180, 190], [255, 255, 0], [0, 255, 255], [20, 20, 60], [255, 30, 30], [0, 0, 0]];
-  for (const [W, H, box, buttons] of [[320, 568, { x: 0, y: 72, w: 320, h: 180 }, 58], [390, 739, { x: 0, y: 106, w: 390, h: 219 }, 58], [844, 520, { x: 262, y: 58, w: 320, h: 180 }, 0], [1280, 800, { x: 301, y: 58, w: 678, h: 381 }, 0], [1920, 1080, { x: 370, y: 58, w: 1180, h: 664 }, 0]]) {
-    const words = [...(buttons ? [{ x: 0, y: 0, w: W, h: buttons }] : [{ x: 14, y: 10, w: 48, h: 48 }, { x: W - 62, y: 10, w: 48, h: 48 }]), { x: 0, y: box.y + box.h + 20, w: W, h: 9999 }];
-    const plan = planLight(W, H, box, words);
-    const [bright, dim] = [0, 1].map(() => new Uint8ClampedArray(plan.w * plan.h * 4));
-    const at = (rgba, x, y) => [...rgba.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
+  for (const [W, H, box] of [[320, 568, { x: 0, y: 72, w: 320, h: 180 }], [390, 739, { x: 0, y: 106, w: 390, h: 219 }], [844, 520, { x: 262, y: 58, w: 320, h: 180 }], [1280, 800, { x: 301, y: 58, w: 678, h: 381 }], [1920, 1080, { x: 352, y: 58, w: 1216, h: 684 }]]) {
+    const plan = planLight(W, H, box, [{ x: 0, y: box.y + box.h + 20, w: W, h: 9999 }]);
+    const { rx, ry, cy } = ovalOf(box);
+    const [bright, half, dim] = [0, 0.5, 1].map(() => new Uint8ClampedArray(plan.w * plan.h * 4));
     for (const colour of colours) {
-      const here = `${colour} at ${W}`;
-      paintLight(plan, coloursAt(flat(colour), 0), bright);
-      paintLight(plan, coloursAt(flat(colour), 0), dim, true, 1);
-      for (const [x, y] of [[1, H - 1], [W / 2, H - 1], [W - 1, H - 1]]) assert.ok(lightness(at(dim, x, y)) <= 0.012, `${at(dim, x, y)} at the bottom, ${here}`);
-      if (box.x > 250) assert.ok(lightness(at(dim, 1, H / 2)) <= 0.03, `${at(dim, 1, H / 2)} at the side, ${here}`);
-      if (lightness(colour) > 0.05) assert.ok(lightness(at(dim, W / 2, box.y / 2)) > lightness(at(bright, W / 2, box.y / 2)) * 0.99, `over the picture, ${here}`);
-      assert.ok(at(dim, W / 2, box.y - 2).every((one, i) => Math.abs(one - colour[i]) <= 40), `no line where the picture ends: ${at(dim, W / 2, box.y - 2)}, ${here}`);
-      for (let y = words.at(-1).y + H / plan.h; y < H; y += 6) for (let x = 20; x < W; x += W / 9) {
-        const under = at(dim, x, y);
-        assert.ok(contrast(lightness(under.map((one) => one + (255 - one) * 0.46)), lightness(under)) >= 3, `dim words on ${under}, ${here}`);
+      [bright, half, dim].forEach((rgba, i) => paintLight(plan, coloursAt(flat(colour), 0), rgba, true, i / 2));
+      for (let p = 0; p < plan.w * plan.h; p++) {
+        const x = (((p % plan.w) + 0.5) / plan.w) * W;
+        const y = ((Math.floor(p / plan.w) + 0.5) / plan.h) * H;
+        const dark = darkAt(Math.hypot((x - W / 2) / rx, (y - cy) / ry));
+        for (let c = 0; c < 3; c++) {
+          assert.ok(Math.abs(dim[p * 4 + c] - bright[p * 4 + c] * (1 - dark)) <= 1, `${x}, ${y} of ${W}, ${colour}`);
+          assert.ok(Math.abs(half[p * 4 + c] - bright[p * 4 + c] * (1 - dark / 2)) <= 1);
+        }
       }
+      const at = (x, y) => [...dim.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
+      for (const x of [1, W - 1]) assert.ok(Math.max(...at(x, H - 1)) <= 16, `${at(x, H - 1)} at the bottom of ${W}, ${colour}`);
     }
   }
 });
