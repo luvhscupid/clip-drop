@@ -60,7 +60,7 @@ section h2{font-size:20px;margin:30px 0 14px}
    place grow half as much from a start that makes up for the title they don't have (--make). So they end together at any width.
    --gap: between clips. --cap: the title under one, with the time. --least: how wide a clip is at least. */
 #home.wide{position:relative;isolation:isolate;max-width:none}
-.wall{--gap:14px;--cap:64px;position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--gap)}
+.wall{--gap:14px;--cap:64px;user-select:none;-webkit-user-select:none;position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--gap)}
 .wall .clip{position:relative;flex:1 0 100%;width:auto}
 .wall .clip:not(.hero)>.at,.day,.wall .len{position:absolute;background:rgba(0,0,0,.62);border-radius:99px;font-family:inherit;font-stretch:normal;letter-spacing:0;line-height:1.4}
 .wall .clip:not(.hero)>.at{left:9px;bottom:9px;margin:0;padding:2px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -102,7 +102,7 @@ section h2{font-size:20px;margin:30px 0 14px}
 
 .wall .clip{transition:opacity .45s}
 .wall.down .clip{opacity:.5}
-.wall.down .clip.lit{opacity:1;z-index:1}
+.wall.down .clip.chosen{opacity:1;z-index:1}
 @media(hover:hover) and (pointer:fine){.wall.down .clip{opacity:.3}}
 .notice{padding:48px 0;max-width:34ch}
 .notice h2{font-size:26px;margin-bottom:8px}

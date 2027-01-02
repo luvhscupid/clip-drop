@@ -3428,7 +3428,7 @@ test("the clip under the mouse has the room to itself, and its colours are only 
   const world = await make(evening());
   const page = await world.visit("");
   await page.setViewportSize({ width: 1600, height: 1000 });
-  const state = () => page.evaluate(() => [document.querySelector("#room").className, [...document.querySelectorAll(".wall .lit")].map((one) => one.dataset.id).join(), document.querySelectorAll(".beam.on").length]);
+  const state = () => page.evaluate(() => [document.querySelector("#room").className, [...document.querySelectorAll(".wall .chosen")].map((one) => one.dataset.id).join(), document.querySelectorAll(".beam.on").length]);
   await page.waitForSelector("#room.on");
   assert.deepEqual(await state(), ["on", "", 0]);
   const middle = async (id) => { const box = await page.locator(`[data-id=${id}] .still`).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
@@ -3468,7 +3468,7 @@ test("on a phone the clip in the middle has the light while the page is scrolled
   const page = await context.newPage();
   page.on("pageerror", (error) => world.wrong.push(error.message));
   await page.goto(world.home);
-  const lit = () => page.evaluate(() => [...document.querySelectorAll(".wall .lit")].map((one) => one.dataset.id).join());
+  const lit = () => page.evaluate(() => [...document.querySelectorAll(".wall .chosen")].map((one) => one.dataset.id).join());
   await page.waitForSelector("#room.on");
   await sleep(300);
   assert.equal(await lit(), "");
@@ -3502,7 +3502,7 @@ test("on a phone the page is no wider than the screen, whichever clip has the li
   for (const id of ids.slice(1)) {
     await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
     if (await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}]`).getBoundingClientRect(); return box.top > innerHeight * 0.42 || box.bottom < innerHeight * 0.42; }, id)) continue; // the end of the page
-    await soon(async () => assert.ok(await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).matches(".lit") && document.querySelector(".beam.on"), id), id));
+    await soon(async () => assert.ok(await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).matches(".chosen") && document.querySelector(".beam.on"), id), id));
     assert.equal(await wide(), "393,393,393", id);
   }
   // and the light still goes on to both edges of the screen
@@ -3514,5 +3514,59 @@ test("on a phone the page is no wider than the screen, whichever clip has the li
     assert.equal(await wide(), "393,393,393", tab);
   }
   await context.close();
+  await world.close();
+});
+
+// It once had a class whose name the player used for something else, and no finger or mouse could reach it.
+test("the clip that has the light opens, with a finger and with a mouse, and so do the others", { skip }, async () => {
+  const world = await make(evening());
+  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
+  for (const phone of [true, false]) {
+    const context = await browser.newContext(phone ? { viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } });
+    await context.route(/^https:\/\//, (route) => (/googleusercontent/.test(route.request().url()) ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: picture }) : route.abort()));
+    const page = await context.newPage();
+    await page.goto(world.home);
+    await page.waitForSelector("#room.on");
+    await sleep(300);
+    const middle = (id) => page.evaluate((id) => {
+      const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-id]")?.dataset.id, lit: document.querySelector(`[data-id=${id}]`).matches(".chosen") };
+    }, id);
+    const opens = async (id, lit) => {
+      const at = await middle(id);
+      assert.deepEqual([at.hit, at.lit], [id, lit], `${phone} ${id}`);
+      await (phone ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+      await soon(async () => assert.equal(new URL(page.url()).searchParams.get("v"), id));
+      await page.waitForSelector("#player:not([hidden])");
+      await page.goBack();
+      await page.waitForSelector("#player", { state: "hidden" });
+    };
+    const two = await page.evaluate(() => [...document.querySelector(".wall .pair").querySelectorAll("[data-id]")].map((one) => one.dataset.id));
+    for (const id of ["w4", two[0], two[1]]) {
+      if (phone) {
+        await page.evaluate(() => scrollTo(0, 0)); // the light is given while the page moves
+        await sleep(100);
+        await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
+      } else {
+        await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ block: "center" }), id);
+        const at = await middle(id);
+        await page.mouse.move(at.x, at.y);
+      }
+      await soon(async () => assert.ok((await middle(id)).lit, id));
+      await sleep(500); // it stays lit while the mouse rests on it
+      await opens(id, true);
+    }
+    if (phone) {
+      await page.evaluate(() => scrollTo(0, 0));
+      await sleep(100);
+      await page.evaluate(() => { const box = document.querySelector("[data-id=w4] .still").getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); });
+      await soon(async () => assert.ok((await middle("w4")).lit));
+      const dim = await page.evaluate(() => [...document.querySelectorAll(".wall [data-id]:not(.chosen)")].find((one) => { const box = one.querySelector(".still").getBoundingClientRect(); return box.top > 0 && box.bottom < innerHeight - 120; }).dataset.id);
+      await opens(dim, false);
+    }
+    await context.close();
+  }
+  assert.deepEqual(world.wrong, []);
   await world.close();
 });

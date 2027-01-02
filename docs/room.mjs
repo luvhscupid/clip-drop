@@ -157,9 +157,9 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
   }
   function give(cards) {
     if (cards.length === lit.length && cards.every((one, n) => one === lit[n])) return;
-    for (const one of lit) one.classList.remove("lit");
+    for (const one of lit) one.classList.remove("chosen");
     lit = cards;
-    for (const one of lit) one.classList.add("lit");
+    for (const one of lit) one.classList.add("chosen");
     const list = wall();
     list?.classList.toggle("down", lit.length > 0);
     canvas.classList.toggle("down", Boolean(list) && lit.length > 0);
