@@ -3552,3 +3552,151 @@ test("after a skip the new title can be read from the first moment, also on a ph
   assert.ok(seen >= 0.5, `${seen}`);
   await world.close();
 });
+
+/* ---- an iPhone that is turned sideways ---- */
+// Safari's bars are taken off its height, and the notch is there as long as the page reaches under it. turn(true): sideways.
+async function iphone(world, address, { notch = 47, size = [390, 844], bars = 110, can = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] - 130 }, screen: { width: size[0], height: size[1] }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+  await context.route(/^https:\/\//, (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: FRAMED }) : route.abort()));
+  if (!can) await context.addInitScript(() => delete Element.prototype.requestFullscreen);
+  await context.addInitScript(() => localStorage.setItem("clip-drop swipes", "1")); // it has read what a swipe does
+  const page = await context.newPage();
+  page.on("pageerror", (error) => world.wrong.push(error.message));
+  const line = await context.newCDPSession(page);
+  const turn = async (side) => {
+    const lay = (wide) => line.send("Emulation.setDeviceMetricsOverride", { width: side ? wide : size[0], height: side ? size[0] - bars : size[1] - 130, screenWidth: size[0], screenHeight: size[1], deviceScaleFactor: 2, mobile: true });
+    const inset = side && (await covers(page)) ? notch : 0;
+    await line.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset, bottom: inset ? 21 : 0 } });
+    await lay(size[1]);
+    await sleep(60);
+    if (!side || (await covers(page))) return;
+    await line.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 0, right: 0, bottom: 0 } });
+    await lay(size[1] - 2 * notch); // what Safari does with a page that keeps clear of the notch
+    await sleep(60);
+  };
+  await page.goto(world.home + address);
+  await page.waitForFunction(() => document.querySelector("#play").ariaLabel === "Pause");
+  return { page, turn, close: () => context.close() };
+}
+const covers = (page) => page.evaluate(() => /viewport-fit=cover/.test(document.querySelector("meta[name=viewport]").content));
+const boxOf = (page, name) => page.evaluate((one) => {
+  const { left, top, right, bottom, width, height } = document.querySelector(one).getBoundingClientRect();
+  return { left, top, right, bottom, width, height, middle: (left + right) / 2 };
+}, name);
+// As large as the room is: at rest that ends at the line to go home with, or that would lie on YouTube's subtitles.
+const fills = (box, wide, high) => {
+  assert.ok(Math.abs(box.height - high) < 1 && Math.abs(box.width - (high * 16) / 9) < 1, `${box.width} x ${box.height} in ${wide} x ${high}`);
+  assert.ok(Math.abs(box.middle - wide / 2) < 1, `its middle is at ${box.middle} of ${wide}`);
+};
+
+for (const [where, file, picture] of [["YouTube", posted, "#tube"], ["Drive", clip, "#reel"]]) {
+  test(`an iPhone turned sideways shows a clip from ${where} as large as Safari's bars allow, with nothing to press`, { skip }, async () => {
+    const world = await make([file("a", 0, where === "Drive" && {}), said("a", 4), clip("b", 1)]);
+    const { page, turn, close } = await iphone(world, "?v=a");
+    await sleep(900);
+    const upright = await placesOf(page, "#stage", "#wave", "#play", "#title");
+    await turn(true);
+    assert.equal(await covers(page), false); // or Safari draws the video in YouTube's frame too far to the right
+    assert.equal(await isIdle(page), true);
+    await sleep(500);
+    fills(await boxOf(page, picture), 750, 280 - 14.7);
+    assert.deepEqual(await seenOf(page, "#play", "#gear", "#wave", "#now"), [0, 0, 0, 0]);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll(".pane")].every((one) => getComputedStyle(one).visibility === "hidden"))); // no strip of the next clip under it
+    // A comment comes up at its moment all the same, beside the picture.
+    await page.waitForSelector("#said:not([hidden])");
+    await sleep(500);
+    const [comment, clear] = [await boxOf(page, "#said"), await boxOf(page, picture)];
+    assert.ok(comment.width > 40 && comment.left >= clear.right && comment.right <= 750, JSON.stringify(comment));
+    assert.deepEqual(await seenOf(page, "#said"), [1]);
+    // A touch on the picture brings the row back, and the picture makes place for it.
+    await page.touchscreen.tap(375, 120);
+    await sleep(600);
+    assert.equal(await isIdle(page), false);
+    const [small, row] = [await boxOf(page, picture), await boxOf(page, ".foot")];
+    fills(small, 750, 280 - row.height);
+    assert.ok(small.bottom <= row.top + 1 && Math.abs(row.bottom - 280) < 1 && row.height < 80, JSON.stringify([small, row]));
+    assert.deepEqual(await seenOf(page, "#play", "#gear", "#wave"), [1, 1, 1]);
+    for (const button of ["#prev", "#play", "#next", "#gear"]) assert.ok((await boxOf(page, button)).bottom <= 280 - 21, `${button} is clear of the line to go home with`);
+    await goesIdle(page);
+    await sleep(600);
+    fills(await boxOf(page, picture), 750, 280 - 14.7);
+    // And upright it is as it was.
+    await turn(false);
+    await sleep(600);
+    assert.equal(await covers(page), true);
+    assert.deepEqual(await placesOf(page, "#stage", "#wave", "#play", "#title"), upright);
+    assert.deepEqual(await seenOf(page, "#play", "#wave"), [1, 1]);
+    assert.deepEqual(world.wrong, []);
+    await close();
+    await world.close();
+  });
+}
+
+test("sideways a paused clip keeps its row, the next clip stays large, and closing it gives the page its edges back", { skip }, async () => {
+  const world = await make([posted("a", 0), clip("b", 1), posted("c", 2)]);
+  const other = await iphone(world, "?v=a");
+  await other.page.click("#play");
+  await other.turn(true);
+  await sleep(300);
+  assert.deepEqual([await isIdle(other.page), await seenOf(other.page, "#play", "#wave")], [false, [1, 1]]);
+  await sleep(3000);
+  assert.equal(await isIdle(other.page), false);
+  await other.page.click("#play");
+  await goesIdle(other.page);
+  for (const [id, picture] of [["b", "#reel"], ["c", "#tube"]]) {
+    await other.page.touchscreen.tap(375, 120);
+    await sleep(500);
+    await other.page.click("#next");
+    await soon(async () => assert.equal(await which(other.page), id));
+    await goesIdle(other.page);
+    await sleep(600);
+    fills(await boxOf(other.page, picture), 750, 280 - 14.7);
+    assert.equal(await covers(other.page), false);
+  }
+  await other.page.evaluate(() => { // the browser's own way back: the row has none
+    history.pushState(null, "", "./");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await other.page.waitForFunction(() => document.querySelector("#player").hidden);
+  assert.deepEqual([await covers(other.page), await other.page.evaluate(() => /full|turned|idle/.test(document.querySelector("#player").className))], [true, false]);
+  assert.deepEqual(world.wrong, []);
+  await other.close();
+  await world.close();
+});
+
+test("sideways the picture keeps clear of the row also while the gear is open, with subtitles and on a small iPhone", { skip }, async () => {
+  const world = await make([posted("a", 0), { ...small("v", "a.subtitles.vtt", "WEBVTT\n\n00:00:00.000 --> 00:00:16.000\nbehind you\n"), mimeType: "text/vtt" }, clip("b", 1)]);
+  const { page, turn, close } = await iphone(world, "?v=a", { notch: 0, size: [375, 667], bars: 100 });
+  await turn(true);
+  await sleep(500);
+  const wide = await page.evaluate(() => innerWidth);
+  const middle = async () => assert.ok(Math.abs((await boxOf(page, "#tube")).middle - wide / 2) < 1);
+  await middle();
+  await page.touchscreen.tap(wide / 2, 100);
+  await sleep(500);
+  await page.click("#gear");
+  await sleep(500);
+  const gears = await boxOf(page, "#gears");
+  assert.ok((await boxOf(page, "#tube")).bottom <= gears.top + 1 && gears.bottom <= 275, JSON.stringify(gears));
+  await middle();
+  if (await page.evaluate(() => document.querySelector("#cc").getAttribute("aria-pressed") !== "true")) await page.click("#cc");
+  await page.click("#gear");
+  await goesIdle(page);
+  await sleep(600);
+  const [words, picture] = [await boxOf(page, "#lines"), await boxOf(page, "#tube")];
+  assert.ok(words.height > 20 && picture.bottom <= words.top + 1 && words.bottom <= 275, JSON.stringify([words, picture]));
+  assert.ok(picture.height > 200);
+  assert.deepEqual(world.wrong, []);
+  await close();
+  await world.close();
+});
+
+test("a phone that gives a page its whole screen isn't touched when it is turned", { skip }, async () => {
+  const world = await make([posted("a", 0), clip("b", 1)]);
+  const { page, turn, close } = await iphone(world, "?v=a", { can: true });
+  await turn(true);
+  await sleep(300);
+  assert.deepEqual([await covers(page), await page.evaluate(() => document.querySelector("#player").classList.contains("full"))], [true, false]);
+  await close();
+  await world.close();
+});

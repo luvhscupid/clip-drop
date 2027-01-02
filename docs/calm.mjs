@@ -49,6 +49,9 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
   }
   function rest() {
     if (!alone()) return wake();
+    go();
+  }
+  function go() {
     player.classList.add("idle");
     player.classList.remove("asks");
     tell(true);
@@ -104,6 +107,16 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
     }
     wake();
   });
+  // rest(): the buttons go right away, as when somebody turns their phone to watch.
   // woke(): whether the touch that goes on now only brings the buttons back.
-  return { wake, woke: () => woke };
+  return {
+    wake,
+    rest() {
+      if (!goes() || busy()) return;
+      clearTimeout(timer);
+      ours();
+      go();
+    },
+    woke: () => woke,
+  };
 }

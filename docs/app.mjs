@@ -55,6 +55,7 @@ let engine; // what player.mjs gave for the open clip
 let cameFromList = false;
 let rate = 1;
 let full = false;
+let turned = false; // it is an iPhone's, held sideways
 
 // A short move, for who wants moves. The curve is one that a phone's graphics chip can do by itself.
 const move = (one, frames, duration, easing = POP) => (still.matches ? undefined : one?.animate(frames, { duration, easing }));
@@ -86,6 +87,7 @@ let toastTimer;
 function toast(text) {
   $("toast").textContent = text;
   $("toast").classList.add("on");
+  if (turned) wake(); // it is said on the row, never on YouTube's picture
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2600);
 }
@@ -229,7 +231,7 @@ const onTunes = () => tab === "tunes" || Boolean(tuneAsked(location.search)); //
 const showing = () => current ?? (onTunes() ? null : clips[0]); // there the colour comes from a beat
 let base = NEUTRAL;
 let dusk = false; // the lights are down: a clip or a beat plays, and nobody does anything
-const bars = () => (document.querySelector("meta[name=theme-color]").content = dusk ? "#000" : base); // a phone's own bars take that colour
+const bars = () => (document.querySelector("meta[name=theme-color]").content = dusk || turned ? "#000" : base); // a phone's own bars take that colour
 function ground(colour = NEUTRAL) {
   page.style.setProperty("--ground", (base = colour));
   bars();
@@ -1399,6 +1401,7 @@ function openClip(file, from = 0, side = tubeFirst(file) ? "youtube" : "drive", 
     video.preload = "auto";
   } else unready();
   current = file;
+  sideways();
   $("sides").hidden = side === "youtube" || !postId(file);
   stopLooking(); // the open clip gets the whole line
   wanted = null;
@@ -1465,7 +1468,6 @@ function showPost(file) {
 // new player, and YouTube keeps the picked quality for it (seen in Chrome on Dec 24, 2026; its documentation doesn't say).
 let ownButtons = false;
 const canFill = () => Boolean(player.requestFullscreen);
-const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)"); // our own buttons and comments, as big as the page gets
 function showTube(file, at = 0) {
   closeClip(); // Drive has nothing to do meanwhile
   ownButtons = false; // every clip starts with a clean picture
@@ -1590,14 +1592,12 @@ function showTube(file, at = 0) {
     clearTimeout(tidying);
   }, { signal: closed.signal });
   deck.addEventListener("playing", tidy, { signal: closed.signal });
-  SIDEWAYS.addEventListener("change", sideways, { signal: closed.signal });
   closeClip = () => {
     closeClip = oneKind = () => {};
     closed.abort();
     clearTimeout(slow);
     wait(false);
     deck.stop();
-    if (full && !document.fullscreenElement) setFull(false);
     video = kept;
     video.muted = deck.muted;
     if (LEVELS) video.volume = deck.volume;
@@ -1608,7 +1608,6 @@ function showTube(file, at = 0) {
     fit();
   };
   showLines(file);
-  sideways();
   wake();
   open(at);
   oneKind = () => {
@@ -1619,7 +1618,6 @@ function showTube(file, at = 0) {
 }
 
 const moving = () => [reel, $("tube")]; // what goes along with the finger
-const sideways = () => video !== deck || canFill() || setFull(SIDEWAYS.matches && !beside);
 let stepping = false;
 async function step(by, from = 0) {
   if (stepping || beside || !current || clips.length < 2) return;
@@ -1762,8 +1760,9 @@ function showGears(on) {
 // A tap beside it only puts it away.
 player.addEventListener("pointerdown", (event) => {
   if (!geared() || event.target.closest("#gears, #gear, #sheet")) return;
-  if (!full || video !== deck) event.stopPropagation(); // in YouTube's full screen it is a row of its own, in nobody's way
-  if (full && video === deck) return;
+  const row = full && (turned || video === deck); // there it is a row of its own, in nobody's way
+  if (row) return;
+  event.stopPropagation();
   swiped = Date.now();
   showGears(false);
 }, true);
@@ -1824,7 +1823,7 @@ function setBeside(on) {
     draft = null;
     if (current) showLines(current);
   }
-  if (current) sideways();
+  sideways();
   fit();
 }
 for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener(type, () => beside && fit());
@@ -1842,7 +1841,7 @@ const calm = makeCalm({
   player,
   goes: () => Boolean(current) && !video.paused,
   // ownButtons: somebody is in YouTube's own menu.
-  busy: () => beside || stepping || ownButtons || Boolean(composing) || geared() || !$("slide").hidden || $("wave").classList.contains("grab") || Boolean($("sheet").firstChild || $("over").firstChild) || /\b(awaits|lost)\b/.test(player.className),
+  busy: () => beside || (turned && $("toast").classList.contains("on")) || stepping || ownButtons || Boolean(composing) || geared() || !$("slide").hidden || $("wave").classList.contains("grab") || Boolean($("sheet").firstChild || $("over").firstChild) || /\b(awaits|lost)\b/.test(player.className),
   at: () => video.currentTime,
   blind: () => video === deck,
   theirs: () => !canFill(),
@@ -1871,6 +1870,39 @@ function setFull(on) {
   fit();
 }
 document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === player));
+
+/* ---- an iPhone that is turned sideways ----
+   It gives its whole screen to a video only, never to a page, and not for a turn: it wants a tap on the video itself. So the
+   clip gets all that Safari's bars leave. While it plays and nobody touches anything that is the picture alone, and a touch
+   brings the row with the bar back (style.css: .turned). */
+const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px)");
+const COVERS = document.querySelector("meta[name=viewport]").content;
+function sideways() {
+  const held = !canFill() && Boolean(current) && SIDEWAYS.matches;
+  // While a page reaches under the notch, Safari draws the video in YouTube's frame that much too far to the right. So it
+  // doesn't meanwhile. A new element, because of a changed one Safari doesn't always take notice after a turn.
+  const was = document.querySelector("meta[name=viewport]");
+  const content = held ? COVERS.replace(/,\s*viewport-fit=cover/, "") : COVERS;
+  if (was.content !== content) was.replaceWith(Object.assign(document.createElement("meta"), { name: "viewport", content }));
+  if (turned === (held && !beside)) return;
+  turned = !turned;
+  player.classList.toggle("turned", turned);
+  bars();
+  setFull(turned);
+  if (turned) calm.rest();
+}
+SIDEWAYS.addEventListener("change", sideways);
+// The picture grows when the row goes, and makes place when it comes. It has its new size at once and only looks as if it
+// were on its way there, or YouTube would have to lay itself out at every step.
+let frame = null;
+new ResizeObserver(() => {
+  const one = video === deck ? $("tube") : reel;
+  const { offsetWidth: wide, offsetLeft: left, offsetTop: top } = one;
+  const from = frame;
+  frame = turned ? { one, wide, left, top, room: innerWidth } : null;
+  if (!frame || from?.one !== one || from.room !== innerWidth || from.wide === wide || still.matches) return;
+  one.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - left}px,${from.top - top}px) scale(${from.wide / wide})` }, { transformOrigin: "0 0", transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" });
+}).observe(stage);
 
 /* ---- a still grows into the player, and shrinks back to its place ---- */
 const cardOf = (file) => file && $("view").querySelector(`[data-id="${file.id}"]`);
@@ -1926,6 +1958,7 @@ async function hidePlayer() {
   const { top } = stage.getBoundingClientRect(); // without YouTube's line of subtitles the picture sits a little lower
   closeClip();
   current = null;
+  sideways();
   player.inert = true; // on its way out: a second press, a roll of the wheel or a swipe isn't meant for it any more
   wake();
   ring(null);
