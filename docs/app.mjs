@@ -1638,7 +1638,9 @@ async function step(by, from = 0) {
   }
   for (const slide of slides) slide.cancel();
   for (const one of moving()) one.style.transform = "";
-  if (here) move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 360);
+  // An iPhone can stand still for two seconds right here, while it puts YouTube's player away. What is there by then stays on
+  // the screen, so the new title may not begin unseen.
+  if (here) move($("info"), [{ transform: `translateY(${by * 22}px)`, opacity: 0.6 }, { transform: "none", opacity: 1 }], 360);
   stepping = false;
   wake();
 }

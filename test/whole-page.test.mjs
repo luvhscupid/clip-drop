@@ -3570,3 +3570,25 @@ test("the clip that has the light opens, with a finger and with a mouse, and so 
   assert.deepEqual(world.wrong, []);
   await world.close();
 });
+
+test("after a skip the new title can be read from the first moment, also on a phone that stands still then", { skip }, async () => {
+  const world = await make(evening());
+  const page = await world.visit("?v=w4");
+  await page.waitForSelector("#player:not([hidden])");
+  await sleep(700);
+  await page.evaluate(() => { // it stands still at the first picture of the title's move
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...all) {
+      const one = animate.apply(this, all);
+      if (this.id === "info") one.pause();
+      return one;
+    };
+  });
+  const was = await page.textContent("#title");
+  await page.click("#next");
+  await soon(async () => assert.notEqual(await page.textContent("#title"), was));
+  await soon(async () => assert.ok(await page.evaluate(() => document.querySelector("#info").getAnimations().length)));
+  const seen = await page.evaluate(() => Number(getComputedStyle(document.querySelector("#info")).opacity));
+  assert.ok(seen >= 0.5, `${seen}`);
+  await world.close();
+});
