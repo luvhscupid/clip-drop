@@ -1,7 +1,6 @@
 // The light on the page with the clips. Every clip throws its own colours on what is around it, as it does in the player, and
-// the one that is pointed at, or on a phone the one in the middle, has the room to itself: the lights go down for the others.
-// All of it is painted once into a few thousand points, which the browser makes large. Nothing is blurred by the browser, and
-// nothing at all is worked on while nobody does anything.
+// there it stays: nothing of it moves. All of it is painted once into a few thousand points, which the browser makes large.
+// Nothing is blurred by the browser, and nothing at all is worked on while nobody does anything.
 
 /* ---- a clip's colours: five by three cells of its still, as text, kept on this device ---- */
 export const COLS = 5;
@@ -80,12 +79,9 @@ export function toned(all, w, h, { rich, power, most }) {
 }
 
 /* ---- the room ---- */
-const SPARE = [96, 64]; // points of one clip's own light,
-const INSIDE = [20, 14, 56, 36]; // and where the clip stands in it
-// canvas: the light of all of them, behind the page. view: where the list is. head: what stands above it. cells(id) gives a
-// clip's colours as soon as they are known, or null. still: whether less movement is wanted.
-export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
-  const MOUSE = matchMedia("(hover: hover) and (pointer: fine)");
+// canvas: the light of all of them, behind the page. view: where the list is. cells(id) gives a clip's colours as soon as they
+// are known, or null.
+export function makeRoom({ canvas, view, cells }) {
   const wall = () => view.querySelector(":scope > .wall");
   const pen = canvas.getContext("2d");
   const small = Object.assign(document.createElement("canvas"), { width: COLS, height: ROWS }); // one clip's cells
@@ -136,80 +132,9 @@ export function makeRoom({ canvas, beams: air, view, head, cells, still }) {
   const soon = () => (due ||= setTimeout(paint, 60));
   new ResizeObserver(soon).observe(view); // another width, a longer title, the letters have come
 
-  /* one clip has the room */
-  let lit = []; // one card, or the two that lie side by side on a phone
-  let beams = [];
-  function beam(card, n) {
-    const all = cells(card.dataset.id);
-    const one = (beams[n] ??= Object.assign(document.createElement("canvas"), { className: "beam", width: SPARE[0], height: SPARE[1] }));
-    if (!one.isConnected) air.append(one);
-    if (!all) return void one.classList.remove("shines");
-    const place = air.getBoundingClientRect();
-    const box = card.querySelector(".still").getBoundingClientRect();
-    const [x, y, w, h] = INSIDE;
-    const [wide, high] = [(box.width * SPARE[0]) / w, (box.height * SPARE[1]) / h];
-    Object.assign(one.style, { left: `${box.x - place.x - (wide * x) / SPARE[0]}px`, top: `${box.y - place.y - (high * y) / SPARE[1]}px`, width: `${wide}px`, height: `${high}px` });
-    const board = Object.assign(document.createElement("canvas"), { width: SPARE[0], height: SPARE[1] }).getContext("2d", { willReadFrequently: true });
-    put(board, all, x, y, w, h);
-    // less of it where the clip's own title is
-    finish(board, one.getContext("2d"), ...SPARE, 5, { rich: 1.8, power: 1.1, most: (row) => (row < y + h ? 0.4 : Math.max(CALM, 0.4 - (row - y - h) * 0.15)) });
-    one.classList.add("shines");
-  }
-  function give(cards) {
-    if (cards.length === lit.length && cards.every((one, n) => one === lit[n])) return;
-    for (const one of lit) one.classList.remove("wall-lit");
-    lit = cards;
-    for (const one of lit) one.classList.add("wall-lit");
-    const list = wall();
-    list?.classList.toggle("wall-down", lit.length > 0);
-    canvas.classList.toggle("wall-down", Boolean(list) && lit.length > 0);
-    if (list) lit.forEach(beam);
-    beams.slice(lit.length).forEach((one) => one.classList.remove("shines"));
-  }
-
-  // With a mouse: the lights go down once it rests on a clip for a moment, not for each that the wheel carries past it. From
-  // then on they follow it at once.
-  let wait = 0;
-  const cardAt = (target) => target.closest?.(".wall [data-id]");
-  view.addEventListener("pointerover", (event) => {
-    if (!MOUSE.matches || event.pointerType !== "mouse") return;
-    const card = cardAt(event.target);
-    clearTimeout(wait);
-    if (card) wait = setTimeout(() => card.isConnected && give([card]), lit.length ? 0 : 140);
-    else wait = setTimeout(() => give([]), 220); // the gap on the way to the next one is no reason
-  });
-  view.addEventListener("pointerleave", (event) => {
-    if (event.pointerType !== "mouse") return;
-    clearTimeout(wait);
-    give([]);
-  });
-  view.addEventListener("focusin", (event) => cardAt(event.target)?.matches(":focus-visible") && give([cardAt(event.target)]));
-  view.addEventListener("focusout", (event) => lit.includes(cardAt(event.target)) && give([]));
-
-  // Without one: the clip on a line a little above the middle of the screen. At the top of the page they are all on.
-  let line;
-  let top = true;
-  const onLine = new Set();
-  const choose = () => !MOUSE.matches && !still.matches && (top ? give([]) : onLine.size && give([...onLine].slice(0, 2)));
-  const atTop = new IntersectionObserver(([one]) => ((top = one.isIntersecting), choose()));
-  atTop.observe(head);
+  // another list stands there
   function lay() {
-    onLine.clear();
-    line?.disconnect();
-    clearTimeout(wait);
-    lit = [];
-    beams.forEach((one) => one.remove());
-    beams = [];
-    canvas.classList.remove("wall-down");
-    const list = wall();
-    if (list && !MOUSE.matches) {
-      line = new IntersectionObserver((seen) => {
-        for (const { target, isIntersecting } of seen) onLine[isIntersecting ? "add" : "delete"](target);
-        choose(); // between two of them nothing changes
-      }, { rootMargin: "-42% 0px -57.9% 0px" });
-      for (const card of list.querySelectorAll("[data-id]")) line.observe(card);
-    }
-    if (list) soon();
+    if (wall()) soon();
     else paint();
   }
   return { lay, soon };

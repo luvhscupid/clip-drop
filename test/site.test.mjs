@@ -493,13 +493,13 @@ test("the wall shares no name with another part of the page", () => {
   assert.ok(from > 0 && to > from);
   const wall = names(all.slice(from, to));
   assert.ok(wall.length > 25);
-  assert.deepEqual(wall.filter((one) => !/^(\.wall(-[a-z]+)?|#home\.walled|#room|#beams|\.beam)(?![\w-])/.test(one)), [], "a rule that isn't tied to the wall");
+  assert.deepEqual(wall.filter((one) => !/^(\.wall(-[a-z]+)?|#home\.walled|#room)(?![\w-])/.test(one)), [], "a rule that isn't tied to the wall");
   // What a clip is made of wherever it stands: these rules are shared on purpose, and above they are only changed inside the wall.
   const CARD = new Set(["clip", "hero", "cap", "still", "len", "grid", "under", "unseen", "seen", "go"]);
   const room = read("room.mjs");
   const given = [...`${read("clips.mjs").match(/function placeHtml[^]*?\n}\n[^]*?\nexport function listHtml[^]*?\n}\n/)[0]}`.replace(/\$\{\w+ \?/g, "").matchAll(/class="([^"]*)"/g)].flatMap(([, one]) => one.split(/[^\w-]+/)).concat([...room.matchAll(/class(?:List\.\w+\(|Name: )"([\w-]+)"/g)].map(([, one]) => one));
   const mine = [...new Set([...classes(wall), ...given])].filter((one) => one && !CARD.has(one));
-  assert.ok(["wall", "wall-line", "wall-pair", "wall-lit", "beam"].every((one) => mine.includes(one)), mine.join());
+  assert.ok(["wall", "wall-line", "wall-pair", "shines"].every((one) => mine.includes(one)), mine.join());
   const others = classes([...names(all.slice(0, from)), ...names(all.slice(to)), ...names(read("tunes.css"))]);
   assert.deepEqual(mine.filter((one) => others.has(one)), [], "a name that has a rule elsewhere");
   const elsewhere = fs.readdirSync(new URL("../docs/", import.meta.url)).filter((one) => one.endsWith(".mjs") && !["clips.mjs", "room.mjs"].includes(one));

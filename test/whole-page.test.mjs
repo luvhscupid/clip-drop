@@ -3424,24 +3424,29 @@ test("the clips go from wall to wall, and end together at every width", { skip }
   await world.close();
 });
 
-test("the clip under the mouse has the room to itself, and its colours are only asked for once", { skip }, async () => {
+// What is on the wall, as it is seen. Nothing of it may change because a mouse or the scrolling passes: he didn't like a light that did.
+const looks = (page) => page.evaluate(() => [...document.querySelectorAll("#room, .wall, .wall [data-id], .wall .still")].map((one) => [one.className, one.getAttribute("style"), ...["opacity", "filter", "boxShadow"].map((name) => getComputedStyle(one)[name])].join(" ")).concat(document.querySelectorAll("#home canvas").length).join("\n"));
+const LIT = "every clip at its full brightness";
+const full = (page) => page.evaluate(() => [...document.querySelectorAll(".wall [data-id]")].every((one) => getComputedStyle(one).opacity === "1"));
+
+test("the clips keep their light whatever the mouse does, and their colours are only asked for once", { skip }, async () => {
   const world = await make(evening());
   const page = await world.visit("");
   await page.setViewportSize({ width: 1600, height: 1000 });
-  const state = () => page.evaluate(() => [document.querySelector("#room").className, [...document.querySelectorAll(".wall .wall-lit")].map((one) => one.dataset.id).join(), document.querySelectorAll(".beam.shines").length]);
   await page.waitForSelector("#room.shines");
-  assert.deepEqual(await state(), ["shines", "", 0]);
-  const middle = async (id) => { const box = await page.locator(`[data-id=${id}] .still`).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
-  await page.mouse.move(...(await middle("w1")));
-  await page.mouse.move(2, 2);
+  await sleep(700); // it comes slowly
+  const before = await looks(page);
+  assert.ok(await full(page), LIT);
+  for (const id of ["w1", "w2", "w4"]) {
+    await page.locator(`[data-id=${id}] .still`).hover();
+    await sleep(600);
+    assert.equal(await looks(page), before, id);
+  }
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await sleep(300);
-  assert.deepEqual(await state(), ["shines", "", 0], "passing over one is no reason");
-  await page.mouse.move(...(await middle("w1")));
-  await soon(async () => assert.deepEqual(await state(), ["shines wall-down", "w1", 1]));
-  await page.mouse.move(...(await middle("w2")));
-  await soon(async () => assert.deepEqual(await state(), ["shines wall-down", "w2", 1]));
+  assert.ok(await full(page), LIT);
   await page.mouse.move(2, 2);
-  await soon(async () => assert.deepEqual(await state(), ["shines", "", 0]));
   // and there is light: the canvas isn't empty, and nowhere too bright for the words on it
   const bright = () => page.evaluate(() => { const room = document.querySelector("#room"); const { data } = room.getContext("2d").getImageData(0, 0, room.width, room.height); let most = 0; for (let i = 0; i < data.length; i += 4) most = Math.max(most, (data[i] + data[i + 1] + data[i + 2]) / 3); return most; });
   const most = await bright();
@@ -3460,33 +3465,7 @@ test("the clip under the mouse has the room to itself, and its colours are only 
   await world.close();
 });
 
-test("on a phone the clip in the middle has the light while the page is scrolled, and at the top they all do", { skip }, async () => {
-  const world = await make(evening());
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
-  await context.route(/^https:\/\//, (route) => (/googleusercontent/.test(route.request().url()) ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: picture }) : route.abort()));
-  const page = await context.newPage();
-  page.on("pageerror", (error) => world.wrong.push(error.message));
-  await page.goto(world.home);
-  const lit = () => page.evaluate(() => [...document.querySelectorAll(".wall .wall-lit")].map((one) => one.dataset.id).join());
-  await page.waitForSelector("#room.shines");
-  await sleep(300);
-  assert.equal(await lit(), "");
-  const to = (id) => page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
-  await to("w4");
-  await soon(async () => assert.equal(await lit(), "w4"));
-  const two = await page.evaluate(() => [...document.querySelector(".wall .wall-pair").querySelectorAll("[data-id]")].map((one) => one.dataset.id).join());
-  assert.match(two, /^w\d+,w\d+$/);
-  await to(two.split(",")[0]);
-  await soon(async () => assert.equal(await lit(), two, "two side by side share it"));
-  await page.evaluate(() => scrollTo(0, 0));
-  await soon(async () => assert.equal(await lit(), ""));
-  assert.deepEqual(world.wrong, []);
-  await context.close();
-  await world.close();
-});
-
-test("on a phone the page is no wider than the screen, whichever clip has the light", { skip }, async () => {
+test("on a phone the page is no wider than the screen, and the clips keep their light, wherever it is scrolled to", { skip }, async () => {
   const world = await make(evening());
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
@@ -3499,15 +3478,15 @@ test("on a phone the page is no wider than the screen, whichever clip has the li
   const wide = () => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, Math.round(visualViewport.width * visualViewport.scale)].join());
   assert.equal(await wide(), "393,393,393");
   const ids = await page.evaluate(() => [...document.querySelectorAll(".wall [data-id]")].map((one) => one.dataset.id));
+  await sleep(500);
+  const before = await looks(page);
   for (const id of ids.slice(1)) {
     await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
-    if (await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}]`).getBoundingClientRect(); return box.top > innerHeight * 0.42 || box.bottom < innerHeight * 0.42; }, id)) continue; // the end of the page
-    await soon(async () => assert.ok(await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).matches(".wall-lit") && document.querySelector(".beam.shines"), id), id));
+    await sleep(150);
+    assert.equal(await looks(page), before, id);
     assert.equal(await wide(), "393,393,393", id);
   }
-  // and the light still goes on to both edges of the screen
-  const [left, right] = await page.evaluate(() => { const all = [...document.querySelectorAll(".beam.shines")].map((one) => one.getBoundingClientRect()); return [Math.min(...all.map((one) => one.left)), Math.max(...all.map((one) => one.right))]; });
-  assert.ok(left <= 0 && right >= 393, `${left} to ${right}`);
+  assert.ok(await full(page), LIT);
   for (const tab of ["?tunes", "?files"]) {
     await page.goto(world.home + tab);
     await sleep(300);
@@ -3517,8 +3496,8 @@ test("on a phone the page is no wider than the screen, whichever clip has the li
   await world.close();
 });
 
-// It once had a class whose name the player used for something else, and no finger or mouse could reach it.
-test("the clip that has the light opens, with a finger and with a mouse, and so do the others", { skip }, async () => {
+// The one that was lit once had a class whose name the player used for something else, and no finger or mouse could reach it.
+test("every clip opens, with a finger and with a mouse", { skip }, async () => {
   const world = await make(evening());
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#c84"/></svg>';
   for (const phone of [true, false]) {
@@ -3528,42 +3507,23 @@ test("the clip that has the light opens, with a finger and with a mouse, and so 
     await page.goto(world.home);
     await page.waitForSelector("#room.shines");
     await sleep(300);
-    const middle = (id) => page.evaluate((id) => {
-      const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect();
-      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-      return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-id]")?.dataset.id, lit: document.querySelector(`[data-id=${id}]`).matches(".wall-lit") };
-    }, id);
-    const opens = async (id, lit) => {
-      const at = await middle(id);
-      assert.deepEqual([at.hit, at.lit], [id, lit], `${phone} ${id}`);
+    const two = await page.evaluate(() => [...document.querySelector(".wall .wall-pair").querySelectorAll("[data-id]")].map((one) => one.dataset.id));
+    for (const id of ["w0", "w4", ...two]) {
+      const at = await page.evaluate((id) => {
+        const still = document.querySelector(`[data-id=${id}] .still`);
+        still.scrollIntoView({ block: "center" });
+        const box = still.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-id]")?.dataset.id };
+      }, id);
+      assert.equal(at.hit, id, `${phone}`);
+      if (!phone) await page.mouse.move(at.x, at.y);
+      await sleep(500); // whatever a mouse that rests there does
       await (phone ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
       await soon(async () => assert.equal(new URL(page.url()).searchParams.get("v"), id));
       await page.waitForSelector("#player:not([hidden])");
       await page.goBack();
       await page.waitForSelector("#player", { state: "hidden" });
-    };
-    const two = await page.evaluate(() => [...document.querySelector(".wall .wall-pair").querySelectorAll("[data-id]")].map((one) => one.dataset.id));
-    for (const id of ["w4", two[0], two[1]]) {
-      if (phone) {
-        await page.evaluate(() => scrollTo(0, 0)); // the light is given while the page moves
-        await sleep(100);
-        await page.evaluate((id) => { const box = document.querySelector(`[data-id=${id}] .still`).getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); }, id);
-      } else {
-        await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ block: "center" }), id);
-        const at = await middle(id);
-        await page.mouse.move(at.x, at.y);
-      }
-      await soon(async () => assert.ok((await middle(id)).lit, id));
-      await sleep(500); // it stays lit while the mouse rests on it
-      await opens(id, true);
-    }
-    if (phone) {
-      await page.evaluate(() => scrollTo(0, 0));
-      await sleep(100);
-      await page.evaluate(() => { const box = document.querySelector("[data-id=w4] .still").getBoundingClientRect(); scrollBy(0, box.top + box.height / 2 - innerHeight * 0.42); });
-      await soon(async () => assert.ok((await middle("w4")).lit));
-      const dim = await page.evaluate(() => [...document.querySelectorAll(".wall [data-id]:not(.wall-lit)")].find((one) => { const box = one.querySelector(".still").getBoundingClientRect(); return box.top > 0 && box.bottom < innerHeight - 120; }).dataset.id);
-      await opens(dim, false);
     }
     await context.close();
   }
