@@ -1,10 +1,17 @@
 // While something plays and nobody does anything, the buttons go and only what is worth looking at is left. The first
-// touch, move of the mouse or key brings them back. All that happens to the page is the class "idle" on its player: the
-// styles say what fades, and nothing changes its place or its size.
+// touch, move of the mouse or key brings them back. A tap or a click beside everything that can be pressed sends them away
+// at once. All that happens to the page is the class "idle" on its player: the styles say what fades, and nothing changes its
+// place or its size.
 const PHONE = globalThis.matchMedia?.("(pointer: coarse)").matches;
 const REST = PHONE ? 2800 : 2200; // milliseconds without anybody
 const LAST = 400; // the end of that, in which YouTube's picture lets the mouse through
 const DEAF = 250; // a phone's click comes a moment after its touch, and looks anew for what is under the finger
+const TAP = 500; // a longer press isn't a tap
+const SLIP = 10; // nor is a finger or a mouse that has gone further than this
+const NEAR = 12; // a finger that misses a button by less than this wanted the button
+const HAND = 16; // a hand that has just clicked moves its mouse a little as it lets go
+const KEYS = "button, a, input, .wave";
+const OWN = `${KEYS}, form, .player:not(.tubed) .stage`; // what does something else when it's pressed. A clip from Drive stops and plays; in YouTube's picture the page doesn't hear a press
 const NOBODY = /^(Shift|Control|Alt|Meta|CapsLock|Audio|Media|F\d|PrintScreen|Unidentified)/; // keys that aren't for the page: a louder sound, a screenshot
 
 // player: the page. goes(): whether it plays. busy(): whether something is open that needs the buttons. at(): its second.
@@ -16,28 +23,37 @@ const NOBODY = /^(Shift|Control|Alt|Meta|CapsLock|Audio|Media|F\d|PrintScreen|Un
 // tell(): gets true when the buttons go, and false when they come back.
 export function makeCalm({ player, goes, busy, at, blind = () => false, theirs = () => false, tell = () => {} }) {
   let timer;
-  let from = 0; // the second it was at when somebody last did something
+  let from = 0; // the second it was at when somebody last did something,
+  let since = -Infinity; // and since when it has been at that one
   let spot = null; // where the mouse is, once that is sure
   let tabbing = false; // somebody goes from button to button with the keyboard, and has to see them
   let woke = false; // the finger that is down came while the buttons were gone,
   let through = false; // and not onto something that was still there
   let deaf = 0; // until then that click is still on its way
   let open; // until when the picture is theirs
+  let tap = null; // the press that goes on now, when it may send the buttons away
+  let hand = null; // where the mouse was when it did
   const ours = () => {
     clearTimeout(open);
     player.classList.remove("theirs");
   };
   const idle = () => player.classList.contains("idle");
-  const alone = () => goes() && !busy() && !tabbing && Math.abs(at() - from) >= 0.2; // while its second stays the same it still loads, or shows an advertisement
+  const can = () => goes() && !busy();
+  const stands = () => at() === from && performance.now() - since > 700;
+  const alone = () => can() && !tabbing && Math.abs(at() - from) >= 0.2; // while its second stays the same it still loads, or shows an advertisement
   function wake() {
     clearTimeout(timer);
     if (idle()) {
       player.classList.remove("idle");
       tell(false);
+      hand = null;
     }
     if (performance.now() >= deaf) player.classList.remove("asks");
     if (!goes()) return;
-    from = at();
+    if (at() !== from) {
+      from = at();
+      since = performance.now();
+    }
     timer = setTimeout(ask, REST - LAST);
   }
   function ask() {
@@ -52,9 +68,18 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
     go();
   }
   function go() {
+    clearTimeout(timer);
     player.classList.add("idle");
     player.classList.remove("asks");
     tell(true);
+  }
+  // Whether a press belongs to something, or only just missed it.
+  function taken({ target, clientX: x, clientY: y }, finger) {
+    if (target.closest(OWN)) return true;
+    return finger && [...player.querySelectorAll(KEYS)].some((one) => {
+      const { left, top, right, bottom, width } = one.getBoundingClientRect();
+      return width && getComputedStyle(one).visibility !== "hidden" && x > left - NEAR && x < right + NEAR && y > top - NEAR && y < bottom + NEAR;
+    });
   }
   const on = (type, act) => player.addEventListener(type, act, { capture: true, passive: type === "wheel" });
   on("pointermove", ({ pointerType, screenX: x, screenY: y }) => {
@@ -62,11 +87,13 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
     // Browsers tell of a mouse that rests, too, when something under it changes. Only another place than the last is a move.
     const moved = spot && (x !== spot.x || y !== spot.y);
     spot = { x, y };
-    if (!moved) return;
+    if (!moved || (hand && Math.hypot(x - hand.x, y - hand.y) < HAND)) return;
     tabbing = false;
     wake();
   });
   on("pointerdown", (event) => {
+    const { clientX: x, clientY: y, pointerType } = event;
+    tap = event.isPrimary && !event.button && !idle() && can() && !stands() ? { x, y, at: performance.now(), finger: pointerType !== "mouse" } : null; // before anything that is open is put away by it
     ours();
     tabbing = false;
     woke = idle() && event.pointerType !== "mouse"; // a mouse that hasn't moved knows what it is on
@@ -83,14 +110,21 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
     woke = through = false;
     wake();
   });
+  // Whether a tap sends the buttons away. One that the page has used for something, as to put away the gear, is prevented by then.
+  const sends = (event, one) => one && event.detail && !event.defaultPrevented && performance.now() - one.at < TAP && Math.hypot(event.clientX - one.x, event.clientY - one.y) < SLIP && can() && !taken(event, one.finger);
   // A tap that brought the buttons back presses none of them. A press without a finger, as from a screen reader, counts.
   on("click", (event) => {
+    const one = tap;
+    tap = null;
     if (event.detail && performance.now() < deaf) {
       event.preventDefault();
       event.stopPropagation();
+    } else if (sends(event, one)) {
+      go();
+      if (!one.finger) hand = spot = { x: event.screenX, y: event.screenY };
     } else wake();
   });
-  on("focusin", wake);
+  on("focusin", ({ target }) => target.tagName === "IFRAME" || wake()); // that is a press in YouTube's picture, if the browser tells at all: see blur
   on("wheel", wake);
   addEventListener("keydown", ({ key, ctrlKey, metaKey, altKey }) => {
     if (player.hidden || ctrlKey || metaKey || altKey || NOBODY.test(key)) return;
@@ -100,10 +134,12 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
   addEventListener("blur", () => { // a press in YouTube's picture: the first one, at least
     const has = document.activeElement; // the player itself has it from the start, and an iPhone may still say so now
     if (!blind() || !player.contains(has) || (has === player && !(theirs() && document.hasFocus()))) return;
-    if (theirs()) {
+    if (theirs()) { // YouTube's own buttons come up and go by themselves: ours are gone meanwhile
+      const away = !idle() && can() && !stands();
       ours();
       player.classList.add("theirs");
       open = setTimeout(ours, 12000);
+      if (away) return go();
     }
     wake();
   });
@@ -112,8 +148,7 @@ export function makeCalm({ player, goes, busy, at, blind = () => false, theirs =
   return {
     wake,
     rest() {
-      if (!goes() || busy()) return;
-      clearTimeout(timer);
+      if (!can()) return;
       ours();
       go();
     },

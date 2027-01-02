@@ -1742,6 +1742,7 @@ for (const area of [stage, player]) {
     }
     lastTap = Date.now();
     if (woke) return; // it brought the buttons back, and that is all
+    if (video === deck && !video.paused) return; // beside YouTube's picture, on an iPhone held sideways: it sends the buttons away (calm.mjs)
     if (side) tapTimer = setTimeout(toggle, 260);
     else toggle();
   };

@@ -1443,6 +1443,90 @@ test("the gear, the volume and a sheet keep the buttons, a pause does, and closi
   await world.close();
 });
 
+// The middle of it, or a place beside it.
+const spotOf = (page, name, dx = 0.5, dy = 0.5) => page.evaluate(([one, dx, dy]) => { const box = document.querySelector(one).getBoundingClientRect(); return [box.x + box.width * dx, box.y + box.height * dy]; }, [name, dx, dy]);
+const labelOf = (page, name = "#play") => page.evaluate((one) => document.querySelector(one).ariaLabel, name);
+
+test("a click beside everything sends the buttons away at once, and the next one brings them back", { skip }, async () => {
+  const world = await make([posted("a", 0), said("a", 9), clip("b", 1)]);
+  await world.context.route(/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript", body: FRAMED }));
+  const page = await world.visit("?v=a");
+  await sleep(900);
+  for (const [x, y] of [[40, 300], [1240, 500], [640, 30]]) {
+    await page.mouse.move(x, y, { steps: 3 });
+    await sleep(300);
+    await page.mouse.click(x, y);
+    assert.equal(await isIdle(page), true, `${x}, ${y}`);
+    await page.mouse.move(x + 6, y + 5); // the hand that lets go
+    await sleep(600);
+    assert.equal(await isIdle(page), true);
+    assert.deepEqual(await seenOf(page, "#back", "#play", "#gear"), [0, 0, 0]);
+    await page.mouse.click(x + 6, y + 5);
+    assert.equal(await isIdle(page), false);
+  }
+  // What can be pressed does what it did, and the buttons stay for it.
+  await page.mouse.click(...(await spotOf(page, "#wave", 0.2)));
+  assert.equal(await isIdle(page), false);
+  await page.click("#gear");
+  assert.equal(await isIdle(page), false);
+  await page.mouse.click(40, 300); // puts the gear away, and that is all
+  await sleep(500);
+  assert.deepEqual([await isIdle(page), await page.evaluate(() => document.querySelector("#player").classList.contains("geared"))], [false, false]);
+  await page.mouse.click(...(await spotOf(page, "#tube")));
+  await sleep(100);
+  assert.deepEqual([await page.evaluate(() => window.hits), await isIdle(page)], [1, false]); // YouTube's own, which stops the clip there
+  await page.click("#play");
+  await soon(async () => assert.equal(await labelOf(page), "Play"));
+  await page.mouse.click(40, 300);
+  assert.equal(await isIdle(page), false); // paused: there is nothing to watch
+  assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("a clip from Drive still stops and plays when it's pressed, and a click beside it sends the buttons away", { skip }, async () => {
+  const world = await make([clip("a", 0, { body: BIG, size: String(BIG.length), videoMediaMetadata: { durationMillis: "64000" } }), clip("b", 1)]);
+  const page = await world.visit("?v=a");
+  await sleep(900);
+  await page.mouse.click(...(await spotOf(page, "#stage")));
+  await soon(async () => assert.equal(await labelOf(page), "Play"));
+  await page.mouse.click(...(await spotOf(page, "#stage")));
+  await soon(async () => assert.equal(await labelOf(page), "Pause"));
+  assert.equal(await isIdle(page), false);
+  await sleep(300);
+  await page.mouse.click(30, 300);
+  assert.deepEqual([await isIdle(page), await labelOf(page)], [true, "Pause"]);
+  await world.close();
+});
+
+test("an open beat: a click or a tap on its cover or beside everything sends its buttons away", { skip }, async () => {
+  for (const touch of [false, true]) {
+    const world = await make([...beat(0, ["x", wave(40)]), ...beat(1, ["y", wave(20)])]);
+    const context = await browser.newContext(touch ? { viewport: { width: 390, height: 739 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } });
+    await context.route(/^https:\/\//, (route) => route.abort());
+    const page = await context.newPage();
+    const press = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    await page.goto(`${world.home}?tunes`);
+    await (touch ? page.tap(".tunerow .into") : page.click(".tunerow .into"));
+    await page.waitForFunction(() => document.querySelector("#tplay").ariaLabel === "Pause");
+    await sleep(900);
+    for (const place of [await spotOf(page, "#sleeve"), [touch ? 195 : 640, (await spotOf(page, "#tback"))[1]]]) {
+      await press(...place);
+      await sleep(80);
+      assert.equal(await isIdle(page, "#tune"), true, `${touch} ${place}`);
+      await sleep(600);
+      assert.deepEqual(await seenOf(page, "#tback", "#tplay", "#tsave"), [0, 0, 0]);
+      await press(...place);
+      await sleep(400);
+      assert.equal(await isIdle(page, "#tune"), false);
+    }
+    await press(...(await spotOf(page, "#tplay")));
+    await sleep(100);
+    assert.deepEqual([await labelOf(page, "#tplay"), await isIdle(page, "#tune")], ["Play", false]);
+    await context.close();
+    await world.close();
+  }
+});
+
 test("an open beat keeps its cover, meters, title, time and wave, also when the next one begins", { skip }, async () => {
   const world = await make([...beat(0, ["x", wave(7)]), ...beat(1, ["y", wave(20)])]);
   const page = await world.visit("?tunes");
@@ -3670,6 +3754,59 @@ for (const [where, file, picture] of [["YouTube", posted, "#tube"], ["Drive", cl
     await world.close();
   });
 }
+
+test("on an iPhone one tap sends the buttons away, beside the picture and in it, upright and sideways", { skip }, async () => {
+  const world = await make([posted("a", 0), clip("b", 1)]);
+  const { page, turn, close } = await iphone(world, "?v=a");
+  await sleep(900);
+  const hits = () => page.evaluate(() => window.hits ?? 0);
+  const [, bar] = await spotOf(page, "#back");
+  for (const [x, y] of [[195, bar], await spotOf(page, "#stage", 0.5, -0.1)]) {
+    await page.touchscreen.tap(x, y);
+    await sleep(80);
+    assert.deepEqual([await isIdle(page), await labelOf(page)], [true, "Pause"], `${x}, ${y}`);
+    await sleep(500);
+    assert.deepEqual(await seenOf(page, "#back", "#play", "#gear"), [0, 0, 0]);
+    await page.touchscreen.tap(x, y);
+    await sleep(400);
+    assert.equal(await isIdle(page), false);
+  }
+  // In the picture the tap is YouTube's, and its own buttons come. Ours go.
+  const middle = await spotOf(page, "#tube");
+  await page.touchscreen.tap(...middle);
+  await sleep(80);
+  assert.deepEqual([await hits(), await isIdle(page)], [1, true]);
+  await page.touchscreen.tap(...middle);
+  await sleep(80);
+  assert.equal(await hits(), 2); // and YouTube's can be pressed
+  await page.touchscreen.tap(195, bar); // beside it ours come back, always
+  await sleep(400);
+  assert.equal(await isIdle(page), false);
+  // Gone by a tap beside it: one in the picture brings them back, and the next sends them away.
+  await page.touchscreen.tap(195, bar);
+  await sleep(400);
+  await page.touchscreen.tap(...middle);
+  await sleep(400);
+  assert.deepEqual([await hits(), await isIdle(page)], [2, false]);
+  await page.touchscreen.tap(...middle);
+  await sleep(80);
+  assert.deepEqual([await hits(), await isIdle(page)], [3, true]);
+  // Sideways the black at both sides of the picture.
+  await turn(true);
+  await sleep(600);
+  for (const x of [30, 720]) {
+    await page.touchscreen.tap(x, 90);
+    await sleep(600);
+    assert.equal(await isIdle(page), false);
+    await page.touchscreen.tap(x, 90);
+    await sleep(600);
+    assert.deepEqual([await isIdle(page), await labelOf(page)], [true, "Pause"]);
+    fills(await boxOf(page, "#tube"), 750, 280 - 14.7);
+  }
+  assert.deepEqual(world.wrong, []);
+  await close();
+  await world.close();
+});
 
 test("sideways a paused clip keeps its row, the next clip stays large, and closing it gives the page its edges back", { skip }, async () => {
   const world = await make([posted("a", 0), clip("b", 1), posted("c", 2)]);

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 const windows = {};
 globalThis.addEventListener = (type, act) => (windows[type] = act);
 globalThis.document = { activeElement: null };
+globalThis.getComputedStyle = ({ hidden }) => ({ visibility: hidden ? "hidden" : "visible" });
 const { makeCalm } = await import("../docs/calm.mjs");
 
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
@@ -15,8 +16,9 @@ function make({ blind = false, theirs = false } = {}) {
   const names = new Set();
   const told = [];
   const now = { goes: true, busy: false, at: 0 };
+  const keys = [{ left: 100, top: 100, right: 150, bottom: 150, width: 50 }, { left: 250, top: 250, right: 350, bottom: 350, width: 100, hidden: true }]; // a button, and one of the gear's while that is closed
   const classList = { add: (...some) => some.forEach((one) => names.add(one)), remove: (...some) => some.forEach((one) => names.delete(one)), contains: (one) => names.has(one) };
-  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind, theirs: () => theirs, tell: (gone) => told.push(gone) });
+  const calm = makeCalm({ player: { classList, addEventListener: (type, act) => (acts[type] = act), contains: () => true, querySelectorAll: () => keys.map((box) => ({ hidden: box.hidden, getBoundingClientRect: () => box })) }, goes: () => now.goes, busy: () => now.busy, at: () => now.at, blind: () => blind, theirs: () => theirs, tell: (gone) => told.push(gone) });
   const pass = (ms) => {
     for (let i = 0; i < ms; i += 100) {
       if (now.goes) now.at += 0.1;
@@ -24,7 +26,16 @@ function make({ blind = false, theirs = false } = {}) {
     }
   };
   const mouse = (x, y = 0) => acts.pointermove({ pointerType: "mouse", screenX: x, screenY: y });
-  return { calm, now, names, told, acts, pass, mouse, idle: () => names.has("idle") };
+  // A whole press: on what (nothing, if it isn't said), where, with a finger or a mouse, and how far it slips meanwhile.
+  const press = ({ over = null, x = 300, y = 300, by = "touch", slip = 0, used = false, between = () => {} } = {}) => {
+    const event = { pointerType: by, isPrimary: true, button: 0, target: { closest: () => over }, detail: 1, clientX: x, clientY: y, screenX: x, screenY: y, defaultPrevented: used, preventDefault() {}, stopPropagation() {} };
+    acts.pointerdown(event);
+    between();
+    event.clientX = event.screenX = x + slip;
+    acts.pointerup(event);
+    acts.click(event);
+  };
+  return { calm, now, names, told, acts, pass, mouse, press, idle: () => names.has("idle") };
 }
 
 test("they go after about two seconds of play, and a pause keeps them", () => {
@@ -113,6 +124,78 @@ test("a tap that brings them back presses nothing, and one on what still shows d
   assert.deepEqual(tap(null)[0], true);
 });
 
+test("a tap on nothing sends them away at once, and the next one brings them back", () => {
+  for (const by of ["touch", "mouse"]) {
+    const { calm, told, pass, press, idle } = make();
+    calm.wake();
+    pass(500);
+    press({ by });
+    assert.equal(idle(), true, by);
+    pass(9000);
+    assert.deepEqual(told, [true], by); // and they stay away
+    press({ by });
+    assert.equal(idle(), false, by);
+    pass(1900);
+    assert.equal(idle(), false, by); // as long as ever
+    pass(400);
+    assert.equal(idle(), true, by);
+  }
+});
+
+test("only such a tap does: none on a button, just beside one, that slips, lasts, or was for something that is open", () => {
+  const { calm, now, pass, press, idle } = make();
+  const real = performance.now;
+  calm.wake();
+  const not = (how, why) => {
+    pass(500);
+    press(how);
+    assert.equal(idle(), false, why);
+  };
+  not({ over: {} }, "a button");
+  not({ x: 158, y: 120 }, "a finger that just misses one");
+  not({ slip: 14 }, "a drag");
+  not({ between: () => (performance.now = () => real.call(performance) + 600) }, "a long press");
+  performance.now = real;
+  not({ used: true }, "a swipe");
+  now.busy = true;
+  not({ between: () => (now.busy = false) }, "the volume was open, and the press put it away");
+  now.goes = false;
+  not({}, "paused");
+  now.goes = true;
+  pass(500);
+  press({ x: 158, y: 120, by: "mouse" }); // a mouse points exactly
+  assert.equal(idle(), true);
+});
+
+test("a mouse that has clicked them away may move a little, and brings them back when it goes", () => {
+  const { calm, pass, mouse, press, idle } = make({ blind: true });
+  calm.wake();
+  pass(500);
+  press({ by: "mouse" });
+  mouse(304, 303);
+  mouse(309, 306);
+  assert.equal(idle(), true);
+  mouse(330, 306);
+  assert.equal(idle(), false);
+  pass(2300);
+  assert.equal(idle(), true);
+  mouse(330, 306); // where it is
+  mouse(331, 306); // these went by themselves: any move counts, as ever
+  assert.equal(idle(), false);
+});
+
+test("while the second stands still, as in an advertisement, a tap sends nothing away", () => {
+  const { calm, now, press, idle } = make({ blind: true });
+  const real = performance.now;
+  now.at = 5;
+  calm.wake();
+  performance.now = () => real.call(performance) + 1000;
+  press();
+  press();
+  assert.equal(idle(), false);
+  performance.now = real;
+});
+
 test("Tab keeps them for who goes by keyboard, other keys only bring them back", () => {
   const { calm, pass, idle } = make();
   calm.wake();
@@ -136,7 +219,9 @@ test("who has pressed in YouTube's own buttons can go on there, though ours go a
   pass(2300);
   assert.equal(shut(), true); // nobody was there: the next touch only brings our buttons back
   calm.wake();
-  windows.blur(); // the press went into YouTube's picture
+  pass(300);
+  windows.blur(); // the press went into YouTube's picture, whose own buttons come up now: ours are gone at once
+  assert.equal(idle(), true);
   pass(2300);
   assert.equal(idle(), true);
   assert.equal(shut(), false);
