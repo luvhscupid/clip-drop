@@ -3,6 +3,7 @@
 // as a small text file beside it, like the subtitles. Whoever opens the clip gets that text, a few KB, and the page follows
 // it by the player's clock. No clip is loaded for it, and a clip without such a file has its still, as before.
 import { WORDS } from "./clips.mjs";
+import { wallAt } from "./walls.mjs";
 
 export const COLS = 5;
 export const ROWS = 3;
@@ -69,6 +70,9 @@ export function darkAt(out) {
   const [[from, a], [to, b]] = [OVAL[i - 1], OVAL[i]];
   return a + ((b - a) * (out - from)) / (to - from);
 }
+const DAY = 0.62; // how strong the colours are on a white page
+const EVEN = 0.5; // and how much each place there takes of the whole picture's colour, or it would be a rainbow
+const PALE = 0.56; // and how light it stays at least, as a relative luminance
 const LIGHT = Float32Array.from({ length: 256 }, (_, i) => (i < 11 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
 const lightOf = (r, g, b) => 0.2126 * LIGHT[Math.min(255, Math.max(0, r)) | 0] + 0.7152 * LIGHT[Math.min(255, Math.max(0, g)) | 0] + 0.0722 * LIGHT[Math.min(255, Math.max(0, b)) | 0];
 const ease = (part) => {
@@ -150,8 +154,12 @@ function groundOf(colours) {
 }
 
 // Fills rgba, four numbers for each point. whole: also where the picture lies over it, about half of them.
-// dusk: how far the lights are down, from 0 to 1. Then the dark has closed in on the light.
-export function paintLight({ share, cell, from, much, most, rim, dark, all, seen }, colours, rgba, whole = true, dusk = 0) {
+// dusk: how far the lights are down, from 0 to 1. Then the dark has closed in on the light, or what walls says instead of it.
+export function paintLight({ w, h, share, cell, from, much, most, rim, dark, all, seen }, colours, rgba, whole = true, dusk = 0, walls = null) {
+  const wall = walls && dusk ? Array.from({ length: h }, (_, j) => wallAt(walls, (j + 0.5) / h)) : null;
+  const day = wall && walls.light;
+  const mean = [0, 0, 0];
+  if (day) for (let i = 0; i < SIZE; i++) mean[i % 3] += colours[i] / CELLS;
   const [R, G, B] = groundOf(colours);
   const points = whole ? all : seen;
   for (let n = 0; n < points.length; n++) {
@@ -195,11 +203,44 @@ export function paintLight({ share, cell, from, much, most, rim, dark, all, seen
         b *= less;
       }
     }
-    rgba[o] = (r + (r0 - r) * edge) * left;
-    rgba[o + 1] = (g + (g0 - g) * edge) * left;
-    rgba[o + 2] = (b + (b0 - b) * edge) * left;
+    r += (r0 - r) * edge;
+    g += (g0 - g) * edge;
+    b += (b0 - b) * edge;
     rgba[o + 3] = 255;
+    if (day) {
+      const on = wall[(p / w) | 0];
+      pale(PAPER, r0, g0, b0, mean, 1 - dark[p] / OVAL.at(-1)[1], edge ** 3, on);
+      rgba[o] = r + (PAPER[0] - r) * dusk;
+      rgba[o + 1] = g + (PAPER[1] - g) * dusk;
+      rgba[o + 2] = b + (PAPER[2] - b) * dusk;
+      continue;
+    }
+    const on = wall ? wall[(p / w) | 0] : NIGHT;
+    rgba[o] = r * left + on[0] * (1 - left);
+    rgba[o + 1] = g * left + on[1] * (1 - left);
+    rgba[o + 2] = b * left + on[2] * (1 - left);
   }
+}
+const NIGHT = [0, 0, 0];
+const PAPER = new Float32Array(3);
+// On a white page the light takes away the other colours, and dark words stay readable. near: how much of it gets there.
+function pale(out, r0, g0, b0, mean, near, edge, wall) {
+  const r = r0 + (mean[0] - r0) * EVEN;
+  const g = g0 + (mean[1] - g0) * EVEN;
+  const b = b0 + (mean[2] - b0) * EVEN;
+  const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+  out[0] = Math.max(0, Math.min(255, grey + (r - grey) * 1.25));
+  out[1] = Math.max(0, Math.min(255, grey + (g - grey) * 1.25));
+  out[2] = Math.max(0, Math.min(255, grey + (b - grey) * 1.25));
+  const top = Math.max(out[0], out[1], out[2], 1);
+  const much = near * DAY * Math.min(1, top / 90);
+  for (let i = 0; i < 3; i++) out[i] = wall[i] * (1 - much * (1 - out[i] / top));
+  const light = lightOf(out[0], out[1], out[2]);
+  const more = light < PALE ? (PALE ** 0.45 - light ** 0.45) / (1 - light ** 0.45) : 0; // as much more white as the words need
+  for (let i = 0; i < 3; i++) out[i] += (wall[i] - out[i]) * more;
+  out[0] += (r0 - out[0]) * edge;
+  out[1] += (g0 - out[1]) * edge;
+  out[2] += (b0 - out[2]) * edge;
 }
 
 /* ---- on the page ---- */
@@ -221,6 +262,7 @@ export function makeLight({ place, player, stage, foot, time, still, words = () 
   let last = 0;
   let sinks = false; // the lights go down, or are down
   let low = 0; // how far they are, from 0 to 1
+  let walls = null; // what the page sinks to (walls.mjs)
 
   const pace = (ms) => {
     clearInterval(clock);
@@ -228,7 +270,7 @@ export function makeLight({ place, player, stage, foot, time, still, words = () 
   };
   const put = (whole = true) => {
     if (!plan || !now) return;
-    paintLight(plan, now, image.data, whole, ease(low));
+    paintLight(plan, now, image.data, whole, ease(low), walls);
     pen.putImageData(image, 0, 0);
   };
   // Gives whether it drew. The picture's place, without the moves that are on it: it may be on its way from the list, or under a finger.
@@ -288,9 +330,13 @@ export function makeLight({ place, player, stage, foot, time, still, words = () 
       if (!fit()) put();
       pace(low === Number(sinks) ? 100 : 50);
     },
-    // The lights go down, or come back.
-    sink(on) {
+    // The lights go down, or come back. to: what the page sinks to, black without it.
+    sink(on, to = walls) {
       sinks = on;
+      if (to !== walls) {
+        walls = to;
+        if (low) put();
+      }
       if (track) pace(on ? 50 : 33);
     },
     // The picture is about to leave its place, so what it covered has to be right too.

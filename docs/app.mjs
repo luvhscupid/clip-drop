@@ -6,6 +6,7 @@ import { commentAt, commentNear, isNotes, joinNotes, notesName, notesOf, readNot
 import { findTunes, heldBy, inOrder, isSound, isTune, sameTunes, tuneAsked, tuneName, tunesOf } from "./beats.mjs";
 import { tubeDeck } from "./tube.mjs";
 import { GLOW_TYPE, glowName, glowUrl, glowsUrl, isGlow, isOld, makeLight, readColours, readGlow } from "./ambient.mjs";
+import { wallCss, wallsOf } from "./walls.mjs";
 import { cellsOf, cellsText, makeRoom, readCells } from "./room.mjs";
 import { everybody, makeVisitors, marksHtml, some } from "./visitors.mjs";
 import { makeCalm } from "./calm.mjs";
@@ -231,7 +232,20 @@ const onTunes = () => tab === "tunes" || Boolean(tuneAsked(location.search)); //
 const showing = () => current ?? (onTunes() ? null : clips[0]); // there the colour comes from a beat
 let base = NEUTRAL;
 let dusk = false; // the lights are down: a clip or a beat plays, and nobody does anything
-const bars = () => (document.querySelector("meta[name=theme-color]").content = dusk || turned ? "#000" : base); // a phone's own bars take that colour
+const DAYLIGHT = matchMedia("(prefers-color-scheme: light)");
+let walls; // what the page sinks to then
+function paper() {
+  walls = wallsOf(navigator.userAgent, DAYLIGHT.matches, !matchMedia("(display-mode: browser)").matches);
+  page.style.setProperty("--above", walls.above);
+  page.style.setProperty("--walls", wallCss(walls));
+  page.classList.toggle("daylight", walls.light);
+}
+paper();
+DAYLIGHT.addEventListener("change", () => {
+  paper();
+  lightsOut(dusk);
+});
+const bars = () => (document.querySelector("meta[name=theme-color]").content = turned ? "#000" : dusk ? walls.above : base); // a phone's own bars take that colour
 function ground(colour = NEUTRAL) {
   page.style.setProperty("--ground", (base = colour));
   bars();
@@ -240,7 +254,7 @@ function ground(colour = NEUTRAL) {
 function lightsOut(down) {
   dusk = down && !still.matches;
   bars();
-  if (current || !dusk) light.sink(dusk);
+  if (current || !dusk) light.sink(dusk, walls);
 }
 // Around the list it is dark, with a trace of the newest clip's colour, so that the light of the clips shows.
 const dim = (colour) => (colour === NEUTRAL ? "#0b0907" : colour.replace(/\d+/g, (one) => Math.round(one * 0.4)));

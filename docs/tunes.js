@@ -1,4 +1,4 @@
-// Made by build.mjs, from 8188fa92af665f81. Change the files it reads, not this.
+// Made by build.mjs, from ce3b28af484ed526. Change the files it reads, not this.
 var Qa=(Ro,Mn,No,Fo,jo,zo)=>{if([Ro,Mn,No,Fo,jo,zo].includes(void 0)){const Pt=Number(sessionStorage.oldTunes??0);throw sessionStorage.oldTunes=Date.now(),Date.now()-Pt>6e4&&dispatchEvent(new Event("beforeunload",{cancelable:!0}))&&reloadFresh(),new Error("this page is older than its tunes")}document.head.append(Object.assign(document.createElement("style"),{textContent:`
 .playlist{max-width:1080px}
 .tunerow{--wave:28px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 48px;grid-template-rows:34px calc(var(--wave) + 14px);align-items:center;gap:0 10px;padding:0 10px;margin:0 -10px;border-radius:20px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -95,8 +95,12 @@ var Qa=(Ro,Mn,No,Fo,jo,zo)=>{if([Ro,Mn,No,Fo,jo,zo].includes(void 0)){const Pt=N
 .tunes .glows i{position:absolute;inset:0;background:radial-gradient(95vw 95vw at 50% 33%,color-mix(in srgb,var(--ink) 42%,transparent),transparent 72%) var(--ground)}.tunes .glows i+i{will-change:opacity}
 @media(prefers-reduced-motion:no-preference){
 .tunes .glows{--lit:min(95vw,95dvh) min(95vw,95dvh) at 50% 33%}
-.tunes .glows::after{content:"";position:absolute;inset:0;background:radial-gradient(var(--lit),transparent 34%,rgba(0,0,0,.6) 62%,#000 92%);opacity:0;transition:opacity .45s}
+.tunes .glows::after{content:"";position:absolute;inset:0;background:var(--walls,#000);-webkit-mask:radial-gradient(var(--lit),transparent 34%,rgba(0,0,0,.6) 62%,#000 92%);mask:radial-gradient(var(--lit),transparent 34%,rgba(0,0,0,.6) 62%,#000 92%);opacity:0;transition:opacity .45s}
 #tune.idle .glows::after{opacity:1;transition:opacity 1.9s ease-in-out}
+.daylight .tunes .glows::after{content:none}
+.daylight .tunes .glows i::after{content:"";position:absolute;inset:0;background:radial-gradient(var(--lit),color-mix(in srgb,var(--ink) 52%,#fff) 24%,color-mix(in srgb,var(--ink) 20%,#fff) 58%,#fff 90%);opacity:0;transition:opacity .45s}
+.daylight #tune.idle .glows i::after{opacity:1;transition:opacity 1.9s ease-in-out}
+.daylight .meters{transition:background-color .45s}.daylight #tune.idle .meters{background:#15130f;transition:background-color 1.9s ease-in-out}
 #tune.idle #look{opacity:.46;transition:opacity 1.9s ease-in-out}
 }
 #look{position:absolute;right:10px;bottom:10px;width:44px;height:44px;background:rgba(0,0,0,.62)}#look svg{width:21px;height:21px}

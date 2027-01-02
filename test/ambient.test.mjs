@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { wallAt, wallCss, wallsOf } from "../docs/walls.mjs";
 import { COLS, ROWS, darkAt, ovalOf, averageOf, coloursAt, GLOW_TYPE, glowName, glowUrl, isGlow, isOld, makeLight, momentsOf, paintLight, planLight, readGlow, writeGlow } from "../docs/ambient.mjs";
 import { WORDS, isFile, listUrl } from "../docs/clips.mjs";
 
@@ -97,6 +98,53 @@ test("with the lights down the light is the same one, and an oval of dark has cl
       }
       const at = (x, y) => [...dim.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
       for (const x of [1, W - 1]) assert.ok(Math.max(...at(x, H - 1)) <= 16, `${at(x, H - 1)} at the bottom of ${W}, ${colour}`);
+    }
+  }
+});
+
+const IPHONE = (more) => `Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${more} Mobile/15E148 Safari/604.1`;
+const ANDROID = (more) => `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) ${more} Mobile Safari/537.36`;
+const CHROME = IPHONE("CriOS/158.0.7200.50");
+
+test("the page sinks to the colour of the browser's own bars, and to white in a light theme", () => {
+  const dark = (agent, alone) => Object.values(wallsOf(agent, false, alone));
+  for (const agent of [IPHONE("Version/26.5"), IPHONE("FxiOS/162.0"), "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36", ""]) assert.deepEqual(dark(agent), ["#000", "#000", false], agent);
+  for (const agent of [CHROME, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_13_5) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158 Version/11.1.1 Safari/605.1.15"]) assert.deepEqual(dark(agent), ["#343739", "#191919", false], agent); // the second one asks for the desktop site
+  assert.equal(dark(ANDROID("Chrome/158.0.0.0"))[0], "#131314");
+  for (const agent of [IPHONE("EdgiOS/158.0 Version/26.0"), "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram", ANDROID("SamsungBrowser/31.0 Chrome/150.0.0.0"), "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"]) assert.equal(dark(agent)[0], "#262628", agent);
+  assert.equal(dark(CHROME, true)[0], "#000", "no bars when it was opened from the Home Screen");
+  for (const agent of [CHROME, IPHONE("Version/26.5"), ANDROID("Chrome/158.0.0.0")]) assert.deepEqual(wallsOf(agent, true), { above: "#fff", below: "#fff", light: true });
+  assert.equal(wallsOf("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0", true).above, "#000", "a computer stays dark in every theme");
+  const walls = wallsOf(CHROME, false);
+  assert.deepEqual([wallAt(walls, 0), wallAt(walls, 1)], [[0x34, 0x37, 0x39], [0x19, 0x19, 0x19]]);
+  assert.match(wallCss(walls), /^linear-gradient\(rgb\(52\.0 55\.0 57\.0\) 0%,.*rgb\(25\.0 25\.0 25\.0\) 100%\)$/);
+});
+
+test("with the lights down the light ends in the colour of those bars, and dim words can be read on it", () => {
+  const [W, H, box] = [390, 672, { x: 0, y: 92, w: 390, h: 219 }];
+  const words = [{ x: 0, y: 0, w: W, h: 58 }, { x: 0, y: box.y + box.h + 12, w: W, h: 9999 }];
+  const plan = planLight(W, H, box, words);
+  const paint = (colour, ...how) => {
+    const rgba = new Uint8ClampedArray(plan.w * plan.h * 4);
+    paintLight(plan, coloursAt(flat(colour), 0), rgba, true, ...how);
+    return rgba;
+  };
+  const at = (rgba, x, y) => [...rgba.slice((Math.min(plan.h - 1, Math.floor((y / H) * plan.h)) * plan.w + Math.min(plan.w - 1, Math.floor((x / W) * plan.w))) * 4).slice(0, 3)];
+  const [gray, white] = [wallsOf(CHROME, false), wallsOf(CHROME, true)];
+  for (const colour of [[255, 255, 255], [250, 180, 190], [255, 255, 0], [0, 255, 255], [20, 20, 60], [255, 30, 30], [40, 40, 255], [0, 0, 0]]) {
+    assert.deepEqual(paint(colour, 1, wallsOf("", false)), paint(colour, 1), "black is as it was");
+    for (const walls of [gray, white]) assert.deepEqual(paint(colour, 0, walls), paint(colour, 0), "nothing of it shows before");
+    const [black, on, pale] = [null, gray, white].map((walls) => paint(colour, 1, walls));
+    for (const x of [1, W / 2, W - 1]) {
+      assert.ok(at(on, x, H - 1).every((one) => Math.abs(one - 0x19) <= 9), `${at(on, x, H - 1)} at the bottom, ${colour}`);
+      assert.ok(at(pale, x, H - 1).every((one) => one >= 246), `${at(pale, x, H - 1)} at the bottom, ${colour}`);
+    }
+    for (const rgba of [on, pale]) assert.ok(at(rgba, W / 2, box.y - 2).every((one, i) => Math.abs(one - colour[i]) <= 40), `no line where the picture ends, ${colour}`);
+    for (let y = box.y + box.h + 24; y < H; y += 6) for (let x = 20; x < W; x += W / 9) {
+      const [low, high] = [at(on, x, y), at(pale, x, y)];
+      const read = (on) => contrast(lightness(on.map((one) => one + (255 - one) * 0.42)), lightness(on));
+      assert.ok(read(low) >= Math.min(2.9, read(at(black, x, y)) - 0.35), `dim words ${read(low)} on ${low}, ${read(at(black, x, y))} on black, ${colour}`); // about as well as on black
+      assert.ok(contrast(lightness(high.map((one, i) => one + ([29, 26, 23][i] - one) * 0.72)), lightness(high)) >= 4, `dark words on ${high}, ${colour}`);
     }
   }
 });

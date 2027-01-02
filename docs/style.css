@@ -282,13 +282,14 @@ video.hide{opacity:0}
 #tune.idle .bar>*,#player.idle :is(.bar>.press,#edit,.since,#soon,#length),.idle :is(.time>.press,.keys>*,.more .press,#takes>*){opacity:0;transition-duration:.7s,.55s,.2s}
 #player.idle #length{transition:opacity .2s}#player.idle #talk:not([hidden])~#now{transform:translateX(var(--long,0));transition-delay:.2s}
 .idle,.idle *{cursor:none!important}
-/* and the lights go down: the dark closes in on the picture and its light, and the words and the bar get dim
+/* and the lights go down: the dark closes in on the picture and its light, black or the colour of the browser's own bars (--walls,
+   walls.mjs), and the words and the bar get dim
    (sink in ambient.mjs; tunes.css has a beat's). What is said at a moment stays bright. In full screen a clip from Drive has no
    page around it, and the words lie on the picture: they stay */
 @media(prefers-reduced-motion:no-preference){
 #player{transition:background-color .45s}
 :where(#player,#tune) :is(.info,.wave,.clock){transition:opacity .45s}
-:is(#player:not(.full:not(.tubed)),#tune).idle{background-color:#000;transition:background-color 1.9s ease-in-out}
+:is(#player:not(.full),#tune).idle{background-color:var(--above,#000);transition:background-color 1.9s ease-in-out}
 :is(#player:not(.full:not(.tubed)),#tune).idle :is(.info,.wave,.clock,#now){opacity:.46;transition:opacity 1.9s ease-in-out}
 #player.idle:not(.full:not(.tubed)) :is(.info,#now){opacity:.42}
 /* of a clip's bar what has played is .7, and the rest, the lens and the comments on it .45 */
@@ -297,14 +298,27 @@ video.hide{opacity:0}
 #player.idle:not(.full:not(.tubed)) #wave>:is(.dim,.marks){opacity:.64;transition:opacity 1.9s ease-in-out}#player.idle:not(.full:not(.tubed)) #wave>.loupe{opacity:.64}
 #player.idle:not(.full:not(.tubed)) #now{transition:transform .5s var(--sp) .2s,opacity 1.9s ease-in-out}
 /* a clip whose colours aren't known: the same dark over its still */
-#player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:radial-gradient(var(--oval,60% 60% at 50% 37%),transparent 40%,rgba(0,0,0,.62) 72%,rgba(0,0,0,.94));opacity:0;transition:opacity .45s}
+#player .glows:not(:has(.lit.on))::after{content:"";position:absolute;inset:0;background:var(--walls,#000);-webkit-mask:radial-gradient(var(--oval,60% 60% at 50% 37%),transparent 40%,rgba(0,0,0,.62) 72%,rgba(0,0,0,.94));mask:radial-gradient(var(--oval,60% 60% at 50% 37%),transparent 40%,rgba(0,0,0,.62) 72%,rgba(0,0,0,.94));opacity:0;transition:opacity .45s}
 #player.idle .glows:not(:has(.lit.on))::after{opacity:1;transition:opacity 1.9s ease-in-out}
 /* on a phone the light would end in a line under the bar that has the time: it comes out of the black softly */
 @media(max-width:799px) and (pointer:coarse){
 .glows{isolation:isolate}
-:is(#player,#tune) .glows::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:56px;background:linear-gradient(#000,rgba(0,0,0,.74) 25%,rgba(0,0,0,.3) 62%,transparent);opacity:0;transition:opacity .45s}
+:is(#player,#tune) .glows::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:56px;background:var(--above,#000);-webkit-mask:linear-gradient(#000,rgba(0,0,0,.74) 25%,rgba(0,0,0,.3) 62%,transparent);mask:linear-gradient(#000,rgba(0,0,0,.74) 25%,rgba(0,0,0,.3) 62%,transparent);opacity:0;transition:opacity .45s}
 :is(#player,#tune).idle .glows::before{opacity:1;transition:opacity 1.9s ease-in-out}
 }
+/* in a light theme the page is white then, and what is written on it dark. In full screen there are no bars and it stays black */
+.daylight{--ink2:#1d1a17}
+.daylight #player.idle:not(.full) .glows:not(:has(.lit.on))::after{-webkit-mask:radial-gradient(var(--oval,60% 60% at 50% 37%),rgba(0,0,0,.84) 40%,#000);mask:radial-gradient(var(--oval,60% 60% at 50% 37%),rgba(0,0,0,.84) 40%,#000)}
+.daylight :is(#player:not(.full),#tune).idle :is(.info,.wave,.clock,#now){opacity:.72}
+.daylight :is(#player,#tune) :is(.info,.info p,.clock,#now,.tubed #lines span){transition:color .45s,opacity .45s}
+.daylight :is(#player:not(.full),#tune).idle :is(.info,.info p,.info .facts,.clock,#now){color:var(--ink2);transition:color 1.9s ease-in-out,opacity 1.9s ease-in-out}
+.daylight #player.idle:not(.full) #now{transition:transform .5s var(--sp) .2s,color 1.9s ease-in-out,opacity 1.9s ease-in-out}
+.daylight #player.idle.tubed:not(.full) #lines span{color:var(--ink2)}
+.daylight :is(#player,#tune) .wave svg{transition:fill .45s}
+.daylight :is(#player:not(.full),#tune).idle .wave svg{fill:var(--ink2);transition:fill 1.9s ease-in-out}
+.daylight :is(#player:not(.full),#tune).idle .loupe{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16),0 4px 16px rgba(0,0,0,.16)}
+.daylight :is(#player:not(.full),#tune).idle .loupe::after{background:var(--ink2);box-shadow:none}
+.daylight :is(#player:not(.full),#tune).idle .marks i:not(.guest){background:var(--ink2);color:#fff;box-shadow:0 0 0 2px #fff}
 }
 /* a finger goes through what isn't seen. What still shows can be pressed */
 @media(pointer:coarse){.idle :is(.bar,.foot){pointer-events:none}.idle :is(.info,.wave){pointer-events:auto}#player.idle :is(#edit,.since,#soon){pointer-events:none}}

@@ -231,7 +231,7 @@ async function make(files, { comments = false, owner = false, rate = 0 } = {}) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   servers.add(server);
   world.home = `http://localhost:${server.address().port}/`;
-  const context = (world.context = await browser.newContext({ viewport: { width: 1280, height: 900 } }));
+  const context = (world.context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" }));
   await context.addInitScript(() => {
     window.sounds = [];
     const Real = Audio;
@@ -1554,6 +1554,45 @@ test("a clip whose colours aren't known goes dark as well, and so does a beat, a
   await page.waitForFunction(() => document.querySelector("#tune").hidden);
   assert.equal(await themeOf(page), theme);
   assert.deepEqual(world.wrong, []);
+  await world.close();
+});
+
+test("in Chrome on an iPhone the page sinks to the gray of its bars, in a light theme to white with dark words, and in full screen to black", { skip }, async () => {
+  const world = await make([posted("a", 0), { ...GLOW, ...DARK }, clip("b", 1), ...beat(0, ["x", wave(20)])]);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 672 }, colorScheme: "dark", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.7200.50 Mobile/15E148 Safari/604.1" });
+  await phone.route(/^https:\/\//, (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ contentType: "text/javascript", body: TUBE }) : route.abort()));
+  const page = await phone.newPage();
+  const look = (name) => page.evaluate((one) => {
+    const [style, title, bar] = [one, `${one} h2`, `${one} .wave svg`].map((each) => getComputedStyle(document.querySelector(each)));
+    return [style.backgroundColor, title.color, bar.fill, document.querySelector("meta[name=theme-color]").content];
+  }, name);
+  const GRAY = ["rgb(52, 55, 57)", "rgb(255, 255, 255)", "rgb(255, 255, 255)", "#343739"];
+  const PAPER = ["rgb(255, 255, 255)", "rgb(29, 26, 23)", "rgb(29, 26, 23)", "#fff"];
+  for (const [name, address, opens] of [["#player", "", '[data-id="a"]'], ["#tune", "?tunes", ".tunerow .into"]]) {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(`${world.home}${address}`);
+    await page.click(opens);
+    await sleep(1500);
+    const before = await look(name);
+    await goesIdle(page, name);
+    await soon(async () => assert.deepEqual(await look(name), GRAY, name));
+    await page.emulateMedia({ colorScheme: "light" }); // the phone changes its theme while it plays
+    await soon(async () => assert.deepEqual(await look(name), PAPER, name));
+    if (name === "#player") await soon(async () => assert.ok((await lightAt(page))[0] >= 246));
+    await page.mouse.move(300, 300, { steps: 3 });
+    await page.mouse.move(310, 300, { steps: 3 });
+    await sleep(700);
+    assert.deepEqual(await look(name), before, `${name} comes back as it was`);
+  }
+  await page.goto(`${world.home}?v=a`);
+  await page.waitForSelector(".lit.on");
+  await page.evaluate(() => document.querySelector("#player").classList.add("full", "tubed"));
+  await goesIdle(page);
+  await sleep(2100);
+  const [back, title, bar] = await look("#player");
+  assert.deepEqual([back, title, bar], ["rgb(0, 0, 0)", "rgb(255, 255, 255)", "rgb(255, 255, 255)"]);
+  assert.deepEqual(world.wrong, []);
+  await phone.close();
   await world.close();
 });
 
